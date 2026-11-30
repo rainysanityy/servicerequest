@@ -142,9 +142,8 @@ jobs:
           U="$KC/realms/itportal/protocol/openid-connect/registrations?client_id=portal-frontend&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Flocalhost%2F&code_challenge=$CH&code_challenge_method=S256"
           rm -f jar; curl -s -c jar -b jar -H 'Accept-Language: de' -o reg.html "$U"
           grep -q 'Nur Kleinbuchstaben' reg.html || { echo 'Hinweis Benutzername fehlt'; exit 1; }
-          grep -q 'Nur dienstliche Adresse: @firma.example' reg.html || { echo 'Hinweis E-Mail fehlt'; grep -n -i -A3 'email' reg.html | head -60;
-            ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token);
-            curl -sf -H "Authorization: Bearer $ADM" "$KC/admin/realms/itportal/users/profile" | jq '.attributes[] | select(.name=="email" or .name=="username")'; exit 1; }
+          # Keycloak kodiert @ als &#64;
+          grep -qE 'Nur dienstliche Adresse: (@|&#64;)firma.example' reg.html || { echo 'Hinweis E-Mail fehlt'; exit 1; }
           ACTION=$(grep -o 'id="kc-register-form"[^>]*action="[^"]*"' reg.html | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
           test -n "$ACTION"
           curl -s -c jar -b jar -H 'Accept-Language: de' -o res.html "$ACTION" \
