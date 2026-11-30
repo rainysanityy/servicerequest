@@ -35,7 +35,7 @@ ARG APK_HTTP=0
 RUN --mount=type=secret,id=build_ca,required=false \
     if [ "$APK_HTTP" = 1 ]; then sed -i 's#^https://#http://#' /etc/apk/repositories; fi; \
     if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
-    apk upgrade --no-cache \
+    { apk upgrade --no-cache || echo "WARNUNG: apk upgrade nicht möglich (Alpine-Spiegel gesperrt) – Basis-Image unverändert"; } \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn* \
  && mkdir -p /nodejs/bin && ln -s /usr/local/bin/node /nodejs/bin/node
 WORKDIR /app

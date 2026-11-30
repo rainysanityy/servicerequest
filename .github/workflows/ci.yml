@@ -421,9 +421,10 @@ jobs:
           rm -rf backend/node_modules backend/dist frontend/node_modules frontend/dist
           docker pull -q docker.io/library/node:22-alpine
           docker pull -q docker.io/nginxinc/nginx-unprivileged:1.27-alpine
-          docker build --network none --target alpine -t srp/backend:prebuilt ./backend
+          docker pull -q gcr.io/distroless/nodejs22-debian12:nonroot
+          docker build --network none -t srp/backend:prebuilt ./backend
           docker build --network none -t srp/frontend:prebuilt ./frontend
-          docker run --rm --entrypoint /nodejs/bin/node -w /app srp/backend:prebuilt \
+          docker run --rm srp/backend:prebuilt \
             -e "Promise.all(['fastify','pg','jose','zod'].map(m=>import(m))).then(()=>console.log('Module ok'))"
           docker run --rm --entrypoint sh srp/frontend:prebuilt -c 'test -f /usr/share/nginx/html/index.html && echo dist ok'
       - name: Branch prebuilt aktualisieren
