@@ -1,0 +1,172 @@
+/**
+ * API-Integrationstest gegen eine echte PostgreSQL-Datenbank (CI-Job "Datenbank"):
+ * Gruppenantrag mit Freigabe, Benachrichtigungen, Abhaken durch den Support, Sicht der Begünstigten.
+ * Läuft nur mit INTEGRATION_PG=1 (Verbindung über die PG*-Umgebungsvariablen als portal_app).
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../src/app.js';
+
+const enabled = process.env['INTEGRATION_PG'] === '1';
+const ISS = 'https://idp.test/realms/itportal';
+const AUD = 'portal-api';
+const AZP = 'portal-frontend';
+const ORIGIN = 'https://portal.test';
+const run = randomUUID().slice(0, 8);
+
+interface U { sub: string; name: string; email: string; roles: string[] }
+const mk = (n: string, roles = ['user']): U => ({ sub: `${n}-${run}`, name: n, email: `${n}.${run}@firma.de`, roles });
+const anna = mk('anna');
+const ben = mk('ben');
+const mia = mk('mia');
+const dave = mk('dave');
+const udo = mk('udo', ['first-level']);
+
+describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + PostgreSQL)', () => {
+  let app: FastifyInstance;
+  let pool: pg.Pool;
+  let sign: (u: U) => Promise<string>;
+  let accessItem: string;
+  let noGroupItem: string;
+  let ticketId = '';
+
+  const call = async (u: U, method: 'GET' | 'POST', url: string, body?: unknown) => {
+    const res = await app.inject({
+      method, url, payload: body as object | undefined,
+      headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN },
+    });
+    return { status: res.statusCode, body: res.json() as Record<string, any> };
+  };
+  const notes = async (u: U) => (await call(u, 'GET', '/api/notifications')).body as { items: { kind: string; ticket_id: string }[]; unread: number };
+  const detail = async (u: U) => (await call(u, 'GET', `/api/tickets/${ticketId}`)).body;
+
+  const formData = {
+    personnelNo: 'P-100', requesterEmail: anna.email, department: 'Vertrieb',
+    needFile: true, drive: 'S:\\Vertrieb', fileRight: 'read',
+  };
+
+  beforeAll(async () => {
+    const { publicKey, privateKey } = await generateKeyPair('RS256');
+    const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' };
+    sign = (u: U) => new SignJWT({
+      azp: AZP, preferred_username: u.name, name: u.name, email: u.email, email_verified: false,
+      realm_access: { roles: u.roles },
+    }).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject(u.sub).setIssuer(ISS).setAudience(AUD)
+      .setIssuedAt().setExpirationTime('5m').sign(privateKey);
+
+    pool = new pg.Pool({ max: 4 });
+    app = await buildApp({
+      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
+      auth: { issuer: ISS, audience: AUD, allowedAzp: AZP, jwks: createLocalJWKSet({ keys: [jwk] }), allowedEmailDomains: ['firma.de'] },
+    });
+    await app.ready();
+
+    accessItem = (await pool.query<{ id: string }>(
+      `SELECT id FROM catalog_items WHERE name = 'Berechtigungen Mail & Fileservice' AND active AND allow_group AND requires_approval`)).rows[0]!.id;
+    noGroupItem = (await pool.query<{ id: string }>(
+      `INSERT INTO catalog_items (category_id, name, form_schema, allow_group) VALUES ('general', 'Test ohne Gruppe ${run}', '{"fields":[]}', FALSE) RETURNING id`)).rows[0]!.id;
+    // Profile anlegen (erste Anmeldung)
+    for (const u of [anna, ben, mia, dave, udo]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+  });
+
+  it('lehnt Gruppen bei Einträgen ohne Gruppenantrag und fremde Domains ab', async () => {
+    const r1 = await call(anna, 'POST', '/api/tickets', {
+      catalogItemId: noGroupItem, title: 'Test', formData: {},
+      beneficiaries: { mode: 'persons', persons: [{ name: 'Ben', email: ben.email }] },
+    });
+    expect([r1.status, r1.body['error']]).toEqual([422, 'group_not_allowed']);
+    const r2 = await call(anna, 'POST', '/api/tickets', {
+      catalogItemId: accessItem, title: 'S: für alle', formData, approverEmail: mia.email,
+      beneficiaries: { mode: 'persons', persons: [{ name: 'Extern', email: 'x@gmail.com' }] },
+    });
+    expect([r2.status, r2.body['error']]).toEqual([422, 'beneficiary_domain']);
+  });
+
+  it('legt einen Gruppenantrag an und benachrichtigt Freigabeperson und Begünstigte', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', {
+      catalogItemId: accessItem, title: 'Lesezugriff S:\\Vertrieb für das Team', formData, approverEmail: mia.email,
+      beneficiaries: { mode: 'persons', persons: [{ name: 'Ben B', email: ben.email }, { name: 'Carla C', personnelNo: 'C-1' }] },
+    });
+    expect(r.status).toBe(201);
+    ticketId = r.body['id'];
+
+    const m = await notes(mia);
+    expect(m.items.map((n) => n.kind)).toEqual(['approval_requested']);
+    expect((await notes(ben)).items.map((n) => n.kind)).toEqual(['beneficiary_requested']);
+    expect((await notes(anna)).unread).toBe(0);
+
+    const ap = await call(mia, 'GET', '/api/approvals');
+    const pending = (ap.body['pending'] as { id: string; beneficiaries: unknown[] }[]).find((p) => p.id === ticketId);
+    expect(pending?.beneficiaries).toHaveLength(2);
+
+    const list = await call(anna, 'GET', '/api/tickets?state=open');
+    expect((list.body['items'] as { id: string }[]).map((t) => t.id)).toContain(ticketId);
+  });
+
+  it('zeigt Begünstigten eine reduzierte Sicht und Fremden nichts', async () => {
+    const forMe = await call(ben, 'GET', '/api/tickets?scope=for_me');
+    expect((forMe.body['items'] as { id: string; beneficiary_count: number }[]).map((t) => [t.id, t.beneficiary_count])).toEqual([[ticketId, 2]]);
+    const d = await detail(ben);
+    expect(d['viewer']).toBe('beneficiary');
+    expect(d['beneficiaries']).toHaveLength(1);
+    expect(d['ticket']['form_data']).toEqual({});
+    expect(d['comments']).toEqual([]);
+    expect((await call(dave, 'GET', `/api/tickets/${ticketId}`)).status).toBe(404);
+    // Begünstigte dürfen nicht kommentieren
+    expect((await call(ben, 'POST', `/api/tickets/${ticketId}/comments`, { body: 'Hallo' })).status).toBe(404);
+  });
+
+  it('Freigabe, Übernahme und Abhaken je Person mit passenden Benachrichtigungen', async () => {
+    const early = await call(udo, 'POST', `/api/support/tickets/${ticketId}/beneficiaries`, { all: true, done: true });
+    expect([early.status, early.body['error']]).toEqual([422, 'approval_pending']);
+
+    expect((await call(mia, 'POST', `/api/approvals/${ticketId}/decision`, { decision: 'approve', comment: '' })).status).toBe(200);
+    expect((await notes(anna)).items.map((n) => n.kind)).toEqual(['approval_approved']);
+
+    const v = (await detail(udo))['ticket']['version'];
+    expect((await call(udo, 'POST', `/api/support/tickets/${ticketId}/assign`, { assigneeSub: udo.sub, version: v })).status).toBe(200);
+    expect((await notes(anna)).items[0]!.kind).toBe('taken');
+
+    const rows = (await detail(udo))['beneficiaries'] as { id: string; email: string | null }[];
+    expect(rows).toHaveLength(2);
+    const benRow = rows.find((b) => b.email === ben.email)!;
+    const one = await call(udo, 'POST', `/api/support/tickets/${ticketId}/beneficiaries`, { ids: [benRow.id], done: true });
+    expect(one.body).toEqual({ changed: 1, done: 1, total: 2 });
+    expect((await notes(ben)).items.map((n) => n.kind)).toContain('beneficiary_done');
+    expect((await notes(anna)).items.map((n) => n.kind)).not.toContain('beneficiary_complete');
+
+    const all = await call(udo, 'POST', `/api/support/tickets/${ticketId}/beneficiaries`, { all: true, done: true });
+    expect(all.body).toEqual({ changed: 1, done: 2, total: 2 });
+    expect((await notes(anna)).items[0]!.kind).toBe('beneficiary_complete');
+    // Nutzende dürfen nicht abhaken
+    expect((await call(anna, 'POST', `/api/support/tickets/${ticketId}/beneficiaries`, { all: true, done: false })).status).toBe(403);
+  });
+
+  it('markiert Benachrichtigungen als gelesen – nur die eigenen', async () => {
+    const before = await notes(anna);
+    expect(before.unread).toBeGreaterThan(0);
+    expect((await call(dave, 'POST', '/api/notifications/read', { ticketId })).body['updated']).toBe(0);
+    expect((await call(anna, 'POST', '/api/notifications/read', { ticketId })).body['updated']).toBe(before.unread);
+    expect((await notes(anna)).unread).toBe(0);
+    expect((await call(anna, 'POST', '/api/notifications/read', { all: true, ticketId })).status).toBe(400);
+  });
+
+  it('legt einen Abteilungsantrag an', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', {
+      catalogItemId: accessItem, title: 'Ganze Abteilung', formData, approverEmail: mia.email,
+      beneficiaries: { mode: 'department', department: { name: 'Vertrieb Nord', memberCount: 25, includeFuture: true } },
+    });
+    expect(r.status).toBe(201);
+    const list = await call(anna, 'GET', '/api/tickets?state=open');
+    const t = (list.body['items'] as { id: string; beneficiary_mode: string; beneficiary_count: number }[]).find((x) => x.id === r.body['id']);
+    expect([t?.beneficiary_mode, t?.beneficiary_count]).toEqual(['department', 1]);
+  });
+});

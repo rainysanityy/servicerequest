@@ -170,6 +170,18 @@ jobs:
           PGUSER=postgres PGPASSWORD=ci q "SELECT * FROM portal.apply_retention(365, 365, 7)" >/dev/null
           test "$(q "SELECT count(*) FROM notifications WHERE ticket_id='$T'")" = 0
           test "$(q "SELECT count(*) FROM ticket_beneficiaries WHERE ticket_id='$T' AND (email IS NOT NULL OR name <> 'anonymisiert')")" = 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: API-Integrationstest – Gruppenantrag, Freigabe, Benachrichtigungen (Backend gegen PostgreSQL)
+        working-directory: backend
+        env:
+          INTEGRATION_PG: '1'
+          PGUSER: portal_app
+          PGPASSWORD: apppw
+        run: |
+          npm ci --ignore-scripts
+          npx vitest run test/integration.groups.test.ts
 
 
   keycloak:
