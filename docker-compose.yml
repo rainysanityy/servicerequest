@@ -252,7 +252,6 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
-      args:
         KEYCLOAK_VERSION: ${KEYCLOAK_VERSION:-26.4}
     image: srp/keycloak:${PORTAL_VERSION:-1.1.0}
     # vorgebautes (kc.sh build) Image -> --optimized, read-only rootfs möglich
