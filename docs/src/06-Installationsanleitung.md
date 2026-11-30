@@ -1,0 +1,237 @@
+---
+title: "Installationsanleitung"
+subtitle: "IT-Service-Request-Portal auf einem Fedora Server – Schritt für Schritt"
+version: "1.1"
+date: "November 2026"
+classification: "Intern"
+audience: "IT-Betrieb, Server-Administration"
+---
+
+# Überblick
+
+Diese Anleitung beschreibt die Installation des Portals auf einem frischen **Fedora Server (ab Version 41)**. Alle Befehle werden auf dem Server ausgeführt. Platzhalter in spitzen Klammern (`<…>`) ersetzen Sie durch Ihre Werte.
+
+| Schritt | Inhalt | Dauer (ca.) |
+|---|---|---|
+| 0 | Voraussetzungen bereitlegen | – |
+| 1 | Admin-Konto mit SSH-Schlüssel | 5 min |
+| 2 | Projekt holen und Server härten | 10 min |
+| 3 | Härtung prüfen | 2 min |
+| 4 | Backup-Schlüssel erzeugen | 2 min |
+| 5 | Portal für das Dienstkonto bereitstellen | 2 min |
+| 6 | Geführte Einrichtung | 10–15 min |
+| 7 | Erste Anmeldungen | 10 min |
+| 8 | Backup testen | 2 min |
+| 9 | Abschlussprüfung | 5 min |
+
+::: info
+Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Faktor-Authentisierung (TOTP) ist für UHD, Portal-Admins und Keycloak-Admins Pflicht.
+:::
+
+# Schritt 0 – Voraussetzungen
+
+| Was | Beispiel |
+|---|---|
+| DNS-Eintrag (A-Record) auf die IP des Servers | `servicedesk.firma.de` |
+| TLS-Zertifikat für diesen Namen im PEM-Format: Zertifikat **mit** Zwischenzertifikaten und privater Schlüssel | `portal.crt`, `portal.key` |
+| Firmen-E-Mail-Domain(s) für die Selbstregistrierung | `firma.de` |
+| Internetzugang des Servers (Pakete, Docker-Images, GitHub) | – |
+
+Liegt das Zertifikat nur als `.p12`-Datei vor, wandeln Sie es um:
+
+```bash
+openssl pkcs12 -in portal.p12 -nokeys -out portal.crt
+openssl pkcs12 -in portal.p12 -nocerts -nodes -out portal.key
+```
+
+# Schritt 1 – Admin-Konto mit SSH-Schlüssel
+
+Falls noch nicht geschehen, hinterlegen Sie Ihren SSH-Schlüssel auf dem Server – auf **Ihrem PC**:
+
+```bash
+ssh-copy-id <deinkonto>@<server>
+```
+
+Prüfen Sie, dass `ssh <deinkonto>@<server>` **ohne Passwortabfrage** funktioniert.
+
+::: warning
+Nach der Härtung ist die Anmeldung per SSH **nur noch mit Schlüssel** möglich. Ohne hinterlegten Schlüssel wendet das Skript die SSH-Härtung zum Schutz vor Aussperren nicht an.
+:::
+
+# Schritt 2 – Projekt holen und Server härten
+
+```bash
+sudo dnf -y install git
+cd ~ && git clone https://github.com/rainysanityy/servicerequest.git
+cd ~/servicerequest
+sudo ADMIN_USERS="<deinkonto>" fedora-hardening/scripts/harden.sh
+```
+
+Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit Docker ohne Root-Rechte ein. Am Ende erscheint eine Prüfübersicht.
+
+::: warning
+**Vor dem Neustart:** Öffnen Sie ein **zweites** Terminal und prüfen Sie, ob `ssh <deinkonto>@<server>` weiterhin funktioniert. Erst dann neu starten.
+:::
+
+```bash
+sudo systemctl reboot
+```
+
+::: info
+SSH ist danach aus allen Netzen erreichbar – nur mit Schlüssel, ohne Root-Login, mit Sperre nach Fehlversuchen und höchstens 10 neuen Verbindungen pro Minute. Soll SSH nur aus einem Admin-Netz möglich sein, ergänzen Sie `ADMIN_CIDR=10.10.0.0/24` im Härtungsbefehl.
+:::
+
+# Schritt 3 – Härtung prüfen
+
+Nach dem Neustart wieder anmelden:
+
+```bash
+sudo ~/servicerequest/fedora-hardening/scripts/verify.sh
+```
+
+Erwartet: am Ende **„alle anwendbaren Prüfungen bestanden“**.
+
+Die Härtung hat einen Schlüssel zur Prüfung des manipulationssicheren Systemprotokolls erzeugt. Sichern Sie ihn **offline** (z. B. im Passwort-Tresor) und löschen Sie ihn danach vom Server:
+
+```bash
+sudo cat /root/journal-fss-verification-key.txt
+sudo rm /root/journal-fss-verification-key.txt
+```
+
+# Schritt 4 – Backup-Schlüssel erzeugen
+
+```bash
+age-keygen -o ~/backup.key
+cat ~/backup.key
+```
+
+* Die Zeile `# public key: age1…` benötigen Sie in Schritt 6.
+* Die **gesamte Datei** sichern Sie **offline** (Tresor) – ohne sie lässt sich kein Backup wiederherstellen.
+
+Danach vom Server löschen:
+
+```bash
+rm ~/backup.key
+```
+
+# Schritt 5 – Portal für das Dienstkonto bereitstellen
+
+```bash
+sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+sudo install -d -o srp -g srp -m 0700 /srv/srp/import
+sudo install -o srp -g srp -m 0400 ~/portal.crt ~/portal.key /srv/srp/import/
+```
+
+Passen Sie die Pfade an, falls die Zertifikatsdateien an anderer Stelle liegen.
+
+# Schritt 6 – Geführte Einrichtung
+
+```bash
+sudo -u srp -s
+export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+cd /srv/srp/app
+./scripts/prod-setup.sh
+```
+
+Das Skript fragt nacheinander:
+
+| Frage | Eingabe |
+|---|---|
+| Hostname des Portals | `servicedesk.firma.de` |
+| E-Mail-Domains | `firma.de` (mehrere kommagetrennt) |
+| Keycloak-Admin-Konsole erreichbar aus | **Enter** (= `all`, alle Netze) |
+| age-Public-Key | `age1…` aus Schritt 4 |
+| Telefonnummer / Servicezeiten | Werte des Service-Desks oder Enter |
+| Pfad Zertifikat (fullchain) | `/srv/srp/import/portal.crt` |
+| Pfad privater Schlüssel | `/srv/srp/import/portal.key` |
+| Erster Portal-Admin | Benutzername, E-Mail, Vor- und Nachname |
+
+Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht ein und führt einen Funktionstest durch.
+
+::: warning
+Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angezeigt. Notieren Sie es.
+:::
+
+Zertifikatskopien entfernen und die Shell des Dienstkontos verlassen:
+
+```bash
+rm -f /srv/srp/import/portal.*
+exit
+```
+
+# Schritt 7 – Erste Anmeldungen
+
+## Portal
+
+1. `https://servicedesk.firma.de` öffnen.
+2. Mit dem ersten Admin und dem temporären Passwort anmelden.
+3. Neues Passwort vergeben und die Authenticator-App einrichten (z. B. Microsoft Authenticator, FreeOTP).
+
+## Keycloak-Admin-Konsole
+
+Passwort des Bootstrap-Kontos anzeigen:
+
+```bash
+sudo grep KEYCLOAK_ADMIN_PASSWORD /srv/srp/app/.env
+```
+
+1. `https://servicedesk.firma.de/auth/admin/` öffnen, als `kc-bootstrap` anmelden und die Authenticator-App einrichten.
+2. Im Realm **master** unter *Users → Add user* ein persönliches Admin-Konto anlegen, unter *Credentials* ein Passwort setzen, unter *Role mapping* die Rolle **admin** zuweisen.
+3. Mit dem neuen Konto anmelden (Authenticator-App erneut einrichten).
+4. Das Konto **kc-bootstrap löschen**.
+5. Passwortzeile aus der Konfiguration entfernen:
+
+```bash
+sudo -u srp sed -i '/^KEYCLOAK_ADMIN_PASSWORD=/d' /srv/srp/app/.env
+```
+
+Weitere Rollen (UHD, Admin) vergeben Sie danach im Portal unter *Administration → Benutzer & Rollen*.
+
+# Schritt 8 – Backup testen
+
+```bash
+sudo systemctl start srp-backup.service
+sudo ls -l /srv/backup/srp/*/
+```
+
+Erwartet: `portal.dump.age`, `keycloak.dump.age`, `config.tar.gz.age` und `SHA256SUMS`. Das Backup läuft ab jetzt täglich um 02:15 Uhr.
+
+::: info
+Kopieren Sie `/srv/backup/srp` regelmäßig auf Ihr zentrales Backup-System. Testen Sie einmal eine Wiederherstellung in einer Testumgebung (`scripts/restore.sh`, siehe Betriebskonzept).
+:::
+
+# Schritt 9 – Abschlussprüfung
+
+```bash
+sudo -u srp -s
+export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+cd /srv/srp/app && ./scripts/prod-preflight.sh
+exit
+```
+
+Erwartet: **„Keine Fehler“**. Die Warnung „Admin-Konsole aus allen Netzen erreichbar“ ist bei dieser Einrichtung gewollt.
+
+Arbeiten Sie abschließend die Checkliste `docs/GO-LIVE.md` im Repository ab und dokumentieren Sie die Freigabe.
+
+# Betrieb
+
+| Aufgabe | Vorgehen |
+|---|---|
+| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && ./scripts/update.sh origin/main` – mit automatischem Backup und Funktionstest |
+| Zertifikat erneuern | Portal → *Administration → Zertifikat* → `.p12` hochladen, prüfen, aktivieren |
+| Status | als `srp`: `docker compose ps` |
+| Protokolle | als `srp`: `docker compose logs -f backend proxy` |
+| Härtungsnachweis | `sudo ~/servicerequest/fedora-hardening/scripts/verify.sh` |
+
+# Fehlerbehebung
+
+| Problem | Ursache / Lösung |
+|---|---|
+| `Docker nicht erreichbar` in Schritt 6 | `export XDG_RUNTIME_DIR=… DOCKER_HOST=…` nicht ausgeführt – Zeile aus Schritt 6 wiederholen |
+| `Zertifikat gilt nicht für …` | Hostname und Zertifikatsname stimmen nicht überein – richtiges Zertifikat bzw. Hostnamen verwenden |
+| `Schlüssel passt nicht zum Zertifikat` | falsche Schlüsseldatei; bei `.p12` beide Dateien aus derselben Datei erzeugen |
+| `Zertifikat ist selbstsigniert` | Für den Produktivbetrieb ist ein Zertifikat der Unternehmens-PKI bzw. einer öffentlichen CA erforderlich |
+| `Keycloak nicht erreichbar` nach 5 Minuten | als `srp`: `docker compose logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
+| Portal im Browser nicht erreichbar | DNS-Eintrag prüfen; `sudo firewall-cmd --zone=srp --list-all` muss `https` enthalten |
+
+Bricht ein Schritt mit Fehler ab, sichern Sie die letzten Ausgabezeilen für den Support.

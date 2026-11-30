@@ -223,6 +223,7 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |
 | [Betriebskonzept](docs/pdf/Betriebskonzept.pdf) | IT-Betrieb (Inbetriebnahme, Monitoring, Backup/Restore, Updates, Eskalation) |
+| [Installationsanleitung](docs/pdf/Installationsanleitung.pdf) | Schritt-für-Schritt-Installation auf einem Fedora Server |
 | [Fedora-Härtung](fedora-hardening/README.md) | IT-Betrieb |
 
 Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `./docs/build-docs.sh` (benötigt pandoc, Python mit `playwright`, `pypdf`, `pdfplumber` und Chromium/Chrome).
