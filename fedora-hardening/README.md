@@ -55,6 +55,10 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 * **Rootless Docker & Ports < 1024**: nicht über `ip_unprivileged_port_start` absenken, sondern firewalld-Forward-Ports nutzen (bereits konfiguriert).
 * Ausnahmen/Abweichungen sind im Infosicherheitskonzept zu dokumentieren (Risikoakzeptanz).
 
+## Proxy und Zeitserver
+
+Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.firma.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und den Docker-Daemon des Dienstkontos (Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: `NTP_SERVERS="ntp1 ntp2"`.
+
 ## Betrieb unter WSL2 (Test-/Schulungsumgebung)
 
 `harden.sh` und `verify.sh` erkennen Fedora unter WSL2 automatisch. Alles, was der WSL-Kernel bereitstellt, wird wie auf

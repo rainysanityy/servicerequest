@@ -105,7 +105,7 @@ if ! $STATIC; then
     realm=$(getenv KEYCLOAK_REALM); realm=${realm:-itportal}
     issuer="https://${host}/auth/realms/${realm}"
     port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
-    if curl -sk --resolve "${host}:${port}:127.0.0.1" "https://${host}:${port}/auth/realms/${realm}/.well-known/openid-configuration" | grep -q "\"issuer\":\"${issuer}\""; then
+    if curl --noproxy "*" -sk --resolve "${host}:${port}:127.0.0.1" "https://${host}:${port}/auth/realms/${realm}/.well-known/openid-configuration" | grep -q "\"issuer\":\"${issuer}\""; then
       ok "Keycloak-Issuer $issuer"
     else err "Keycloak-Issuer stimmt nicht (erwartet $issuer)"; fi
   else

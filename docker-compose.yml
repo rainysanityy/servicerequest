@@ -33,6 +33,11 @@ services:
     <<: *hardening
     build:
       context: ./proxy
+      args:
+        # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
     image: srp/proxy:${PORTAL_VERSION:-1.1.0}
     ports:
       # Rootless: hohe Ports; firewalld leitet 443->8443 und 80->8080 weiter
@@ -80,6 +85,11 @@ services:
     <<: *hardening
     build:
       context: ./frontend
+      args:
+        # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
     image: srp/frontend:${PORTAL_VERSION:-1.1.0}
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -102,6 +112,11 @@ services:
     <<: *hardening
     build:
       context: ./backend
+      args:
+        # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
     image: srp/backend:${PORTAL_VERSION:-1.1.0}
     environment:
       NODE_ENV: production
@@ -232,6 +247,11 @@ services:
     <<: *hardening
     build:
       context: ./keycloak
+      args:
+        # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
       args:
         KEYCLOAK_VERSION: ${KEYCLOAK_VERSION:-26.4}
     image: srp/keycloak:${PORTAL_VERSION:-1.1.0}

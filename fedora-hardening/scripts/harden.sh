@@ -15,6 +15,9 @@
 #     INSTALL_DOCKER   yes|no – Docker CE rootless installieren (Default: yes)
 #     NTP_SERVERS      Leerzeichen-getrennt (Default: aus files/misc/chrony-sources.conf)
 #     SKIP_SSH         yes – SSH-Härtung überspringen (z. B. bei fehlenden Keys)
+#     PROXY_URL        HTTP-Proxy für Internetzugang, z. B. http://191.4.3.9:8080
+#                      (dnf, git, curl, Docker-Pulls und -Builds des Dienstkontos)
+#     NO_PROXY_EXTRA   zusätzliche Ausnahmen, kommagetrennt (z. B. .firma.local,10.0.0.0/8)
 #
 #  WSL2 (Fedora unter Windows) wird erkannt: alles, was der WSL-Kernel kann, wird
 #  wie auf einem echten Server umgesetzt. Nicht möglich sind SELinux und auditd
@@ -52,6 +55,26 @@ install_file() { # src dest mode
   install -D -m "${3:-0644}" -o root -g root "$1" "$2"
   restorecon -F "$2" 2>/dev/null || true
 }
+
+# -----------------------------------------------------------------------------
+# Proxy (optional) – zuerst, damit dnf/Docker/git den Internetzugang finden
+PROXY_URL="${PROXY_URL:-}"
+NO_PROXY_LIST="localhost,127.0.0.1,::1,.local,proxy,frontend,backend,keycloak,db,keycloak-db${NO_PROXY_EXTRA:+,${NO_PROXY_EXTRA}}"
+if [[ -n "$PROXY_URL" ]]; then
+  [[ "$PROXY_URL" =~ ^https?://[A-Za-z0-9._@:%-]+:[0-9]{2,5}/?$ ]] || { echo "PROXY_URL muss so aussehen: http://191.4.3.9:8080"; exit 1; }
+  export http_proxy="$PROXY_URL" https_proxy="$PROXY_URL" HTTP_PROXY="$PROXY_URL" HTTPS_PROXY="$PROXY_URL" \
+         no_proxy="$NO_PROXY_LIST" NO_PROXY="$NO_PROXY_LIST"
+  # dnf (dnf4 und dnf5 lesen [main] in /etc/dnf/dnf.conf)
+  if grep -q '^proxy=' /etc/dnf/dnf.conf; then sed -i "s#^proxy=.*#proxy=${PROXY_URL}#" /etc/dnf/dnf.conf
+  else sed -i "/^\[main\]/a proxy=${PROXY_URL}" /etc/dnf/dnf.conf; fi
+  # Shells (Admins) und git (auch für das Dienstkonto)
+  cat > /etc/profile.d/90-proxy.sh <<PEOF
+export http_proxy="${PROXY_URL}" https_proxy="${PROXY_URL}" HTTP_PROXY="${PROXY_URL}" HTTPS_PROXY="${PROXY_URL}"
+export no_proxy="${NO_PROXY_LIST}" NO_PROXY="${NO_PROXY_LIST}"
+PEOF
+  chmod 0644 /etc/profile.d/90-proxy.sh
+  git config --system http.proxy "$PROXY_URL" 2>/dev/null || true
+fi
 
 echo "Start Härtung: $(date -Is) auf $(hostname -f 2>/dev/null || cat /etc/hostname)$([[ $IS_WSL == yes ]] && echo ' (WSL2)')"
 
@@ -300,11 +323,19 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
   SRP_HOME="$(getent passwd "$SRP_USER" | cut -d: -f6)"
   install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" "${FILES}/docker/daemon.json" "${SRP_HOME}/.config/docker/daemon.json"
   install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" "${FILES}/docker/rootless-override.conf" "${SRP_HOME}/.config/systemd/user/docker.service.d/override.conf"
+  if [[ -n "$PROXY_URL" ]]; then
+    # Image-Pulls über den Daemon; Builds erhalten den Proxy als Build-Argument (docker-compose.yml,
+    # Umgebung aus /etc/profile.d/90-proxy.sh) – laufende Container bekommen bewusst KEINEN Proxy
+    printf '[Service]\nEnvironment="HTTP_PROXY=%s" "HTTPS_PROXY=%s" "NO_PROXY=%s"\n' "$PROXY_URL" "$PROXY_URL" "$NO_PROXY_LIST" \
+      | install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" /dev/stdin "${SRP_HOME}/.config/systemd/user/docker.service.d/proxy.conf"
+    ok "Proxy ${PROXY_URL} für Docker (srp) gesetzt"
+  fi
   runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" \
-    dockerd-rootless-setuptool.sh install --skip-iptables >/dev/null 2>&1 || warn "dockerd-rootless-setuptool: bitte Ausgabe manuell prüfen"
+    dockerd-rootless-setuptool.sh install --skip-iptables >>"$LOG" 2>&1 || warn "dockerd-rootless-setuptool fehlgeschlagen – Details in $LOG"
   for _ in 1 2 3 4 5; do [[ -d "/run/user/${SRP_UID}" ]] && break; sleep 2; done
   runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user daemon-reload
   runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user enable --now docker
+  runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user restart docker   # Proxy-/Override-Änderungen übernehmen
   ok "Rootless Docker für ${SRP_USER} aktiv (DOCKER_HOST=unix:///run/user/${SRP_UID}/docker.sock)"
 fi
 

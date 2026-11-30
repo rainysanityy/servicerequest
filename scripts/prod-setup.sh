@@ -132,7 +132,7 @@ docker compose up -d
 echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
 port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
-  code=$(curl -sk --resolve "${PORTAL_HOSTNAME}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' \
+  code=$(curl --noproxy "*" -sk --resolve "${PORTAL_HOSTNAME}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' \
     "https://${PORTAL_HOSTNAME}:${port}/auth/realms/itportal/.well-known/openid-configuration" || true)
   [[ "$code" == 200 ]] && break; sleep 5
 done

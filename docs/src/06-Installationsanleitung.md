@@ -35,7 +35,8 @@ Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Fak
 | DNS-Eintrag (A-Record) auf die IP des Servers | `servicedesk.firma.de` |
 | TLS-Zertifikat für diesen Namen im PEM-Format: Zertifikat **mit** Zwischenzertifikaten und privater Schlüssel | `portal.crt`, `portal.key` |
 | Firmen-E-Mail-Domain(s) für die Selbstregistrierung | `firma.de` |
-| Internetzugang des Servers (Pakete, Docker-Images, GitHub) | – |
+| Internetzugang des Servers (Pakete, Docker-Images, GitHub) – direkt oder über einen HTTP-Proxy | `http://191.4.3.9:8080` |
+| Interne Zeitserver (NTP), falls öffentliche NTP-Server gesperrt sind | `ntp1.firma.local` |
 
 Liegt das Zertifikat nur als `.p12`-Datei vor, wandeln Sie es um:
 
@@ -66,6 +67,15 @@ cd ~ && git clone https://github.com/rainysanityy/servicerequest.git
 cd ~/servicerequest
 sudo ADMIN_USERS="<deinkonto>" fedora-hardening/scripts/harden.sh
 ```
+
+**Mit Proxy und/oder internen Zeitservern** ergänzen Sie die Variablen:
+
+```bash
+sudo ADMIN_USERS="<deinkonto>" PROXY_URL="http://<proxy>:<port>" \
+     NTP_SERVERS="<ntp1> <ntp2>" fedora-hardening/scripts/harden.sh
+```
+
+Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Docker (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
 Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit Docker ohne Root-Rechte ein. Am Ende erscheint eine Prüfübersicht.
 
@@ -231,6 +241,10 @@ Arbeiten Sie abschließend die Checkliste `docs/GO-LIVE.md` im Repository ab und
 | `Zertifikat gilt nicht für …` | Hostname und Zertifikatsname stimmen nicht überein – richtiges Zertifikat bzw. Hostnamen verwenden |
 | `Schlüssel passt nicht zum Zertifikat` | falsche Schlüsseldatei; bei `.p12` beide Dateien aus derselben Datei erzeugen |
 | `Zertifikat ist selbstsigniert` | Für den Produktivbetrieb ist ein Zertifikat der Unternehmens-PKI bzw. einer öffentlichen CA erforderlich |
+| `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – `harden.sh` mit `NTP_SERVERS="…"` erneut ausführen |
+| `verify.sh`: *Rootless Docker (srp) aktiv* FAIL | meist kein Internetzugang zu download.docker.com – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
+| `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |
+| `verify.sh`: *Audit-Regeln immutable* FAIL | Neustart nach der Härtung fehlt |
 | `Keycloak nicht erreichbar` nach 5 Minuten | als `srp`: `docker compose logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
 | Portal im Browser nicht erreichbar | DNS-Eintrag prüfen; `sudo firewall-cmd --zone=srp --list-all` muss `https` enthalten |
 

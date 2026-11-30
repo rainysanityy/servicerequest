@@ -54,7 +54,7 @@ docker compose build --pull
 docker compose up -d --remove-orphans
 host=$(getenv PORTAL_HOSTNAME); port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
-  code=$(curl -sk --resolve "${host}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' "https://${host}:${port}/api/health/ready" || true)
+  code=$(curl --noproxy "*" -sk --resolve "${host}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' "https://${host}:${port}/api/health/ready" || true)
   [[ "$code" == 200 ]] && break; sleep 5
 done
 

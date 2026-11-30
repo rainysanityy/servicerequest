@@ -91,7 +91,7 @@ dc up -d
 say "Warten, bis Keycloak und Portal bereit sind (max. 5 Min.)"
 code=000
 for _ in $(seq 1 60); do
-  code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/itportal/.well-known/openid-configuration || true)
+  code=$(curl --noproxy "*" -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/itportal/.well-known/openid-configuration || true)
   [[ "$code" == 200 ]] && break
   sleep 5
 done
