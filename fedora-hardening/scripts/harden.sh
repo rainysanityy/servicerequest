@@ -255,11 +255,15 @@ ok "auditd & journald konfiguriert"
 # -----------------------------------------------------------------------------
 step "11. Zeitsynchronisation (chrony)"
 install_file "${FILES}/misc/chrony-sources.conf" /etc/chrony.d/90-srp-sources.conf
+# Nicht jede chrony.conf bindet /etc/chrony.d ein – sicherstellen
+grep -qE '^\s*(confdir|include)\s+/etc/chrony\.d' /etc/chrony.conf || printf '\n# IT-Service-Portal: zusätzliche Zeitquellen\nconfdir /etc/chrony.d\n' >> /etc/chrony.conf
 if [[ -n "${NTP_SERVERS:-}" ]]; then
   : > /etc/chrony.d/90-srp-sources.conf
   for s in $NTP_SERVERS; do echo "server $s iburst" >> /etc/chrony.d/90-srp-sources.conf; done
+  # Interne Zeitquellen vorgegeben: öffentliche Pools abschalten (in abgeschotteten Netzen ohnehin unerreichbar)
+  sed -i -E 's/^(pool|server)\s/# \1 /' /etc/chrony.conf
 fi
-if systemctl enable --now chronyd >/dev/null 2>&1 && systemctl restart chronyd; then ok "chrony aktiv"; else warn "chrony konnte nicht gestartet werden"; fi
+if systemctl enable --now chronyd >/dev/null 2>&1 && systemctl restart chronyd; then ok "chrony aktiv: $(chronyc -n sources 2>/dev/null | grep -c '^\^') Zeitquelle(n)"; else warn "chrony konnte nicht gestartet werden"; fi
 
 # -----------------------------------------------------------------------------
 step "12. Automatische Sicherheitsupdates (OPS.1.1.3, SI-2)"
@@ -311,9 +315,19 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
     warn "moby-engine (rootful) entfernt – Container/Volumes des Root-Daemons werden nicht übernommen"
   fi
   if ! rpm -q docker-ce &>/dev/null; then
-    dnf -y install dnf-plugins-core
-    dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo 2>/dev/null \
-      || dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
+    # Paketquelle direkt laden (unabhängig von dnf4/dnf5 config-manager; nutzt ggf. PROXY_URL)
+    curl -fsSL --retry 3 https://download.docker.com/linux/fedora/docker-ce.repo -o /etc/yum.repos.d/docker-ce.repo \
+      || { warn "docker-ce.repo nicht abrufbar – Internet/Proxy prüfen (PROXY_URL)"; exit 1; }
+    # Neue Fedora-Versionen erscheinen bei Docker teils verzögert: auf die neueste verfügbare zurückfallen
+    rel="$(rpm -E %fedora)"; arch="$(uname -m)"; use=""
+    for v in "$rel" $((rel - 1)) $((rel - 2)); do
+      if curl -fsI --retry 2 "https://download.docker.com/linux/fedora/${v}/${arch}/stable/repodata/repomd.xml" >/dev/null; then use="$v"; break; fi
+    done
+    [[ -n "$use" ]] || { warn "Keine Docker-Pakete für Fedora ${rel} gefunden"; exit 1; }
+    if [[ "$use" != "$rel" ]]; then
+      sed -i "s#\$releasever#${use}#g" /etc/yum.repos.d/docker-ce.repo
+      warn "Docker bietet noch keine Pakete für Fedora ${rel} – verwende die für Fedora ${use}"
+    fi
     dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
   fi
   # Rootful-Daemon deaktivieren – nur rootless Betrieb
