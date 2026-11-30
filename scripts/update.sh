@@ -53,8 +53,8 @@ echo "  $before → $(git rev-parse --short HEAD 2>/dev/null || echo "$target")"
 
 say "4/5 Bauen und neu starten"
 if grep -qE '^USE_PREBUILT=1' .env; then ./scripts/fetch-prebuilt.sh; fi   # Netz ohne npm-Zugang
+./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull   # Bezugsquellen aus .env (KEYCLOAK_IMAGE, BACKEND_RUNTIME)
-./scripts/fix-mount-perms.sh
 docker compose up -d --remove-orphans
 host=$(getenv PORTAL_HOSTNAME); port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
