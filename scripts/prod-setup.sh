@@ -93,13 +93,7 @@ if [[ -s proxy/certs/tls.crt ]]; then
   i=$(openssl x509 -in proxy/certs/tls.crt -noout -issuer -nameopt RFC2253 | sed 's/^issuer=//')
   [[ "$s" == "$i" ]] && selfsigned=true
 fi
-if [[ ! -s proxy/certs/tls.crt || $selfsigned == true || -n "${CERT_FILE:-}" ]]; then
-  if [[ -z "${CERT_FILE:-}" ]]; then
-    [[ "${NONINTERACTIVE:-0}" == 1 ]] && die "CERT_FILE/KEY_FILE fehlen"
-    echo "Zertifikat der Unternehmens-PKI (PEM, inkl. Zwischenzertifikate) und privater Schlüssel (PEM, unverschlüsselt):"
-    read -r -p "  Pfad Zertifikat (fullchain): " CERT_FILE
-    read -r -p "  Pfad privater Schlüssel:     " KEY_FILE
-  fi
+install_cert() {
   [[ -r "$CERT_FILE" && -r "${KEY_FILE:-}" ]] || die "Zertifikat oder Schlüssel nicht lesbar"
   openssl x509 -in "$CERT_FILE" -noout -checkhost "$PORTAL_HOSTNAME" | grep -q 'does match' || die "Zertifikat gilt nicht für $PORTAL_HOSTNAME"
   [[ "$(openssl x509 -in "$CERT_FILE" -noout -pubkey | openssl sha256)" == "$(openssl pkey -in "$KEY_FILE" -pubout | openssl sha256)" ]] \
@@ -108,8 +102,31 @@ if [[ ! -s proxy/certs/tls.crt || $selfsigned == true || -n "${CERT_FILE:-}" ]];
   install -m 0444 "$CERT_FILE" proxy/certs/tls.crt
   install -m 0444 "$KEY_FILE" proxy/certs/tls.key
   echo "✓ Zertifikat eingespielt: $(openssl x509 -in proxy/certs/tls.crt -noout -subject -enddate | tr '\n' ' ')"
-else
+}
+host_ok=false
+[[ -s proxy/certs/tls.crt ]] && openssl x509 -in proxy/certs/tls.crt -noout -checkhost "$PORTAL_HOSTNAME" 2>/dev/null | grep -q 'does match' && host_ok=true
+
+if [[ -n "${CERT_FILE:-}" ]]; then
+  install_cert
+elif [[ $host_ok == true && $selfsigned == false ]]; then
   echo "• vorhandenes Zertifikat bleibt: $(openssl x509 -in proxy/certs/tls.crt -noout -enddate)"
+elif [[ $host_ok == true ]]; then
+  echo "• vorläufiges (selbstsigniertes) Zertifikat bleibt – später unter Administration → Zertifikat ersetzen"
+else
+  ans=n
+  if [[ "${NONINTERACTIVE:-0}" != 1 ]]; then
+    read -r -p "Zertifikat (PEM) jetzt einspielen? Ohne Zertifikat wird ein vorläufiges erzeugt [j/N]: " ans
+  fi
+  if [[ "$ans" =~ ^[jJyY] ]]; then
+    echo "Zertifikat inkl. Zwischenzertifikate und privater Schlüssel (PEM, unverschlüsselt):"
+    read -r -p "  Pfad Zertifikat (fullchain): " CERT_FILE
+    read -r -p "  Pfad privater Schlüssel:     " KEY_FILE
+    install_cert
+  else
+    ./scripts/gen-selfsigned-cert.sh "$PORTAL_HOSTNAME"
+    echo "  Vorläufiges Zertifikat: Browser zeigen bis zum Austausch eine Warnung."
+    echo "  Später ersetzen: Portal → Administration → Zertifikat → .p12 hochladen (ohne Neustart)."
+  fi
 fi
 
 # ----------------------------------------------------------- 3. Demo-Reste
@@ -156,10 +173,19 @@ say "7/7 Funktions- und Sicherheitsprüfung"
 PROXY_HTTPS_PORT="$port" ./scripts/smoke-test.sh || die "Smoke-Test fehlgeschlagen"
 ./scripts/prod-preflight.sh || true
 
+c_subj=$(openssl x509 -in proxy/certs/tls.crt -noout -subject -nameopt RFC2253 | sed 's/^subject=//')
+c_iss=$(openssl x509 -in proxy/certs/tls.crt -noout -issuer -nameopt RFC2253 | sed 's/^issuer=//')
+if [[ "$c_subj" == "$c_iss" ]]; then
+  CERT_NOTE="Vorläufiges Zertifikat aktiv – später unter Administration → Zertifikat (.p12) ersetzen."
+else
+  CERT_NOTE="Zertifikat aktiv: ${c_iss}"
+fi
 cat <<EOF
 
 =====================================================================
  Portal läuft:  https://${PORTAL_HOSTNAME}
+
+ ${CERT_NOTE}
 
  Noch von Hand (siehe docs/GO-LIVE.md):
   1. Als erster Portal-Admin anmelden: Passwort ändern, TOTP-App einrichten.

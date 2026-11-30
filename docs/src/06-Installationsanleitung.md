@@ -33,17 +33,14 @@ Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Fak
 | Was | Beispiel |
 |---|---|
 | DNS-Eintrag (A-Record) auf die IP des Servers | `servicedesk.firma.de` |
-| TLS-Zertifikat für diesen Namen im PEM-Format: Zertifikat **mit** Zwischenzertifikaten und privater Schlüssel | `portal.crt`, `portal.key` |
+| *optional:* TLS-Zertifikat für diesen Namen – kann auch **später** über die Oberfläche eingespielt werden | `portal.p12` |
 | Firmen-E-Mail-Domain(s) für die Selbstregistrierung | `firma.de` |
 | Internetzugang des Servers (Pakete, Docker-Images, GitHub) – direkt oder über einen HTTP-Proxy | `http://191.4.3.9:8080` |
 | Interne Zeitserver (NTP), falls öffentliche NTP-Server gesperrt sind | `ntp1.firma.local` |
 
-Liegt das Zertifikat nur als `.p12`-Datei vor, wandeln Sie es um:
-
-```bash
-openssl pkcs12 -in portal.p12 -nokeys -out portal.crt
-openssl pkcs12 -in portal.p12 -nocerts -nodes -out portal.key
-```
+::: info
+**Ohne Zertifikat installieren:** Die Einrichtung erzeugt dann ein **vorläufiges, selbstsigniertes** Zertifikat. Das Portal ist voll nutzbar, Browser zeigen bis zum Austausch aber eine Zertifikatswarnung. Das richtige SSL-Zertifikat laden Sie später als `.p12` unter *Administration → Zertifikat* hoch – ohne Neustart (siehe Kapitel „Später: SSL-Zertifikat einspielen“).
+:::
 
 # Schritt 1 – Admin-Konto mit SSH-Schlüssel
 
@@ -128,11 +125,7 @@ rm ~/backup.key
 
 ```bash
 sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
-sudo install -d -o srp -g srp -m 0700 /srv/srp/import
-sudo install -o srp -g srp -m 0400 ~/portal.crt ~/portal.key /srv/srp/import/
 ```
-
-Passen Sie die Pfade an, falls die Zertifikatsdateien an anderer Stelle liegen.
 
 # Schritt 6 – Geführte Einrichtung
 
@@ -152,8 +145,7 @@ Das Skript fragt nacheinander:
 | Keycloak-Admin-Konsole erreichbar aus | **Enter** (= `all`, alle Netze) |
 | age-Public-Key | `age1…` aus Schritt 4 |
 | Telefonnummer / Servicezeiten | Werte des Service-Desks oder Enter |
-| Pfad Zertifikat (fullchain) | `/srv/srp/import/portal.crt` |
-| Pfad privater Schlüssel | `/srv/srp/import/portal.key` |
+| Zertifikat (PEM) jetzt einspielen? | **Enter** (= Nein, vorläufiges Zertifikat) |
 | Erster Portal-Admin | Benutzername, E-Mail, Vor- und Nachname |
 
 Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht ein und führt einen Funktionstest durch.
@@ -162,10 +154,9 @@ Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste
 Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angezeigt. Notieren Sie es.
 :::
 
-Zertifikatskopien entfernen und die Shell des Dienstkontos verlassen:
+Shell des Dienstkontos verlassen:
 
 ```bash
-rm -f /srv/srp/import/portal.*
 exit
 ```
 
@@ -173,7 +164,7 @@ exit
 
 ## Portal
 
-1. `https://servicedesk.firma.de` öffnen.
+1. `https://servicedesk.firma.de` öffnen (bei vorläufigem Zertifikat die Browserwarnung einmalig bestätigen).
 2. Mit dem ersten Admin und dem temporären Passwort anmelden.
 3. Neues Passwort vergeben und die Authenticator-App einrichten (z. B. Microsoft Authenticator, FreeOTP).
 
@@ -219,9 +210,23 @@ cd /srv/srp/app && ./scripts/prod-preflight.sh
 exit
 ```
 
-Erwartet: **„Keine Fehler“**. Die Warnung „Admin-Konsole aus allen Netzen erreichbar“ ist bei dieser Einrichtung gewollt.
+Erwartet: **„Keine Fehler“**. Die Warnung „Admin-Konsole aus allen Netzen erreichbar“ ist bei dieser Einrichtung gewollt; „selbstsigniert (vorläufig)“ verschwindet, sobald das SSL-Zertifikat eingespielt ist.
 
 Arbeiten Sie abschließend die Checkliste `docs/GO-LIVE.md` im Repository ab und dokumentieren Sie die Freigabe.
+
+# Später: SSL-Zertifikat einspielen
+
+Sobald das Zertifikat vorliegt (PKI oder öffentliche Zertifizierungsstelle), als PKCS#12-Datei (`.p12`/`.pfx`) mit Zwischenzertifikaten:
+
+1. Im Portal als Admin anmelden → *Administration → Zertifikat*.
+2. Datei wählen, Passwort der Datei und Change-Nummer eingeben → **Prüfen**.
+3. Bei bestandener Prüfung **Zertifikat aktivieren**. Der Proxy übernimmt es nach ca. 15 Sekunden – ohne Neustart, ohne Unterbrechung.
+
+Die Prüfung stellt sicher, dass das Zertifikat zum Portal-Hostnamen passt, gültig ist und zum Schlüssel gehört. Ist es fehlerhaft, bleibt das bisherige aktiv. Liegt das Zertifikat als PEM vor, erzeugen Sie die `.p12`-Datei so:
+
+```bash
+openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out portal.p12
+```
 
 # Betrieb
 

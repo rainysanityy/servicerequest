@@ -283,16 +283,17 @@ jobs:
           age-keygen -o /tmp/backup.key 2>/dev/null
           age-keygen -y /tmp/backup.key > /tmp/backup.pub
           sudo install -d -o "$USER" -m 0700 /srv/backup/srp
-      - name: prod-setup.sh (unbeaufsichtigt, wie auf dem Server)
+      - name: prod-setup.sh (unbeaufsichtigt, OHNE Zertifikat – vorläufig selbstsigniert)
         run: |
           NONINTERACTIVE=1 PORTAL_HOSTNAME=$H ALLOWED_EMAIL_DOMAINS=firma.de ADMIN_ALLOW_CIDR=10.10.0.0/24 \
-          BACKUP_AGE_RECIPIENT="$(cat /tmp/backup.pub)" CERT_FILE=/tmp/pki/a.fullchain.crt KEY_FILE=/tmp/pki/a.key \
+          BACKUP_AGE_RECIPIENT="$(cat /tmp/backup.pub)" \
           FIRST_ADMIN_USERNAME=max.admin FIRST_ADMIN_EMAIL=max.admin@firma.de FIRST_ADMIN_FIRSTNAME=Max FIRST_ADMIN_LASTNAME=Admin \
           SUPPORT_PHONE="+49 30 9999-0" SUPPORT_HOURS="Mo–Fr 7–18 Uhr" \
             ./scripts/prod-setup.sh 2>&1 | tee /tmp/setup.log
           grep -q 'Zwei-Faktor-Pflicht aktiv' /tmp/setup.log
           grep -q 'Portal-Admin "max.admin"' /tmp/setup.log
           grep -q 'Temporäres Passwort' /tmp/setup.log
+          grep -q 'Vorläufiges Zertifikat aktiv' /tmp/setup.log
       - name: Go-Live-Prüfung (nur Plattform-Warnungen erlaubt)
         run: ./scripts/prod-preflight.sh
       - name: Abnahme über den Proxy
@@ -304,8 +305,9 @@ jobs:
           # Admin-Konsole nur aus dem Admin-Netz (Runner ist nicht im Netz 10.10.0.0/24)
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/auth/admin/")" = 403
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/auth/realms/master/.well-known/openid-configuration")" = 403
-          # Zertifikatskette wird vollständig ausgeliefert und ist gegen die Test-Root gültig
-          echo | openssl s_client -connect 127.0.0.1:$P -servername $H -CAfile /tmp/pki/ca.crt 2>/dev/null | grep -q 'Verify return code: 0'
+          # vorläufiges Zertifikat: selbstsigniert, für den Hostnamen ausgestellt
+          echo | openssl s_client -connect 127.0.0.1:$P -servername $H 2>/dev/null | openssl x509 -noout -checkhost $H | grep -q 'does match'
+          ./scripts/prod-preflight.sh | grep -q 'selbstsigniert (vorläufig)'
           # Upload-Endpunkt existiert und ist geschützt
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "https://$H:$P/api/admin/tls")" = 401
       - name: Zertifikatstausch über das Volume (wie nach Upload in der Admin-Oberfläche)
@@ -327,6 +329,8 @@ jobs:
           for i in $(seq 1 20); do [ "$(fp)" = "$want" ] && break; sleep 3; done
           test "$(fp)" = "$want"
           docker compose logs proxy | grep 'tls: Zertifikat gewechselt'
+          # nach dem Upload: PKI-Zertifikat mit vollständiger Kette, gültig gegen die Test-Root
+          echo | openssl s_client -connect 127.0.0.1:$P -servername $H -CAfile /tmp/pki/ca.crt 2>/dev/null | grep -q 'Verify return code: 0'
           # Ungültiges Zertifikat (passt nicht zum Schlüssel) darf den Proxy nicht stören
           docker compose exec -T backend /nodejs/bin/node --input-type=module -e "
             const fs = await import('node:fs');

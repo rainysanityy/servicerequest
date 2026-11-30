@@ -63,7 +63,8 @@ if [[ ! -s "$crt" || ! -s "$key" ]]; then
 else
   subj=$(openssl x509 -in "$crt" -noout -subject -nameopt RFC2253 2>/dev/null | sed 's/^subject=//')
   iss=$(openssl x509 -in "$crt" -noout -issuer -nameopt RFC2253 2>/dev/null | sed 's/^issuer=//')
-  if [[ "$subj" == "$iss" || "$subj" == *"(TEST)"* ]]; then err "Zertifikat ist selbstsigniert/Testzertifikat ($subj)"; else ok "ausgestellt von: $iss"; fi
+  if [[ "$subj" == "$iss" ]]; then warn "Server-Zertifikat ist selbstsigniert (vorläufig) – Browser zeigen eine Warnung; unter Administration → Zertifikat ein .p12 der PKI hochladen"
+  else ok "ausgestellt von: $iss"; fi
   if [[ -n "${host:-}" ]] && openssl x509 -in "$crt" -noout -checkhost "$host" 2>/dev/null | grep -q 'does match'; then ok "Zertifikat gilt für $host"
   else err "Zertifikat passt nicht zu PORTAL_HOSTNAME=${host:-?}"; fi
   if openssl x509 -in "$crt" -noout -checkend $((30 * 86400)) >/dev/null; then ok "gültig bis $(openssl x509 -in "$crt" -noout -enddate | cut -d= -f2)"
@@ -105,6 +106,13 @@ if ! $STATIC; then
     realm=$(getenv KEYCLOAK_REALM); realm=${realm:-itportal}
     issuer="https://${host}/auth/realms/${realm}"
     port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
+    served=$(openssl s_client -connect "127.0.0.1:${port}" -servername "$host" </dev/null 2>/dev/null | openssl x509 2>/dev/null)
+    if [[ -n "$served" ]]; then
+      s_subj=$(openssl x509 -noout -subject -nameopt RFC2253 <<<"$served" | sed 's/^subject=//')
+      s_iss=$(openssl x509 -noout -issuer -nameopt RFC2253 <<<"$served" | sed 's/^issuer=//')
+      if [[ "$s_subj" == "$s_iss" ]]; then warn "ausgeliefertes Zertifikat ist selbstsigniert (vorläufig)"; else ok "ausgeliefertes Zertifikat: $s_iss"; fi
+      openssl x509 -noout -checkend $((30 * 86400)) <<<"$served" >/dev/null && ok "ausgeliefertes Zertifikat > 30 Tage gültig" || err "ausgeliefertes Zertifikat läuft in weniger als 30 Tagen ab"
+    else warn "ausgeliefertes Zertifikat nicht abrufbar"; fi
     if curl --noproxy "*" -sk --resolve "${host}:${port}:127.0.0.1" "https://${host}:${port}/auth/realms/${realm}/.well-known/openid-configuration" | grep -q "\"issuer\":\"${issuer}\""; then
       ok "Keycloak-Issuer $issuer"
     else err "Keycloak-Issuer stimmt nicht (erwartet $issuer)"; fi
