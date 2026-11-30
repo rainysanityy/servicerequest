@@ -177,6 +177,7 @@ for ca in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/pki/tls/certs/c
   if [[ -r "$ca" ]]; then set_env BUILD_CA_BUNDLE "$ca"; break; fi
 done
 docker compose build --pull
+./scripts/fix-mount-perms.sh
 docker compose up -d
 echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
 port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
