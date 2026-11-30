@@ -66,7 +66,7 @@ Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 3. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
 
 ::: info
-Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firma.de`); private Adressen werden abgewiesen. Verwenden Sie ausschließlich Ihre eigene Adresse – neue Konten werden von der IT gesichtet. Rollen für den Support (UHD) oder die Administration werden nicht bei der Registrierung vergeben, sondern von der Portal-Administration zugewiesen.
+Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firma.de`). Das Formular zeigt die zulässige Domain unter dem E-Mail-Feld an und lehnt private Adressen schon beim Absenden ab. Ist ein älteres Konto noch mit privater Adresse angelegt, zeigt das Portal nach der Anmeldung **„E-Mail-Adresse ändern“** und **„Abmelden“** an. Verwenden Sie ausschließlich Ihre eigene Adresse – neue Konten werden von der IT gesichtet. Rollen für den Support (UHD) oder die Administration werden nicht bei der Registrierung vergeben, sondern von der Portal-Administration zugewiesen.
 :::
 
 ## Abmelden und Konto verwalten

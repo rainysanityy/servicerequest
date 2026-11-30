@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly issues: { path: string; message: string }[] = [],
+    public readonly code: string | null = null,
   ) {
     super(message);
   }
@@ -42,8 +43,8 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     throw new ApiError(401, 'Sitzung abgelaufen');
   }
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { message?: string; issues?: { path: string; message: string }[] };
-    throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, data.issues ?? []);
+    const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string; issues?: { path: string; message: string }[] };
+    throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, data.issues ?? [], data.error ?? null);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

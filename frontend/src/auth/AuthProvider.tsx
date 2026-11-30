@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Me, Role } from '../api/types';
 import { PageLoader } from '../components/ui';
-import { initKeycloak, loadRuntimeConfig } from './keycloak';
+import { accountUrl, initKeycloak, loadRuntimeConfig, logout } from './keycloak';
 
 interface AuthState {
   me: Me;
@@ -28,12 +28,14 @@ function bootstrapOnce(): Promise<Me> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
 
   useEffect(() => {
     bootstrapOnce().then((me) => {
       setState({ me, hasRole: (...roles) => me.roles.some((r) => roles.includes(r)) });
     }).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : 'Anmeldung fehlgeschlagen');
+      setCode(e instanceof ApiError ? e.code : null);
     });
   }, []);
 
@@ -43,7 +45,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <div className="card stack" role="alert">
           <h1 className="headline-s">Anmeldung nicht möglich</h1>
           <p className="muted">{error}</p>
-          <button className="btn filled" onClick={() => window.location.reload()}>Erneut versuchen</button>
+          {code === 'email_domain' ? (
+            <p className="body-m">
+              Ihr Konto ist mit einer privaten E-Mail-Adresse angelegt. Hinterlegen Sie unter <strong>E-Mail-Adresse ändern</strong> Ihre
+              dienstliche Adresse oder melden Sie sich ab und verwenden Sie ein anderes Konto.
+            </p>
+          ) : null}
+          <div className="row">
+            {code === 'email_domain'
+              ? <a className="btn filled" href={accountUrl()}>E-Mail-Adresse ändern</a>
+              : <button className="btn filled" onClick={() => window.location.reload()}>Erneut versuchen</button>}
+            {/* Ohne Abmelden bliebe die Keycloak-Sitzung bestehen – "Erneut versuchen" liefe in dieselbe Sperre */}
+            <button className="btn outlined" onClick={() => { try { logout(); } catch { window.location.assign('/'); } }}>Abmelden</button>
+          </div>
         </div>
       </main>
     );

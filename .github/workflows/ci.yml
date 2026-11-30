@@ -134,6 +134,27 @@ jobs:
           # ohne PKCE muss die Anfrage abgelehnt werden
           code=$(curl -s -o /dev/null -w '%{http_code}' "$U")
           echo "ohne PKCE: HTTP $code"; test "$code" != 200 -o -n "$(curl -s "$U" | grep -i 'code_challenge')"
+      - name: Registrierung – Hinweise und Prüfung der E-Mail-Domain (keycloak-setup.mjs)
+        run: |
+          set -e
+          KC_URL=$KC KC_ADMIN_USER=bootstrap KC_ADMIN_PASSWORD=bootstrap ALLOWED_EMAIL_DOMAINS=firma.example node scripts/keycloak-setup.mjs
+          CH=E9Melhoe2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+          U="$KC/realms/itportal/protocol/openid-connect/registrations?client_id=portal-frontend&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Flocalhost%2F&code_challenge=$CH&code_challenge_method=S256"
+          rm -f jar; curl -s -c jar -b jar -H 'Accept-Language: de' -o reg.html "$U"
+          grep -q 'Nur Kleinbuchstaben' reg.html || { echo 'Hinweis Benutzername fehlt'; exit 1; }
+          grep -q 'Nur dienstliche Adresse: @firma.example' reg.html || { echo 'Hinweis E-Mail fehlt'; exit 1; }
+          ACTION=$(grep -o 'id="kc-register-form"[^>]*action="[^"]*"' reg.html | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
+          test -n "$ACTION"
+          curl -s -c jar -b jar -H 'Accept-Language: de' -o res.html "$ACTION" \
+            --data-urlencode username=ci.privat --data-urlencode email=ci.privat@gmail.com \
+            --data-urlencode firstName=Ci --data-urlencode lastName=Privat \
+            --data-urlencode password=Ci-Test-Pass-2026! --data-urlencode password-confirm=Ci-Test-Pass-2026!
+          grep -q 'dienstliche E-Mail-Adresse verwenden' res.html || { echo 'Domain-Fehlermeldung fehlt'; grep -io 'kc-feedback[^<]*<[^<]*' res.html | head; exit 1; }
+          ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap \
+            "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
+          test "$(curl -sf -H "Authorization: Bearer $ADM" "$KC/admin/realms/itportal/users?username=ci.privat&exact=true" | jq length)" = 0
+          # Einschränkung wieder aufheben (folgende Schritte legen Testkonten @example.com an)
+          KC_URL=$KC KC_ADMIN_USER=bootstrap KC_ADMIN_PASSWORD=bootstrap node scripts/keycloak-setup.mjs
       - name: Admin-API über Service-Account (wie das Backend)
         run: |
           set -e

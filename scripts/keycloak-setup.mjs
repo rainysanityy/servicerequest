@@ -154,6 +154,37 @@ async function setupMfa(realmName, role, what) {
   }
 }
 
+// ------------------------------------------------------- 0b. Registrierungsformular
+// Dauerhafte Hinweise unter Benutzername/E-Mail und Prüfung der E-Mail-Domain schon im Formular –
+// sonst entsteht ein Konto, mit dem das Portal die Anmeldung ablehnt (email_domain).
+{
+  const domains = env('ALLOWED_EMAIL_DOMAINS', '').split(',').map((d) => d.trim().toLowerCase())
+    .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
+  const up = await api('GET', '/users/profile');
+  const attr = (n) => up.attributes.find((a) => a.name === n);
+  const user = attr('username');
+  const mail = attr('email');
+  if (user) user.annotations = { ...(user.annotations ?? {}), inputHelperTextAfter: '${usernameHint}' };
+  if (mail) {
+    mail.validations = { ...(mail.validations ?? {}) };
+    if (domains.length) {
+      const list = domains.map((d) => `@${d}`).join(', ');
+      const alt = domains.map((d) => d.replace(/[.\-]/g, (c) => `\\${c}`)).join('|');
+      // Unterdomains zulassen (wie die Prüfung im Backend: x@abt.bundeswehr.org)
+      mail.validations.pattern = {
+        pattern: `(?i)^[^@\\s]+@([a-z0-9-]+\\.)*(${alt})$`,
+        'error-message': `Bitte Ihre dienstliche E-Mail-Adresse verwenden (${list}).`,
+      };
+      mail.annotations = { ...(mail.annotations ?? {}), inputHelperTextAfter: `Nur dienstliche Adresse: ${list}` };
+    } else {
+      delete mail.validations.pattern;
+      if (mail.annotations) delete mail.annotations.inputHelperTextAfter;
+    }
+  }
+  await api('PUT', '/users/profile', up);
+  log(`✓ Registrierung: Hinweise und Domain-Prüfung${domains.length ? ` (${domains.join(', ')})` : ' (keine Domain-Einschränkung)'}`);
+}
+
 // ------------------------------------------------------- 0. Adressen des SPA-Clients
 const host = env('PORTAL_HOSTNAME', '').trim();
 if (host) {
