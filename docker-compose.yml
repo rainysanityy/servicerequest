@@ -112,6 +112,8 @@ services:
     <<: *hardening
     build:
       context: ./backend
+      # distroless (Standard, gcr.io) oder alpine (Docker Hub), siehe backend/Dockerfile
+      target: ${BACKEND_RUNTIME:-distroless}
       args:
         # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
         HTTP_PROXY: ${HTTP_PROXY:-}
@@ -253,6 +255,7 @@ services:
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
         KEYCLOAK_VERSION: ${KEYCLOAK_VERSION:-26.4}
+        KEYCLOAK_IMAGE: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak}
     image: srp/keycloak:${PORTAL_VERSION:-1.1.0}
     # vorgebautes (kc.sh build) Image -> --optimized, read-only rootfs möglich
     command: ["start", "--optimized", "--import-realm"]

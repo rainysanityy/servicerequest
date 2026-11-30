@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Bezugsquellen umschaltbar: `KEYCLOAK_IMAGE` (quay.io oder Docker Hub) und `BACKEND_RUNTIME` (distroless von gcr.io oder node:22-alpine ohne npm); `prod-setup.sh` erkennt gesperrte Registries automatisch
 - Härtung: Docker-Paketquelle wird direkt geladen (dnf5-kompatibel, Rückfall auf die neueste von Docker unterstützte Fedora-Version); chrony bindet `/etc/chrony.d` sicher ein, bei `NTP_SERVERS` werden öffentliche Pools deaktiviert
 - Installation ohne Zertifikat möglich: `prod-setup.sh` erzeugt ein vorläufiges selbstsigniertes Zertifikat, das später per `.p12`-Upload ersetzt wird; `prod-preflight.sh` warnt nur noch und prüft zusätzlich das tatsächlich ausgelieferte Zertifikat
 - Härtung mit HTTP-Proxy (`PROXY_URL`): dnf, git, Shells, Docker-Daemon und Builds; lokale Prüfungen (`curl`) umgehen den Proxy; Fehler der Rootless-Einrichtung landen im Härtungsprotokoll

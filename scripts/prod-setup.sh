@@ -150,6 +150,12 @@ say "4/7 Konfigurationsprüfung"
 
 # ------------------------------------------------------- 5. Bauen + Starten
 say "5/7 Images bauen und Dienste starten"
+# Erreichbarkeit der Registries prüfen (Proxys sperren gcr.io/quay.io teils) – 200/401 = erreichbar
+reach() { local c; c=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$1" || true); [[ "$c" == 200 || "$c" == 401 ]]; }
+if reach https://quay.io/v2/; then set_env KEYCLOAK_IMAGE quay.io/keycloak/keycloak
+else set_env KEYCLOAK_IMAGE docker.io/keycloak/keycloak; echo "  • quay.io nicht erreichbar – Keycloak-Image von Docker Hub"; fi
+if reach https://gcr.io/v2/; then set_env BACKEND_RUNTIME distroless
+else set_env BACKEND_RUNTIME alpine; echo "  • gcr.io nicht erreichbar – Backend auf node:22-alpine (Docker Hub, ohne npm) statt distroless"; fi
 docker compose build --pull
 docker compose up -d
 echo "• warte auf Keycloak und Portal (max. 5 Min.) …"

@@ -248,6 +248,13 @@ jobs:
           for c in backend frontend proxy keycloak; do
             docker build -t srp/$c:ci ./$c
           done
+      - name: Alternative Bezugsquellen (nur Docker Hub) – für Netze ohne gcr.io/quay.io
+        run: |
+          docker build --target alpine -t srp/backend:alpine ./backend
+          docker run --rm --entrypoint /nodejs/bin/node srp/backend:alpine -e "console.log('node', process.version)"
+          docker run --rm srp/backend:alpine --input-type=module -e "console.log('entrypoint ok')"
+          ! docker run --rm --entrypoint /bin/sh srp/backend:alpine -c "command -v npm" 
+          docker build --build-arg KEYCLOAK_IMAGE=docker.io/keycloak/keycloak -t srp/keycloak:dockerhub ./keycloak
       - name: Schwachstellenscan (Trivy)
         run: |
           for c in backend frontend proxy keycloak; do
