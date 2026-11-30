@@ -7,8 +7,10 @@
  *  - Feste, konfigurierte Basis-URL im internen Docker-Netz (kein Nutzer-Input → kein SSRF).
  *  - Alle Pfadbestandteile werden URL-kodiert, IDs vorher als UUID validiert.
  *  - Das Backend nutzt ausschließlich: Benutzer suchen, Gruppenmitgliedschaft der drei
- *    Portal-Gruppen ändern, Konto sperren/entsperren, Sitzungen beenden.
+ *    Portal-Gruppen ändern, Konto sperren/entsperren, Sitzungen beenden, temporäres Passwort
+ *    setzen, OTP-Zugangsdaten entfernen.
  */
+import { randomInt } from 'node:crypto';
 import { HttpError } from './util.js';
 
 export const PORTAL_GROUPS = {
@@ -132,6 +134,22 @@ export class KeycloakAdmin {
     await this.call('PUT', `/users/${encodeURIComponent(userId)}`, { enabled });
   }
 
+  /** Setzt ein temporäres Passwort – Keycloak verlangt beim nächsten Login ein eigenes. */
+  async resetPassword(userId: string, value: string): Promise<void> {
+    await this.call('PUT', `/users/${encodeURIComponent(userId)}/reset-password`, { type: 'password', value, temporary: true });
+  }
+
+  async credentials(userId: string): Promise<{ id: string; type: string; createdDate?: number }[]> {
+    return this.call('GET', `/users/${encodeURIComponent(userId)}/credentials`);
+  }
+
+  /** Entfernt alle OTP-Geräte (z. B. Handy verloren); die Einrichtung folgt beim nächsten Login. */
+  async removeOtp(userId: string): Promise<number> {
+    const otp = (await this.credentials(userId)).filter((c) => c.type === 'otp');
+    for (const c of otp) await this.call('DELETE', `/users/${encodeURIComponent(userId)}/credentials/${encodeURIComponent(c.id)}`);
+    return otp.length;
+  }
+
   /** Beendet alle Sitzungen (Rechteentzug wirkt sofort, nicht erst nach Token-Ablauf). */
   async logout(userId: string): Promise<void> {
     await this.call('POST', `/users/${encodeURIComponent(userId)}/logout`);
@@ -143,4 +161,20 @@ export function roleFromGroups(id: string, admins: Set<string>, uhd: Set<string>
   if (admins.has(id)) return 'admin';
   if (uhd.has(id)) return 'first-level';
   return 'user';
+}
+
+/**
+ * Zufälliges temporäres Passwort, das die Realm-Richtlinie erfüllt (≥ 12 Zeichen, Groß-/Kleinbuchstaben,
+ * Ziffer, Sonderzeichen). 16 Zeichen ohne verwechselbare Zeichen (0/O, 1/l/I), damit es sich diktieren lässt.
+ */
+export function temporaryPassword(length = 16): string {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!#%+-=?@'];
+  const all = sets.join('');
+  const chars = sets.map((set) => set[randomInt(set.length)]!);
+  while (chars.length < length) chars.push(all[randomInt(all.length)]!);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+  }
+  return chars.join('');
 }

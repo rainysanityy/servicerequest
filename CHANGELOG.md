@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Administration → Benutzer → **Zugang**: temporäres Passwort erzeugen (einmalig angezeigt) und Zwei-Faktor-App zurücksetzen, mit Pflicht-Begründung im Audit-Log; `scripts/reset-password.sh` für die Kommandozeile
 - Startseite: Dekor im Kopfbereich als CSS-Verläufe statt rotierender SVG-Formen (Artefakte/Flackern in VDI/RDP)
 - CI-Bündel: lokale `config.json` (Support-Kontakt) wird übernommen
 - TOTP auf SHA-1 (6 Stellen, 30 s): Google/Microsoft Authenticator ignorieren SHA-256 aus dem QR-Code, Codes wurden abgelehnt; `keycloak-setup` stellt bestehende Installationen um

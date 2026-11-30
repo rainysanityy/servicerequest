@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
-import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, type PortalRole } from '../keycloakAdmin.js';
+import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type PortalRole } from '../keycloakAdmin.js';
 import { HttpError, text, uuid } from '../util.js';
 
 const ListQuery = z.object({
@@ -14,6 +14,8 @@ const ListQuery = z.object({
 const RoleBody = z.object({ role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default('') }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
+// Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
+const ResetBody = z.object({ reason: text(3, 300) }).strict();
 
 const RANK: Record<PortalRole, number> = { user: 0, 'first-level': 1, admin: 2 };
 
@@ -114,5 +116,47 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       details: { reason: body.reason },
     });
     return { enabled: body.enabled };
+  });
+
+  // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
+  app.get('/api/admin/users/:id/credentials', { preHandler: admin }, async (req) => {
+    const k = need();
+    const { id } = IdParam.parse(req.params);
+    const creds = await k.credentials(id);
+    return { password: creds.some((c) => c.type === 'password'), otp: creds.some((c) => c.type === 'otp') };
+  });
+
+  app.post('/api/admin/users/:id/password-reset', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const k = need();
+    const me = mustUser(req);
+    const { id } = IdParam.parse(req.params);
+    const body = ResetBody.parse(req.body);
+    if (id === me.sub) throw new HttpError(422, 'Das eigene Passwort ändern Sie über Ihr Konto, nicht über die Verwaltung', 'self_reset');
+    const target = await k.getUser(id);
+    const password = temporaryPassword();
+    await k.resetPassword(id, password);
+    await k.logout(id);
+    // Passwort erscheint nie im Audit- oder Applikationslog – nur einmalig in dieser Antwort (Cache-Control: no-store)
+    await writeAudit(pool, req, {
+      action: 'admin.user.password_reset', entityType: 'user', entityId: target.username,
+      details: { reason: body.reason, temporary: true, sessionsRevoked: true },
+    });
+    return { password, temporary: true };
+  });
+
+  app.post('/api/admin/users/:id/otp-reset', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const k = need();
+    const me = mustUser(req);
+    const { id } = IdParam.parse(req.params);
+    const body = ResetBody.parse(req.body);
+    if (id === me.sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App kann nur eine andere Administratorin bzw. ein anderer Administrator zurücksetzen', 'self_reset');
+    const target = await k.getUser(id);
+    const removed = await k.removeOtp(id);
+    if (removed > 0) await k.logout(id);
+    await writeAudit(pool, req, {
+      action: 'admin.user.otp_reset', entityType: 'user', entityId: target.username,
+      details: { reason: body.reason, removed, sessionsRevoked: removed > 0 },
+    });
+    return { removed };
   });
 }
