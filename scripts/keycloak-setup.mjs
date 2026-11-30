@@ -6,6 +6,7 @@
 //       - optionalem OTP für alle übrigen Konten (nur wenn eingerichtet)
 //       - verpflichtendem OTP für Konten mit Realm-Rolle "first-level" (UHD + Admins);
 //         ohne eingerichtetes OTP erzwingt Keycloak die Einrichtung beim Login.
+//     Dasselbe im Realm master für Rolle "admin" (Keycloak-Admin-Konsole; abschaltbar mit MASTER_MFA=no).
 //  2. Optional: erstes Portal-Admin-Konto anlegen (Gruppe /IT-Portal-Admins,
 //     temporäres Passwort, TOTP-Einrichtung beim ersten Login).
 //
@@ -23,10 +24,10 @@ import { randomBytes } from 'node:crypto';
 const env = (k, d) => process.env[k] ?? d;
 const KC = env('KC_URL', 'http://keycloak:8080/auth').replace(/\/$/, '');
 const REALM = env('KC_REALM', 'itportal');
-const MFA_ROLE = env('MFA_ROLE', 'first-level');
+let MFA_ROLE = env('MFA_ROLE', 'first-level');
 const FLOW = 'browser-mfa';
 const PRIV_FLOW = `${FLOW} MFA-Pflicht`;
-const A = `${KC}/admin/realms/${encodeURIComponent(REALM)}`;
+let A = `${KC}/admin/realms/${encodeURIComponent(REALM)}`;
 
 const log = (m) => console.log(m);
 const die = (m) => { console.error(`✗ ${m}`); process.exit(1); };
@@ -74,67 +75,77 @@ async function roleCondition(exec, alias, negate) {
 }
 
 // --------------------------------------------------------------- 1. MFA-Flow
-const flows = await api('GET', '/authentication/flows');
-if (!flows.some((f) => f.alias === FLOW)) {
-  await api('POST', '/authentication/flows/browser/copy', { newName: FLOW });
-  log(`✓ Flow "${FLOW}" als Kopie von "browser" angelegt`);
-}
-
-let ex = await executions(FLOW);
-const forms = ex.find((e) => e.level === 0 && e.authenticationFlow && /forms$/i.test(e.displayName));
-if (!forms) die('Unterflow "forms" im Browser-Flow nicht gefunden.');
-const formsIdx = ex.indexOf(forms);
-const childrenOf = (list, parent) => {
-  const out = [];
-  for (let i = list.indexOf(parent) + 1; i < list.length && list[i].level > parent.level; i++) {
-    if (list[i].level === parent.level + 1) out.push(list[i]);
+async function setupMfa(realmName, role, what) {
+  A = `${KC}/admin/realms/${enc(realmName)}`;
+  MFA_ROLE = role;
+  const flows = await api('GET', '/authentication/flows');
+  if (!flows.some((f) => f.alias === FLOW)) {
+    await api('POST', '/authentication/flows/browser/copy', { newName: FLOW });
+    log(`✓ Flow "${FLOW}" als Kopie von "browser" angelegt`);
   }
-  return out;
-};
 
-// a) bestehendes optionales OTP nur noch für nicht privilegierte Konten
-const optional = childrenOf(ex, ex[formsIdx]).find((e) => e.authenticationFlow && e.requirement === 'CONDITIONAL' && e.displayName !== PRIV_FLOW);
-if (optional) {
-  let cond = childrenOf(ex, optional).find((e) => e.providerId === 'conditional-user-role');
-  if (!cond) cond = await addExecution(optional.displayName, 'conditional-user-role');
+  let ex = await executions(FLOW);
+  const forms = ex.find((e) => e.level === 0 && e.authenticationFlow && /forms$/i.test(e.displayName));
+  if (!forms) die('Unterflow "forms" im Browser-Flow nicht gefunden.');
+  const formsIdx = ex.indexOf(forms);
+  const childrenOf = (list, parent) => {
+    const out = [];
+    for (let i = list.indexOf(parent) + 1; i < list.length && list[i].level > parent.level; i++) {
+      if (list[i].level === parent.level + 1) out.push(list[i]);
+    }
+    return out;
+  };
+
+  // a) bestehendes optionales OTP nur noch für nicht privilegierte Konten
+  const optional = childrenOf(ex, ex[formsIdx]).find((e) => e.authenticationFlow && e.requirement === 'CONDITIONAL' && e.displayName !== PRIV_FLOW);
+  if (optional) {
+    let cond = childrenOf(ex, optional).find((e) => e.providerId === 'conditional-user-role');
+    if (!cond) cond = await addExecution(optional.displayName, 'conditional-user-role');
+    ex = await executions(FLOW);
+    cond = ex.find((e) => e.id === cond.id);
+    await setRequirement(cond, 'REQUIRED');
+    await roleCondition(cond, `${FLOW}-ohne-${MFA_ROLE}`, true);
+  }
+
+  // b) verpflichtendes OTP für privilegierte Konten
   ex = await executions(FLOW);
-  cond = ex.find((e) => e.id === cond.id);
-  await setRequirement(cond, 'REQUIRED');
-  await roleCondition(cond, `${FLOW}-ohne-${MFA_ROLE}`, true);
-}
-
-// b) verpflichtendes OTP für privilegierte Konten
-ex = await executions(FLOW);
-let priv = ex.find((e) => e.authenticationFlow && e.displayName === PRIV_FLOW);
-if (!priv) {
-  await api('POST', `/authentication/flows/${enc(forms.displayName)}/executions/flow`, {
-    alias: PRIV_FLOW, type: 'basic-flow', provider: 'registration-page-form',
-    description: `TOTP-Pflicht für Konten mit Rolle ${MFA_ROLE} (UHD, Admin)`,
-  });
+  let priv = ex.find((e) => e.authenticationFlow && e.displayName === PRIV_FLOW);
+  if (!priv) {
+    await api('POST', `/authentication/flows/${enc(forms.displayName)}/executions/flow`, {
+      alias: PRIV_FLOW, type: 'basic-flow', provider: 'registration-page-form',
+      description: `TOTP-Pflicht für Konten mit Rolle ${MFA_ROLE} (UHD, Admin)`,
+    });
+    ex = await executions(FLOW);
+    priv = ex.find((e) => e.authenticationFlow && e.displayName === PRIV_FLOW);
+  }
+  await setRequirement(priv, 'CONDITIONAL');
   ex = await executions(FLOW);
-  priv = ex.find((e) => e.authenticationFlow && e.displayName === PRIV_FLOW);
-}
-await setRequirement(priv, 'CONDITIONAL');
-ex = await executions(FLOW);
-let kids = childrenOf(ex, ex.find((e) => e.id === priv.id));
-let pcond = kids.find((e) => e.providerId === 'conditional-user-role') ?? (await addExecution(PRIV_FLOW, 'conditional-user-role'));
-let potp = kids.find((e) => e.providerId === 'auth-otp-form') ?? (await addExecution(PRIV_FLOW, 'auth-otp-form'));
-ex = await executions(FLOW);
-pcond = ex.find((e) => e.id === pcond.id);
-potp = ex.find((e) => e.id === potp.id);
-await setRequirement(pcond, 'REQUIRED');
-await setRequirement(potp, 'REQUIRED');
-await roleCondition(pcond, `${FLOW}-mit-${MFA_ROLE}`, false);
+  let kids = childrenOf(ex, ex.find((e) => e.id === priv.id));
+  let pcond = kids.find((e) => e.providerId === 'conditional-user-role') ?? (await addExecution(PRIV_FLOW, 'conditional-user-role'));
+  let potp = kids.find((e) => e.providerId === 'auth-otp-form') ?? (await addExecution(PRIV_FLOW, 'auth-otp-form'));
+  ex = await executions(FLOW);
+  pcond = ex.find((e) => e.id === pcond.id);
+  potp = ex.find((e) => e.id === potp.id);
+  await setRequirement(pcond, 'REQUIRED');
+  await setRequirement(potp, 'REQUIRED');
+  await roleCondition(pcond, `${FLOW}-mit-${MFA_ROLE}`, false);
 
-// CONFIGURE_TOTP muss als Required Action aktiv sein
-const ra = (await api('GET', '/authentication/required-actions')).find((a) => a.alias === 'CONFIGURE_TOTP');
-if (ra && !ra.enabled) await api('PUT', '/authentication/required-actions/CONFIGURE_TOTP', { ...ra, enabled: true });
+  // CONFIGURE_TOTP muss als Required Action aktiv sein
+  const ra = (await api('GET', '/authentication/required-actions')).find((a) => a.alias === 'CONFIGURE_TOTP');
+  if (ra && !ra.enabled) await api('PUT', '/authentication/required-actions/CONFIGURE_TOTP', { ...ra, enabled: true });
 
-const realm = await api('GET', '');
-if (realm.browserFlow !== FLOW) {
-  await api('PUT', '', { realm: REALM, browserFlow: FLOW });
+  const realm = await api('GET', '');
+  if (realm.browserFlow !== FLOW) {
+    await api('PUT', '', { realm: realmName, browserFlow: FLOW });
+  }
+  log(`✓ Zwei-Faktor-Pflicht aktiv (${what}): Konten mit Rolle "${MFA_ROLE}" müssen TOTP nutzen`);
 }
-log(`✓ Zwei-Faktor-Pflicht aktiv: Konten mit Rolle "${MFA_ROLE}" (UHD, Admin) müssen TOTP nutzen`);
+
+await setupMfa(REALM, env('MFA_ROLE', 'first-level'), `Portal: UHD und Admins`);
+// Keycloak-Admin-Konsole (Realm master): TOTP-Pflicht für alle Konten mit Rolle admin – wichtig,
+// wenn die Konsole nicht auf ein Admin-Netz beschränkt ist (ADMIN_ALLOW_CIDR=all)
+if (env('MASTER_MFA', 'yes') !== 'no') await setupMfa('master', 'admin', 'Keycloak-Admin-Konsole');
+A = `${KC}/admin/realms/${enc(REALM)}`;
 
 // ------------------------------------------------------- 2. erstes Portal-Admin-Konto
 const username = env('FIRST_ADMIN_USERNAME', '').trim().toLowerCase();

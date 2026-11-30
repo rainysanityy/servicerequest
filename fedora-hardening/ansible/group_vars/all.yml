@@ -1,6 +1,7 @@
 ---
 # Netz, aus dem SSH-Administration erlaubt ist
-srp_admin_cidr: 10.10.0.0/24
+# Admin-Netz für SSH (z. B. 10.10.0.0/24) oder "all" = kein Admin-Netz (SSH aus allen Netzen, Rate-Limit)
+srp_admin_cidr: all
 # Personalisierte Admin-Konten (müssen ~/.ssh/authorized_keys besitzen!)
 srp_admin_users: []
 srp_user: srp

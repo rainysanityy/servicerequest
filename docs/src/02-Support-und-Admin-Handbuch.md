@@ -421,7 +421,7 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 | Token-Laufzeiten, Passwortrichtlinie | Realm settings → Tokens / Authentication → Policies |
 
 ::: warning
-Die Keycloak-Admin-Konsole ist nur aus dem in `ADMIN_ALLOW_CIDR` definierten Admin-Netz erreichbar. Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
+Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – aus allen Netzen (`all`) oder nur aus einem Admin-Netz erreichbar. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
 :::
 
 # Checklisten

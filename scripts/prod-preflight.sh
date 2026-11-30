@@ -35,7 +35,8 @@ else
   else ok "ALLOWED_EMAIL_DOMAINS=$dom"; fi
 
   cidr=$(getenv ADMIN_ALLOW_CIDR)
-  if [[ ! "$cidr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then err "ADMIN_ALLOW_CIDR=$cidr ist kein IPv4-CIDR"
+  if [[ "$cidr" == all ]]; then warn "Keycloak-Admin-Konsole aus allen Netzen erreichbar – Schutz über Passwort + TOTP-Pflicht (keycloak-setup.sh); optional ADMIN_ALLOW_CIDR auf ein Admin-Netz setzen"
+  elif [[ ! "$cidr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then err "ADMIN_ALLOW_CIDR=$cidr ist kein IPv4-CIDR oder 'all'"
   elif [[ "$cidr" == 0.0.0.0/* || "${cidr#*/}" -lt 16 ]]; then err "ADMIN_ALLOW_CIDR=$cidr ist zu weit gefasst (Admin-Netz angeben)"
   else ok "ADMIN_ALLOW_CIDR=$cidr"; fi
 

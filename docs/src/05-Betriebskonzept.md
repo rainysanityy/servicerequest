@@ -62,7 +62,7 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 | `data` | internal | backend, migrate, db |
 | `iam-data` | internal | keycloak, keycloak-db |
 
-Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld leitet auf 8443/8080 des Proxys weiter) sowie **22/tcp** aus dem Admin-Netz.
+Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld leitet auf 8443/8080 des Proxys weiter) sowie **22/tcp** (SSH nur mit Schlüssel, max. 10 neue Verbindungen pro Minute; mit `ADMIN_CIDR` nur aus dem Admin-Netz).
 
 ## URL-Struktur
 
@@ -71,7 +71,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | `/` | Frontend (SPA) | strikte CSP, nur GET/HEAD |
 | `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB |
 | `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
-| `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | nur aus `ADMIN_ALLOW_CIDR` |
+| `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
 | `/auth/*` (sonstige, z. B. metrics) | gesperrt | 404 |
 
 ## Verzeichnisse auf dem Server
@@ -95,19 +95,21 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 
 * Fedora Server ≥ 41, 4 vCPU, 8 GB RAM, 60 GB SSD (Daten) – Referenzgröße,
 * DNS-Eintrag `PORTAL_HOSTNAME`, TLS-Zertifikat der Unternehmens-PKI (Server-Auth, SAN = Hostname),
-* interne NTP-Server, Admin-Netz (CIDR), personalisierte Admin-Konten mit SSH-Schlüssel,
+* interne NTP-Server, personalisierte Admin-Konten mit SSH-Schlüssel (optional ein Admin-Netz als CIDR),
 * Zugriff auf Container-Registries (Docker Hub, quay.io, gcr.io) bzw. interne Registry-Spiegel,
 * `age`-Schlüsselpaar für Backups (privater Schlüssel im Tresor).
 
 ## Schritt 1 – Server härten
 
 ```bash
-sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin erika.ops" \
+sudo ADMIN_USERS="max.admin erika.ops" \
      NTP_SERVERS="ntp1.example.local ntp2.example.local" \
      /pfad/zum/projekt/fedora-hardening/scripts/harden.sh
 sudo systemctl reboot
 sudo /srv/srp/app/fedora-hardening/scripts/verify.sh     # alle Prüfungen PASS
 ```
+
+Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz.
 
 Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Docker (mit slirp4netns-Porttreiber zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
 
@@ -125,7 +127,7 @@ cd /srv/srp/app
 
 ## Schritt 3 – Konfiguration und Secrets
 
-**Empfohlen:** Die Schritte 3 bis 7 erledigt das geführte Skript `./scripts/prod-setup.sh` (wiederholbar). Es fragt Hostname, E-Mail-Domains, Admin-Netz, Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab, entfernt Demo-Inhalte, prüft die Konfiguration (`prod-preflight.sh`), startet die Dienste, richtet die Zwei-Faktor-Pflicht ein und führt den Smoke-Test aus. Unbeaufsichtigt: Werte als Umgebungsvariablen und `NONINTERACTIVE=1`. Die folgenden Abschnitte beschreiben die Einzelschritte.
+**Empfohlen:** Die Schritte 3 bis 7 erledigt das geführte Skript `./scripts/prod-setup.sh` (wiederholbar). Es fragt Hostname, E-Mail-Domains, Erreichbarkeit der Admin-Konsole, Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab, entfernt Demo-Inhalte, prüft die Konfiguration (`prod-preflight.sh`), startet die Dienste, richtet die Zwei-Faktor-Pflicht ein und führt den Smoke-Test aus. Unbeaufsichtigt: Werte als Umgebungsvariablen und `NONINTERACTIVE=1`. Die folgenden Abschnitte beschreiben die Einzelschritte.
 
 ```bash
 ./scripts/init-secrets.sh
@@ -135,7 +137,7 @@ vi .env
 | Variable | Bedeutung | Beispiel |
 |---|---|---|
 | `PORTAL_HOSTNAME` | Öffentlicher FQDN | `portal.example.local` |
-| `ADMIN_ALLOW_CIDR` | Netz für Keycloak-Admin-Konsole | `10.10.0.0/24` |
+| `ADMIN_ALLOW_CIDR` | Netz für Keycloak-Admin-Konsole; `all` = alle Netze | `all` oder `10.10.0.0/24` |
 | `ADMIN_ALLOW_CIDR_EXTRA` | zweites Netz für die Admin-Konsole | `127.0.0.1/32` (nur lokal) |
 | `KEYCLOAK_ADMIN_USER/PASSWORD` | Temporärer Bootstrap-Admin | zufällig erzeugt |
 | `KEYCLOAK_DB_PASSWORD` | Keycloak-DB | zufällig erzeugt |
@@ -167,7 +169,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 
 ## Schritt 6 – Keycloak einrichten
 
-1. Admin-Konsole aus dem Admin-Netz öffnen: `https://<PORTAL_HOSTNAME>/auth/admin/` und mit dem Bootstrap-Konto anmelden.
+1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
 2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
 4. **Bootstrap-Konto löschen** und `KEYCLOAK_ADMIN_PASSWORD` aus `.env` entfernen. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.

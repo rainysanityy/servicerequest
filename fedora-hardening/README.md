@@ -22,7 +22,7 @@ ansible-playbook -i inventory.ini site.yml
 ## Variante B – Bash
 
 ```bash
-sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin" \
+sudo ADMIN_USERS="max.admin" \
      NTP_SERVERS="ntp1.example.local ntp2.example.local" \
      ./scripts/harden.sh
 sudo ./scripts/verify.sh            # Compliance-Nachweis (Exit-Code = Abweichungen)
@@ -35,7 +35,7 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 |---|---|---|---|
 | SELinux | `enforcing`/`targeted`, restriktive Container-Booleans, `deny_ptrace` | SYS.1.3 | AC-3, AC-6 |
 | SSH | nur Public Key, kein Root, `AllowGroups sshusers`, TR-02102-4-Algorithmen, Banner, Forwarding aus | SYS.1.3, OPS.1.2.5 | AC-17, IA-2, SC-8 |
-| Firewall | firewalld/nftables, Zone `srp` Target DROP, SSH nur aus Admin-Netz, 443→8443 | NET.3.2, SYS.1.1 | SC-7, CM-7 |
+| Firewall | firewalld/nftables, Zone `srp` Target DROP, SSH mit Rate-Limit (10/min) aus allen Netzen oder nur aus `ADMIN_CIDR`, 443→8443 | NET.3.2, SYS.1.1 | SC-7, CM-7 |
 | Kernel | sysctl (ASLR, kptr/dmesg restrict, BPF, Redirects, rp_filter, SYN-Cookies), Core-Dumps aus, Modul-Blacklist | SYS.1.3 | SC-5, SI-16 |
 | Dateisysteme | `/tmp`, `/dev/shm` mit `nosuid,nodev,noexec` | SYS.1.3 | CM-6 |
 | Konten | pwquality, faillock (5 Versuche), UMASK 027, YESCRYPT, sudo-I/O-Logging, Root gesperrt | ORP.4 | AC-2, AC-7, IA-5 |

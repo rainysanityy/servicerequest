@@ -130,7 +130,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 
 | Dienst | Technologie | Aufgabe |
 |---|---|---|
-| `proxy` | nginx-unprivileged | TLS (BSI TR-02102-2), Security-Header/CSP, Rate Limiting, Admin-Konsole nur aus Admin-Netz |
+| `proxy` | nginx-unprivileged | TLS (BSI TR-02102-2), Security-Header/CSP, Rate Limiting, Admin-Konsole optional auf ein Admin-Netz beschränkbar |
 | `frontend` | React 18, TypeScript, Vite | Single-Page-App, Material 3 Expressive, keycloak-js (PKCE S256) |
 | `backend` | Node.js 22, Fastify 5, Zod, distroless | REST-API, JWT-Prüfung via JWKS, RBAC je Endpunkt, Audit-Log |
 | `migrate` | wie Backend (einmaliger Job) | Schema-Migrationen mit Prüfsummen als separate DB-Rolle |
@@ -161,7 +161,7 @@ danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Ke
 git clone https://github.com/rainysanityy/servicerequest.git && cd servicerequest
 
 # 1. Server härten (einmalig, als root), Neustart, Nachweis
-sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin" fedora-hardening/scripts/harden.sh
+sudo ADMIN_USERS="max.admin" fedora-hardening/scripts/harden.sh   # optional ADMIN_CIDR=10.10.0.0/24: SSH nur aus diesem Netz
 sudo systemctl reboot
 sudo fedora-hardening/scripts/verify.sh
 
@@ -175,9 +175,9 @@ cd /srv/srp/app
 ./scripts/prod-setup.sh
 ```
 
-`prod-setup.sh` fragt Hostname, E-Mail-Domains, Admin-Netz, Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab
+`prod-setup.sh` fragt Hostname, E-Mail-Domains, Erreichbarkeit der Keycloak-Admin-Konsole (`all` oder ein Admin-Netz), Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab
 (alles auch per Umgebungsvariablen mit `NONINTERACTIVE=1`), entfernt Demo-Inhalte, prüft die Konfiguration mit
-`prod-preflight.sh`, startet die Dienste, richtet die **Zwei-Faktor-Pflicht für UHD und Admins** ein und führt den Smoke-Test aus.
+`prod-preflight.sh`, startet die Dienste, richtet die **Zwei-Faktor-Pflicht für UHD, Portal-Admins und Keycloak-Admins** ein und führt den Smoke-Test aus.
 
 | Skript | Zweck |
 |---|---|

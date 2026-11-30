@@ -183,6 +183,7 @@ jobs:
             "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
           A="$KC/admin/realms/itportal"; H="Authorization: Bearer $ADM"
           curl -sf -H "$H" "$A" | jq -e '.browserFlow == "browser-mfa"' >/dev/null
+          curl -sf -H "$H" "$KC/admin/realms/master" | jq -e '.browserFlow == "browser-mfa"' >/dev/null
           curl -sf -H "$H" "$A/authentication/flows/browser-mfa/executions" | tee /tmp/flow.json | jq -r '.[] | "\(.level) \(.requirement) \(.displayName)"'
           test "$(jq '[.[] | select(.displayName == "browser-mfa MFA-Pflicht")] | length' /tmp/flow.json)" = 1
           test "$(jq '[.[] | select(.providerId == "conditional-user-role")] | length' /tmp/flow.json)" = 2
@@ -360,6 +361,15 @@ jobs:
           # Update aus Verzeichnis (gleiche Version) – Ablauf inkl. Backup, Build, Smoke-Test
           git config --global --add safe.directory "$PWD"
           cp -r "$PWD" /tmp/src && ./scripts/update.sh /tmp/src
+      - name: Admin-Konsole ohne Admin-Netz (ADMIN_ALLOW_CIDR=all) und TOTP-Pflicht im Realm master
+        run: |
+          sed -i 's|^ADMIN_ALLOW_CIDR=.*|ADMIN_ALLOW_CIDR=all|' .env
+          docker compose up -d proxy
+          for i in $(seq 1 30); do curl -sk --resolve "$H:$P:127.0.0.1" -o /dev/null "https://$H:$P/healthz" && break; sleep 2; done
+          code=$(curl -sk --resolve "$H:$P:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$H:$P/auth/admin/")
+          echo "Admin-Konsole: HTTP $code"; test "$code" != 403
+          ./scripts/prod-preflight.sh | grep -q 'aus allen Netzen erreichbar'
+          grep -q 'Keycloak-Admin-Konsole' /tmp/setup.log
       - name: Logs bei Fehler
         if: failure()
         run: docker compose ps -a; docker compose logs --tail=150

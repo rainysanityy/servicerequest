@@ -67,7 +67,7 @@ Das Portal besteht aus sieben Containern, die rootless unter dem Dienstkonto `sr
 | Backend | Keycloak (JWKS) | HTTP intern | nur Abruf öffentlicher Schlüssel, feste URL |
 | Backend / Migrator | Portal-DB | PostgreSQL (Netz `data`) | SCRAM-SHA-256, Least-Privilege-Rollen |
 | Keycloak | Keycloak-DB | PostgreSQL (Netz `iam-data`) | SCRAM-SHA-256, separates Netz |
-| Admin-Arbeitsplatz | Server | SSH 22 | nur Admin-Netz, Public Key, TR-02102-4 |
+| Admin-Arbeitsplatz | Server | SSH 22 | Public Key, TR-02102-4, Rate-Limit; optional nur Admin-Netz (`ADMIN_CIDR`) |
 
 # Schutzbedarfsfeststellung
 
@@ -103,7 +103,7 @@ Schutzbedarfskategorien nach BSI 200-2: **normal**, **hoch**, **sehr hoch**.
 | APP.4.3 Relationale Datenbanken | S3 | Rollen-Trennung, SCRAM, keine Superuser-Nutzung durch App |
 | SYS.1.1 Allgemeiner Server / SYS.1.3 Server unter Linux | H1 | Härtungsskripte, SELinux, Minimalinstallation |
 | SYS.1.6 Containerisierung | S1–S5 | rootless, non-root, read-only, cap_drop, Netztrennung, Secrets |
-| NET.3.2 Firewall | H1, N1 | firewalld Default DROP, Port-Forwarding, Admin-Netz |
+| NET.3.2 Firewall | H1, N1 | firewalld Default DROP, Port-Forwarding, SSH-Rate-Limit bzw. Admin-Netz |
 | DER.1 Detektion von sicherheitsrelevanten Ereignissen | Gesamt | Log-Weiterleitung an SIEM, Alarmierung |
 | DER.2.1 Behandlung von Sicherheitsvorfällen | Gesamt | Incident-Playbooks (Kap. 8) |
 | DER.4 Notfallmanagement | Gesamt | Wiederanlauf, Restore, Eskalation (siehe Betriebskonzept) |
@@ -123,7 +123,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R7 | G 0.22 / G 0.46 Manipulation / Integritätsverlust | Nachträgliche Änderung von Audit-Einträgen | Append-only (Trigger + fehlende Rechte), Hash-Kette, Integritätsprüfung, Log-Export an SIEM | gering |
 | R8 | G 0.15 Abhören | Mitschnitt im Netz | TLS 1.2/1.3, HSTS, interne Netze ohne Außenzugang | gering |
 | R9 | G 0.19 Offenlegung schützenswerter Informationen | Tokens/Passwörter in Logs | Log-Redaction (Authorization/Cookie), keine Query-Strings im Proxy-Log, Hinweis „keine Passwörter“ im UI | gering |
-| R10 | G 0.30 Unberechtigte Administration | Zugriff auf Keycloak-Admin-Konsole aus dem Intranet | Admin-Konsole/Master-Realm nur aus `ADMIN_ALLOW_CIDR`, personalisierte Admins mit MFA | gering |
+| R10 | G 0.30 Unberechtigte Administration | Zugriff auf Keycloak-Admin-Konsole bzw. SSH aus dem gesamten Netz (wenn kein Admin-Netz festgelegt ist) | TOTP-Pflicht für Keycloak-Admins (Realm `master`), personalisierte Admins, Brute-Force-Schutz, SSH nur mit Schlüssel + Rate-Limit + faillock; optional Beschränkung auf `ADMIN_ALLOW_CIDR` / `ADMIN_CIDR` | gering |
 | R11 | G 0.45 Datenverlust | Defekt/Fehlbedienung/Ransomware | Tägliche, verschlüsselte Backups, Offline-Schlüssel, Restore-Tests, Rotation | gering |
 | R12 | G 0.21 Manipulation von Software | Container-Escape, Rechteausweitung auf dem Host | rootless Docker, non-root, `no-new-privileges`, `cap_drop: ALL`, SELinux-Labels, read-only | gering |
 | R13 | G 0.18 Fehlplanung / fehlende Anpassung | Unsichere Konfigurationsänderung (z. B. Workflow, Formular-Regex) | Meta-Schema-Validierung, ReDoS-Schutz, Audit, Vier-Augen-Prinzip für Admin-Änderungen | gering |
@@ -156,7 +156,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | RBAC | Realm-Rollen `user`, `first-level`, `admin` über Gruppen; Allowlist im Backend; Prüfung **an jedem Endpunkt** | AC-3, AC-6 |
 | Objektberechtigung | Nutzer sehen nur eigene Tickets; fremde IDs liefern 404 | AC-3 |
 | Workflow-Durchsetzung | Statusübergänge aus DB-Tabelle je Rolle, serverseitig geprüft, verweigerte Versuche auditiert | AC-3, AU-2 |
-| Admin-Pfade | `/auth/admin` und Master-Realm nur aus Admin-Netz | AC-17, SC-7 |
+| Admin-Pfade | `/auth/admin` und Master-Realm: TOTP-Pflicht für Admins, optional nur aus Admin-Netz | AC-17, IA-2(1), SC-7 |
 | TLS-Zertifikatstausch | PKCS#12-Upload in der Admin-Oberfläche: Prüfung (Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU), Aktivierung nur nach Bestätigung, Austausch ohne Unterbrechung mit Rückfallebene, Audit | SC-12, SC-17, CM-3 |
 | Selbstregistrierung | Keycloak-Registrierung ohne Mailserver (keine E-Mail-Bestätigung, kein Passwort-Reset per Mail), Standardgruppe `/Mitarbeitende`, Zugriff nur mit Adresse aus `ALLOWED_EMAIL_DOMAINS` (Backend), keine Vergabe privilegierter Rollen, Sichtung neuer Konten | AC-2, IA-8 |
 | Statistik | `GET /api/stats` liefert je Rolle nur den zulässigen Umfang (user: allgemein + eigene Tickets; first-level: + Support-Betrieb; admin: + Katalog/Benutzer/Sicherheit); Rate Limit 60/min | AC-3, AC-6 |
@@ -292,7 +292,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | AC-3 Access Enforcement | Serverseitige Rollen- und Objektprüfung, Workflow-Matrix |
 | AC-6 Least Privilege | DB-Rollen, non-root Container, Rollenhierarchie, befristete Berechtigungen |
 | AC-7 Unsuccessful Logon Attempts | Keycloak Brute-Force-Schutz, faillock (Host) |
-| AC-17 Remote Access | SSH nur Key/Admin-Netz, Admin-Konsole IP-beschränkt |
+| AC-17 Remote Access | SSH nur mit Schlüssel und Rate-Limit, Admin-Konsole mit TOTP; optional IP-beschränkt |
 | AU-2/AU-3/AU-12 Event Logging | Audit-Log mit vollständigem Datensatz, auditd, Keycloak-Events |
 | AU-9 Protection of Audit Information | Append-only, Hash-Kette, journald FSS, `-e 2` (auditd immutable) |
 | AU-11 Audit Record Retention | Fristen 90/180/365 Tage (konfigurierbar) |

@@ -34,7 +34,7 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Erstes Portal-Admin-Konto angemeldet, Passwort geändert, TOTP eingerichtet | – |
 | ☐ | Personalisierte Admin-Konten im Realm `master` mit OTP angelegt | – |
 | ☐ | Bootstrap-Konto (`KEYCLOAK_ADMIN_USER`) gelöscht, `KEYCLOAK_ADMIN_PASSWORD` aus `.env` entfernt | `prod-preflight.sh` ohne Warnung |
-| ☐ | Admin-Konsole nur aus dem Admin-Netz erreichbar (Test von außerhalb → 403) | Testprotokoll |
+| ☐ | Admin-Konsole: entweder auf ein Admin-Netz beschränkt (Test von außerhalb → 403) **oder** `ADMIN_ALLOW_CIDR=all` mit TOTP-Pflicht für alle Keycloak-Admins (Realm `master`, Flow `browser-mfa`) – Entscheidung dokumentiert | Testprotokoll |
 | ☐ | `ALLOWED_EMAIL_DOMAINS` = eigene Domains; Verfahren zur Sichtung neuer Konten festgelegt | Betriebshandbuch |
 | ☐ | Optional: LDAP/AD-Anbindung statt Selbstregistrierung getestet | – |
 

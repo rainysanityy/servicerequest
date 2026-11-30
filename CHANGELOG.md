@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Kein Admin-Netz mehr erforderlich: `harden.sh` ohne `ADMIN_CIDR` erlaubt SSH aus allen Netzen (nur Schlüssel, Rate-Limit 10/min), `ADMIN_ALLOW_CIDR=all` (neuer Standard) öffnet die Keycloak-Admin-Konsole; dafür TOTP-Pflicht für Keycloak-Admins im Realm `master` (`keycloak-setup.sh`). Ein Admin-Netz kann weiterhin gesetzt werden.
 - Abgelöste Katalogeinträge aus v2 (Hardware-Bundle, APC, Monitor, Mobiltelefon, Tablet, Maus, Tastatur, Webcam, Netzlaufwerk-/Mail-Postfach-Zugriff, Neues Benutzerkonto, Telefon bestellen, SSL/TLS- und S/MIME-Zertifikat) sind deaktiviert bzw. gelöscht, wenn keine Tickets darauf verweisen
 
 ## [1.1.0] – 2026-11-28

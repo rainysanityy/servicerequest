@@ -178,7 +178,7 @@ Die Maßnahmen sind im *Informationssicherheitskonzept* detailliert beschrieben.
 | Schutzziel | Maßnahmen |
 |---|---|
 | **Vertraulichkeit – Zutritt** | Server im gesicherten Rechenzentrum, Zutrittskontrolle, Besucherregelung |
-| **Vertraulichkeit – Zugang** | Single Sign-On (Keycloak), Passwortrichtlinie, MFA für privilegierte Rollen, Brute-Force-Schutz, SSH nur mit Schlüssel aus dem Admin-Netz, gesperrter Root-Login |
+| **Vertraulichkeit – Zugang** | Single Sign-On (Keycloak), Passwortrichtlinie, MFA für privilegierte Rollen, Brute-Force-Schutz, SSH nur mit Schlüssel (Rate-Limit, optional nur aus dem Admin-Netz), gesperrter Root-Login |
 | **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
 | **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm |
 | **Pseudonymisierung / Verschlüsselung** | Pseudonyme Benutzer-IDs, TLS 1.2/1.3, LUKS2-verschlüsselte Datenpartition, age-verschlüsselte Backups |

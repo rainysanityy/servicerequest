@@ -42,7 +42,7 @@ ask() {
 
 HOST_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
 DOMS_RE='^[a-z0-9.-]+\.[a-z]{2,}(,[a-z0-9.-]+\.[a-z]{2,})*$'
-CIDR_RE='^([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2])$'
+CIDR_RE='^(all|([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2]))$'
 AGE_RE='^age1[0-9a-z]{58}$'
 
 # ------------------------------------------------------------- 0. Vorprüfung
@@ -58,7 +58,7 @@ cur() { local v; v=$(getenv "$1"); [[ "$v" == *example* || "$v" == *CHANGE_ME* |
 
 ask PORTAL_HOSTNAME "Hostname des Portals (FQDN, z. B. servicedesk.firma.de)" "$(cur PORTAL_HOSTNAME)" "$HOST_RE" "Bitte einen vollqualifizierten Hostnamen in Kleinbuchstaben angeben."
 ask ALLOWED_EMAIL_DOMAINS "E-Mail-Domains für Selbstregistrierung (kommagetrennt)" "$(cur ALLOWED_EMAIL_DOMAINS)" "$DOMS_RE" "Format: firma.de oder firma.de,firma-gruppe.de"
-ask ADMIN_ALLOW_CIDR "Admin-Netz für die Keycloak-Admin-Konsole (CIDR)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32)"
+ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
 ask BACKUP_AGE_RECIPIENT "age-Public-Key für Backups (age1…; privater Schlüssel bleibt offline)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Erzeugen auf einem Offline-Rechner: age-keygen -o backup.key  (Ausgabe 'Public key: age1…')"
 
 set_env PORTAL_HOSTNAME "$PORTAL_HOSTNAME"
@@ -163,7 +163,7 @@ cat <<EOF
 
  Noch von Hand (siehe docs/GO-LIVE.md):
   1. Als erster Portal-Admin anmelden: Passwort ändern, TOTP-App einrichten.
-  2. Keycloak-Admin-Konsole (nur aus ${ADMIN_ALLOW_CIDR}):
+  2. Keycloak-Admin-Konsole ($([[ $ADMIN_ALLOW_CIDR == all ]] && echo "aus allen Netzen, TOTP-Pflicht" || echo "nur aus ${ADMIN_ALLOW_CIDR}")):
      https://${PORTAL_HOSTNAME}/auth/admin/  → im Realm "master" personalisierte
      Admin-Konten (mit OTP) anlegen, danach Bootstrap-Konto "$(getenv KEYCLOAK_ADMIN_USER)" löschen
      und KEYCLOAK_ADMIN_PASSWORD aus .env entfernen.

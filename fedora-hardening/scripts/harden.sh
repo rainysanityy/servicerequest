@@ -4,10 +4,11 @@
 #  OPS.1.1.5, NET.3.2, SYS.1.6) und NIST SP 800-53 (CM-6/7, AC-17, AU-2, SC-7/8/28, SI-2)
 #
 #  Idempotent – kann mehrfach ausgeführt werden. Als root ausführen:
-#     sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin" ./harden.sh
+#     sudo ADMIN_USERS="max.admin" ./harden.sh                         # SSH aus allen Netzen
+#     sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin" ./harden.sh # SSH nur aus dem Admin-Netz
 #
 #  Optionen (Umgebungsvariablen):
-#     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist (Pflicht)
+#     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist; leer/"all" = alle Netze (Schlüssel-Login, Rate-Limit)
 #     ADMIN_USERS      Leerzeichen-getrennte Admin-Konten (müssen authorized_keys haben)
 #     SRP_USER         Dienstkonto für rootless Docker (Default: srp)
 #     APP_DIR          Installationsverzeichnis Portal (Default: /srv/srp/app)
@@ -29,7 +30,10 @@ IS_WSL=no
 grep -qiE 'microsoft|wsl' /proc/sys/kernel/osrelease 2>/dev/null && IS_WSL=yes
 # WSL: Windows-Host erreicht die VM über das NAT-Netz 172.16.0.0/12
 [[ "$IS_WSL" == yes ]] && ADMIN_CIDR="${ADMIN_CIDR:-172.16.0.0/12}"
-ADMIN_CIDR="${ADMIN_CIDR:?ADMIN_CIDR setzen, z. B. 10.10.0.0/24}"
+ADMIN_CIDR="${ADMIN_CIDR:-all}"
+if [[ "$ADMIN_CIDR" != all && ! "$ADMIN_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
+  echo "ADMIN_CIDR muss ein IPv4-Netz (z. B. 10.10.0.0/24) oder 'all' sein"; exit 1
+fi
 ADMIN_USERS="${ADMIN_USERS:-}"
 SRP_USER="${SRP_USER:-srp}"
 APP_DIR="${APP_DIR:-/srv/srp/app}"
@@ -156,7 +160,15 @@ fi
 # -----------------------------------------------------------------------------
 step "7. Firewall – firewalld/nftables, Default DROP (NET.3.2, SC-7)"
 systemctl enable --now firewalld || { warn "firewalld startet nicht"; [[ "$IS_WSL" == yes ]] || exit 1; }
-sed "s#ADMIN_CIDR_PLACEHOLDER#${ADMIN_CIDR}#" "${FILES}/firewalld/srp.xml" > /etc/firewalld/zones/srp.xml
+if [[ "$ADMIN_CIDR" == all ]]; then
+  SSH_RULE='<rule><service name="ssh"/><log prefix="SSH " level="info"><limit value="10/m"/></log><accept><limit value="10/m"/></accept></rule>'
+  warn "Kein Admin-Netz: SSH aus allen Netzen (nur Schlüssel, max. 10 neue Verbindungen/Minute, faillock)"
+else
+  SSH_RULE="<rule family=\"ipv4\"><source address=\"${ADMIN_CIDR}\"/><service name=\"ssh\"/><log prefix=\"SSH-ADMIN \" level=\"info\"><limit value=\"10/m\"/></log><accept/></rule>"
+fi
+awk -v r="$SSH_RULE" '{ sub(/@SSH_RULE@/, r); print }' "${FILES}/firewalld/srp.xml" > /etc/firewalld/zones/srp.xml
+install -d -m 0755 /etc/srp
+printf 'ADMIN_CIDR=%s\n' "$ADMIN_CIDR" > /etc/srp/hardening.env
 restorecon -F /etc/firewalld/zones/srp.xml || true
 firewall-cmd --reload >/dev/null
 if command -v nmcli >/dev/null; then

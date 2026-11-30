@@ -32,7 +32,12 @@ echo "--- Firewall"
 chk "firewalld aktiv"                         'systemctl is-active firewalld'
 chk "Default-Zone srp"                        '[[ $(firewall-cmd --get-default-zone) == srp ]]'
 chk "Zone-Target DROP"                        '[[ $(firewall-cmd --permanent --zone=srp --get-target) == DROP ]]'
-chk "SSH nicht global geöffnet"               '! firewall-cmd --zone=srp --list-services | grep -qw ssh'
+chk "SSH nicht als offener Dienst"            '! firewall-cmd --zone=srp --list-services | grep -qw ssh'
+if grep -q '^ADMIN_CIDR=all' /etc/srp/hardening.env 2>/dev/null; then
+  chk "SSH (alle Netze) mit Rate-Limit"       'firewall-cmd --zone=srp --list-rich-rules | grep "service name=\"ssh\"" | grep -q limit'
+else
+  chk "SSH nur aus dem Admin-Netz"            'firewall-cmd --zone=srp --list-rich-rules | grep "service name=\"ssh\"" | grep -q "source address"'
+fi
 chk "Weiterleitung 443->8443"                 'firewall-cmd --zone=srp --list-forward-ports | grep -q "port=443:proto=tcp:toport=8443"'
 echo "--- Kernel"
 for kv in kernel.kptr_restrict=2 kernel.dmesg_restrict=1 kernel.randomize_va_space=2 fs.suid_dumpable=0 \
