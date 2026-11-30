@@ -70,6 +70,8 @@ export function DynamicForm({
   errors: Record<string, string>;
   onChange: (name: string, value: FormValues[string]) => void;
 }) {
+  // Häkchen, von denen andere Felder abhängen (z. B. "Mail-Postfach"), stehen als Schalter in einer eigenen Zeile
+  const toggles = new Set(schema.fields.map((x) => x.when?.field).filter(Boolean));
   return (
     <div className="form-grid">
       {schema.fields.filter((f) => isActive(f, values)).map((f, i, active) => {
@@ -91,7 +93,7 @@ export function DynamicForm({
           'aria-describedby': descId,
           'aria-required': f.required || undefined,
         };
-        const wide = f.type === 'textarea' || (f.type === 'checkbox' && f.required === true);
+        const wide = f.type === 'textarea' || (f.type === 'checkbox' && (f.required === true || toggles.has(f.name)));
         if (f.type === 'checkbox') {
           // Pflicht-Bestätigungen über die volle Breite, Auswahl-Häkchen kompakt im Raster
           return (
