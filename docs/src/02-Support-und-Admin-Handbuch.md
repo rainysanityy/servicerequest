@@ -365,6 +365,7 @@ Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen 
   * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
   * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
+* **Konto löschen** (nur Administration): *Administration → Benutzer* → Papierkorb-Symbol. Begründung ist Pflicht, zur Bestätigung muss der Benutzername eingetippt werden. Das Konto wird in Keycloak endgültig gelöscht; Tickets und Audit-Log bleiben erhalten (Audit: `admin.user.delete`). Das eigene Konto und der letzte Administrator lassen sich nicht löschen. Für eine vorübergehende Abwesenheit stattdessen **Sperren**.
 
 ## TLS-Zertifikat austauschen
 

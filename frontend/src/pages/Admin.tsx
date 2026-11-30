@@ -392,6 +392,8 @@ function UsersAdmin() {
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
   const [reason, setReason] = useState('');
   const [access, setAccess] = useState<KcUserRow | null>(null);
+  const [del, setDel] = useState<KcUserRow | null>(null);
+  const [confirmName, setConfirmName] = useState('');
   const s = useSaver();
 
   useEffect(() => {
@@ -474,6 +476,11 @@ function UsersAdmin() {
                           onClick={() => { setReason(''); setPending({ user: u, enable: !u.enabled }); }}>
                           <Icon name={u.enabled ? 'lock' : 'check'} size={16} />{u.enabled ? 'Sperren' : 'Entsperren'}
                         </button>
+                        <button className="icon-btn danger-text" disabled={s.busy || u.id === me.sub} aria-label={`${u.name} löschen`}
+                          title={u.id === me.sub ? 'Eigenes Konto kann nicht gelöscht werden' : 'Konto löschen'}
+                          onClick={() => { setReason(''); setConfirmName(''); setDel(u); }}>
+                          <Icon name="delete" size={20} />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -486,6 +493,35 @@ function UsersAdmin() {
       ) : null}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
+
+      <Dialog open={!!del} title="Konto löschen" onClose={() => setDel(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setDel(null)}>Abbrechen</button>
+          <button className="btn danger" disabled={s.busy || !del || reason.trim().length < 3 || confirmName.trim().toLowerCase() !== del.username.toLowerCase()}
+            onClick={() => del && void s.save(
+              () => api.post(`/api/admin/users/${del.id}/delete`, { reason, confirmUsername: confirmName }),
+              `Konto ${del.username} gelöscht`,
+              () => { setDel(null); setReason(''); setConfirmName(''); list.reload(); info.reload(); },
+            )}>Endgültig löschen</button>
+        </>}>
+        {del ? (
+          <div className="stack">
+            <ErrorBanner error={s.error} />
+            <div className="banner tone-error" role="alert"><Icon name="warning" />
+              <div>Das Konto <strong>{del.name}</strong> (<span className="mono">{del.username}</span>) wird in Keycloak endgültig gelöscht. Das lässt sich nicht rückgängig machen – die Person kann sich danach nicht mehr anmelden und müsste sich neu registrieren.</div>
+            </div>
+            <p className="body-m muted">Tickets und Audit-Log der Person bleiben als Nachweis erhalten. Wenn das Konto nur vorübergehend nicht genutzt werden soll, ist <strong>Sperren</strong> die bessere Wahl.</p>
+            <div className="field">
+              <label htmlFor="d-reason">Begründung / Ticketnummer (Pflicht, wird im Audit-Log gespeichert)</label>
+              <input id="d-reason" className="input" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="z. B. SR-001234, Ausscheiden zum 30.11." />
+            </div>
+            <div className="field">
+              <label htmlFor="d-confirm">Zur Bestätigung den Benutzernamen <span className="mono">{del.username}</span> eingeben</label>
+              <input id="d-confirm" className="input mono" autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
 
       <Dialog open={!!pending} title={pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
         actions={<>

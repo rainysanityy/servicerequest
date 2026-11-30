@@ -8,7 +8,7 @@
  *  - Alle Pfadbestandteile werden URL-kodiert, IDs vorher als UUID validiert.
  *  - Das Backend nutzt ausschließlich: Benutzer suchen, Gruppenmitgliedschaft der drei
  *    Portal-Gruppen ändern, Konto sperren/entsperren, Sitzungen beenden, temporäres Passwort
- *    setzen, OTP-Zugangsdaten entfernen.
+ *    setzen, OTP-Zugangsdaten entfernen, Konto löschen (nur Administration).
  */
 import { randomInt } from 'node:crypto';
 import { HttpError } from './util.js';
@@ -148,6 +148,11 @@ export class KeycloakAdmin {
     const otp = (await this.credentials(userId)).filter((c) => c.type === 'otp');
     for (const c of otp) await this.call('DELETE', `/users/${encodeURIComponent(userId)}/credentials/${encodeURIComponent(c.id)}`);
     return otp.length;
+  }
+
+  /** Löscht das Konto endgültig (Keycloak). Portal-Daten (Tickets, Audit) bleiben erhalten. */
+  async deleteUser(userId: string): Promise<void> {
+    await this.call('DELETE', `/users/${encodeURIComponent(userId)}`);
   }
 
   /** Beendet alle Sitzungen (Rechteentzug wirkt sofort, nicht erst nach Token-Ablauf). */

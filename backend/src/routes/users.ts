@@ -16,6 +16,7 @@ const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).defaul
 const IdParam = z.object({ id: uuid }).strict();
 // Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
 const ResetBody = z.object({ reason: text(3, 300) }).strict();
+const DeleteBody = z.object({ reason: text(3, 300), confirmUsername: z.string().max(255) }).strict();
 
 const RANK: Record<PortalRole, number> = { user: 0, 'first-level': 1, admin: 2 };
 
@@ -116,6 +117,32 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       details: { reason: body.reason },
     });
     return { enabled: body.enabled };
+  });
+
+  // Konto endgültig löschen (nur Administration). Tickets und Audit-Log bleiben als Nachweis erhalten;
+  // das Profil wird über die reguläre Aufbewahrungsfrist pseudonymisiert.
+  app.post('/api/admin/users/:id/delete', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const k = need();
+    const me = mustUser(req);
+    const { id } = IdParam.parse(req.params);
+    const body = DeleteBody.parse(req.body);
+    if (id === me.sub) throw new HttpError(422, 'Sie können Ihr eigenes Konto nicht löschen', 'self_delete');
+    const target = await k.getUser(id);
+    if (body.confirmUsername.trim().toLowerCase() !== target.username.toLowerCase()) {
+      throw new HttpError(422, 'Der eingegebene Benutzername stimmt nicht überein', 'confirm_mismatch');
+    }
+    const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    const role = roleFromGroups(id, admins, uhd);
+    if (role === 'admin' && admins.size <= 1) throw new HttpError(422, 'Der letzte Administrator kann nicht gelöscht werden', 'last_admin');
+    const open = await pool.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.requester_sub = $1 AND NOT s.is_final`, [id]);
+    await k.logout(id).catch(() => undefined);
+    await k.deleteUser(id);
+    await writeAudit(pool, req, {
+      action: 'admin.user.delete', entityType: 'user', entityId: target.username,
+      details: { reason: body.reason, role, email: target.email ?? null, openTickets: Number(open.rows[0]?.n ?? 0) },
+    });
+    return { deleted: true, openTickets: Number(open.rows[0]?.n ?? 0) };
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)

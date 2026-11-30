@@ -137,6 +137,8 @@ a { color: var(--md-sys-color-primary); }
   background: transparent; color: var(--md-sys-color-on-surface-variant); cursor: pointer;
 }
 .icon-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.icon-btn.danger-text { color: var(--md-sys-color-error); }
+.icon-btn:disabled { opacity: 0.38; cursor: default; }
 .icon-btn.tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 
 /* ---------------- Karten / Container ---------------------------------------- */
