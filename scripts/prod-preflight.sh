@@ -27,6 +27,7 @@ else
 
   host=$(getenv PORTAL_HOSTNAME)
   if [[ -z "$host" || "$host" == localhost || "$host" == *example* ]]; then err "PORTAL_HOSTNAME=$host ist kein produktiver Name"
+  elif [[ "$host" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then warn "PORTAL_HOSTNAME=$host ist eine IP – vorläufig; mit DNS-Eintrag den Namen setzen und prod-setup.sh erneut ausführen"
   else ok "PORTAL_HOSTNAME=$host"; fi
 
   dom=$(getenv ALLOWED_EMAIL_DOMAINS)
@@ -68,7 +69,8 @@ else
   iss=$(openssl x509 -in "$crt" -noout -issuer -nameopt RFC2253 2>/dev/null | sed 's/^issuer=//')
   if [[ "$subj" == "$iss" ]]; then warn "Server-Zertifikat ist selbstsigniert (vorläufig) – Browser zeigen eine Warnung; unter Administration → Zertifikat ein .p12 der PKI hochladen"
   else ok "ausgestellt von: $iss"; fi
-  if [[ -n "${host:-}" ]] && openssl x509 -in "$crt" -noout -checkhost "$host" 2>/dev/null | grep -q 'does match'; then ok "Zertifikat gilt für $host"
+  if [[ "${host:-}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then chkopt=-checkip; else chkopt=-checkhost; fi
+  if [[ -n "${host:-}" ]] && openssl x509 -in "$crt" -noout "$chkopt" "$host" 2>/dev/null | grep -q 'does match'; then ok "Zertifikat gilt für $host"
   else err "Zertifikat passt nicht zu PORTAL_HOSTNAME=${host:-?}"; fi
   if openssl x509 -in "$crt" -noout -checkend $((30 * 86400)) >/dev/null; then ok "gültig bis $(openssl x509 -in "$crt" -noout -enddate | cut -d= -f2)"
   else err "Zertifikat läuft in weniger als 30 Tagen ab"; fi

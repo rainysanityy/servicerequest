@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Vorläufiger Betrieb über die IP-Adresse (ohne DNS-Eintrag): `PORTAL_HOSTNAME` darf eine IPv4 sein, Zertifikat mit IP-SAN; `keycloak-setup` gleicht die Adressen des Portal-Clients an, späterer Wechsel auf den DNS-Namen per `prod-setup.sh` ohne Neuaufbau
 - Rootless + umask 027: `scripts/fix-mount-perms.sh` macht den Repo-Inhalt (ohne Geheimnisse) vor Build und Start für die Container-Benutzer lesbar (postgres/nginx: „Permission denied“)
 - Netze ohne npm-Zugang: CI baut und testet Backend/Frontend und legt die Bündel im Branch `prebuilt` ab; `scripts/fetch-prebuilt.sh` holt sie über github.com, `prod-setup.sh`/`update.sh` nutzen sie automatisch (`USE_PREBUILT=1`)
 - Build: npm-Paketquelle wählbar (`NPM_REGISTRY`), automatischer Rückfall auf HTTP, wenn der Proxy npmjs per HTTPS sperrt (Integrität über package-lock-Hashes); `APK_HTTP` für Alpine-Spiegel

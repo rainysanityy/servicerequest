@@ -40,7 +40,11 @@ ask() {
   done
 }
 
-HOST_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+HOST_RE='^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+|[0-9]{1,3}(\.[0-9]{1,3}){3})$'
+is_ip() { [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; }
+# Zertifikat gilt für Name bzw. IP?
+cert_matches() { if is_ip "$2"; then openssl x509 -in "$1" -noout -checkip "$2" 2>/dev/null | grep -q 'does match'
+                 else openssl x509 -in "$1" -noout -checkhost "$2" 2>/dev/null | grep -q 'does match'; fi; }
 DOMS_RE='^[a-z0-9.-]+\.[a-z]{2,}(,[a-z0-9.-]+\.[a-z]{2,})*$'
 CIDR_RE='^(all|([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2]))$'
 AGE_RE='^(age1[0-9a-z]{58})?$'   # leer = Backups vorerst aus
@@ -56,7 +60,7 @@ say "1/7 Secrets und Grundkonfiguration"
 ./scripts/init-secrets.sh
 cur() { local v; v=$(getenv "$1"); [[ "$v" == *example* || "$v" == *CHANGE_ME* || "$v" == age1replace* ]] && v=""; echo "$v"; }
 
-ask PORTAL_HOSTNAME "Hostname des Portals (FQDN, z. B. servicedesk.firma.de)" "$(cur PORTAL_HOSTNAME)" "$HOST_RE" "Bitte einen vollqualifizierten Hostnamen in Kleinbuchstaben angeben."
+ask PORTAL_HOSTNAME "Adresse des Portals: FQDN (z. B. servicedesk.firma.de) oder vorläufig die IP des Servers" "$(cur PORTAL_HOSTNAME)" "$HOST_RE" "Bitte einen vollqualifizierten Hostnamen in Kleinbuchstaben oder eine IPv4-Adresse angeben."
 ask ALLOWED_EMAIL_DOMAINS "E-Mail-Domains für Selbstregistrierung (kommagetrennt)" "$(cur ALLOWED_EMAIL_DOMAINS)" "$DOMS_RE" "Format: firma.de oder firma.de,firma-gruppe.de"
 ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
 if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
@@ -101,7 +105,7 @@ if [[ -s proxy/certs/tls.crt ]]; then
 fi
 install_cert() {
   [[ -r "$CERT_FILE" && -r "${KEY_FILE:-}" ]] || die "Zertifikat oder Schlüssel nicht lesbar"
-  openssl x509 -in "$CERT_FILE" -noout -checkhost "$PORTAL_HOSTNAME" | grep -q 'does match' || die "Zertifikat gilt nicht für $PORTAL_HOSTNAME"
+  cert_matches "$CERT_FILE" "$PORTAL_HOSTNAME" || die "Zertifikat gilt nicht für $PORTAL_HOSTNAME"
   [[ "$(openssl x509 -in "$CERT_FILE" -noout -pubkey | openssl sha256)" == "$(openssl pkey -in "$KEY_FILE" -pubout | openssl sha256)" ]] \
     || die "Schlüssel passt nicht zum Zertifikat"
   chmod 0700 proxy/certs
@@ -110,7 +114,7 @@ install_cert() {
   echo "✓ Zertifikat eingespielt: $(openssl x509 -in proxy/certs/tls.crt -noout -subject -enddate | tr '\n' ' ')"
 }
 host_ok=false
-[[ -s proxy/certs/tls.crt ]] && openssl x509 -in proxy/certs/tls.crt -noout -checkhost "$PORTAL_HOSTNAME" 2>/dev/null | grep -q 'does match' && host_ok=true
+[[ -s proxy/certs/tls.crt ]] && cert_matches proxy/certs/tls.crt "$PORTAL_HOSTNAME" && host_ok=true
 
 if [[ -n "${CERT_FILE:-}" ]]; then
   install_cert

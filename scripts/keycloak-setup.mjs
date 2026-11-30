@@ -7,6 +7,8 @@
 //       - verpflichtendem OTP für Konten mit Realm-Rolle "first-level" (UHD + Admins);
 //         ohne eingerichtetes OTP erzwingt Keycloak die Einrichtung beim Login.
 //     Dasselbe im Realm master für Rolle "admin" (Keycloak-Admin-Konsole; abschaltbar mit MASTER_MFA=no).
+//  0. Adressen des SPA-Clients (portal-frontend) an PORTAL_HOSTNAME angleichen – der Realm-Import
+//     setzt sie nur beim ersten Start; so klappt der spätere Wechsel IP -> DNS-Name ohne Neuaufbau.
 //  2. Optional: erstes Portal-Admin-Konto anlegen (Gruppe /IT-Portal-Admins,
 //     temporäres Passwort, TOTP-Einrichtung beim ersten Login).
 //
@@ -139,6 +141,23 @@ async function setupMfa(realmName, role, what) {
     await api('PUT', '', { realm: realmName, browserFlow: FLOW });
   }
   log(`✓ Zwei-Faktor-Pflicht aktiv (${what}): Konten mit Rolle "${MFA_ROLE}" müssen TOTP nutzen`);
+}
+
+// ------------------------------------------------------- 0. Adressen des SPA-Clients
+const host = env('PORTAL_HOSTNAME', '').trim();
+if (host) {
+  const [spa] = await api('GET', `/clients?clientId=portal-frontend`);
+  if (spa) {
+    const origin = `https://${host}`;
+    if (spa.rootUrl !== origin) {
+      spa.rootUrl = origin;
+      spa.redirectUris = [`${origin}/*`];
+      spa.webOrigins = [origin];
+      spa.attributes = { ...(spa.attributes ?? {}), 'post.logout.redirect.uris': `${origin}/*` };
+      await api('PUT', `/clients/${spa.id}`, spa);
+      log(`✓ Portal-Client auf ${origin} umgestellt`);
+    } else log(`✓ Portal-Client-Adressen passen (${origin})`);
+  }
 }
 
 await setupMfa(REALM, env('MFA_ROLE', 'first-level'), `Portal: UHD und Admins`);

@@ -10,12 +10,13 @@ cd "$(dirname "$0")/.."
 HOST="${1:-$(grep -E '^PORTAL_HOSTNAME=' .env 2>/dev/null | cut -d= -f2 || true)}"
 HOST="${HOST:-portal.example.local}"
 
+if [[ "$HOST" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then SAN="IP:${HOST}"; else SAN="DNS:${HOST}"; fi
 mkdir -p proxy/certs
 umask 077
 openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 \
   -keyout proxy/certs/tls.key -out proxy/certs/tls.crt -days 365 -sha384 \
   -subj "/CN=${HOST}/O=IT-Service-Portal (vorlaeufig)" \
-  -addext "subjectAltName=DNS:${HOST}" \
+  -addext "subjectAltName=${SAN}" \
   -addext "keyUsage=critical,digitalSignature" \
   -addext "extendedKeyUsage=serverAuth"
 # nginx läuft im Container als UID 101 (rootless: subuid) -> Lesbarkeit über Verzeichnisrechte schützen

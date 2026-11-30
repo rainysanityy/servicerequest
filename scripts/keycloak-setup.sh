@@ -25,9 +25,10 @@ if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
 fi
 export KC_ADMIN_USER KC_ADMIN_PASSWORD
 KC_REALM="$(getenv KEYCLOAK_REALM)"; KC_REALM="${KC_REALM:-itportal}"; export KC_REALM
+PORTAL_HOSTNAME="${PORTAL_HOSTNAME:-$(getenv PORTAL_HOSTNAME)}"; export PORTAL_HOSTNAME
 export FIRST_ADMIN_USERNAME="${1:-}" FIRST_ADMIN_EMAIL="${2:-}" FIRST_ADMIN_FIRSTNAME="${3:-Portal}" FIRST_ADMIN_LASTNAME="${4:-Admin}"
 
 "${dc[@]}" run --rm --no-deps -T \
-  -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
+  -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e PORTAL_HOSTNAME -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
   -e FIRST_ADMIN_USERNAME -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_FIRSTNAME -e FIRST_ADMIN_LASTNAME \
   backend --input-type=module - < scripts/keycloak-setup.mjs
