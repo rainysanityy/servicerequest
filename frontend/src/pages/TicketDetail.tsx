@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
-import type { Agent, FieldDef, Priority, Solution, TicketDetail as TD } from '../api/types';
+import type { Agent, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
 import { Dialog, ErrorBanner, PageLoader, PriorityLabel, StatusChip, useApi, useSnackbar } from '../components/ui';
@@ -20,9 +20,10 @@ const EVENT_TEXT: Record<string, (e: { from_value: string | null; to_value: stri
   assigned: (e) => (e.to_value ? 'Ticket zugewiesen' : 'Zuweisung aufgehoben'),
   withdrawn: () => 'Anfrage zurückgezogen',
   solution: (e) => `Standardlösung angewendet: ${e.to_value ?? ''}`,
+  approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
 };
 
-function renderValue(f: FieldDef, v: unknown): string {
+export function renderValue(f: FieldDef, v: unknown): string {
   if (v === undefined || v === null || v === '') return '–';
   if (f.type === 'checkbox') return v ? 'Ja' : 'Nein';
   if (f.type === 'select') return f.options?.find((o) => o.value === v)?.label ?? String(v);
@@ -128,6 +129,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
         <div className="banner tone-success" role="status"><Icon name="check" /><div><strong>Ihr Anliegen wurde gelöst.</strong> Bitte bestätigen Sie die Lösung oder öffnen Sie das Ticket erneut.</div></div>
       ) : null}
       <ErrorBanner error={actionError} />
+
+      {detail.data?.approval ? <ApprovalBox a={detail.data.approval} isSupport={isSupport} /> : null}
 
       <div className="split">
         <div className="stack">
@@ -280,5 +283,43 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
         )}
       </Dialog>
     </>
+  );
+}
+
+/** Stand der Freigabe durch Vorgesetzte – für Antragsteller/in und Support. */
+function ApprovalBox({ a, isSupport }: { a: Approval; isSupport: boolean }) {
+  if (a.state === 'pending') {
+    return (
+      <div className="banner tone-secondary" role="status"><Icon name="verified" />
+        <div>
+          <strong>Wartet auf Freigabe durch {a.approver_email}.</strong>{' '}
+          {a.approver_has_account
+            ? 'Die Anfrage liegt dort im Portal unter „Freigaben“.'
+            : 'Die Person war noch nicht im Portal angemeldet – sobald sie sich anmeldet, sieht sie die Anfrage.'}
+          {isSupport ? ' Alternativ Freigabe telefonisch/schriftlich einholen und den Status setzen (wird als „durch Support“ vermerkt).' : ''}
+        </div>
+      </div>
+    );
+  }
+  const ok = a.state === 'approved';
+  const recent = a.decided_by_first_seen && a.decided_at
+    && new Date(a.decided_at).getTime() - new Date(a.decided_by_first_seen).getTime() < 14 * 86_400_000;
+  return (
+    <div className={`banner ${ok ? 'tone-success' : 'tone-error'}`} role="status"><Icon name={ok ? 'check' : 'close'} />
+      <div>
+        <strong>Freigabe {ok ? 'erteilt' : 'abgelehnt'}</strong>{' '}
+        {a.decided_via === 'support'
+          ? `– durch den Support gesetzt (Freigabe von ${a.approver_email} außerhalb des Portals eingeholt)`
+          : `von ${a.decided_by_name ?? a.approver_email}`}
+        {a.decided_at ? `, ${fmtDateTime(a.decided_at)}` : ''}.
+        {a.comment ? <div className="body-m">„{a.comment}“</div> : null}
+        {isSupport && a.decided_via === 'approver' ? (
+          <div className="body-s">
+            Konto <span className="mono">{a.decided_by_username}</span> ({a.approver_email})
+            {recent ? <span className="chip tone-warning chip-inline">Konto erst kurz vor der Freigabe erstmals angemeldet – ggf. Rückruf</span> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }

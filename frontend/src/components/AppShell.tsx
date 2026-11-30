@@ -1,21 +1,33 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
 import { SEEDS, useTheme, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 
-interface NavEntry { to: string; label: string; icon: string; end?: boolean }
+interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
 function useNav(): NavEntry[] {
   const { hasRole } = useAuth();
+  const { pathname } = useLocation();
+  // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
+  const [approvals, setApprovals] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api.get<{ approvals_pending?: string }>('/api/tickets/summary')
+      .then((r) => { if (alive) setApprovals(Number(r.approvals_pending ?? 0)); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [pathname]);
   const items: NavEntry[] = [
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
     { to: '/tickets', label: 'Meine Tickets', icon: 'list' },
     { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
+  if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'verified', badge: approvals });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
     items.push({ to: '/konten', label: 'Konten', icon: 'key' });
@@ -30,7 +42,7 @@ function NavItems({ items }: { items: NavEntry[] }) {
       {items.map((i) => (
         // NavLink setzt aria-current="page" automatisch
         <NavLink key={i.to} to={i.to} end={i.end} className="nav-item">
-          <span className="indicator"><Icon name={i.icon} /></span>
+          <span className="indicator"><Icon name={i.icon} />{i.badge ? <span className="nav-badge" aria-label={`${i.badge} offen`}>{i.badge}</span> : null}</span>
           <span>{i.label}</span>
         </NavLink>
       ))}

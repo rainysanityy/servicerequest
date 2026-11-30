@@ -16,6 +16,7 @@ export default function RequestForm() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [approver, setApprover] = useState('');
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -40,10 +41,13 @@ export default function RequestForm() {
     e.preventDefault();
     const errs = validateAll(item.form_schema, values);
     if (title.trim().length < 3) errs['__title'] = 'Bitte eine Kurzbeschreibung mit mindestens 3 Zeichen angeben';
+    if (item.requires_approval && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(approver.trim())) {
+      errs['__approver'] = 'Bitte die E-Mail-Adresse Ihrer/Ihres Vorgesetzten angeben';
+    }
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       const first = Object.keys(errs)[0]!;
-      const target = first === '__title' ? 'f-title' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`;
+      const target = first === '__title' ? 'f-title' : first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`;
       document.getElementById(target)?.focus();
       return;
     }
@@ -55,6 +59,7 @@ export default function RequestForm() {
         title: title.trim(),
         description: description.trim(),
         formData: toPayload(item.form_schema, values),
+        ...(item.requires_approval ? { approverEmail: approver.trim() } : {}),
       });
       snack(`Anfrage ${res.number} wurde erstellt`);
       navigate(`/tickets/${res.id}`, { replace: true });
@@ -62,7 +67,8 @@ export default function RequestForm() {
       setSubmitError(err);
       if (err instanceof ApiError) {
         const fieldErrs: Record<string, string> = {};
-        for (const i of err.issues) fieldErrs[i.path.replace(/^formData\./, '') || '__oneOf'] = i.message;
+        for (const i of err.issues) fieldErrs[i.path === 'approverEmail' ? '__approver' : i.path.replace(/^formData\./, '') || '__oneOf'] = i.message;
+        if (err.code?.startsWith('approver_')) fieldErrs['__approver'] = err.message;
         setErrors(fieldErrs);
       }
     } finally {
@@ -101,6 +107,18 @@ export default function RequestForm() {
           <DynamicForm schema={item.form_schema} values={values} errors={errors}
             onChange={(n, v) => { setValues((s) => ({ ...s, [n]: v })); setErrors((s) => { const c = { ...s }; delete c[n]; delete c['__oneOf']; return c; }); }} />
 
+          {item.requires_approval ? (
+            <div className={`field ${errors['__approver'] ? 'invalid' : ''}`}>
+              <label htmlFor="f-approver">E-Mail der/des Vorgesetzten (Freigabe)<span className="req" aria-hidden="true"> *</span></label>
+              <input id="f-approver" className="input" type="email" autoComplete="off" maxLength={254} required aria-required
+                value={approver} aria-invalid={errors['__approver'] ? true : undefined} aria-describedby="f-approver-desc"
+                onChange={(e) => { setApprover(e.target.value); setErrors((s) => { const c = { ...s }; delete c['__approver']; return c; }); }} />
+              <span id="f-approver-desc" className="supporting">
+                {errors['__approver'] ?? 'Hat die Person ein Portal-Konto, erhält sie die Anfrage dort unter „Freigaben“. Sonst holt der Service Desk die Freigabe ein.'}
+              </span>
+            </div>
+          ) : null}
+
           <div className="field">
             <label htmlFor="f-desc">Weitere Hinweise (optional)</label>
             <textarea id="f-desc" className="textarea" maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -120,7 +138,7 @@ export default function RequestForm() {
             <span className="title-m row"><Icon name="info" /> So geht es weiter</span>
             <ol className="body-m">
               <li>Ihre Anfrage erhält eine Ticketnummer (SR-…).</li>
-              {item.requires_approval ? <li>Die angegebene Freigabeperson wird um Zustimmung gebeten.</li> : null}
+              {item.requires_approval ? <li>Ihre Vorgesetzte bzw. Ihr Vorgesetzter genehmigt die Anfrage im Portal – erst danach beginnt die Bearbeitung.</li> : null}
               <li>Der Service Desk bearbeitet das Ticket – Rückfragen sehen Sie unter „Meine Tickets“.</li>
               <li>Nach der Lösung bestätigen Sie den Abschluss oder öffnen das Ticket erneut.</li>
             </ol>

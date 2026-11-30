@@ -94,12 +94,12 @@ Die anfragende Person sieht ein Hinweisbanner. Sobald sie antwortet, geht das Ti
 
 ### 4. Freigaben
 
-Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Notebooks, Berechtigungen):
+Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding, Berechtigungen, Hardware) gibt die antragstellende Person die **E-Mail-Adresse der/des Vorgesetzten** an. Das Ticket startet im Status **Wartet auf Freigabe**.
 
-1. Status **Wartet auf Freigabe** setzen (optional mit Kommentar).
-2. Freigabe bei der im Formular genannten Person einholen (gemäß Freigabeprozess, z. B. E-Mail mit Ticketnummer).
-3. Ergebnis als **interne Notiz** dokumentieren (wer, wann, Kanal).
-4. Status auf **In Bearbeitung** (freigegeben) oder **Abgelehnt** (mit Begründung) setzen.
+* **Vorgesetzte/r hat ein Portal-Konto** (gleiche E-Mail-Adresse): Die Anfrage erscheint dort im Menü **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status **Neu** und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket.
+* **Kein Konto bzw. Freigabe auf anderem Weg:** Freigabe wie bisher einholen (Telefon, E-Mail mit Ticketnummer), als **interne Notiz** dokumentieren und den Status auf **In Bearbeitung** bzw. **Abgelehnt** setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“.
+* Im Ticket zeigt ein Kasten den Stand der Freigabe. Bei Entscheidungen im Portal sehen Sie das entscheidende Konto; wurde es **erst kurz vor der Freigabe erstmals angemeldet**, weist ein gelber Hinweis darauf hin – dann im Zweifel per Rückruf bestätigen lassen (E-Mail-Adressen werden bei der Registrierung nicht per Mail bestätigt).
+* Eigene Anfragen kann niemand selbst freigeben; die Freigabe-Adresse muss eine dienstliche Domain haben.
 
 ### Prüfhinweise je Anfrageart
 

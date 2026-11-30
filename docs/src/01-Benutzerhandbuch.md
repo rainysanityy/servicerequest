@@ -69,6 +69,16 @@ Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firma.de`). Das Formular zeigt die zulässige Domain unter dem E-Mail-Feld an und lehnt private Adressen schon beim Absenden ab. Ist ein älteres Konto noch mit privater Adresse angelegt, zeigt das Portal nach der Anmeldung **„E-Mail-Adresse ändern“** und **„Abmelden“** an. Verwenden Sie ausschließlich Ihre eigene Adresse – neue Konten werden von der IT gesichtet. Rollen für den Support (UHD) oder die Administration werden nicht bei der Registrierung vergeben, sondern von der Portal-Administration zugewiesen.
 :::
 
+## Freigaben erteilen (für Vorgesetzte)
+
+Nennen Mitarbeitende Ihre E-Mail-Adresse als Freigabe, erscheint im Menü der Punkt **„Freigaben“** mit der Zahl offener Anfragen; die Startseite weist ebenfalls darauf hin.
+
+1. Öffnen Sie **Freigaben** und bei Bedarf **„Angaben anzeigen“**.
+2. Klicken Sie auf **„Genehmigen“** (Kommentar optional) oder **„Ablehnen“** (Begründung Pflicht).
+3. Genehmigte Anfragen gehen an den Service Desk, abgelehnte werden geschlossen. Die antragstellende Person sieht Ihre Entscheidung und Ihren Kommentar im Ticket.
+
+Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse. Ohne Konto holt der Service Desk die Freigabe auf anderem Weg ein.
+
 ## Abmelden und Konto verwalten
 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
@@ -128,6 +138,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
     * **Kurzbeschreibung** (Pflicht, 3–160 Zeichen) – erscheint als Titel Ihres Tickets.
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.
+    * Bei **Freigabe erforderlich**: die **E-Mail-Adresse Ihrer/Ihres Vorgesetzten** (dienstlich, nicht Ihre eigene).
 5. Klicken Sie auf **„Anfrage absenden“**. Sie erhalten eine Bestätigung mit der **Ticketnummer** und gelangen direkt zur Ticketansicht.
 
 ::: warning

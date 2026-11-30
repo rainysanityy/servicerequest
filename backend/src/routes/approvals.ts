@@ -1,0 +1,103 @@
+import type { FastifyInstance } from 'fastify';
+import type pg from 'pg';
+import { z } from 'zod';
+import { mustUser, requireRole } from '../auth.js';
+import { writeAudit } from '../audit.js';
+import { withTx } from '../db.js';
+import { addEvent } from '../ticketService.js';
+import { conflict, HttpError, notFound, text, uuid } from '../util.js';
+import { statusTimestampsSql } from '../workflow.js';
+
+const IdParam = z.object({ id: uuid }).strict();
+const Decision = z.object({
+  decision: z.enum(['approve', 'reject']),
+  comment: text(0, 1000).default(''),
+}).strict();
+
+/**
+ * Freigaben durch Vorgesetzte.
+ * Zuordnung über die E-Mail-Adresse des angemeldeten Kontos (aus dem geprüften Token). Keycloak lässt
+ * jede Adresse nur einmal zu und die Registrierung nur mit dienstlicher Domain; der Support sieht in der
+ * Zeitleiste, welches Konto entschieden hat. Eigene Anfragen kann niemand freigeben.
+ */
+export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
+  const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
+
+  app.get('/api/approvals', { preHandler: anyRole }, async (req) => {
+    const user = mustUser(req);
+    if (!user.email) return { pending: [], decided: [] };
+    const email = user.email.toLowerCase();
+    const pending = await pool.query(
+      `SELECT t.id, t.number, t.title, t.description, t.priority, t.created_at, t.form_data,
+              ci.name AS item_name, ci.form_schema, c.name AS category_name,
+              rp.display_name AS requester_name, rp.email AS requester_email
+         FROM ticket_approvals a
+         JOIN tickets t ON t.id = a.ticket_id
+         JOIN categories c ON c.id = t.category_id
+         LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
+         JOIN user_profiles rp ON rp.sub = t.requester_sub
+        WHERE a.state = 'pending' AND t.status = 'waiting_for_approval'
+          AND a.approver_email = $1 AND t.requester_sub <> $2
+        ORDER BY t.created_at`,
+      [email, user.sub],
+    );
+    const decided = await pool.query(
+      `SELECT t.id, t.number, t.title, a.state, a.decided_at, a.comment, rp.display_name AS requester_name
+         FROM ticket_approvals a
+         JOIN tickets t ON t.id = a.ticket_id
+         JOIN user_profiles rp ON rp.sub = t.requester_sub
+        WHERE a.decided_by_sub = $1 AND a.decided_via = 'approver' AND a.decided_at > now() - interval '90 days'
+        ORDER BY a.decided_at DESC LIMIT 50`,
+      [user.sub],
+    );
+    return { pending: pending.rows, decided: decided.rows };
+  });
+
+  app.post('/api/approvals/:id/decision', { preHandler: anyRole, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const user = mustUser(req);
+    const { id } = IdParam.parse(req.params);
+    const body = Decision.parse(req.body);
+    if (body.decision === 'reject' && body.comment.length < 3) {
+      throw new HttpError(422, 'Bitte begründen Sie die Ablehnung', 'comment_required');
+    }
+    const email = (user.email ?? '').toLowerCase();
+
+    return withTx(pool, async (c) => {
+      const t = (await c.query<{ id: string; number: string; status: string; requester_sub: string }>(
+        'SELECT id, number, status, requester_sub FROM tickets WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      const a = (await c.query<{ state: string; approver_email: string }>(
+        'SELECT state, approver_email FROM ticket_approvals WHERE ticket_id = $1 FOR UPDATE', [id])).rows[0];
+      // Fremde Freigaben nicht offenlegen (404 statt 403)
+      if (!t || !a || !email || a.approver_email !== email) throw notFound();
+      if (t.requester_sub === user.sub) throw new HttpError(403, 'Eigene Anfragen können Sie nicht freigeben', 'forbidden');
+      if (a.state !== 'pending' || t.status !== 'waiting_for_approval') throw conflict();
+
+      const approved = body.decision === 'approve';
+      const to = approved ? 'new' : 'rejected';
+      // Zuerst die Freigabe entscheiden – der Status-Trigger vermerkt sonst "durch Support"
+      await c.query(
+        `UPDATE ticket_approvals SET state = $2, decided_by_sub = $3, decided_via = 'approver', comment = NULLIF($4, ''), decided_at = now()
+          WHERE ticket_id = $1`,
+        [id, approved ? 'approved' : 'rejected', user.sub, body.comment],
+      );
+      await c.query(
+        `UPDATE tickets SET status = $2, ${statusTimestampsSql('$2')}, version = version + 1, updated_at = now() WHERE id = $1`,
+        [id, to],
+      );
+      await addEvent(c, id, user.sub, 'approval', 'pending', approved ? 'approved' : 'rejected');
+      await addEvent(c, id, user.sub, 'status', 'waiting_for_approval', to);
+      const note = approved
+        ? `Freigabe erteilt.${body.comment ? ` ${body.comment}` : ''}`
+        : `Freigabe abgelehnt: ${body.comment}`;
+      await c.query(
+        `INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1, $2, 'user', $3, false)`,
+        [id, user.sub, note],
+      );
+      await writeAudit(c, req, {
+        action: 'ticket.approval', entityType: 'ticket', entityId: t.number,
+        details: { decision: body.decision, withComment: !!body.comment },
+      });
+      return { status: to };
+    });
+  });
+}

@@ -98,6 +98,24 @@ jobs:
             SELECT count(*) FROM (
               SELECT id, row_hash, prev_hash, lag(row_hash) OVER (ORDER BY id) AS lag_hash FROM portal.audit_log) x
             WHERE prev_hash <> coalesce(lag_hash, 'GENESIS')" | grep -qx 0
+      - name: Freigaben (Tabelle, Trigger, Rechte der App-Rolle)
+        run: |
+          export PGUSER=portal_app PGPASSWORD=apppw
+          q() { psql -v ON_ERROR_STOP=1 -qtAX -c "$1"; }
+          q "INSERT INTO user_profiles (sub, username, display_name, email) VALUES ('ap-req','req','Req','req@firma.de'),('ap-mgr','mgr','Mgr','mgr@firma.de')"
+          T1=$(q "INSERT INTO tickets (requester_sub, category_id, title, status) SELECT 'ap-req', id, 'Freigabe Support', 'waiting_for_approval' FROM categories LIMIT 1 RETURNING id")
+          T2=$(q "INSERT INTO tickets (requester_sub, category_id, title, status) SELECT 'ap-req', id, 'Freigabe Vorgesetzte', 'waiting_for_approval' FROM categories LIMIT 1 RETURNING id")
+          q "INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ('$T1','mgr@firma.de'),('$T2','mgr@firma.de')"
+          # Support entscheidet über den Status -> Trigger vermerkt "support"
+          q "UPDATE tickets SET status = 'in_progress' WHERE id = '$T1'"
+          test "$(q "SELECT state || '/' || decided_via FROM ticket_approvals WHERE ticket_id = '$T1'")" = approved/support
+          # Vorgesetzte/r entscheidet (wie approvals.ts: erst Freigabe, dann Status)
+          q "UPDATE ticket_approvals SET state='rejected', decided_by_sub='ap-mgr', decided_via='approver', comment='zu teuer', decided_at=now() WHERE ticket_id = '$T2'"
+          q "UPDATE tickets SET status = 'rejected' WHERE id = '$T2'"
+          test "$(q "SELECT state || '/' || decided_via FROM ticket_approvals WHERE ticket_id = '$T2'")" = rejected/approver
+          q "INSERT INTO ticket_events (ticket_id, event_type, from_value, to_value) VALUES ('$T2', 'approval', 'pending', 'rejected')"
+          if q "DELETE FROM ticket_approvals" 2>/dev/null; then echo "Freigaben dürfen nicht löschbar sein"; exit 1; fi
+
 
   keycloak:
     name: Keycloak – Realm-Import, Registrierung, Admin-API

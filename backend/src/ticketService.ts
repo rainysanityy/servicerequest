@@ -77,6 +77,15 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
       WHERE e.ticket_id = $1 ORDER BY e.created_at`,
     [id],
   );
+  // Freigabe durch Vorgesetzte (falls angefordert); hasAccount = Person war schon einmal im Portal angemeldet
+  const approval = (await db.query(
+    `SELECT a.approver_email, a.state, a.decided_via, a.comment, a.created_at, a.decided_at,
+            p.display_name AS decided_by_name, p.username AS decided_by_username, p.first_seen AS decided_by_first_seen,
+            EXISTS (SELECT 1 FROM user_profiles u WHERE lower(u.email) = a.approver_email) AS approver_has_account
+       FROM ticket_approvals a LEFT JOIN user_profiles p ON p.sub = a.decided_by_sub
+      WHERE a.ticket_id = $1`,
+    [id],
+  )).rows[0] ?? null;
   const transitions = await loadTransitions(db);
   const targets = allowedTargets(transitions, String(ticket['status']), user, isRequester);
   const statuses = await db.query('SELECT code, label FROM ticket_statuses');
@@ -90,6 +99,7 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
     comments: comments.rows,
     events: events.rows,
     allowedTransitions: targets.map((code) => ({ code, label: labelOf.get(code) ?? code })),
+    approval,
     canComment: !ticket['is_final'],
     canInternalComment: isSupport,
   };

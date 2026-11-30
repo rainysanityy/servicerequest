@@ -105,9 +105,23 @@ export interface TicketDetail {
   comments: Comment[];
   events: TicketEvent[];
   allowedTransitions: { code: string; label: string }[];
+  approval: Approval | null;
   canComment: boolean;
   canInternalComment: boolean;
 }
 
 export interface Agent { sub: string; display_name: string; email: string | null }
 export interface Solution { id: string; category_id: string | null; title: string; body: string; active?: boolean }
+
+export interface Approval {
+  approver_email: string;
+  state: 'pending' | 'approved' | 'rejected';
+  decided_via: 'approver' | 'support' | null;
+  comment: string | null;
+  created_at: string;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  decided_by_username: string | null;
+  decided_by_first_seen: string | null;
+  approver_has_account: boolean;
+}

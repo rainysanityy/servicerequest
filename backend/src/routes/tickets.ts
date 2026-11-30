@@ -18,6 +18,8 @@ const CreateTicket = z
     title: line(3, 160),
     description: text(0, 5000).default(''),
     formData: z.record(z.string(), z.unknown()).default({}),
+    // Nur bei Katalogeinträgen mit Freigabe: E-Mail der/des Vorgesetzten
+    approverEmail: z.string().trim().toLowerCase().max(254).email().optional(),
   })
   .strict();
 
@@ -37,7 +39,7 @@ const TransitionBody = z.object({
 }).strict();
 const IdParam = z.object({ id: uuid }).strict();
 
-export async function ticketRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
+export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDomains = [] }: { pool: pg.Pool; allowedEmailDomains?: string[] }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
 
   // ---- Ticket anlegen ------------------------------------------------------
@@ -63,19 +65,38 @@ export async function ticketRoutes(app: FastifyInstance, { pool }: { pool: pg.Po
       let prio: Priority = it.default_priority;
       if (formData['blocking'] === true || formData['impact'] === 'many') prio = 'high';
 
+      // Freigabe: Adresse der/des Vorgesetzten prüfen (Pflicht, nicht die eigene, zulässige Domain)
+      let approver: string | null = null;
+      if (it.requires_approval) {
+        approver = body.approverEmail ?? null;
+        if (!approver) throw new HttpError(422, 'Bitte die E-Mail-Adresse der/des Vorgesetzten für die Freigabe angeben', 'approver_required');
+        if (user.email && approver === user.email.toLowerCase()) {
+          throw new HttpError(422, 'Sie können Ihre eigene Anfrage nicht freigeben – bitte die Adresse der/des Vorgesetzten angeben', 'approver_self');
+        }
+        const domain = approver.split('@')[1] ?? '';
+        if (allowedEmailDomains.length && !allowedEmailDomains.some((d) => domain === d || domain.endsWith(`.${d}`))) {
+          throw new HttpError(422, `Freigabe nur über eine dienstliche Adresse (${allowedEmailDomains.map((d) => `@${d}`).join(', ')})`, 'approver_domain');
+        }
+      }
+      const status = approver ? 'waiting_for_approval' : 'new';
+
       const now = new Date();
       const sla = await slaFor(c, prio, now);
       const ins = await c.query<{ id: string; number: string }>(
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
                               priority, status, response_due_at, due_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'new',$8,$9) RETURNING id, number`,
-        [user.sub, it.category_id, it.id, body.title, body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt],
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9) RETURNING id, number`,
+        [user.sub, it.category_id, it.id, body.title, body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status],
       );
       const t = ins.rows[0]!;
-      await addEvent(c, t.id, user.sub, 'created', null, 'new');
+      await addEvent(c, t.id, user.sub, 'created', null, status);
+      if (approver) {
+        await c.query('INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ($1, $2)', [t.id, approver]);
+        await addEvent(c, t.id, user.sub, 'approval', null, 'requested');
+      }
       await writeAudit(c, req, {
         action: 'ticket.create', entityType: 'ticket', entityId: t.number,
-        details: { category: it.category_id, item: it.id, priority: prio },
+        details: { category: it.category_id, item: it.id, priority: prio, approvalRequested: !!approver },
       });
       return t;
     });
@@ -122,7 +143,12 @@ export async function ticketRoutes(app: FastifyInstance, { pool }: { pool: pg.Po
         WHERE t.requester_sub = $1`,
       [user.sub],
     );
-    return rows[0];
+    const ap = await pool.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM ticket_approvals a JOIN tickets t ON t.id = a.ticket_id
+        WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = $1 AND t.requester_sub <> $2`,
+      [(user.email ?? '').toLowerCase(), user.sub],
+    );
+    return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0' };
   });
 
   // ---- Detail --------------------------------------------------------------

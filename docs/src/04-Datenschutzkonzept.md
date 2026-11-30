@@ -54,7 +54,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 
 * Beschäftigte, die Anfragen stellen (inkl. Auszubildende, Leiharbeitnehmende mit Unternehmenskonto),
 * Beschäftigte des IT-Supports und der Portal-Administration,
-* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung),
+* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail; bei Freigabe im Portal zusätzlich Entscheidung, Zeitpunkt, Kommentar – bei der Anonymisierung des Tickets entfernt), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung),
 * künftige Beschäftigte, für die vor dem Eintritt ein Onboarding beantragt wird (Personalnummer, Abteilung, benötigte Hardware und Berechtigungen).
 
 ## Datenkategorien

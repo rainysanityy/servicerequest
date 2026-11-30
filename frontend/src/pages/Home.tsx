@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
 
-interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string }
+interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string; approvals_pending?: string }
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -40,6 +40,13 @@ export default function Home() {
         </div>
       </section>
 
+      {summary.data && Number(summary.data.approvals_pending ?? 0) > 0 ? (
+        <div className="banner tone-secondary" role="status">
+          <Icon name="verified" />
+          <div><strong>{summary.data.approvals_pending}</strong> Anfrage(n) Ihrer Mitarbeitenden warten auf Ihre Freigabe.</div>
+          <Link to="/freigaben" className="btn tonal small">Zu den Freigaben</Link>
+        </div>
+      ) : null}
       {summary.data && (Number(summary.data.waiting_for_me) > 0 || Number(summary.data.to_confirm) > 0) ? (
         <div className="banner tone-warning" role="status">
           <Icon name="info" />

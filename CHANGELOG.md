@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- **Freigabe durch Vorgesetzte im Portal:** Antragsformulare mit Freigabe fragen die E-Mail der/des Vorgesetzten ab; das Ticket wartet auf Freigabe, die Person genehmigt/lehnt im Menü *Freigaben* ab (Zähler, Hinweis auf der Startseite). Ohne Konto bleibt die Freigabe durch den Support möglich und wird als solche vermerkt (Migration 005)
 - Registrierung: E-Mail-Domain wird schon im Formular geprüft (inkl. Unterdomains), dauerhafte Hinweise unter Benutzername und E-Mail; Anmeldeseite nennt das Format des Benutzernamens
 - Portal: bei abgelehnter E-Mail-Domain Ausweg über „E-Mail-Adresse ändern“ und „Abmelden“ statt Endlosschleife
 - `scripts/reset-tickets.sh`: Testtickets vor dem Go-live löschen, Nummerierung neu ab SR-001000, optional Audit-Log leeren (`--audit`)
