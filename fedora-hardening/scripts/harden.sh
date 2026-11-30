@@ -349,6 +349,9 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
   loginctl enable-linger "$SRP_USER"
   sleep 2
   SRP_HOME="$(getent passwd "$SRP_USER" | cut -d: -f6)"
+  # Konfigurationsordner gehören dem Dienstkonto (install -D würde sie als root anlegen)
+  install -d -m 0750 -o "$SRP_USER" -g "$SRP_USER" "${SRP_HOME}/.config" "${SRP_HOME}/.config/docker" \
+    "${SRP_HOME}/.config/systemd" "${SRP_HOME}/.config/systemd/user" "${SRP_HOME}/.config/systemd/user/docker.service.d"
   install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" "${FILES}/docker/daemon.json" "${SRP_HOME}/.config/docker/daemon.json"
   install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" "${FILES}/docker/rootless-override.conf" "${SRP_HOME}/.config/systemd/user/docker.service.d/override.conf"
   if [[ -n "$PROXY_URL" ]]; then
@@ -358,6 +361,9 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
       | install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" /dev/stdin "${SRP_HOME}/.config/systemd/user/docker.service.d/proxy.conf"
     ok "Proxy ${PROXY_URL} für Docker (srp) gesetzt"
   fi
+  # Reparatur früherer Läufe: alles im Home dem Dienstkonto zuordnen, SELinux-Kontext setzen
+  chown -R "$SRP_USER:$SRP_USER" "${SRP_HOME}/.config"
+  restorecon -RF "$SRP_HOME" 2>/dev/null || true
   # Befehle als Dienstkonto mit vollständiger Benutzerumgebung (HOME, D-Bus der User-Session)
   as_srp() {
     runuser -u "$SRP_USER" -- env -i HOME="$SRP_HOME" USER="$SRP_USER" LOGNAME="$SRP_USER" \
