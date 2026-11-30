@@ -364,6 +364,11 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
   # Reparatur früherer Läufe: alles im Home dem Dienstkonto zuordnen, SELinux-Kontext setzen
   chown -R "$SRP_USER:$SRP_USER" "${SRP_HOME}/.config"
   restorecon -RF "$SRP_HOME" 2>/dev/null || true
+  # "icc": false (daemon.json) braucht br_netfilter – dauerhaft laden. Auf dem Host gibt es keine
+  # Bridges (Rootful-Docker aus), wirksam wird das Modul nur im Netz-Namespace der Container.
+  printf '# IT-Service-Portal: Rootless Docker mit "icc": false\nbr_netfilter\n' > /etc/modules-load.d/srp-docker.conf
+  chmod 0644 /etc/modules-load.d/srp-docker.conf
+  modprobe br_netfilter || warn "br_netfilter konnte nicht geladen werden"
   # Befehle als Dienstkonto mit vollständiger Benutzerumgebung (HOME, D-Bus der User-Session)
   as_srp() {
     runuser -u "$SRP_USER" -- env -i HOME="$SRP_HOME" USER="$SRP_USER" LOGNAME="$SRP_USER" \

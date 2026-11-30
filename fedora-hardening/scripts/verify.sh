@@ -73,6 +73,7 @@ chk "UMASK 027"                               'grep -qE "^UMASK\s+027" /etc/logi
 chk "sudo use_pty & Logfile"                  'grep -q use_pty /etc/sudoers.d/90-bsi'
 echo "--- Container"
 chk "Rootful Docker deaktiviert"              '! systemctl is-active docker.service'
+chk "br_netfilter geladen (icc=false)"        '[[ -d /proc/sys/net/bridge ]]'
 chk "cgroup-Delegation für Rootless"          'grep -q "Delegate=.*cpu" /etc/systemd/system/user@.service.d/delegate.conf'
 chk "Rootless Docker (srp) aktiv"             'runuser -u srp -- env XDG_RUNTIME_DIR=/run/user/$(id -u srp) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u srp)/bus systemctl --user is-active docker'
 chk "Unnötige Dienste aus (cups/avahi)"       '! systemctl is-active cups avahi-daemon'
