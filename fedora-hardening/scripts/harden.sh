@@ -358,12 +358,24 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
       | install -D -m 0644 -o "$SRP_USER" -g "$SRP_USER" /dev/stdin "${SRP_HOME}/.config/systemd/user/docker.service.d/proxy.conf"
     ok "Proxy ${PROXY_URL} für Docker (srp) gesetzt"
   fi
-  runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" \
-    dockerd-rootless-setuptool.sh install --skip-iptables >>"$LOG" 2>&1 || warn "dockerd-rootless-setuptool fehlgeschlagen – Details in $LOG"
-  for _ in 1 2 3 4 5; do [[ -d "/run/user/${SRP_UID}" ]] && break; sleep 2; done
-  runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user daemon-reload
-  runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user enable --now docker
-  runuser -u "$SRP_USER" -- env XDG_RUNTIME_DIR="/run/user/${SRP_UID}" systemctl --user restart docker   # Proxy-/Override-Änderungen übernehmen
+  # Befehle als Dienstkonto mit vollständiger Benutzerumgebung (HOME, D-Bus der User-Session)
+  as_srp() {
+    runuser -u "$SRP_USER" -- env -i HOME="$SRP_HOME" USER="$SRP_USER" LOGNAME="$SRP_USER" \
+      PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin XDG_RUNTIME_DIR="/run/user/${SRP_UID}" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${SRP_UID}/bus" "$@"
+  }
+  systemctl start "user@${SRP_UID}.service" 2>/dev/null || true
+  for _ in $(seq 1 15); do [[ -S "/run/user/${SRP_UID}/bus" ]] && break; sleep 1; done
+  if ! as_srp dockerd-rootless-setuptool.sh install --skip-iptables >/tmp/srp-rootless.log 2>&1; then
+    cat /tmp/srp-rootless.log >>"$LOG"
+    warn "dockerd-rootless-setuptool fehlgeschlagen – letzte Zeilen:"
+    tail -n 15 /tmp/srp-rootless.log
+    exit 1
+  fi
+  cat /tmp/srp-rootless.log >>"$LOG"; rm -f /tmp/srp-rootless.log
+  as_srp systemctl --user daemon-reload
+  as_srp systemctl --user enable --now docker
+  as_srp systemctl --user restart docker   # Proxy-/Override-Änderungen übernehmen
   ok "Rootless Docker für ${SRP_USER} aktiv (DOCKER_HOST=unix:///run/user/${SRP_UID}/docker.sock)"
 fi
 

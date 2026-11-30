@@ -74,7 +74,7 @@ chk "sudo use_pty & Logfile"                  'grep -q use_pty /etc/sudoers.d/90
 echo "--- Container"
 chk "Rootful Docker deaktiviert"              '! systemctl is-active docker.service'
 chk "cgroup-Delegation für Rootless"          'grep -q "Delegate=.*cpu" /etc/systemd/system/user@.service.d/delegate.conf'
-chk "Rootless Docker (srp) aktiv"             'runuser -u srp -- env XDG_RUNTIME_DIR=/run/user/$(id -u srp) systemctl --user is-active docker'
+chk "Rootless Docker (srp) aktiv"             'runuser -u srp -- env XDG_RUNTIME_DIR=/run/user/$(id -u srp) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u srp)/bus systemctl --user is-active docker'
 chk "Unnötige Dienste aus (cups/avahi)"       '! systemctl is-active cups avahi-daemon'
 echo
 na_txt=""; (( nas > 0 )) && na_txt=" – ${nas} Kontrolle(n) plattformbedingt nicht anwendbar (WSL2)"
