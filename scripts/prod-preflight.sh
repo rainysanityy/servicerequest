@@ -41,8 +41,10 @@ else
   else ok "ADMIN_ALLOW_CIDR=$cidr"; fi
 
   age=$(getenv BACKUP_AGE_RECIPIENT)
-  if [[ "$age" =~ ^age1[0-9a-z]{58}$ ]]; then ok "BACKUP_AGE_RECIPIENT gesetzt"; else err "BACKUP_AGE_RECIPIENT ist kein gültiger age-Public-Key"; fi
-  command -v age >/dev/null && ok "age installiert" || err "age nicht installiert (sudo dnf install age)"
+  if [[ -z "$age" || "$age" == age1replace* ]]; then warn "Backups nicht eingerichtet (BACKUP_AGE_RECIPIENT leer) – vor dem Produktivbetrieb nachholen"
+  elif [[ "$age" =~ ^age1[0-9a-z]{58}$ ]]; then ok "BACKUP_AGE_RECIPIENT gesetzt"
+    command -v age >/dev/null && ok "age installiert" || err "age nicht installiert (sudo dnf install age)"
+  else err "BACKUP_AGE_RECIPIENT ist kein gültiger age-Public-Key"; fi
 
   [[ -n "$(getenv KEYCLOAK_ADMIN_PASSWORD)" ]] && warn "KEYCLOAK_ADMIN_PASSWORD steht noch in .env – nach Anlage personalisierter Keycloak-Admins Bootstrap-Konto löschen und Zeile entfernen"
   [[ "$(getenv DB_SSLMODE)" == disable ]] && ok "DB_SSLMODE=disable (DB nur im internen Docker-Netz)"

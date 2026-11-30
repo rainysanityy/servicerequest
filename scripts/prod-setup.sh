@@ -43,7 +43,7 @@ ask() {
 HOST_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
 DOMS_RE='^[a-z0-9.-]+\.[a-z]{2,}(,[a-z0-9.-]+\.[a-z]{2,})*$'
 CIDR_RE='^(all|([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2]))$'
-AGE_RE='^age1[0-9a-z]{58}$'
+AGE_RE='^(age1[0-9a-z]{58})?$'   # leer = Backups vorerst aus
 
 # ------------------------------------------------------------- 0. Vorprüfung
 [[ $EUID -ne 0 ]] || die "Nicht als root ausführen – als Dienstkonto srp (rootless Docker)."
@@ -59,7 +59,11 @@ cur() { local v; v=$(getenv "$1"); [[ "$v" == *example* || "$v" == *CHANGE_ME* |
 ask PORTAL_HOSTNAME "Hostname des Portals (FQDN, z. B. servicedesk.firma.de)" "$(cur PORTAL_HOSTNAME)" "$HOST_RE" "Bitte einen vollqualifizierten Hostnamen in Kleinbuchstaben angeben."
 ask ALLOWED_EMAIL_DOMAINS "E-Mail-Domains für Selbstregistrierung (kommagetrennt)" "$(cur ALLOWED_EMAIL_DOMAINS)" "$DOMS_RE" "Format: firma.de oder firma.de,firma-gruppe.de"
 ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
-ask BACKUP_AGE_RECIPIENT "age-Public-Key für Backups (age1…; privater Schlüssel bleibt offline)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Erzeugen auf einem Offline-Rechner: age-keygen -o backup.key  (Ausgabe 'Public key: age1…')"
+if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
+else
+  ask BACKUP_AGE_RECIPIENT "age-Public-Key für verschlüsselte Backups (age1…, leer = Backups vorerst aus)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Format: age1… (58 Zeichen) oder leer lassen"
+fi
+[[ -z "$BACKUP_AGE_RECIPIENT" ]] && echo "  ⚠ Ohne Key keine Backups – später BACKUP_AGE_RECIPIENT in .env eintragen (age-keygen)"
 
 set_env PORTAL_HOSTNAME "$PORTAL_HOSTNAME"
 set_env ALLOWED_EMAIL_DOMAINS "$ALLOWED_EMAIL_DOMAINS"

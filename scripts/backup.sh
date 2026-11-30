@@ -11,7 +11,11 @@ cd "$(dirname "$0")/.."
 set -a; source .env; set +a
 
 : "${BACKUP_DIR:?BACKUP_DIR fehlt}"
-: "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT fehlt}"
+if [[ -z "${BACKUP_AGE_RECIPIENT:-}" || "$BACKUP_AGE_RECIPIENT" == age1replace* ]]; then
+  echo "Backup nicht eingerichtet: BACKUP_AGE_RECIPIENT in .env fehlt (age-keygen auf einem Offline-Rechner, Public Key eintragen)"
+  logger -t srp-backup "backup NICHT eingerichtet (BACKUP_AGE_RECIPIENT fehlt)" 2>/dev/null || true
+  exit 1
+fi
 RET="${BACKUP_RETENTION_DAYS:-30}"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST="${BACKUP_DIR}/${TS}"

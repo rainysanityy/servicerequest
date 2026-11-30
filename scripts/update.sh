@@ -23,7 +23,8 @@ say "1/5 Prüfung vor dem Update"
 ./scripts/prod-preflight.sh --static
 
 say "2/5 Verschlüsseltes Backup"
-./scripts/backup.sh
+if [[ -n "$(getenv BACKUP_AGE_RECIPIENT)" && "$(getenv BACKUP_AGE_RECIPIENT)" != age1replace* ]]; then ./scripts/backup.sh
+else echo "⚠ Backups nicht eingerichtet – Update ohne Sicherung"; fi
 
 say "3/5 Neue Version übernehmen: $target"
 before="$(git rev-parse --short HEAD 2>/dev/null || echo unbekannt)"
