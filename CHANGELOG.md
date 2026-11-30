@@ -12,6 +12,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Formular-Attribute `prefill` (`email`/`name`, Vorbelegung aus dem eigenen Konto), `section` (Abschnittsüberschriften, kompakte Häkchen-Raster) und `requireOneOfHint`
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
+### Behoben
+- Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
+
 ### Geändert
 - **Freigabe durch Vorgesetzte im Portal:** Antragsformulare mit Freigabe fragen die E-Mail der/des Vorgesetzten ab; das Ticket wartet auf Freigabe, die Person genehmigt/lehnt im Menü *Freigaben* ab (Zähler, Hinweis auf der Startseite). Ohne Konto bleibt die Freigabe durch den Support möglich und wird als solche vermerkt (Migration 005)
 - Registrierung: E-Mail-Domain wird schon im Formular geprüft (inkl. Unterdomains), dauerhafte Hinweise unter Benutzername und E-Mail; Anmeldeseite nennt das Format des Benutzernamens

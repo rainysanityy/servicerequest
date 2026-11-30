@@ -81,6 +81,31 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     }
   });
 
+  // --- Einheitliche Fehlerbehandlung, keine internen Details nach außen ----
+  // Muss VOR dem Registrieren der Routen-Plugins stehen: gekapselte Plugins übernehmen den
+  // Error-Handler, der beim Registrieren gilt (sonst greift Fastifys Standardformat).
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      reply.code(400).send({
+        error: 'validation_error',
+        message: 'Eingaben ungültig',
+        issues: err.issues.slice(0, 20).map((i) => ({ path: i.path.join('.'), message: i.message })),
+      });
+      return;
+    }
+    if (err instanceof HttpError) {
+      reply.code(err.statusCode).send({ error: err.code, message: err.message });
+      return;
+    }
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) {
+      reply.code(status).send({ error: 'bad_request', message: status === 429 ? (err as Error).message : 'Ungültige Anfrage' });
+      return;
+    }
+    req.log.error({ err }, 'unhandled error');
+    reply.code(500).send({ error: 'internal_error', message: 'Interner Fehler', requestId: req.id });
+  });
+
   app.addHook('onSend', async (_req, reply, payload) => {
     reply.header('Cache-Control', 'no-store');
     reply.header('Pragma', 'no-cache');
@@ -115,28 +140,6 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     pool: opts.pool, hostname: tlsHost, dir: opts.tls?.dir ?? '/tls', proxyAddr: opts.tls?.proxyAddr ?? 'proxy:8443',
   });
 
-  // --- Einheitliche Fehlerbehandlung, keine internen Details nach außen ----
-  app.setErrorHandler((err, req, reply) => {
-    if (err instanceof ZodError) {
-      reply.code(400).send({
-        error: 'validation_error',
-        message: 'Eingaben ungültig',
-        issues: err.issues.slice(0, 20).map((i) => ({ path: i.path.join('.'), message: i.message })),
-      });
-      return;
-    }
-    if (err instanceof HttpError) {
-      reply.code(err.statusCode).send({ error: err.code, message: err.message });
-      return;
-    }
-    const status = (err as { statusCode?: number }).statusCode;
-    if (status && status >= 400 && status < 500) {
-      reply.code(status).send({ error: 'bad_request', message: status === 429 ? (err as Error).message : 'Ungültige Anfrage' });
-      return;
-    }
-    req.log.error({ err }, 'unhandled error');
-    reply.code(500).send({ error: 'internal_error', message: 'Interner Fehler', requestId: req.id });
-  });
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: 'not_found', message: 'Nicht gefunden' });
