@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- Bestellformulare v3 (Migration `004_catalog_v3.sql`): Onboarding, Berechtigungen Mail & Fileservice (Lesen/Schreiben), Umzug (Bürowechsel), LAN-Port, Neuinstallation Notebook, Hardware (Zubehör oder neues Notebook mit Dienstposten und Standort), Zertifikate (neu/sperren/verloren), Telefonie (neue Nummer oder Wunschnummer); jedes Formular mit Personalnummer, E-Mail Antragsteller/in und Abteilung
+- Neue Kategorie *Arbeitsplatz & Netzwerk*; *Benutzerkonten* heißt jetzt *Onboarding*
+- Formular-Attribut `prefill` (`email`/`name`): Vorbelegung aus dem eigenen Konto
+- Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
+
+### Geändert
+- Abgelöste Katalogeinträge aus v2 (Hardware-Bundle, APC, Monitor, Mobiltelefon, Tablet, Maus, Tastatur, Webcam, Netzlaufwerk-/Mail-Postfach-Zugriff, Neues Benutzerkonto, Telefon bestellen, SSL/TLS- und S/MIME-Zertifikat) sind deaktiviert bzw. gelöscht, wenn keine Tickets darauf verweisen
+
 ## [1.1.0] – 2026-11-28
 
 ### Hinzugefügt

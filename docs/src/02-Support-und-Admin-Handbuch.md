@@ -105,15 +105,18 @@ Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Notebooks, 
 
 | Anfrage | Vor Freigabe bzw. Umsetzung prüfen |
 |---|---|
-| **APC, Mobiltelefon, Tablet, Monitor, Bundle** | Freigabe der/des Vorgesetzten, Kostenstelle, Lagerbestand; bei Ersatz Inventarnummer des Altgeräts (Rücknahme) |
-| **Maus, Tastatur, Webcam** | keine Freigabe nötig – direkt ausgeben |
+| **Alle Formulare** | Personalnummer und Abteilung plausibel? Passt die Antragsteller-E-Mail zur anfragenden Person? Bei Anträgen für Dritte Berechtigung der Antragstellenden prüfen |
+| **Onboarding** | Personalnummer der neuen Person mit Personalabteilung abgleichen; Hardware als Positionen buchen; Mail-/Fileservice-Rechte einzeln mit den Ressourcenverantwortlichen freigeben (Least Privilege) |
+| **Hardware beantragen** | *Zubehör*: Seriennummer des Notebooks im Inventar prüfen; *Neues Notebook*: Dienstposten laut Stellenplan berechtigt? Lieferort (Liegenschaft, Gebäude, Raum, LAN-Dose) |
+| **Neuinstallation Notebook** | Seriennummer im Inventar, Termin über die angegebene Telefonnummer abstimmen; Datensicherung der Person vorher klären |
+| **Umzug (Bürowechsel)** | Seriennummern aller Geräte erfassen; LAN-Dose im neuen Raum patchen bzw. freischalten; alte Dose deaktivieren |
+| **LAN-Port beantragen** | Dose vor Ort bzw. im Patchplan prüfen, richtiges VLAN zuweisen |
 | **Software (Freitext)** | Ist die Software bereits freigegeben (Softwarecenter)? Sonst Lizenz- und Sicherheitsprüfung beauftragen |
-| **Telefonie** | Softphone: Lizenz freischalten; Hardphone: Modell, Durchwahl, Standort; Headset ggf. als Zubehör buchen |
-| **Netzlaufwerk / Postfach** | Ressourcenverantwortliche/r als Freigabe? Befristung gesetzt? Minimal nötige Stufe? Bei *Senden als* besonders kritisch prüfen |
+| **Telefonie beantragen** | Softphone: Lizenz freischalten; Hardphone: Gerät und Standort; **Wunschnummer** nur wenn frei – sonst Alternative anbieten (keine Zusage im Voraus) |
+| **Berechtigungen Mail & Fileservice** | Ressourcenverantwortliche/r als Freigabe; **Schreiben** nur, wenn fachlich nötig; je Postfach bzw. Laufwerk ein Ticket |
 | **VPN-Zugang** | Verwaltetes Gerät, Befristung; Zugänge für Externe und administrative Zugänge nur mit zusätzlicher Freigabe durch ISB/Netzwerkteam |
-| **Neues Benutzerkonto** | Rechte der Referenzperson **vorab sichten**: Sonder- und Altrechte, Admin-Gruppen und Postfächer mit *Senden als* nicht automatisch übernehmen; Abweichungen umsetzen; Befristung bei Praktika |
 | **Virtuelle Maschine** | Ressourcen plausibel? DMZ nur mit Freigabe durch ISB; Backup/Monitoring; Laufzeit erfassen |
-| **SSL/TLS / S/MIME** | Besitz der Domain bzw. Berechtigung für das Postfach; Schlüsseltyp; **niemals private Schlüssel annehmen** – enthält ein Ticket einen Schlüssel, Inhalt vom Admin entfernen lassen und als Sicherheitsvorfall melden |
+| **Zertifikate** | *Neu*: Besitz der Domain bzw. Berechtigung für das Postfach; *Sperren* / *Verlust*: **sofort sperren** (CRL/OCSP), Begründung dokumentieren, bei Verlust Sicherheitsvorfall prüfen; **niemals private Schlüssel annehmen** – enthält ein Ticket einen Schlüssel, Inhalt vom Admin entfernen lassen und als Sicherheitsvorfall melden |
 
 ::: warning
 Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressourcenverantwortlich? Ist eine **Befristung** gesetzt? Entspricht die Berechtigungsstufe dem Minimum (Least Privilege)? Zweifelsfälle an den Second Level bzw. die Ressourcenverantwortlichen eskalieren.
@@ -202,16 +205,17 @@ Tabelle aller Kategorien mit ID, Name, Beschreibung, Reihenfolge und Aktiv-Statu
 
 | Kategorie | Einträge |
 |---|---|
-| Hardware | Hardware-Bundle, APC, Monitor, Mobiltelefon, Tablet, Maus, Tastatur, Webcam |
+| Onboarding | Onboarding (Hardware, Berechtigungen Mail und Fileservice, Anmerkungen) |
+| Hardware | Hardware beantragen (Zubehör für aktuelles Notebook oder neues Notebook), Neuinstallation Notebook |
+| Arbeitsplatz & Netzwerk | Umzug (Bürowechsel), LAN-Port beantragen |
 | Software | Software anfordern (Freitext) |
-| Telefonie | Telefon bestellen (Softphone / Hardphone) |
-| Berechtigungen & VPN | Netzlaufwerk-Zugriff, Mail-Postfach-Zugriff, VPN-Zugang |
-| Benutzerkonten | Neues Benutzerkonto (Berechtigungen wie Referenzperson) |
+| Telefonie | Telefonie beantragen (Softphone/Hardphone, neue Nummer oder Wunschnummer) |
+| Berechtigungen & VPN | Berechtigungen Mail & Fileservice (Lesen/Schreiben), VPN-Zugang |
 | Server & VMs | Virtuelle Maschine (CPU, RAM, Speicher, Netz, Backup, Monitoring) |
-| Zertifikate | SSL/TLS-Serverzertifikat, E-Mail-Zertifikat (S/MIME) |
+| Zertifikate | Zertifikat beantragen, sperren oder Verlust melden (SSL/TLS oder S/MIME) |
 | Allgemeine IT-Anfrage | Allgemeine Anfrage / Störung |
 
-Der Katalog wird per Datenbankmigration (`backend/migrations/003_catalog_v2.sql`) ausgeliefert und kann anschließend im Admin-Bereich angepasst werden.
+Der Katalog wird per Datenbankmigration ausgeliefert (`backend/migrations/004_catalog_v3.sql`, Basis `003_catalog_v2.sql`) und kann anschließend im Admin-Bereich angepasst werden. Abgelöste Einträge aus v2 (z. B. Hardware-Bundle, Neues Benutzerkonto) sind deaktiviert und lassen sich unter *Katalog & Formulare* bei Bedarf wieder aktivieren; ihre Tickets bleiben unverändert.
 
 ### Katalogeinträge
 
@@ -258,27 +262,29 @@ Ein Formular besteht aus einer Liste `fields` (max. 30 Felder):
 | `checkbox` | – | Ja/Nein |
 | `select` | `options` (1–50, `value`: a–z, 0–9, `-`, `_`) | Auswahlliste |
 
-Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`.
+Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `prefill`.
 
 **Erweiterte Formularlogik:**
 
 | Attribut | Ebene | Wirkung | Beispiel |
 |---|---|---|---|
-| `when: { "field": "...", "equals": ... }` | Feld | Feld wird nur angezeigt und (falls `required`) nur dann Pflicht, wenn das Bezugsfeld den Wert hat; sonst wird sein Wert verworfen | *Hardphone-Modell* nur bei Art = `hardphone` |
-| `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Stückzahlen im *Hardware-Bundle* |
-| `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | „Gleiche Aufgaben wie Referenzperson“ |
+| `when: { "field": "...", "equals": ... }` | Feld | Feld wird nur angezeigt und (falls `required`) nur dann Pflicht, wenn das Bezugsfeld den Wert hat; sonst wird sein Wert verworfen | *Wunschnummer* nur bei Rufnummer = `wish`; *Briefkasten* nur, wenn das Häkchen *Mail-Postfach* gesetzt ist (`equals: true`) |
+| `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Mail-Postfach **oder** Laufwerk in *Berechtigungen Mail & Fileservice* |
+| `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | Bestätigung von Nutzungsbedingungen |
+| `prefill: "email"` bzw. `"name"` | Feld | Feld wird mit E-Mail bzw. Namen der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in* |
 
 ```json
 {
-  "requireOneOf": ["pcCount", "monitorCount"],
+  "requireOneOf": ["needMail", "needFile"],
   "fields": [
-    { "name": "pcCount", "label": "APC (Anzahl)", "type": "number", "min": 0, "max": 5 },
-    { "name": "monitorCount", "label": "Monitor (Anzahl)", "type": "number", "min": 0, "max": 4 },
-    { "name": "phoneType", "label": "Art", "type": "select", "required": true,
-      "options": [ { "value": "softphone", "label": "Softphone" }, { "value": "hardphone", "label": "Hardphone" } ] },
-    { "name": "hardphoneModel", "label": "Hardphone-Modell", "type": "select", "required": true,
-      "when": { "field": "phoneType", "equals": "hardphone" },
-      "options": [ { "value": "desk", "label": "Standard-Tischtelefon" } ] }
+    { "name": "requesterEmail", "label": "E-Mail Antragsteller/in", "type": "email", "required": true, "prefill": "email" },
+    { "name": "needMail", "label": "Berechtigung für ein Mail-Postfach", "type": "checkbox" },
+    { "name": "mailbox", "label": "Briefkasten", "type": "email", "required": true,
+      "when": { "field": "needMail", "equals": true } },
+    { "name": "mailRight", "label": "Rechte Postfach", "type": "select", "required": true,
+      "when": { "field": "needMail", "equals": true },
+      "options": [ { "value": "read", "label": "Lesen" }, { "value": "write", "label": "Schreiben (inkl. Lesen)" } ] },
+    { "name": "needFile", "label": "Berechtigung für ein Laufwerk (Fileservice)", "type": "checkbox" }
   ]
 }
 ```

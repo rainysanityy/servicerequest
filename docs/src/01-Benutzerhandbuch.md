@@ -15,7 +15,7 @@ Dieses Handbuch richtet sich an alle Mitarbeitenden und beschreibt:
 
 * die Anmeldung über das zentrale Unternehmenskonto (Keycloak),
 * den Aufbau der Oberfläche und die Darstellung (heller/dunkler Modus),
-* das Erstellen von Anfragen für **Hardware (auch als Bundle), Software, Telefonie, Berechtigungen/VPN, Benutzerkonten, virtuelle Maschinen, Zertifikate** und **sonstige IT-Anliegen**,
+* das Erstellen von Anfragen für **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen (Mail/Fileservice) und VPN, virtuelle Maschinen, Zertifikate** und **sonstige IT-Anliegen**,
 * die Verfolgung, Kommentierung und den Abschluss Ihrer Tickets.
 
 ::: tip
@@ -27,8 +27,10 @@ Dieses Handbuch richtet sich an alle Mitarbeitenden und beschreibt:
 | Begriff | Bedeutung |
 |---|---|
 | **Anfrage / Request** | Ihr Anliegen an die IT, z. B. ein neuer Monitor oder ein Laufwerkszugriff. |
-| **APC** | Interne Bezeichnung für den Arbeitsplatz-PC (Desktop, Notebook oder Workstation). |
-| **Bundle** | Bestellung mehrerer Geräte in einer Anfrage. |
+| **APC** | Interne Bezeichnung für den Arbeitsplatz-PC. |
+| **Personalnummer** | Ihre Personalnummer bzw. die der Person, für die Sie beantragen – steht in jedem Formular. |
+| **Fileservice** | Netzlaufwerke und freigegebene Ordner (z. B. `S:\Vertrieb`). |
+| **Dienstposten** | Stellenbezeichnung bzw. -nummer laut Organisationsplan (für neue Notebooks). |
 | **Ticket** | Die im Portal angelegte Anfrage mit eindeutiger Nummer im Format `SR-001234`. |
 | **Katalog** | Übersicht aller Leistungen, die Sie über das Portal beantragen können. |
 | **Status** | Bearbeitungsstand eines Tickets (z. B. *Neu*, *In Bearbeitung*, *Gelöst*). |
@@ -90,7 +92,7 @@ Das Portal folgt der Designsprache **Material 3 Expressive**: klare Karten, krä
 Die Startseite zeigt Ihnen auf einen Blick:
 
 * **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten oder eine Lösung bestätigt werden soll,
-* die **Kategorien** Hardware, Software, Telefonie, Berechtigungen & VPN, Benutzerkonten, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
+* die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
 * **Schnellzugriff** auf häufig genutzte Anfragen,
 * die **Telefonnummer des Service Desks** für dringende Störungen.
@@ -132,36 +134,47 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 Geben Sie in Formularen und Kommentaren **niemals Passwörter, PINs oder andere Zugangsdaten** an. Fehlerhafte Eingaben werden direkt am Feld erklärt; das Formular wird erst gesendet, wenn alle Pflichtangaben gültig sind.
 :::
 
-## Hardware anfordern
+## Angaben in jedem Formular
 
-Hardware können Sie **einzeln** oder als **Bundle** (mehrere Geräte in einer Anfrage) bestellen.
-
-| Katalogeintrag | Inhalt | Freigabe |
-|---|---|:-:|
-| **APC** | Arbeitsplatz-PC: Desktop-PC, Notebook, Ultralight-Notebook oder Workstation | ✓ |
-| **Monitor** | 24" Full HD, 27" QHD oder 34" UltraWide, bis zu 4 Stück | ✓ |
-| **Mobiltelefon** | Standard- oder Business-Smartphone, neue (e)SIM oder Rufnummernübernahme | ✓ |
-| **Tablet** | 11" oder 13" mit Stift, WLAN oder WLAN + Mobilfunk | ✓ |
-| **Maus** | kabelgebunden, kabellos oder ergonomisch | – |
-| **Tastatur** | deutsches/englisches Layout, kabelgebunden oder kabellos | – |
-| **Webcam** | Full HD oder 4K mit Autofokus | – |
-| **Hardware-Bundle** | beliebige Kombination der Geräte oben mit Stückzahl | ✓ |
-
-**Hardware-Bundle:** Geben Sie für jedes gewünschte Gerät die **Anzahl** an (Felder mit 0 oder leer werden ignoriert). Mindestens eine Position muss eine Anzahl größer 0 haben. Über *Für Person* können Sie ein Bundle für eine andere Person bestellen, z. B. einen kompletten Arbeitsplatz für neue Kolleginnen und Kollegen. Modellwünsche oder Besonderheiten tragen Sie unter *Besondere Wünsche zu den Geräten* ein.
-
-Gemeinsame Angaben bei freigabepflichtiger Hardware:
+Alle Bestellformulare beginnen mit denselben drei Angaben:
 
 | Feld | Hinweis |
 |---|---|
-| Kostenstelle | Nur Ziffern (3–10 Stellen). |
-| E-Mail der/des Vorgesetzten | Für die **Freigabe**. |
-| Standort / Raum | Wohin geliefert bzw. wo installiert wird. |
-| Benötigt bis | Gewünschter Termin (Planungshinweis, keine Garantie). |
-| Begründung | Kurze geschäftliche Begründung. |
+| **Personalnummer** | Pflicht; Buchstaben, Ziffern und Bindestrich (2–20 Zeichen). Bei Anträgen für andere die Personalnummer der betroffenen Person. |
+| **E-Mail Antragsteller/in** | Pflicht; ist mit Ihrer Adresse **vorbelegt** und kann geändert werden. |
+| **Abteilung** | Pflicht. |
+
+## Onboarding
+
+Mit **Onboarding** beantragen Führungskräfte bzw. Teamassistenzen alles für neue Mitarbeitende in **einem** Antrag:
+
+| Feld | Hinweis |
+|---|---|
+| Personalnummer | der **neuen** Person |
+| Benötigte Hardware | Ankreuzen: APC, Notebook, Monitor, Mobiltelefon, Tablet, Headset, Maus und Tastatur, Webcam; weiteres unter *Weitere Hardware* |
+| Berechtigungen Mail | Postfächer mit gewünschtem Recht, eine Zeile je Postfach (z. B. `vertrieb@firma.de – Schreiben`) |
+| Berechtigungen Fileservice | Laufwerke/Ordner mit Recht, eine Zeile je Laufwerk (z. B. `S:\Vertrieb – Lesen`) |
+| Sonstige Anmerkungen | z. B. Eintrittsdatum, Arbeitsplatz, Besonderheiten |
+
+## Hardware
+
+| Katalogeintrag | Angaben | Freigabe |
+|---|---|:-:|
+| **Hardware beantragen** | *Was wird benötigt?* – **Zusätzliche Hardware für mein aktuelles Notebook**: Seriennummer des Notebooks (Pflicht) und Auswahl Headset, Monitor, Dockingstation, Maus, Tastatur, Webcam, Weitere Hardware. **Neues Notebook**: Dienstposten (Pflicht). In beiden Fällen der Standort: Liegenschaft, Gebäude, Raum und LAN-Dose. | ✓ |
+| **Neuinstallation Notebook** | Seriennummer des Notebooks und eine **Telefonnummer** für Rückfragen bzw. Terminabsprache | – |
 
 ::: tip
-**Bedingte Felder:** Manche Felder erscheinen erst, wenn sie gebraucht werden. Beispiel *APC*: Wählen Sie als Anlass „Ersatz“, erscheint das Pflichtfeld *Inventarnummer Altgerät*. Beim *Mobiltelefon* erscheint *Bestehende Rufnummer* nur bei Rufnummernübernahme.
+**Bedingte Felder:** Felder erscheinen erst, wenn sie gebraucht werden – z. B. die Zubehörauswahl nur bei *Zusätzliche Hardware*, das Feld *Dienstposten* nur bei *Neues Notebook*. Die **Seriennummer** steht auf dem Aufkleber an der Geräteunterseite.
 :::
+
+## Arbeitsplatz und Netzwerk
+
+| Katalogeintrag | Angaben |
+|---|---|
+| **Umzug (Bürowechsel)** | Ob **mehrere Geräte** betroffen sind, die **Seriennummern** aller Geräte (eine pro Zeile), der **neue Raum** (Liegenschaft, Gebäude, Raumnummer) und die **LAN-Dose** im neuen Raum |
+| **LAN-Port beantragen** | Lokation (**Liegenschaft, Gebäude, Raum**) und **Dosennummer** |
+
+Die Dosennummer steht auf der Netzwerkdose (z. B. `B2.14-03`).
 
 ## Software anfordern
 
@@ -175,43 +188,26 @@ Die IT prüft Lizenz, Sicherheit und Kompatibilität. Bereits freigegebene Progr
 
 ## Telefonie
 
-Über **Telefon bestellen (Softphone / Hardphone)** wählen Sie die Art:
+Über **Telefonie beantragen** wählen Sie:
 
-* **Softphone** – Telefonie-Client auf Ihrem Rechner (Lizenz wird freigeschaltet),
-* **Hardphone** – physisches Telefon; danach erscheint das Feld *Hardphone-Modell* (Standard-Tischtelefon, Tischtelefon mit Display/Video, schnurloses DECT-Telefon oder Konferenztelefon).
+* den **Telefon-Service**: **Softphone** (Telefonie am Rechner) oder **Hardphone** (Tischtelefon),
+* die **Rufnummer**: **neue Rufnummer** oder **Wunschnummer** – dann erscheint das Feld *Wunschnummer*.
 
-Außerdem geben Sie an, ob eine **neue Durchwahl** vergeben oder eine **bestehende** verwendet werden soll (dann Pflichtfeld *Bestehende Durchwahl*), ob ein **Headset** mitbestellt wird, den Standort sowie Kostenstelle und Freigabeperson.
+::: info
+Eine **Wunschnummer kann nicht garantiert werden**. Ist sie vergeben oder technisch nicht möglich, meldet sich der Support mit einem Vorschlag.
+:::
 
 ## Berechtigungen und VPN
 
-| Katalogeintrag | Wofür | Wichtige Felder |
+| Katalogeintrag | Wofür | Angaben |
 |---|---|---|
-| **Netzlaufwerk-Zugriff** | Zugriff auf Netzlaufwerke/Shares | Pfad (z. B. `\\fileserver\vertrieb\angebote`), Stufe *Lesen / Lesen & Schreiben / Besitzer* |
-| **Mail-Postfach-Zugriff** | Funktions-, Gruppen-, Ressourcen- oder Vertretungspostfach | Postfachadresse, Art, Berechtigung *Lesen / Vollzugriff / Senden als / Senden im Auftrag* |
-| **VPN-Zugang** | Fernzugriff auf das Unternehmensnetz | Art (Mitarbeitende, externe Dienstleister, administrativ), verwaltetes Gerät |
+| **Berechtigungen Mail & Fileservice** | Zugriff auf ein **Mail-Postfach** und/oder ein **Laufwerk** | Ankreuzen, was benötigt wird (mindestens eins). Postfach: **Briefkasten** (Adresse) und **Rechte** *Lesen* oder *Schreiben*. Laufwerk: **Laufwerk/Ordner** (z. B. `S:\Vertrieb\Angebote`) und **Rechte** *Lesen* oder *Schreiben* |
+| **VPN-Zugang** | Fernzugriff auf das Unternehmensnetz | Art (Mitarbeitende, externe Dienstleister, administrativ), verwaltetes Gerät, Befristung, Freigabe, Begründung |
 
-Bei allen drei Einträgen sind **Für Person** (Benutzerkennung), **Befristet bis**, **Freigabeperson** und eine **Begründung** Pflicht.
+*Schreiben* schließt *Lesen* ein. Für mehrere Postfächer oder Laufwerke stellen Sie je eine Anfrage – so bleibt jede Berechtigung einzeln nachvollziehbar.
 
 ::: info
-**Warum befristet?** Nach dem Prinzip der *minimalen Rechte* sollen Zugriffe nur so lange bestehen, wie sie tatsächlich benötigt werden. Wird ein Zugriff länger gebraucht, stellen Sie rechtzeitig eine Verlängerungsanfrage. VPN-Zugänge sind nur von verwalteten Unternehmensgeräten möglich.
-:::
-
-## Neues Benutzerkonto
-
-Mit **Neues Benutzerkonto** beantragen Führungskräfte bzw. Teamassistenzen ein Konto für neue Mitarbeitende **mit denselben Berechtigungen wie eine Referenzperson**:
-
-| Feld | Hinweis |
-|---|---|
-| Vorname, Nachname, Eintrittsdatum | Pflicht |
-| Befristet bis | Optional, z. B. bei Praktika |
-| Abteilung, Funktion, Kostenstelle | Organisatorische Zuordnung |
-| **Berechtigungen übernehmen von** | Benutzerkennung der Referenzperson – deren Gruppen, Laufwerke und Postfächer dienen als Vorlage |
-| **Bestätigung** | Pflicht: Die neue Person übernimmt dieselben Aufgaben wie die Referenzperson |
-| Persönliches Postfach anlegen | Optional |
-| Abweichungen | Berechtigungen, die **nicht** übernommen oder **zusätzlich** benötigt werden |
-
-::: warning
-Wählen Sie als Referenz eine Person mit **gleichen Aufgaben**, nicht einfach ein langjähriges Teammitglied: Über die Jahre angesammelte Sonderrechte würden sonst mitkopiert. Die Hardware für den Arbeitsplatz bestellen Sie separat, am einfachsten als **Hardware-Bundle**.
+Nach dem Prinzip der *minimalen Rechte* beantragen Sie nur, was Sie für Ihre Aufgaben brauchen. VPN-Zugänge sind nur von verwalteten Unternehmensgeräten möglich.
 :::
 
 ## Virtuelle Maschinen
@@ -235,13 +231,17 @@ Wählen Sie als Referenz eine Person mit **gleichen Aufgaben**, nicht einfach ei
 
 ## Zertifikate
 
-| Katalogeintrag | Angaben |
+Über **Zertifikat beantragen, sperren oder Verlust melden** wählen Sie:
+
+| Feld | Werte |
 |---|---|
-| **SSL/TLS-Serverzertifikat** | Hostname (FQDN), weitere DNS-Namen (eine pro Zeile), Aussteller (interne PKI oder öffentlich), Schlüsseltyp (empfohlen ECDSA P-384), Einsatzsystem, technisch verantwortliche Person |
-| **E-Mail-Zertifikat (S/MIME)** | E-Mail-Adresse, persönliches oder Funktionspostfach, Verwendung (Signieren / Verschlüsseln / beides), E-Mail-Programm |
+| Zertifikatsart | **SSL/TLS-Zertifikat** (Server, Webseite) oder **Mail-Verschlüsselungszertifikat** (S/MIME) |
+| Anliegen | **Neues Zertifikat**, **Zertifikat sperren** oder **Zertifikat verloren** |
+| Servername(n) | nur bei SSL/TLS: vollständige Namen, kommagetrennt (z. B. `intranet.firma.de`) |
+| Begründung | Pflicht – bei Sperrung oder Verlust: was ist passiert und seit wann? |
 
 ::: warning
-**Private Schlüssel niemals übermitteln** – weder im Ticket noch per E-Mail. Für Serverzertifikate wird der Schlüssel auf dem Zielsystem erzeugt; Sie reichen nur den CSR (Zertifikatsantrag) nach, wenn der Support danach fragt.
+**Verlust sofort melden** (z. B. gestohlenes Notebook mit Mail-Zertifikat) – das Zertifikat wird dann gesperrt, damit niemand in Ihrem Namen signieren kann. **Private Schlüssel niemals übermitteln** – weder im Ticket noch per E-Mail.
 :::
 
 ## Sonstige / Allgemeine IT-Anfragen

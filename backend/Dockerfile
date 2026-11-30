@@ -10,6 +10,7 @@ RUN if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install 
 COPY tsconfig.json ./
 COPY src ./src
 COPY test ./test
+COPY migrations ./migrations
 RUN npm run build && npm test && npm prune --omit=dev
 # Ablage für hochgeladene TLS-Zertifikate (Volume "tls"): Backend schreibt, Proxy (Gruppe 101) liest
 RUN mkdir -p /out/tls && chmod 0750 /out/tls

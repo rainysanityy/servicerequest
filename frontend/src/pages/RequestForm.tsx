@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
@@ -6,6 +6,7 @@ import { DynamicForm, toPayload, validateAll, type FormValues } from '../compone
 import { Icon } from '../components/Icon';
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
+import { useAuth } from '../auth/AuthProvider';
 
 export default function RequestForm() {
   const { itemId = '' } = useParams();
@@ -19,6 +20,18 @@ export default function RequestForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const { me } = useAuth();
+
+  // Felder mit "prefill" aus dem eigenen Profil vorbelegen (z. B. E-Mail Antragsteller/in)
+  useEffect(() => {
+    if (!item) return;
+    const pre: FormValues = {};
+    for (const f of item.form_schema.fields) {
+      const v = f.prefill === 'email' ? me.email : f.prefill === 'name' ? me.name : null;
+      if (v) pre[f.name] = v;
+    }
+    if (Object.keys(pre).length > 0) setValues((cur) => ({ ...pre, ...cur }));
+  }, [item, me.email, me.name]);
 
   if (loading) return <PageLoader />;
   if (error || !item) return <ErrorBanner error={error ?? new ApiError(404, 'Katalogeintrag nicht gefunden')} />;

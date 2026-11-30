@@ -54,6 +54,7 @@ export const CATEGORY_TONE: Record<string, string> = {
   accounts: 'tone-warning',
   vm: 'tone-primary',
   certificates: 'tone-tertiary',
+  workplace: 'tone-secondary',
   general: 'tone-neutral',
 };
 
@@ -65,5 +66,6 @@ export const CATEGORY_ICON: Record<string, string> = {
   accounts: 'person_add',
   vm: 'dns',
   certificates: 'verified',
+  workplace: 'lan',
   general: 'help',
 };

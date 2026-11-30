@@ -23,6 +23,7 @@ export interface FieldDef {
   max?: number;
   options?: FieldOption[];
   when?: { field: string; equals: string | boolean };
+  prefill?: 'email' | 'name';
 }
 export interface FormSchema { fields: FieldDef[]; requireOneOf?: string[] }
 

@@ -36,6 +36,8 @@ const base = {
   help: z.string().max(300).transform(cleanLine).optional(),
   // Bedingtes Feld: nur sichtbar/gültig (und ggf. Pflicht), wenn ein anderes Feld einen bestimmten Wert hat
   when: z.object({ field: z.string().regex(FIELD_NAME), equals: z.union([z.string().max(60), z.boolean()]) }).strict().optional(),
+  // Vorbelegung im Formular aus dem Profil der angemeldeten Person (nur Komfort, Wert bleibt änderbar)
+  prefill: z.enum(['email', 'name']).optional(),
 };
 
 export const FieldDef = z.discriminatedUnion('type', [

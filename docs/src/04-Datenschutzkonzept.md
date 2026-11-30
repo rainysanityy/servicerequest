@@ -44,7 +44,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 
 | Nr. | Zweck |
 |---|---|
-| Z1 | Entgegennahme, Bearbeitung und Dokumentation von IT-Anfragen (Hardware, Software, Telefonie, Berechtigungen/VPN, Benutzerkonten, virtuelle Maschinen, Zertifikate, Störungen) |
+| Z1 | Entgegennahme, Bearbeitung und Dokumentation von IT-Anfragen (Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen Mail/Fileservice und VPN, virtuelle Maschinen, Zertifikate, Störungen) |
 | Z2 | Kommunikation zwischen anfragender Person und IT-Support zum jeweiligen Ticket |
 | Z3 | Nachvollziehbarkeit von Freigaben und Berechtigungsvergaben (Revisionssicherheit, IT-Compliance) |
 | Z4 | Gewährleistung der Informationssicherheit (Authentisierung, Zugriffskontrolle, Protokollierung, Missbrauchserkennung) |
@@ -54,8 +54,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 
 * Beschäftigte, die Anfragen stellen (inkl. Auszubildende, Leiharbeitnehmende mit Unternehmenskonto),
 * Beschäftigte des IT-Supports und der Portal-Administration,
-* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail), Personen, für die Berechtigungen oder Geräte beantragt werden (Benutzerkennung), Referenzpersonen bei neuen Benutzerkonten,
-* künftige Beschäftigte, für die vor dem Eintritt ein Benutzerkonto beantragt wird (Name, Eintrittsdatum, Abteilung).
+* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung),
+* künftige Beschäftigte, für die vor dem Eintritt ein Onboarding beantragt wird (Personalnummer, Abteilung, benötigte Hardware und Berechtigungen).
 
 ## Datenkategorien
 
@@ -63,8 +63,9 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 |---|---|---|---|
 | Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername, Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
 | Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen | Eingabe der Person / Support | Z1, Z5 |
-| Formulardaten | z. B. Gerätetyp und Stückzahl, Kostenstelle, Standort/Raum, Hostname, Inventarnummer, Rufnummer/Durchwahl, Postfachadresse, VM-Spezifikation, Zertifikatsdaten (FQDN, E-Mail-Adresse), Begründung, gewünschter Termin | Eingabe der Person | Z1, Z3 |
-| Daten neuer Beschäftigter | Vor- und Nachname, Eintrittsdatum, ggf. Befristung, Abteilung, Funktion, Kostenstelle, Benutzerkennung der Referenzperson | Eingabe der Führungskraft/Assistenz | Z1, Z3 |
+| Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
+| Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
+| Daten neuer Beschäftigter | Personalnummer, Abteilung, benötigte Hardware, Berechtigungen Mail/Fileservice, Anmerkungen (z. B. Eintrittsdatum) | Eingabe der Führungskraft/Assistenz | Z1, Z3 |
 | Daten Dritter | E-Mail der Freigabeperson bzw. technisch verantwortlichen Person, Benutzerkennung der berechtigten Person bzw. Referenzperson | Eingabe der Person | Z1, Z3 |
 | Kommunikationsdaten | Kommentare, interne Notizen, Verlaufsereignisse | Person / Support | Z2, Z3 |
 | Audit-Daten | Akteur (ID, Name, Rollen), Aktion, Objekt, Ergebnis, Zeitpunkt, Request-ID, IP-Adresse | System | Z3, Z4 |
@@ -227,4 +228,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | Version | Datum | Änderung | Freigabe |
 |---|---|---|---|
 | 1.0 | November 2026 | Erstfassung | DSB (ausstehend) |
-| 1.1 | November 2026 | Keine Änderung an der Verarbeitung personenbezogener Daten (Zertifikatstausch, Betriebsskripte) | DSB (ausstehend) |
+| 1.1 | November 2026 | Bestellformulare v3: zusätzlich Personalnummer und Abteilung in jedem Formular, Seriennummern, Standortdaten, Telefonnummer für Rückfragen; Onboarding ersetzt „Neues Benutzerkonto“ (keine Referenzperson mehr) | DSB (ausstehend) |

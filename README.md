@@ -7,7 +7,7 @@
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Fedora Server](https://img.shields.io/badge/Fedora-Server-51A2DA?logo=fedora&logoColor=white)
 
-Self-Service-Portal für IT-Anfragen in Unternehmen – **Hardware (einzeln oder als Bundle), Software, Telefonie, Berechtigungen & VPN, Benutzerkonten, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, einer Oberfläche im **Material 3 Expressive Design** (Dark/Light Mode) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
+Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, einer Oberfläche im **Material 3 Expressive Design** (Dark/Light Mode) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
 
 > **Projektstatus:** Release 1.0.0. Die [CI-Pipeline](.github/workflows/ci.yml) ist grün: Typecheck, Unit-Tests und Build von Backend und Frontend, Migrationen und Rechteprüfung gegen PostgreSQL 17 sowie der Build aller Container-Images. Noch offen ist ein End-to-End-Test im Browser mit Keycloak-Login (siehe Abnahmeliste im Betriebskonzept).
 
@@ -34,12 +34,12 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Hardware (einzeln oder
     <td width="50%"><img src="docs/screenshots/02-startseite-hell.png" alt="Startseite im Light Mode"><br><sub><b>Startseite</b> – Light Mode</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/03-katalog.png" alt="Service-Katalog"><br><sub><b>Service-Katalog</b> – 8 Kategorien mit Suche</sub></td>
-    <td width="50%"><img src="docs/screenshots/04-formular-bundle.png" alt="Hardware-Bundle"><br><sub><b>Hardware-Bundle</b> – mehrere Geräte mit Stückzahl</sub></td>
+    <td width="50%"><img src="docs/screenshots/03-katalog.png" alt="Service-Katalog"><br><sub><b>Service-Katalog</b> – 9 Kategorien mit Suche</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-formular-onboarding.png" alt="Onboarding"><br><sub><b>Onboarding</b> – Hardware und Berechtigungen in einem Antrag</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – OS, vCPU, RAM, Platten, Netz</sub></td>
-    <td width="50%"><img src="docs/screenshots/06-formular-telefonie.png" alt="Telefonie"><br><sub><b>Telefonie</b> – Hardphone-Felder erscheinen bedingt</sub></td>
+    <td width="50%"><img src="docs/screenshots/27-formular-berechtigungen.png" alt="Berechtigungen Mail und Fileservice"><br><sub><b>Berechtigungen</b> – Postfach und Laufwerk, Lesen oder Schreiben</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-formular-telefonie.png" alt="Telefonie"><br><sub><b>Telefonie</b> – Softphone/Hardphone, Wunschnummer erscheint bedingt</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/07-meine-tickets.png" alt="Meine Tickets"><br><sub><b>Meine Tickets</b> – Filter, Suche, Status</sub></td>
@@ -92,17 +92,18 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Hardware (einzeln oder
 **Für Mitarbeitende**
 - Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Material-3-Theme (Dark/Light), ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
 - Startseite mit Kategorien, Schnellzugriff und Hinweisen auf offene Rückfragen
-- Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder, Befristung von Berechtigungen):
+- Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder; Personalnummer, E-Mail – vorbelegt – und Abteilung in jedem Formular):
 
   | Kategorie | Katalogeinträge |
   |---|---|
-  | Hardware | APC, Monitor, Mobiltelefon, Tablet, Maus, Tastatur, Webcam – einzeln oder als **Bundle** mit Stückzahlen |
+  | Onboarding | Neue Mitarbeitende: benötigte Hardware, Berechtigungen Mail und Fileservice, Anmerkungen |
+  | Hardware | Hardware beantragen (Zubehör für das aktuelle Notebook oder neues Notebook mit Dienstposten, Standort), Neuinstallation Notebook |
+  | Arbeitsplatz & Netzwerk | Umzug (Bürowechsel) mit Seriennummern, neuem Raum und LAN-Dose; LAN-Port beantragen |
   | Software | Software anfordern (Freitext) |
-  | Telefonie | Softphone oder Hardphone (Tisch-, Video-, DECT-, Konferenztelefon) |
-  | Berechtigungen & VPN | Netzlaufwerke, Mail-Postfächer (Lesen, Vollzugriff, Senden als …), VPN-Zugang |
-  | Benutzerkonten | Neues Konto mit Berechtigungen einer Referenzperson |
+  | Telefonie | Softphone oder Hardphone, neue Rufnummer oder Wunschnummer |
+  | Berechtigungen & VPN | Mail-Postfach und/oder Laufwerk mit *Lesen*/*Schreiben*, VPN-Zugang |
   | Server & VMs | Virtuelle Maschine mit OS, vCPU, RAM, Platten, Netzsegment, Backup, Monitoring |
-  | Zertifikate | SSL/TLS-Serverzertifikat, E-Mail-Zertifikat (S/MIME) |
+  | Zertifikate | SSL/TLS oder Mail-Verschlüsselung: neu, sperren, Verlust melden – mit Begründung |
   | Allgemein | Fragen und Störungen |
 
 - „Meine Tickets“ mit Filter, Suche, Statusverfolgung, Verlauf, Rückfragen beantworten, Lösung bestätigen/erneut öffnen
@@ -115,7 +116,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Hardware (einzeln oder
 - Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen
 
 **Für die Administration**
-- Katalog und Formulare (JSON-Definition mit bedingten Feldern `when`, Bundle-Regel `requireOneOf`, serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
+- Katalog und Formulare (JSON-Definition mit bedingten Feldern `when`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill`, serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)

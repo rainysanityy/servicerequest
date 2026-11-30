@@ -37,18 +37,22 @@ const statuses = Object.entries(STATUS).map(([code, [label, color_role, is_final
 
 // Katalog direkt aus den SQL-Migrationen lesen (bleibt automatisch synchron)
 const MIG = new URL('../../backend/migrations/', import.meta.url);
-const sql = ['002_seed.sql', '003_catalog_v2.sql'].map((f) => readFileSync(new URL(f, MIG), 'utf8')).join('\n');
+const sql = ['002_seed.sql', '003_catalog_v2.sql', '004_catalog_v3.sql'].map((f) => readFileSync(new URL(f, MIG), 'utf8')).join('\n');
 const CATS = [
-  ['hardware', 'Hardware', 'APC, Monitor, Mobiltelefon, Tablet, Maus, Tastatur, Webcam – einzeln oder als Bundle', 'laptop'],
+  ['accounts', 'Onboarding', 'Neue Mitarbeitende: Hardware und Berechtigungen in einem Antrag', 'person_add'],
+  ['hardware', 'Hardware', 'Hardware und Zubehör, neues Notebook, Neuinstallation', 'laptop'],
+  ['workplace', 'Arbeitsplatz & Netzwerk', 'Umzug (Bürowechsel) melden, LAN-Port beantragen', 'lan'],
   ['software', 'Software', 'Beliebige Software per Freitext anfragen', 'apps'],
-  ['telephony', 'Telefonie', 'Softphone oder Hardphone (Tischtelefon) bestellen', 'call'],
-  ['access', 'Berechtigungen & VPN', 'Netzlaufwerke, Mail-Postfächer, VPN-Zugang', 'key'],
-  ['accounts', 'Benutzerkonten', 'Neues Benutzerkonto mit Berechtigungen einer Referenzperson', 'person_add'],
+  ['telephony', 'Telefonie', 'Softphone oder Hardphone, neue Rufnummer oder Wunschnummer', 'call'],
+  ['access', 'Berechtigungen & VPN', 'Mail-Postfächer, Fileservice (Laufwerke), VPN-Zugang', 'key'],
   ['vm', 'Server & VMs', 'Virtuelle Maschinen mit individuellen Ressourcen', 'dns'],
-  ['certificates', 'Zertifikate', 'SSL/TLS-Serverzertifikate und E-Mail-Zertifikate (S/MIME)', 'verified'],
+  ['certificates', 'Zertifikate', 'SSL/TLS- und Mail-Verschlüsselungszertifikate: neu, sperren, Verlust melden', 'verified'],
   ['general', 'Allgemeine IT-Anfrage', 'Fragen, Störungen und alles Weitere', 'help'],
 ];
-const OLD = new Set(['Notebook anfordern', 'Monitor / Dockingstation', 'Zubehör', 'Software installieren', 'Gruppenmitgliedschaft / Share-Zugriff']);
+const OLD = new Set(['Notebook anfordern', 'Monitor / Dockingstation', 'Zubehör', 'Software installieren', 'Gruppenmitgliedschaft / Share-Zugriff',
+  // durch Katalog v3 (004) abgelöst
+  'Hardware-Bundle (mehrere Geräte)', 'APC', 'Monitor', 'Mobiltelefon', 'Tablet', 'Maus', 'Tastatur', 'Webcam', 'Netzlaufwerk-Zugriff',
+  'Mail-Postfach-Zugriff', 'Neues Benutzerkonto', 'Telefon bestellen (Softphone / Hardphone)', 'SSL/TLS-Serverzertifikat', 'E-Mail-Zertifikat (S/MIME)']);
 const ITEM_RE = /\('([a-z-]+)', '([^']+)', '([^']*)', '(\w+)', (TRUE|FALSE), (TRUE|FALSE), (\d+),\s*'(\{[\s\S]*?\})'::jsonb\)/g;
 let k = 0;
 const allItems = [...sql.matchAll(ITEM_RE)]
@@ -64,8 +68,8 @@ const catalog = { categories: CATS.map(([id, name, description, icon]) => ({
   items: allItems.filter((i) => i.category_id === id).sort((a, b) => a.sort_order - b.sort_order)
     .map(({ form_schema, default_priority, sort_order, active, ...rest }) => rest),
 })) };
-const APC = byName('APC'), BUNDLE = byName('Hardware-Bundle (mehrere Geräte)'), VM = byName('Virtuelle Maschine'),
-  PHONE = byName('Telefon bestellen (Softphone / Hardphone)');
+const HW = byName('Hardware beantragen'), ONBOARD = byName('Onboarding'), VM = byName('Virtuelle Maschine'),
+  PHONE = byName('Telefonie beantragen'), PERM = byName('Berechtigungen Mail & Fileservice');
 
 // ------------------------------------------------------------------ Tickets
 const P = PERSONAS;
@@ -88,21 +92,21 @@ const lisa = { sub: 'u-lisa', name: 'Lisa Schneider' }, jonas = { sub: 'u-jonas'
   mira = { sub: 'u-mira', name: 'Mira Kaya' }, tom = { sub: 'u-tom', name: 'Tom Becker' };
 
 const annaTickets = [
-  ticket('Ersatz-APC für defektes Gerät', 'resolved', 'medium', 'hardware', 'APC', P.anna, P.uwe, 50, 1.5),
-  ticket('Zugriff auf Laufwerk Vertrieb/Angebote', 'waiting_for_user', 'medium', 'access', 'Netzlaufwerk-Zugriff', P.anna, P.uwe, 26, 3),
-  ticket('Arbeitsplatz für neue Kollegin (Bundle)', 'waiting_for_approval', 'medium', 'hardware', 'Hardware-Bundle (mehrere Geräte)', P.anna, P.uwe, 72, 20),
-  ticket('Softphone mit Headset', 'in_progress', 'low', 'telephony', 'Telefon bestellen (Softphone / Hardphone)', P.anna, P.uwe, 6, 2),
+  ticket('Headset und Dockingstation für Notebook', 'resolved', 'medium', 'hardware', 'Hardware beantragen', P.anna, P.uwe, 50, 1.5),
+  ticket('Zugriff auf Laufwerk Vertrieb/Angebote', 'waiting_for_user', 'medium', 'access', 'Berechtigungen Mail & Fileservice', P.anna, P.uwe, 26, 3),
+  ticket('Onboarding neue Kollegin Vertrieb', 'waiting_for_approval', 'high', 'accounts', 'Onboarding', P.anna, P.uwe, 72, 20),
+  ticket('Softphone mit Headset', 'in_progress', 'low', 'telephony', 'Telefonie beantragen', P.anna, P.uwe, 6, 2),
   ticket('VPN-Zugang für Außendienst', 'new', 'medium', 'access', 'VPN-Zugang', P.anna, null, 0.4, 0.4),
-  ticket('Zugriff Funktionspostfach vertrieb@', 'closed', 'low', 'access', 'Mail-Postfach-Zugriff', P.anna, P.uwe, 400, 380),
+  ticket('Zugriff Funktionspostfach vertrieb@', 'closed', 'low', 'access', 'Berechtigungen Mail & Fileservice', P.anna, P.uwe, 400, 380),
 ];
 const queue = [
   ticket('Drucker 3. OG druckt nur leere Seiten', 'new', 'critical', 'general', 'Allgemeine Anfrage / Störung', jonas, null, 0.3, 0.3),
-  ticket('Neues Benutzerkonto: M. Yilmaz (wie t.becker)', 'new', 'high', 'accounts', 'Neues Benutzerkonto', lisa, null, 1, 1),
+  ticket('Onboarding M. Yilmaz, Einkauf', 'new', 'high', 'accounts', 'Onboarding', lisa, null, 1, 1),
   ticket('VM für Build-Server (8 vCPU / 32 GB)', 'in_progress', 'high', 'vm', 'Virtuelle Maschine', mira, P.uwe, 9, 1, { overdue: true, due_at: ago(1) }),
-  ticket('SSL-Zertifikat intranet.example.com', 'waiting_for_approval', 'medium', 'certificates', 'SSL/TLS-Serverzertifikat', tom, P.uwe, 30, 5),
+  ticket('SSL-Zertifikat intranet.example.com', 'waiting_for_approval', 'medium', 'certificates', 'Zertifikat beantragen, sperren oder Verlust melden', tom, P.uwe, 30, 5),
   annaTickets[4],
   annaTickets[1],
-  ticket('S/MIME-Zertifikat für einkauf@', 'new', 'low', 'certificates', 'E-Mail-Zertifikat (S/MIME)', jonas, null, 2, 2),
+  ticket('Mail-Zertifikat verloren (Notebook gestohlen)', 'new', 'high', 'certificates', 'Zertifikat beantragen, sperren oder Verlust melden', jonas, null, 2, 2),
   annaTickets[3],
 ];
 
@@ -113,14 +117,14 @@ function detail(t, persona, support) {
     : t.status === 'resolved' ? [['closed', 'Geschlossen'], ['in_progress', 'In Bearbeitung']] : [];
   const tt = support ? { ...t, status: 'in_progress', status_label: 'In Bearbeitung', status_color: 'tertiary', resolved_at: null } : t;
   return {
-    ticket: { ...tt, description: 'Gerät startet seit gestern nur noch sporadisch, Lüfter sehr laut.',
-      form_schema: APC.form_schema, first_response_at: ago(47), anonymized: false, requester_email: support ? P.anna.email : undefined,
-      form_data: { model: 'notebook-office', reason: 'replacement', oldAssetTag: 'APC-20431', costCenter: '4711', approverEmail: 'k.vogel@example.com', neededBy: new Date(now + 5 * 86400_000).toISOString().slice(0, 10), justification: 'Altgerät defekt, tägliche Kundentermine.' } },
+    ticket: { ...tt, description: 'Für Videokonferenzen am Arbeitsplatz B2.14 und im Homeoffice.',
+      form_schema: HW.form_schema, first_response_at: ago(47), anonymized: false, requester_email: support ? P.anna.email : undefined,
+      form_data: { personnelNo: '104711', requesterEmail: P.anna.email, department: 'Vertrieb Süd', requestType: 'accessory', currentSerial: 'PF3K9Z21', accHeadset: true, accDock: true, site: 'Hauptverwaltung', building: 'B', room: '2.14', lanPort: 'B2.14-03' } },
     comments: [
-      { id: 'c1', body: 'Danke für die Anfrage! Das Austauschgerät wird vorbereitet. Bitte das Altgerät inkl. Netzteil mitbringen.', internal: false, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(46), mine: persona === P.uwe },
-      ...(support ? [{ id: 'c2', body: 'Freigabe durch K. Vogel per Mail erteilt (Ticketnr. im Betreff), Gerät APC-31877 aus Lager reserviert.', internal: true, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(30), mine: true }] : []),
-      { id: 'c3', body: 'Super, kann ich das Gerät morgen ab 9 Uhr abholen?', internal: false, author_role: 'user', author_name: 'Anna Müller', created_at: ago(20), mine: persona === P.anna },
-      { id: 'c4', body: 'Ihr Gerät ist vorbereitet und kann zu den Servicezeiten am IT-Service-Point abgeholt werden. Bitte Altgerät und Netzteil mitbringen.', internal: false, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(1.5), mine: persona === P.uwe },
+      { id: 'c1', body: 'Danke für die Anfrage! Headset und Dockingstation sind bestellt.', internal: false, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(46), mine: persona === P.uwe },
+      ...(support ? [{ id: 'c2', body: 'Freigabe durch K. Vogel erteilt, Dockingstation aus Lagerbestand reserviert (Inventar DS-31877).', internal: true, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(30), mine: true }] : []),
+      { id: 'c3', body: 'Super, kann ich beides morgen ab 9 Uhr abholen?', internal: false, author_role: 'user', author_name: 'Anna Müller', created_at: ago(20), mine: persona === P.anna },
+      { id: 'c4', body: 'Headset und Dockingstation liegen zu den Servicezeiten am IT-Service-Point zur Abholung bereit.', internal: false, author_role: 'first-level', author_name: 'Uwe Helpdesk', created_at: ago(1.5), mine: persona === P.uwe },
     ],
     events: [
       { event_type: 'created', from_value: null, to_value: 'new', created_at: ago(50), actor_name: 'Anna Müller' },
@@ -169,7 +173,7 @@ function statsFixture(persona) {
   const out = { scope: persona.roles.includes('admin') ? 'admin' : persona.roles.includes('first-level') ? 'support' : 'user', days: 30,
     general: { openNow: 87, resolved: 274, slaPct: 92.4, avgResolutionHours: 19.6, medianFirstResponseHours: 1.3,
       resolvedWeekly: weeks.map((label, i) => ({ label, value: resolvedW[i] })),
-      resolutionByCategory: [['Hardware', 41.2, 88], ['Software', 9.8, 61], ['Telefonie', 22.5, 14], ['Berechtigungen & VPN', 6.1, 57], ['Benutzerkonten', 30.4, 12], ['Server & VMs', 52.0, 9], ['Zertifikate', 14.7, 11], ['Allgemeine IT-Anfrage', 3.2, 22]]
+      resolutionByCategory: [['Hardware', 41.2, 88], ['Software', 9.8, 61], ['Telefonie', 22.5, 14], ['Berechtigungen & VPN', 6.1, 57], ['Onboarding', 30.4, 12], ['Server & VMs', 52.0, 9], ['Zertifikate', 14.7, 11], ['Allgemeine IT-Anfrage', 3.2, 22]]
         .map(([label, value, n]) => ({ label, value, n })),
       mine: [st('new', 1), st('in_progress', 1), st('waiting_for_user', 1), st('waiting_for_approval', 1), st('resolved', 1), st('closed', 7), st('rejected', 0), st('withdrawn', 1)] } };
   if (out.scope !== 'user') out.support = {
@@ -177,11 +181,11 @@ function statsFixture(persona) {
     openByPriority: [['low', 21], ['medium', 44], ['high', 17], ['critical', 5]].map(([code, value]) => ({ code, value })),
     flow: days30.map((label, i) => ({ label, created: created[i], resolved: resolvedD[i] })),
     aging: [['< 1 Tag', 26], ['1–3 Tage', 29], ['3–7 Tage', 18], ['7–14 Tage', 9], ['> 14 Tage', 5]].map(([label, value]) => ({ label, value })),
-    categoryVolume: [['Hardware', 96], ['Software', 64], ['Telefonie', 15], ['Berechtigungen & VPN', 61], ['Benutzerkonten', 13], ['Server & VMs', 10], ['Zertifikate', 12], ['Allgemeine IT-Anfrage', 31]].map(([label, value]) => ({ label, value })),
+    categoryVolume: [['Hardware', 96], ['Software', 64], ['Telefonie', 15], ['Berechtigungen & VPN', 61], ['Onboarding', 13], ['Arbeitsplatz & Netzwerk', 18], ['Server & VMs', 10], ['Zertifikate', 12], ['Allgemeine IT-Anfrage', 31]].map(([label, value]) => ({ label, value })),
     slaByPriority: [['low', 52, 97.1, 6.5], ['medium', 141, 93.6, 2.1], ['high', 64, 88.2, 0.7], ['critical', 17, 82.4, 0.3]].map(([code, resolved, sla_pct, median_first_response_h]) => ({ code, resolved, sla_pct, median_first_response_h })),
     unassigned: 11, overdue: 6, waitingForUser: 12 };
   if (out.scope === 'admin') out.admin = {
-    topItems: [['Hardware-Bundle (mehrere Geräte)', 38], ['Software anfordern', 34], ['Netzlaufwerk-Zugriff', 29], ['APC', 24], ['VPN-Zugang', 21], ['Allgemeine Anfrage / Störung', 19], ['Monitor', 16], ['Mail-Postfach-Zugriff', 14], ['Neues Benutzerkonto', 13], ['Telefon bestellen (Softphone / Hardphone)', 12]].map(([label, value]) => ({ label, value })),
+    topItems: [['Berechtigungen Mail & Fileservice', 43], ['Hardware beantragen', 38], ['Software anfordern', 34], ['Umzug (Bürowechsel)', 24], ['VPN-Zugang', 21], ['Allgemeine Anfrage / Störung', 19], ['Neuinstallation Notebook', 16], ['Onboarding', 13], ['Telefonie beantragen', 12], ['LAN-Port beantragen', 9]].map(([label, value]) => ({ label, value })),
     outcomes: [st('closed', 236), st('rejected', 19), st('withdrawn', 11)],
     usersWeekly: weeks.map((label, i) => ({ label, value: wave(12, 9, 4, 3)[i] })),
     users: { total: 412, active_30d: 287, admins: 2, uhd: 6, users: 404 },
@@ -196,7 +200,7 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/me') return persona;
   if (p === '/api/catalog') return catalog;
   if (p.startsWith('/api/catalog/items/')) {
-    const it = allItems.find((i) => p.endsWith(i.id)) ?? APC;
+    const it = allItems.find((i) => p.endsWith(i.id)) ?? HW;
     return { ...it, category_name: CATS.find((c) => c[0] === it.category_id)[1] };
   }
   if (p === '/api/admin/catalog-items') return allItems;
@@ -327,13 +331,13 @@ try {
   const anna = await newContext(browser, P.anna, { dark: true });
   await shot(anna, '/', '01-startseite-dunkel');
   await shot(anna, '/katalog', '03-katalog');
-  await shot(anna, `/anfrage/${BUNDLE.id}`, '04-formular-bundle', async (page) => {
-    await page.fill('#f-title', 'Arbeitsplatz für neue Kollegin');
-    for (const [f, v] of [['pcCount', '1'], ['monitorCount', '2'], ['phoneCount', '1'], ['mouseCount', '1'], ['keyboardCount', '1'], ['webcamCount', '1']]) {
-      await page.fill(`#f-${f}`, v);
-    }
-    await page.fill('#f-location', 'Gebäude B, Raum 2.14');
-    await page.fill('#f-costCenter', '4711');
+  await shot(anna, `/anfrage/${ONBOARD.id}`, '04-formular-onboarding', async (page) => {
+    await page.fill('#f-title', 'Onboarding neue Kollegin Vertrieb Süd');
+    await page.fill('#f-personnelNo', '108214');
+    await page.fill('#f-department', 'Vertrieb Süd');
+    for (const f of ['hwNotebook', 'hwMonitor', 'hwPhone', 'hwHeadset', 'hwMouseKeyboard']) await page.check(`#f-${f}`);
+    await page.fill('#f-mailAccess', 'vertrieb-sued@example.com – Schreiben');
+    await page.fill('#f-fileAccess', 'S:\\Vertrieb\\Angebote – Schreiben');
   });
   await shot(anna, `/anfrage/${VM.id}`, '05-formular-vm', async (page) => {
     await page.fill('#f-title', 'Build-Server für Team Plattform');
@@ -350,10 +354,22 @@ try {
   });
   await shot(anna, `/anfrage/${PHONE.id}`, '06-formular-telefonie', async (page) => {
     await page.fill('#f-title', 'Tischtelefon für Empfang');
-    await page.selectOption('#f-phoneType', 'hardphone');
-    await page.selectOption('#f-hardphoneModel', 'desk-video');
-    await page.selectOption('#f-number', 'existing');
-    await page.fill('#f-existingNumber', '+49 30 1234-100');
+    await page.fill('#f-personnelNo', '104711');
+    await page.fill('#f-department', 'Empfang');
+    await page.selectOption('#f-service', 'hardphone');
+    await page.selectOption('#f-numberChoice', 'wish');
+    await page.fill('#f-wishNumber', '+49 30 1234-100');
+  });
+  await shot(anna, `/anfrage/${PERM.id}`, '27-formular-berechtigungen', async (page) => {
+    await page.fill('#f-title', 'Zugriff Vertrieb-Postfach und Angebotsordner');
+    await page.fill('#f-personnelNo', '104711');
+    await page.fill('#f-department', 'Vertrieb Süd');
+    await page.check('#f-needMail');
+    await page.fill('#f-mailbox', 'vertrieb-sued@example.com');
+    await page.selectOption('#f-mailRight', 'write');
+    await page.check('#f-needFile');
+    await page.fill('#f-drive', 'S:\\Vertrieb\\Angebote');
+    await page.selectOption('#f-fileRight', 'read');
   });
   await shot(anna, '/tickets?filter=all', '07-meine-tickets');
   await shot(anna, `/tickets/${SR_DETAIL.id}`, '08-ticket-detail');
