@@ -349,9 +349,9 @@ volumes:
   tls:
 
 secrets:
-  # Nur für den Build: Vertrauensspeicher des Hosts (Fedora: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem)
+  # Nur für den Build: Kopie des Host-Vertrauensspeichers (scripts/build-ca.sh), sonst leer
   build_ca:
-    file: ${BUILD_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
+    file: ${BUILD_CA_BUNDLE:-./scripts/empty-ca.pem}
   postgres_superuser_password:
     file: ./secrets/postgres_superuser_password
   portal_migrator_db_password:

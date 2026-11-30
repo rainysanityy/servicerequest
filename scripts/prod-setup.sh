@@ -177,9 +177,7 @@ fi
 if [[ "$(grep -E '^USE_PREBUILT=' .env | cut -d= -f2)" == 1 ]]; then ./scripts/fetch-prebuilt.sh
 else ./scripts/fetch-prebuilt.sh --clean; fi
 if reach https://dl-cdn.alpinelinux.org/alpine/; then set_env APK_HTTP 0; else set_env APK_HTTP 1; fi
-for ca in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt; do
-  if [[ -r "$ca" ]]; then set_env BUILD_CA_BUNDLE "$ca"; break; fi
-done
+./scripts/build-ca.sh
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull
 docker compose up -d

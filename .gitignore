@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 backend/prebuilt.tar.gz
 frontend/prebuilt.tar.gz
+.build-ca.pem
