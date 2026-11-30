@@ -478,3 +478,8 @@ details[open] > summary { margin-bottom: 8px; }
   background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container);
   font: inherit; font-weight: 500; cursor: pointer;
 }
+
+/* Abschnittsüberschriften in Formularen */
+.form-grid .form-section { margin: 8px 0 -8px; padding-top: 12px; border-top: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-primary); font-weight: 600; }
+.form-grid .form-section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.form-grid .field .checkbox { min-height: 40px; }

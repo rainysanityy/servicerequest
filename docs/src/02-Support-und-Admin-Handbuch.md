@@ -262,7 +262,7 @@ Ein Formular besteht aus einer Liste `fields` (max. 30 Felder):
 | `checkbox` | – | Ja/Nein |
 | `select` | `options` (1–50, `value`: a–z, 0–9, `-`, `_`) | Auswahlliste |
 
-Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `prefill`.
+Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `prefill`, `section`.
 
 **Erweiterte Formularlogik:**
 
@@ -272,6 +272,8 @@ Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), 
 | `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Mail-Postfach **oder** Laufwerk in *Berechtigungen Mail & Fileservice* |
 | `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | Bestätigung von Nutzungsbedingungen |
 | `prefill: "email"` bzw. `"name"` | Feld | Feld wird mit E-Mail bzw. Namen der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in* |
+| `section: "…"` | Feld | Abschnittsüberschrift vor dem ersten sichtbaren Feld eines neuen Abschnitts; Häkchen werden darunter kompakt nebeneinander angeordnet | *Benötigte Hardware*, *Standort* |
+| `requireOneOfHint: "…"` | Formular | Hinweistext zur `requireOneOf`-Regel (über dem Formular und als Fehlermeldung) | „Bitte Mail-Postfach und/oder Laufwerk auswählen.“ |
 
 ```json
 {

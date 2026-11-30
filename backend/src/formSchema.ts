@@ -38,6 +38,8 @@ const base = {
   when: z.object({ field: z.string().regex(FIELD_NAME), equals: z.union([z.string().max(60), z.boolean()]) }).strict().optional(),
   // Vorbelegung im Formular aus dem Profil der angemeldeten Person (nur Komfort, Wert bleibt änderbar)
   prefill: z.enum(['email', 'name']).optional(),
+  // Abschnittsüberschrift: wird vor dem ersten (sichtbaren) Feld eines neuen Abschnitts angezeigt
+  section: z.string().min(1).max(80).transform(cleanLine).optional(),
 };
 
 export const FieldDef = z.discriminatedUnion('type', [
@@ -56,6 +58,8 @@ export const FormSchema = z
     fields: z.array(FieldDef).max(30),
     // Mindestens eines dieser Felder muss ausgefüllt sein (z. B. Positionen eines Bundles)
     requireOneOf: z.array(z.string().regex(FIELD_NAME)).min(2).max(30).optional(),
+    // Hinweistext zur requireOneOf-Regel (Formular und Fehlermeldung)
+    requireOneOfHint: z.string().min(1).max(200).transform(cleanLine).optional(),
   })
   .strict()
   .superRefine((schema, ctx) => {
@@ -159,7 +163,7 @@ export function buildFormValidator(schema: FormSchema) {
         }
       }
       if (schema.requireOneOf && !schema.requireOneOf.some((n) => isFilled(out[n]))) {
-        ctx.addIssue({ code: 'custom', path: [], message: 'Bitte mindestens eine Position angeben' });
+        ctx.addIssue({ code: 'custom', path: [], message: schema.requireOneOfHint ?? 'Bitte mindestens eine Position angeben' });
       }
       return out;
     });

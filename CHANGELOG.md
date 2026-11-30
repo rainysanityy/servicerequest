@@ -7,7 +7,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ### Hinzugefügt
 - Bestellformulare v3 (Migration `004_catalog_v3.sql`): Onboarding, Berechtigungen Mail & Fileservice (Lesen/Schreiben), Umzug (Bürowechsel), LAN-Port, Neuinstallation Notebook, Hardware (Zubehör oder neues Notebook mit Dienstposten und Standort), Zertifikate (neu/sperren/verloren), Telefonie (neue Nummer oder Wunschnummer); jedes Formular mit Personalnummer, E-Mail Antragsteller/in und Abteilung
 - Neue Kategorie *Arbeitsplatz & Netzwerk*; *Benutzerkonten* heißt jetzt *Onboarding*
-- Formular-Attribut `prefill` (`email`/`name`): Vorbelegung aus dem eigenen Konto
+- Formular-Attribute `prefill` (`email`/`name`, Vorbelegung aus dem eigenen Konto), `section` (Abschnittsüberschriften, kompakte Häkchen-Raster) und `requireOneOfHint`
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert

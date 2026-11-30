@@ -44,37 +44,37 @@ INSERT INTO catalog_items (category_id, name, description, default_priority, req
    {"name":"personnelNo","label":"Personalnummer","type":"text","required":true,"maxLength":20,"pattern":"^[A-Za-z0-9-]{2,20}$","help":"Personalnummer der neuen Person"},
    {"name":"requesterEmail","label":"E-Mail Antragsteller/in","type":"email","required":true,"maxLength":254,"prefill":"email"},
    {"name":"department","label":"Abteilung","type":"text","required":true,"maxLength":80},
-   {"name":"hwApc","label":"Benötigte Hardware: APC","type":"checkbox"},
-   {"name":"hwNotebook","label":"Benötigte Hardware: Notebook","type":"checkbox"},
-   {"name":"hwMonitor","label":"Benötigte Hardware: Monitor","type":"checkbox"},
-   {"name":"hwPhone","label":"Benötigte Hardware: Mobiltelefon","type":"checkbox"},
-   {"name":"hwTablet","label":"Benötigte Hardware: Tablet","type":"checkbox"},
-   {"name":"hwHeadset","label":"Benötigte Hardware: Headset","type":"checkbox"},
-   {"name":"hwMouseKeyboard","label":"Benötigte Hardware: Maus und Tastatur","type":"checkbox"},
-   {"name":"hwWebcam","label":"Benötigte Hardware: Webcam","type":"checkbox"},
-   {"name":"hwOther","label":"Weitere Hardware","type":"text","maxLength":200},
-   {"name":"mailAccess","label":"Berechtigungen Mail","type":"textarea","maxLength":2000,"help":"Postfächer mit Recht, je Zeile z. B. vertrieb@firma.de – Schreiben"},
-   {"name":"fileAccess","label":"Berechtigungen Fileservice","type":"textarea","maxLength":2000,"help":"Laufwerke/Ordner mit Recht, je Zeile z. B. S:\\Vertrieb – Lesen"},
-   {"name":"notes","label":"Sonstige Anmerkungen","type":"textarea","maxLength":2000}
+   {"name":"hwApc","label":"APC","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwNotebook","label":"Notebook","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwMonitor","label":"Monitor","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwPhone","label":"Mobiltelefon","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwTablet","label":"Tablet","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwHeadset","label":"Headset","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwMouseKeyboard","label":"Maus und Tastatur","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwWebcam","label":"Webcam","type":"checkbox","section":"Benötigte Hardware"},
+   {"name":"hwOther","label":"Weitere Hardware","type":"text","maxLength":200,"section":"Benötigte Hardware"},
+   {"name":"mailAccess","label":"Berechtigungen Mail","type":"textarea","maxLength":2000,"section":"Berechtigungen","help":"Postfächer mit Recht, je Zeile z. B. vertrieb@firma.de – Schreiben"},
+   {"name":"fileAccess","label":"Berechtigungen Fileservice","type":"textarea","maxLength":2000,"section":"Berechtigungen","help":"Laufwerke/Ordner mit Recht, je Zeile z. B. S:\\Vertrieb – Lesen"},
+   {"name":"notes","label":"Sonstige Anmerkungen","type":"textarea","maxLength":2000,"section":"Sonstiges"}
  ]}'::jsonb),
 
 ('access', 'Berechtigungen Mail & Fileservice', 'Zugriff auf ein Mail-Postfach und/oder ein Laufwerk im Fileservice – Lesen oder Schreiben', 'medium', TRUE, TRUE, 5,
- '{"requireOneOf":["needMail","needFile"],
+ '{"requireOneOf":["needMail","needFile"],"requireOneOfHint":"Bitte Mail-Postfach und/oder Laufwerk auswählen.",
    "fields":[
    {"name":"personnelNo","label":"Personalnummer","type":"text","required":true,"maxLength":20,"pattern":"^[A-Za-z0-9-]{2,20}$"},
    {"name":"requesterEmail","label":"E-Mail Antragsteller/in","type":"email","required":true,"maxLength":254,"prefill":"email"},
    {"name":"department","label":"Abteilung","type":"text","required":true,"maxLength":80},
-   {"name":"needMail","label":"Berechtigung für ein Mail-Postfach","type":"checkbox"},
-   {"name":"mailbox","label":"Briefkasten (Postfach-Adresse)","type":"email","required":true,"maxLength":254,"when":{"field":"needMail","equals":true}},
-   {"name":"mailRight","label":"Rechte Postfach","type":"select","required":true,"when":{"field":"needMail","equals":true},"options":[
+   {"name":"needMail","label":"Berechtigung für ein Mail-Postfach","type":"checkbox","section":"Mail-Postfach"},
+   {"name":"mailbox","label":"Briefkasten (Postfach-Adresse)","type":"email","required":true,"maxLength":254,"section":"Mail-Postfach","when":{"field":"needMail","equals":true}},
+   {"name":"mailRight","label":"Rechte Postfach","type":"select","required":true,"section":"Mail-Postfach","when":{"field":"needMail","equals":true},"options":[
       {"value":"read","label":"Lesen"},
       {"value":"write","label":"Schreiben (inkl. Lesen)"}]},
-   {"name":"needFile","label":"Berechtigung für ein Laufwerk (Fileservice)","type":"checkbox"},
-   {"name":"drive","label":"Laufwerk / Ordner","type":"text","required":true,"maxLength":260,"when":{"field":"needFile","equals":true},"help":"z. B. S:\\Vertrieb\\Angebote oder \\\\fileserver\\vertrieb"},
-   {"name":"fileRight","label":"Rechte Laufwerk","type":"select","required":true,"when":{"field":"needFile","equals":true},"options":[
+   {"name":"needFile","label":"Berechtigung für ein Laufwerk (Fileservice)","type":"checkbox","section":"Fileservice"},
+   {"name":"drive","label":"Laufwerk / Ordner","type":"text","required":true,"maxLength":260,"section":"Fileservice","when":{"field":"needFile","equals":true},"help":"z. B. S:\\Vertrieb\\Angebote oder \\\\fileserver\\vertrieb"},
+   {"name":"fileRight","label":"Rechte Laufwerk","type":"select","required":true,"section":"Fileservice","when":{"field":"needFile","equals":true},"options":[
       {"value":"read","label":"Lesen"},
       {"value":"write","label":"Schreiben (inkl. Lesen)"}]},
-   {"name":"notes","label":"Anmerkungen","type":"textarea","maxLength":1000}
+   {"name":"notes","label":"Anmerkungen","type":"textarea","maxLength":1000,"section":"Sonstiges"}
  ]}'::jsonb),
 
 ('workplace', 'Umzug (Bürowechsel)', 'Umzug an einen neuen Arbeitsplatz melden – Geräte und Netzanschluss werden umgezogen', 'medium', FALSE, TRUE, 10,
@@ -95,10 +95,10 @@ INSERT INTO catalog_items (category_id, name, description, default_priority, req
    {"name":"personnelNo","label":"Personalnummer","type":"text","required":true,"maxLength":20,"pattern":"^[A-Za-z0-9-]{2,20}$"},
    {"name":"requesterEmail","label":"E-Mail Antragsteller/in","type":"email","required":true,"maxLength":254,"prefill":"email"},
    {"name":"department","label":"Abteilung","type":"text","required":true,"maxLength":80},
-   {"name":"site","label":"Liegenschaft","type":"text","required":true,"maxLength":80},
-   {"name":"building","label":"Gebäude","type":"text","required":true,"maxLength":40},
-   {"name":"room","label":"Raum","type":"text","required":true,"maxLength":40},
-   {"name":"lanPort","label":"Dosennummer","type":"text","required":true,"maxLength":30,"help":"Nummer auf der Netzwerkdose, z. B. B2.14-03"}
+   {"name":"site","label":"Liegenschaft","type":"text","required":true,"maxLength":80,"section":"Standort"},
+   {"name":"building","label":"Gebäude","type":"text","required":true,"maxLength":40,"section":"Standort"},
+   {"name":"room","label":"Raum","type":"text","required":true,"maxLength":40,"section":"Standort"},
+   {"name":"lanPort","label":"Dosennummer","type":"text","required":true,"maxLength":30,"section":"Standort","help":"Nummer auf der Netzwerkdose, z. B. B2.14-03"}
  ]}'::jsonb),
 
 ('hardware', 'Neuinstallation Notebook', 'Notebook neu aufsetzen lassen (z. B. bei Defekt, Weitergabe oder Problemen)', 'medium', FALSE, TRUE, 20,
@@ -118,19 +118,19 @@ INSERT INTO catalog_items (category_id, name, description, default_priority, req
    {"name":"requestType","label":"Was wird benötigt?","type":"select","required":true,"options":[
       {"value":"accessory","label":"Zusätzliche Hardware für mein aktuelles Notebook"},
       {"value":"notebook","label":"Neues Notebook"}]},
-   {"name":"currentSerial","label":"Seriennummer aktuelles Notebook","type":"text","required":true,"maxLength":40,"pattern":"^[A-Za-z0-9-]{3,40}$","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accHeadset","label":"Headset","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accMonitor","label":"Monitor","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accDock","label":"Dockingstation","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accMouse","label":"Maus","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accKeyboard","label":"Tastatur","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accWebcam","label":"Webcam","type":"checkbox","when":{"field":"requestType","equals":"accessory"}},
-   {"name":"accOther","label":"Weitere Hardware","type":"text","maxLength":200,"when":{"field":"requestType","equals":"accessory"}},
-   {"name":"dienstposten","label":"Dienstposten","type":"text","required":true,"maxLength":60,"when":{"field":"requestType","equals":"notebook"}},
-   {"name":"site","label":"Liegenschaft","type":"text","required":true,"maxLength":80},
-   {"name":"building","label":"Gebäude","type":"text","required":true,"maxLength":40},
-   {"name":"room","label":"Raum","type":"text","required":true,"maxLength":40},
-   {"name":"lanPort","label":"LAN-Dose","type":"text","required":true,"maxLength":30}
+   {"name":"currentSerial","label":"Seriennummer aktuelles Notebook","type":"text","required":true,"section":"Zusätzliche Hardware","maxLength":40,"pattern":"^[A-Za-z0-9-]{3,40}$","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accHeadset","label":"Headset","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accMonitor","label":"Monitor","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accDock","label":"Dockingstation","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accMouse","label":"Maus","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accKeyboard","label":"Tastatur","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accWebcam","label":"Webcam","type":"checkbox","section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"accOther","label":"Weitere Hardware","type":"text","maxLength":200,"section":"Zusätzliche Hardware","when":{"field":"requestType","equals":"accessory"}},
+   {"name":"dienstposten","label":"Dienstposten","type":"text","required":true,"maxLength":60,"section":"Neues Notebook","when":{"field":"requestType","equals":"notebook"}},
+   {"name":"site","label":"Liegenschaft","type":"text","required":true,"maxLength":80,"section":"Standort"},
+   {"name":"building","label":"Gebäude","type":"text","required":true,"maxLength":40,"section":"Standort"},
+   {"name":"room","label":"Raum","type":"text","required":true,"maxLength":40,"section":"Standort"},
+   {"name":"lanPort","label":"LAN-Dose","type":"text","required":true,"maxLength":30,"section":"Standort"}
  ]}'::jsonb),
 
 ('certificates', 'Zertifikat beantragen, sperren oder Verlust melden', 'SSL/TLS-Serverzertifikat oder Mail-Verschlüsselungszertifikat (S/MIME)', 'medium', TRUE, TRUE, 10,

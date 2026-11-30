@@ -96,7 +96,7 @@ export default function RequestForm() {
           {errors['__oneOf'] ? (
             <div className="banner tone-error" role="alert"><Icon name="warning" />{errors['__oneOf']}</div>
           ) : item.form_schema.requireOneOf ? (
-            <div className="banner tone-neutral"><Icon name="info" />Geben Sie bei mindestens einer Position eine Anzahl an.</div>
+            <div className="banner tone-neutral"><Icon name="info" />{item.form_schema.requireOneOfHint ?? 'Bitte mindestens eine Position angeben.'}</div>
           ) : null}
           <DynamicForm schema={item.form_schema} values={values} errors={errors}
             onChange={(n, v) => { setValues((s) => ({ ...s, [n]: v })); setErrors((s) => { const c = { ...s }; delete c[n]; delete c['__oneOf']; return c; }); }} />

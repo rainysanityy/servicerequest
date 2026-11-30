@@ -45,7 +45,7 @@ export function validateAll(schema: FormSchema, values: FormValues): Record<stri
     if (e) errs[f.name] = e;
   }
   if (schema.requireOneOf && !schema.requireOneOf.some((n) => isFilled(values[n]))) {
-    errs['__oneOf'] = 'Bitte mindestens eine Position angeben';
+    errs['__oneOf'] = schema.requireOneOfHint ?? 'Bitte mindestens eine Position angeben';
   }
   return errs;
 }
@@ -72,7 +72,15 @@ export function DynamicForm({
 }) {
   return (
     <div className="form-grid">
-      {schema.fields.filter((f) => isActive(f, values)).map((f) => {
+      {schema.fields.filter((f) => isActive(f, values)).map((f, i, active) => {
+        const heading = f.section && f.section !== active[i - 1]?.section
+          ? <h3 key={`s-${f.name}`} className="form-section span-all title-s">{f.section}</h3> : null;
+        return [heading, renderField(f)];
+      })}
+    </div>
+  );
+
+  function renderField(f: FieldDef) {
         const id = `f-${f.name}`;
         const err = errors[f.name];
         const descId = err || f.help ? `${id}-desc` : undefined;
@@ -83,10 +91,11 @@ export function DynamicForm({
           'aria-describedby': descId,
           'aria-required': f.required || undefined,
         };
-        const wide = f.type === 'textarea' || f.type === 'checkbox';
+        const wide = f.type === 'textarea' || (f.type === 'checkbox' && f.required === true);
         if (f.type === 'checkbox') {
+          // Pflicht-Bestätigungen über die volle Breite, Auswahl-Häkchen kompakt im Raster
           return (
-            <div key={f.name} className={`field span-all ${err ? 'invalid' : ''}`}>
+            <div key={f.name} className={`field ${wide ? 'span-all' : ''} ${err ? 'invalid' : ''}`}>
               <label className="checkbox" htmlFor={id}>
                 <input type="checkbox" {...common} checked={values[f.name] === true} onChange={(e) => onChange(f.name, e.target.checked)} />
                 <span>{f.label}</span>
@@ -119,7 +128,5 @@ export function DynamicForm({
             {descId ? <span id={descId} className="supporting">{err ?? f.help}</span> : null}
           </div>
         );
-      })}
-    </div>
-  );
+  }
 }

@@ -24,8 +24,9 @@ export interface FieldDef {
   options?: FieldOption[];
   when?: { field: string; equals: string | boolean };
   prefill?: 'email' | 'name';
+  section?: string;
 }
-export interface FormSchema { fields: FieldDef[]; requireOneOf?: string[] }
+export interface FormSchema { fields: FieldDef[]; requireOneOf?: string[]; requireOneOfHint?: string }
 
 export interface CatalogItem {
   id: string;
