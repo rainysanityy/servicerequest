@@ -44,7 +44,7 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 | Integrität | AIDE-Datenbank + täglicher Timer | SYS.1.1, SYS.1.3 | SI-7 |
 | Zeit | chrony mit internen Quellen | OPS.1.1.5 | AU-8 |
 | Kryptografie | systemweite Crypto-Policy `BSI` (falls verfügbar) sonst `DEFAULT:NO-SHA1` | CON.1 | SC-13 |
-| Container | Docker CE **rootless** unter Dienstkonto `srp` (nologin), rootful Daemon deaktiviert, SELinux-Labels, slirp4netns (echte Client-IP) | SYS.1.6 | CM-7, AC-6 |
+| Container | Docker CE **rootless** unter Dienstkonto `srp` (nologin), rootful Daemon deaktiviert, Host-SELinux enforcing (Container-Labeling rootless aus: Datenverzeichnis liegt in /home), slirp4netns (echte Client-IP) | SYS.1.6 | CM-7, AC-6 |
 | Backup | systemd-Timer 02:15, age-verschlüsselt, Rotation | CON.3 | CP-9, SC-28 |
 
 ## Wichtige Hinweise

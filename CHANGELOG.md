@@ -11,6 +11,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Rootless Docker: `selinux-enabled` aus – Container-Prozesse (container_t) durften die Image-Schichten unter /home/srp nicht ausführen („exec … permission denied“). Host bleibt SELinux enforcing
+- Build: CA-Bündel des Hosts (Fedora 45: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem) für Proxys mit TLS-Inspektion
 - Bezugsquellen umschaltbar: `KEYCLOAK_IMAGE` (quay.io oder Docker Hub) und `BACKEND_RUNTIME` (distroless von gcr.io oder node:22-alpine ohne npm); `prod-setup.sh` erkennt gesperrte Registries automatisch
 - Härtung: Docker-Paketquelle wird direkt geladen (dnf5-kompatibel, Rückfall auf die neueste von Docker unterstützte Fedora-Version); chrony bindet `/etc/chrony.d` sicher ein, bei `NTP_SERVERS` werden öffentliche Pools deaktiviert
 - Installation ohne Zertifikat möglich: `prod-setup.sh` erzeugt ein vorläufiges selbstsigniertes Zertifikat, das später per `.p12`-Upload ersetzt wird; `prod-preflight.sh` warnt nur noch und prüft zusätzlich das tatsächlich ausgelieferte Zertifikat

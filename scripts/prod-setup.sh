@@ -156,7 +156,7 @@ if reach https://quay.io/v2/; then set_env KEYCLOAK_IMAGE quay.io/keycloak/keycl
 else set_env KEYCLOAK_IMAGE docker.io/keycloak/keycloak; echo "  • quay.io nicht erreichbar – Keycloak-Image von Docker Hub"; fi
 if reach https://gcr.io/v2/; then set_env BACKEND_RUNTIME distroless
 else set_env BACKEND_RUNTIME alpine; echo "  • gcr.io nicht erreichbar – Backend auf node:22-alpine (Docker Hub, ohne npm) statt distroless"; fi
-for ca in /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt; do
+for ca in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt; do
   if [[ -r "$ca" ]]; then set_env BUILD_CA_BUNDLE "$ca"; break; fi
 done
 docker compose build --pull
