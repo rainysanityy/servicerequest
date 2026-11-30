@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { Paged } from '../api/types';
+import { AccessDialog } from '../components/AccessDialog';
+import { Icon } from '../components/Icon';
+import { EmptyState, ErrorBanner, ListSkeleton, Pagination, useApi } from '../components/ui';
+import { useAuth } from '../auth/AuthProvider';
+import { ROLE_LABEL } from '../util/format';
+
+type PortalRole = 'user' | 'first-level' | 'admin';
+interface Row { id: string; username: string; name: string; email: string | null; enabled: boolean; role: PortalRole }
+
+const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
+
+/** UHD: Konten finden, Passwort (temporär) und Zwei-Faktor-App zurücksetzen. */
+export default function SupportUsers() {
+  const { me, hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
+  const [q, setQ] = useState('');
+  const [applied, setApplied] = useState('');
+  const [page, setPage] = useState(1);
+  const [access, setAccess] = useState<Row | null>(null);
+  const list = useApi(() => api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20 }), [applied, page]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => { setPage(1); setApplied(q.trim()); }, 350);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  const blocked = (u: Row): string | null => {
+    if (u.id === me.sub) return 'Eigenes Passwort über Ihr Konto ändern';
+    if (!isAdmin && u.role !== 'user') return 'Konten von UHD und Administration setzt nur die Administration zurück';
+    return null;
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="display-s">Konten</h1>
+          <p className="muted body-l">Passwort vergessen oder Handy getauscht: temporäres Passwort erzeugen, Zwei-Faktor-App zurücksetzen.</p>
+        </div>
+        <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
+      </div>
+
+      <div className="banner tone-neutral" role="note"><Icon name="info" />
+        Vor jedem Zurücksetzen die Identität prüfen – z. B. Rückruf über die Nummer aus dem Telefonverzeichnis. Jeder Vorgang steht mit Begründung im Audit-Log.
+      </div>
+
+      <div className="toolbar">
+        <div className="search">
+          <Icon name="search" />
+          <label htmlFor="su-search" className="sr-only">Konto suchen</label>
+          <input id="su-search" className="input" type="search" placeholder="Name, Benutzername oder E-Mail" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
+      <ErrorBanner error={list.error} />
+      {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
+        <>
+          <div className="table-wrap"><table className="data">
+            <thead><tr><th>Person</th><th>Benutzername</th><th>Status</th><th>Rolle</th><th /></tr></thead>
+            <tbody>{list.data.items.map((u) => {
+              const why = blocked(u);
+              return (
+                <tr key={u.id}>
+                  <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
+                    <span className="body-s muted">{u.email ?? '–'}</span></td>
+                  <td className="mono">{u.username}</td>
+                  <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
+                  <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
+                  <td>
+                    <button className="btn small tonal" disabled={!!why} title={why ?? undefined} onClick={() => setAccess(u)}>
+                      <Icon name="key" size={16} />Zugang
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} />
+        </>
+      ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
+
+      {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
+    </>
+  );
+}

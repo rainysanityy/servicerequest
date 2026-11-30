@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
@@ -119,42 +119,75 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
-  app.get('/api/admin/users/:id/credentials', { preHandler: admin }, async (req) => {
+  // UHD und Administration. Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
+  // könnte es über das Passwort eines Admin-/UHD-Kontos Rechte erlangen (Rechteausweitung).
+  const support = requireRole(pool, 'first-level', 'admin');
+  const guardTarget = async (req: FastifyRequest, id: string) => {
     const k = need();
+    const me = mustUser(req);
+    const target = await k.getUser(id);
+    const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    const role = roleFromGroups(id, admins, uhd);
+    if (!me.roles.includes('admin') && role !== 'user') {
+      await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_privileged', targetRole: role } });
+      throw new HttpError(403, 'Konten von UHD und Administration setzt nur die Administration zurück', 'forbidden');
+    }
+    return { k, me, target };
+  };
+
+  app.get('/api/support/users', { preHandler: support }, async (req) => {
+    const k = need();
+    const q = ListQuery.parse(req.query);
+    const [{ users, total }, admins, uhd] = await Promise.all([
+      k.searchUsers((q.q ?? '').trim(), (q.page - 1) * q.pageSize, q.pageSize),
+      k.groupMemberIds(PORTAL_GROUPS.admin),
+      k.groupMemberIds(PORTAL_GROUPS['first-level']),
+    ]);
+    return {
+      items: users.map((u) => ({
+        id: u.id,
+        username: u.username,
+        name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username,
+        email: u.email ?? null,
+        enabled: u.enabled,
+        role: roleFromGroups(u.id, admins, uhd),
+      })),
+      total, page: q.page, pageSize: q.pageSize,
+    };
+  });
+
+  app.get('/api/support/users/:id/credentials', { preHandler: support }, async (req) => {
     const { id } = IdParam.parse(req.params);
+    const { k } = await guardTarget(req, id);
     const creds = await k.credentials(id);
     return { password: creds.some((c) => c.type === 'password'), otp: creds.some((c) => c.type === 'otp') };
   });
 
-  app.post('/api/admin/users/:id/password-reset', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
-    const k = need();
-    const me = mustUser(req);
+  app.post('/api/support/users/:id/password-reset', { preHandler: support, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
-    if (id === me.sub) throw new HttpError(422, 'Das eigene Passwort ändern Sie über Ihr Konto, nicht über die Verwaltung', 'self_reset');
-    const target = await k.getUser(id);
+    if (id === mustUser(req).sub) throw new HttpError(422, 'Das eigene Passwort ändern Sie über Ihr Konto, nicht über die Verwaltung', 'self_reset');
+    const { k, target } = await guardTarget(req, id);
     const password = temporaryPassword();
     await k.resetPassword(id, password);
     await k.logout(id);
     // Passwort erscheint nie im Audit- oder Applikationslog – nur einmalig in dieser Antwort (Cache-Control: no-store)
     await writeAudit(pool, req, {
-      action: 'admin.user.password_reset', entityType: 'user', entityId: target.username,
+      action: 'user.password_reset', entityType: 'user', entityId: target.username,
       details: { reason: body.reason, temporary: true, sessionsRevoked: true },
     });
     return { password, temporary: true };
   });
 
-  app.post('/api/admin/users/:id/otp-reset', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
-    const k = need();
-    const me = mustUser(req);
+  app.post('/api/support/users/:id/otp-reset', { preHandler: support, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
-    if (id === me.sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App kann nur eine andere Administratorin bzw. ein anderer Administrator zurücksetzen', 'self_reset');
-    const target = await k.getUser(id);
+    if (id === mustUser(req).sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App setzt eine andere berechtigte Person zurück', 'self_reset');
+    const { k, target } = await guardTarget(req, id);
     const removed = await k.removeOtp(id);
     if (removed > 0) await k.logout(id);
     await writeAudit(pool, req, {
-      action: 'admin.user.otp_reset', entityType: 'user', entityId: target.username,
+      action: 'user.otp_reset', entityType: 'user', entityId: target.username,
       details: { reason: body.reason, removed, sessionsRevoked: removed > 0 },
     });
     return { removed };

@@ -11,6 +11,7 @@ const RequestForm = lazy(() => import('./pages/RequestForm'));
 const MyTickets = lazy(() => import('./pages/MyTickets'));
 const TicketDetail = lazy(() => import('./pages/TicketDetail'));
 const SupportQueue = lazy(() => import('./pages/SupportQueue'));
+const SupportUsers = lazy(() => import('./pages/SupportUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<TicketDetail />} />
           <Route path="/statistik" element={<Statistics />} />
           <Route path="/support" element={<RequireRole roles={['first-level', 'admin']}><SupportQueue /></RequireRole>} />
+          <Route path="/konten" element={<RequireRole roles={['first-level', 'admin']}><SupportUsers /></RequireRole>} />
           <Route path="/support/tickets/:id" element={<RequireRole roles={['first-level', 'admin']}><TicketDetail supportView /></RequireRole>} />
           <Route path="/admin/*" element={<RequireRole roles={['admin']}><Admin /></RequireRole>} />
           <Route path="/403" element={<Forbidden />} />

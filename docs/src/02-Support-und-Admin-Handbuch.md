@@ -359,10 +359,11 @@ Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen 
 * Neue Konten erhalten automatisch die Gruppe `/Mitarbeitende` (Rolle `user`). Es gibt **keinen Mailserver**: E-Mail-Adressen werden nicht bestätigt, Passwörter nicht per E-Mail zurückgesetzt.
 * Nur Adressen aus den in `ALLOWED_EMAIL_DOMAINS` hinterlegten Domains erhalten Zugriff auf das Portal; andere Konten werden abgewiesen (Audit `auth.denied`, Grund `email_domain`). Da die Adresse nicht bestätigt wird, ist das eine **Plausibilitätsprüfung** – sichten Sie neue Konten (Hinweis *neu registriert* in der Liste) mindestens wöchentlich.
 * Unplausible oder missbräuchliche Konten (fremder Name zur Adresse, Doppelkonten) sperren Sie unter *Benutzer & Rollen* bzw. löschen sie in der Keycloak-Konsole.
-* **Passwort vergessen / Zwei-Faktor-App verloren:** Nach Identitätsprüfung (z. B. Rückruf über Telefonverzeichnis) unter *Administration → Benutzer → Zugang*:
+* **Passwort vergessen / Zwei-Faktor-App verloren:** Nach Identitätsprüfung (z. B. Rückruf über Telefonverzeichnis) im Menü **Konten** (UHD und Administration) bzw. unter *Administration → Benutzer* die Schaltfläche **Zugang**:
   * **Temporäres Passwort** – das Portal erzeugt ein zufälliges Passwort (16 Zeichen, ohne verwechselbare Zeichen) und zeigt es **einmalig** an. Persönlich oder telefonisch weitergeben, nicht per E-Mail. Beim nächsten Login wählt die Person ein eigenes Passwort; bestehende Sitzungen werden beendet.
   * **Zwei-Faktor zurücksetzen** – entfernt die hinterlegte Authenticator-App (Handy verloren/getauscht); die Einrichtung folgt beim nächsten Login.
-  * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`admin.user.password_reset`, `admin.user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
+  * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
+  * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
 
 ## TLS-Zertifikat austauschen
@@ -418,7 +419,7 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 | Rolle vergeben/entziehen | im Portal: *Admin → Benutzer & Rollen* (alternativ Keycloak: Users → Benutzer → Groups) |
 | Konto sperren | im Portal: *Admin → Benutzer & Rollen → Sperren* |
 | Registrierung | Realm settings → Login (*User registration* an, *Verify email* aus, *Forgot password* aus) |
-| Passwort zurücksetzen | im Portal: Administration → Benutzer → Zugang; in Keycloak: Users → Benutzer → Credentials → Reset password (temporär) |
+| Passwort zurücksetzen | im Portal: Konten → Zugang (UHD: nur Mitarbeitende) bzw. Administration → Benutzer → Zugang; in Keycloak: Users → Benutzer → Credentials → Reset password (temporär) |
 | MFA zurücksetzen | Users → Benutzer → Credentials → OTP löschen |
 | Sitzungen beenden | Users → Benutzer → Sessions → Sign out |
 | Anmeldeereignisse prüfen | Events → User events / Admin events |
