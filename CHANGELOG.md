@@ -5,10 +5,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Benachrichtigungen im Portal** (Migration `006_notifications_groups.sql`): Glocke mit Zähler in der Kopfzeile, Liste der letzten Meldungen, „Alle gelesen“, Zähler im Browser-Tab, optional Desktop-Hinweise des Browsers; Punkt „neue Aktivität“ an Tickets in *Meine Tickets* und der Support-Queue. Anlässe: Rückfrage, Nachricht, Übernahme/Zuweisung, Statuswechsel, Lösung, Freigabe angefragt/erteilt/abgelehnt, Zurückziehen, interne Notiz (nur Bearbeiter/in), Gruppenantrag für mich gestellt/umgesetzt. Erzeugt per Datenbank-Trigger aus der Ticket-Zeitleiste, eine Meldung je Person und Aktion; Löschung nach 30 (gelesen) bzw. 180 Tagen und bei Anonymisierung
+- **Gruppenanträge:** ein Ticket für mehrere Personen (bis 200, Name + Personalnummer und/oder dienstliche E-Mail, Liste aus Excel/Outlook einfügen) oder eine ganze Abteilung (Anzahl, „auch künftige Mitglieder“, Hinweis). Katalog-Schalter *Gruppenantrag möglich* (ausgeliefert für Berechtigungen & VPN und Software); Vorgesetzte sehen die Liste bei der Freigabe; der Support hakt je Person ab („12 von 25“), Begünstigte mit Konto werden informiert und sehen unter *Meine Tickets → Für mich beantragt* Status und eigenen Eintrag; Anonymisierung entfernt die Personenangaben
 - Bestellformulare v3 (Migration `004_catalog_v3.sql`): Onboarding, Berechtigungen Mail & Fileservice (Lesen/Schreiben), Umzug (Bürowechsel), LAN-Port, Neuinstallation Notebook, Hardware (Zubehör oder neues Notebook mit Dienstposten und Standort), Zertifikate (neu/sperren/verloren), Telefonie (neue Nummer oder Wunschnummer); jedes Formular mit Personalnummer, E-Mail Antragsteller/in und Abteilung
 - Neue Kategorie *Arbeitsplatz & Netzwerk*; *Benutzerkonten* heißt jetzt *Onboarding*
 - Formular-Attribute `prefill` (`email`/`name`, Vorbelegung aus dem eigenen Konto), `section` (Abschnittsüberschriften, kompakte Häkchen-Raster) und `requireOneOfHint`
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
+
+### Behoben
+- Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
 ### Geändert
 - **Freigabe durch Vorgesetzte im Portal:** Antragsformulare mit Freigabe fragen die E-Mail der/des Vorgesetzten ab; das Ticket wartet auf Freigabe, die Person genehmigt/lehnt im Menü *Freigaben* ab (Zähler, Hinweis auf der Startseite). Ohne Konto bleibt die Freigabe durch den Support möglich und wird als solche vermerkt (Migration 005)

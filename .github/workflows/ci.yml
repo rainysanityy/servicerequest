@@ -115,6 +115,73 @@ jobs:
           test "$(q "SELECT state || '/' || decided_via FROM ticket_approvals WHERE ticket_id = '$T2'")" = rejected/approver
           q "INSERT INTO ticket_events (ticket_id, event_type, from_value, to_value) VALUES ('$T2', 'approval', 'pending', 'rejected')"
           if q "DELETE FROM ticket_approvals" 2>/dev/null; then echo "Freigaben dürfen nicht löschbar sein"; exit 1; fi
+      - name: Benachrichtigungen und Gruppenanträge (Trigger, Rechte der App-Rolle)
+        run: |
+          export PGUSER=portal_app PGPASSWORD=apppw
+          q() { psql -v ON_ERROR_STOP=1 -qtAX -c "$1"; }
+          q "INSERT INTO user_profiles (sub, username, display_name, email) VALUES
+               ('nt-req','nreq','Nora Req','nora@firma.de'),('nt-agent','nagent','Udo Agent','udo@firma.de'),
+               ('nt-mgr','nmgr','Mia Mgr','mia@firma.de'),('nt-ben','nben','Bea Ben','bea@firma.de')"
+          T=$(q "INSERT INTO tickets (requester_sub, category_id, title, status, beneficiary_mode) SELECT 'nt-req', id, 'Gruppe S:', 'waiting_for_approval', 'persons' FROM categories LIMIT 1 RETURNING id")
+          # Antrag mit Freigabe und zwei Begünstigten (eine mit Konto) in einer Transaktion
+          psql -v ON_ERROR_STOP=1 -q --single-transaction <<SQL
+            INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-req','created','waiting_for_approval');
+            INSERT INTO ticket_beneficiaries (ticket_id, position, kind, name, email) VALUES ('$T',1,'person','Bea Ben','bea@firma.de'),('$T',2,'person','Ohne Konto','x@firma.de');
+            INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ('$T','mia@firma.de');
+            INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-req','approval','requested');
+          SQL
+          test "$(q "SELECT kind FROM notifications WHERE recipient_sub='nt-mgr'")" = approval_requested
+          test "$(q "SELECT kind FROM notifications WHERE recipient_sub='nt-ben'")" = beneficiary_requested
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-req'")" = 0
+          # Freigabe + Statuswechsel in einer Transaktion -> genau eine Meldung (die erste gewinnt)
+          psql -v ON_ERROR_STOP=1 -q --single-transaction <<SQL
+            INSERT INTO ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ('$T','nt-mgr','approval','pending','approved');
+            INSERT INTO ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ('$T','nt-mgr','status','waiting_for_approval','new');
+          SQL
+          test "$(q "SELECT string_agg(kind, ',') FROM notifications WHERE recipient_sub='nt-req'")" = approval_approved
+          # Zuweisung: Agent und Antragsteller/in; öffentlicher Kommentar des Agenten nur an Antragsteller/in
+          q "UPDATE tickets SET assignee_sub='nt-agent' WHERE id='$T'"
+          q "INSERT INTO ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ('$T','nt-mgr','assigned',NULL,'nt-agent')"
+          test "$(q "SELECT kind FROM notifications WHERE recipient_sub='nt-agent'")" = assigned
+          q "INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-agent','comment','public')"
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-agent'")" = 1
+          test "$(q "SELECT kind FROM notifications WHERE recipient_sub='nt-req' ORDER BY id DESC LIMIT 1")" = comment
+          # Interne Notiz erreicht die anfragende Person nie
+          q "INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-mgr','comment','internal')"
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-req' AND kind='internal_note'")" = 0
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-agent' AND kind='internal_note'")" = 1
+          # Umsetzung je Person: Begünstigte informiert, Antragsteller/in erst bei "2 von 2"
+          q "UPDATE ticket_beneficiaries SET done_at=now(), done_by_sub='nt-agent' WHERE ticket_id='$T' AND position=1"
+          q "INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-agent','beneficiary','1 von 2')"
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-ben' AND kind='beneficiary_done'")" = 1
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-req' AND kind='beneficiary_complete'")" = 0
+          q "UPDATE ticket_beneficiaries SET done_at=now(), done_by_sub='nt-agent' WHERE ticket_id='$T' AND position=2"
+          q "INSERT INTO ticket_events (ticket_id, actor_sub, event_type, to_value) VALUES ('$T','nt-agent','beneficiary','2 von 2')"
+          test "$(q "SELECT count(*) FROM notifications WHERE recipient_sub='nt-req' AND kind='beneficiary_complete'")" = 1
+          # App-Rolle: nur read_at änderbar, alte Meldungen löschbar
+          q "UPDATE notifications SET read_at = now() WHERE recipient_sub='nt-req'"
+          if q "UPDATE notifications SET message='x'" 2>/dev/null; then echo "Meldungstext darf nicht änderbar sein"; exit 1; fi
+          q "DELETE FROM notifications WHERE read_at < now() - interval '30 days'"
+          if q "DELETE FROM ticket_beneficiaries" 2>/dev/null; then echo "Begünstigte dürfen nicht löschbar sein"; exit 1; fi
+          # Ungültige Angaben werden von der Datenbank abgewiesen
+          if q "INSERT INTO ticket_beneficiaries (ticket_id, position, kind, name, email) VALUES ('$T',3,'person','X','Gross@Firma.de')" 2>/dev/null; then echo "E-Mail muss klein geschrieben sein"; exit 1; fi
+          # Anonymisierung entfernt Meldungen und personenbezogene Angaben der Begünstigten
+          PGUSER=postgres PGPASSWORD=ci q "UPDATE portal.tickets SET status='closed', closed_at = now() - interval '400 days' WHERE id='$T'"
+          PGUSER=postgres PGPASSWORD=ci q "SELECT * FROM portal.apply_retention(365, 365, 7)" >/dev/null
+          test "$(q "SELECT count(*) FROM notifications WHERE ticket_id='$T'")" = 0
+          test "$(q "SELECT count(*) FROM ticket_beneficiaries WHERE ticket_id='$T' AND (email IS NOT NULL OR name <> 'anonymisiert')")" = 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: API-Integrationstest – Gruppenantrag, Freigabe, Benachrichtigungen (Backend gegen PostgreSQL)
+        working-directory: backend
+        env:
+          INTEGRATION_PG: '1'
+          PGUSER: portal_app
+          PGPASSWORD: apppw
+        run: |
+          npm ci --ignore-scripts
+          npx vitest run test/integration.groups.test.ts
 
 
   keycloak:

@@ -101,6 +101,15 @@ Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding,
 * Im Ticket zeigt ein Kasten den Stand der Freigabe. Bei Entscheidungen im Portal sehen Sie das entscheidende Konto; wurde es **erst kurz vor der Freigabe erstmals angemeldet**, weist ein gelber Hinweis darauf hin – dann im Zweifel per Rückruf bestätigen lassen (E-Mail-Adressen werden bei der Registrierung nicht per Mail bestätigt).
 * Eigene Anfragen kann niemand selbst freigeben; die Freigabe-Adresse muss eine dienstliche Domain haben.
 
+### Gruppenanträge (mehrere Personen oder ganze Abteilung)
+
+Bei Katalogeinträgen mit *Gruppenantrag möglich* kann ein Ticket für viele Personen gelten. In der Liste zeigt die Zeile „25 Personen“ bzw. „Abteilung“, im Ticket steht oben die Karte **Gruppenantrag**:
+
+* **Mehrere Personen:** je Zeile Name, Personalnummer und/oder E-Mail; „noch kein Portal-Konto“ heißt nur, dass die Person nicht benachrichtigt werden kann. Nach der Umsetzung je Person das **Häkchen** setzen oder **Alle als umgesetzt markieren**. Der Fortschritt erscheint in der Zeitleiste („12 von 25“); Begünstigte mit Konto werden je Häkchen benachrichtigt, die antragstellende Person erst, wenn alles erledigt ist.
+* **Ganze Abteilung:** Umsetzung möglichst über die **Abteilungsgruppe** im Verzeichnisdienst – besonders, wenn *auch künftige Mitglieder* angekreuzt ist. Ein Häkchen genügt.
+* Vor der Freigabe lässt sich nichts abhaken. Sind alle Einträge umgesetzt, das Ticket wie gewohnt auf **Gelöst** setzen.
+* Prüfen Sie Abteilungsanträge besonders auf *minimale Rechte*: Brauchen wirklich alle Mitglieder Schreibrechte?
+
 ### Prüfhinweise je Anfrageart
 
 | Anfrage | Vor Freigabe bzw. Umsetzung prüfen |
@@ -121,6 +130,10 @@ Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding,
 ::: warning
 Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressourcenverantwortlich? Ist eine **Befristung** gesetzt? Entspricht die Berechtigungsstufe dem Minimum (Least Privilege)? Zweifelsfälle an den Second Level bzw. die Ressourcenverantwortlichen eskalieren.
 :::
+
+### Benachrichtigungen für den Support
+
+Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, Bestätigung, erneutes Öffnen oder Zurückziehen durch die anfragende Person sowie geänderte Prioritäten. Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Nicht zugewiesene neue Tickets erscheinen wie bisher in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
 
 ### 5. Kommunikation und interne Notizen
 
@@ -228,6 +241,7 @@ Der Katalog wird per Datenbankmigration ausgeliefert (`backend/migrations/004_ca
 | Standardpriorität | Startpriorität neuer Tickets |
 | Reihenfolge | Sortierung innerhalb der Kategorie |
 | Freigabe erforderlich | Kennzeichnung im Katalog; steuert den Prozess *Wartet auf Freigabe* |
+| Gruppenantrag möglich | Antrag für mehrere Personen (bis 200) oder eine ganze Abteilung; ausgeliefert für Berechtigungen & VPN und Software |
 | Schnellzugriff | Anzeige auf der Startseite |
 | Aktiv | Sichtbarkeit im Katalog |
 | Formulardefinition (JSON) | Felder des geführten Formulars |

@@ -1,9 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
-import type { Agent, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
+import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
+import { useNotifications } from '../components/Notifications';
 import { Dialog, ErrorBanner, PageLoader, PriorityLabel, StatusChip, useApi, useSnackbar } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 
@@ -21,6 +22,7 @@ const EVENT_TEXT: Record<string, (e: { from_value: string | null; to_value: stri
   withdrawn: () => 'Anfrage zurückgezogen',
   solution: (e) => `Standardlösung angewendet: ${e.to_value ?? ''}`,
   approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
+  beneficiary: (e) => `Gruppenantrag: ${e.to_value ?? ''} umgesetzt`,
 };
 
 export function renderValue(f: FieldDef, v: unknown): string {
@@ -53,6 +55,21 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
 
+  // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
+  // etwas Neues hinzu (z. B. Antwort des Supports), wird das Ticket neu geladen.
+  const { unreadTickets, markTicketRead } = useNotifications();
+  const hasUnread = unreadTickets.has(id);
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    if (!detail.data) return;
+    if (hasUnread) {
+      markTicketRead(id);
+      if (!firstLoad.current) detail.reload();
+    }
+    firstLoad.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasUnread, id, !!detail.data]);
+
   const labelOf = useMemo(() => {
     const m = new Map((statuses.data ?? []).map((s) => [s.code, s.label]));
     return (c: string | null) => (c ? m.get(c) ?? c : '–');
@@ -61,8 +78,9 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   if (detail.loading && !detail.data) return <PageLoader />;
   if (detail.error || !detail.data) return <ErrorBanner error={detail.error ?? new ApiError(404, 'Ticket nicht gefunden')} />;
 
-  const { ticket: t, comments, events, allowedTransitions, canComment, canInternalComment } = detail.data;
+  const { ticket: t, comments, events, allowedTransitions, canComment, canInternalComment, beneficiaries, viewer } = detail.data;
   const isRequester = t.requester_sub === me.sub;
+  const isBeneficiaryView = viewer === 'beneficiary';
   const showSupportPanel = isSupport && (supportView || !isRequester);
 
   const run = async (fn: () => Promise<unknown>, okMsg: string) => {
@@ -130,6 +148,12 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
       ) : null}
       <ErrorBanner error={actionError} />
 
+      {isBeneficiaryView ? (
+        <div className="banner tone-secondary" role="status"><Icon name="group" />
+          <div><strong>{t.requester_name} hat diese Anfrage für Sie gestellt.</strong> Sie sehen hier den Stand der Umsetzung.
+            Rückfragen beantwortet die antragstellende Person.</div>
+        </div>
+      ) : null}
       {detail.data?.approval ? <ApprovalBox a={detail.data.approval} isSupport={isSupport} /> : null}
 
       <div className="split">
@@ -148,7 +172,13 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             </div>
           ) : null}
 
-          <section className="card stack" aria-labelledby="details-title">
+          {beneficiaries.length > 0 ? (
+            <BeneficiariesCard ticketId={t.id} list={beneficiaries} mode={t.beneficiary_mode}
+              canEdit={showSupportPanel && !t.is_final && t.status !== 'waiting_for_approval'}
+              ownView={isBeneficiaryView} onChanged={detail.reload} />
+          ) : null}
+
+          {isBeneficiaryView ? null : <section className="card stack" aria-labelledby="details-title">
             <h2 id="details-title" className="title-l">Angaben zur Anfrage</h2>
             {t.anonymized ? <p className="muted">Dieses Ticket wurde gemäß Löschkonzept anonymisiert.</p> : (
               <dl className="kv">
@@ -158,7 +188,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                 {t.description ? <div className="kv-row"><dt>Weitere Hinweise</dt><dd className="pre">{t.description}</dd></div> : null}
               </dl>
             )}
-          </section>
+          </section>}
 
           <section className="card stack" aria-labelledby="conv-title">
             <h2 id="conv-title" className="title-l">Verlauf & Kommunikation</h2>
@@ -192,7 +222,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                   <button className="btn filled" type="submit" disabled={busy || !comment.trim()}><Icon name="send" size={18} /> Senden</button>
                 </div>
               </form>
-            ) : <p className="muted">Das Ticket ist abgeschlossen. Für neue Anliegen erstellen Sie bitte eine neue Anfrage.</p>}
+            ) : isBeneficiaryView ? null
+              : <p className="muted">Das Ticket ist abgeschlossen. Für neue Anliegen erstellen Sie bitte eine neue Anfrage.</p>}
           </section>
         </div>
 
@@ -321,5 +352,79 @@ function ApprovalBox({ a, isSupport }: { a: Approval; isSupport: boolean }) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Gruppenantrag: Liste der Personen bzw. die Abteilung mit Umsetzungsstand. Der Support hakt ab. */
+function BeneficiariesCard({ ticketId, list, mode, canEdit, ownView, onChanged }: {
+  ticketId: string; list: Beneficiary[]; mode: string; canEdit: boolean; ownView: boolean; onChanged: () => void;
+}) {
+  const snack = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const done = list.filter((b) => b.done_at).length;
+  const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+
+  const mark = async (body: { ids?: string[]; all?: true; done: boolean }, msg: string) => {
+    setBusy(true); setError(null);
+    try {
+      await api.post(`/api/support/tickets/${ticketId}/beneficiaries`, body);
+      snack(msg);
+      onChanged();
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+
+  const title = ownView ? 'Ihr Eintrag' : mode === 'department' ? 'Gruppenantrag: ganze Abteilung' : `Gruppenantrag: ${list.length} ${list.length === 1 ? 'Person' : 'Personen'}`;
+  return (
+    <section className="card stack" aria-labelledby="ben-title">
+      <div className="row between">
+        <h2 id="ben-title" className="title-l row gap-sm"><Icon name="group" /> {title}</h2>
+        {!ownView && list.length > 1 ? <span className="body-m muted">{done} von {list.length} umgesetzt</span> : null}
+      </div>
+      {!ownView && list.length > 1 ? (
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={done}
+          aria-label="Fortschritt der Umsetzung"><span style={{ width: `${pct}%` }} /></div>
+      ) : null}
+      <ErrorBanner error={error} />
+      <ul className="ben-list">
+        {list.map((b) => (
+          <li key={b.id} className={`ben-row ${b.done_at ? 'done' : ''}`}>
+            {canEdit ? (
+              <input type="checkbox" checked={!!b.done_at} disabled={busy} aria-label={`${b.name} als umgesetzt markieren`}
+                onChange={(e) => void mark({ ids: [b.id], done: e.target.checked }, e.target.checked ? `${b.name}: umgesetzt` : `${b.name}: wieder offen`)} />
+            ) : (
+              <Icon name={b.done_at ? 'check' : 'schedule'} size={20} />
+            )}
+            <span className="stack gap-xs">
+              <span className="ben-name body-l">{b.name}</span>
+              <span className="body-s muted">
+                {b.kind === 'department' ? (
+                  <>Abteilung{b.member_count ? ` · ca. ${b.member_count} Personen` : ''}{b.include_future ? ' · inkl. künftiger Mitglieder (Abteilungsgruppe)' : ''}{b.note ? ` · ${b.note}` : ''}</>
+                ) : (
+                  <>{[b.personnel_no ? `PNr. ${b.personnel_no}` : null, b.email].filter(Boolean).join(' · ')}
+                    {!ownView && b.email && !b.has_account ? ' · noch kein Portal-Konto' : ''}</>
+                )}
+              </span>
+            </span>
+            <span className="body-s muted">{b.done_at ? `umgesetzt ${fmtDate(b.done_at)}${b.done_by_name && !ownView ? ` · ${b.done_by_name}` : ''}` : 'offen'}</span>
+          </li>
+        ))}
+      </ul>
+      {canEdit && list.length > 1 ? (
+        <div className="row">
+          <button className="btn tonal small" disabled={busy || done === list.length} onClick={() => void mark({ all: true, done: true }, 'Alle Einträge umgesetzt')}>
+            <Icon name="done_all" size={18} /> Alle als umgesetzt markieren
+          </button>
+          {done > 0 ? (
+            <button className="btn text small" disabled={busy} onClick={() => void mark({ all: true, done: false }, 'Alle Einträge wieder offen')}>
+              <Icon name="undo" size={18} /> Alle zurücksetzen
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {canEdit && done === list.length && list.length > 0 ? (
+        <div className="banner tone-success" role="status"><Icon name="check" />Alles umgesetzt – das Ticket kann jetzt auf „Gelöst“ gesetzt werden.</div>
+      ) : null}
+    </section>
   );
 }

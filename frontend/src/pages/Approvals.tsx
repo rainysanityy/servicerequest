@@ -11,6 +11,9 @@ interface Pending {
   id: string; number: string; title: string; description: string; priority: Priority; created_at: string;
   form_data: Record<string, unknown>; form_schema: FormSchema | null;
   item_name: string | null; category_name: string; requester_name: string; requester_email: string | null;
+  beneficiary_mode: 'self' | 'persons' | 'department';
+  beneficiaries: { kind: 'person' | 'department'; name: string; personnel_no: string | null; email: string | null;
+    member_count: number | null; include_future: boolean; note: string | null }[];
 }
 interface Decided { id: string; number: string; title: string; state: 'approved' | 'rejected'; decided_at: string; comment: string | null; requester_name: string }
 
@@ -62,6 +65,25 @@ export default function Approvals() {
                     <span className="muted body-m">{t.item_name ?? t.category_name} · von <strong>{t.requester_name}</strong>{t.requester_email ? ` (${t.requester_email})` : ''} · {fmtDateTime(t.created_at)}</span>
                   </div>
                 </div>
+                {t.beneficiaries.length > 0 ? (
+                  <div className="banner tone-secondary"><Icon name="group" />
+                    <div className="stack gap-sm">
+                      <strong>{t.beneficiary_mode === 'department'
+                        ? `Gruppenantrag für die ganze Abteilung ${t.beneficiaries[0]!.name}`
+                        : `Gruppenantrag für ${t.beneficiaries.length} ${t.beneficiaries.length === 1 ? 'Person' : 'Personen'}`}</strong>
+                      {t.beneficiary_mode === 'department' ? (
+                        <span className="body-m">
+                          {t.beneficiaries[0]!.member_count ? `ca. ${t.beneficiaries[0]!.member_count} Personen` : 'Anzahl nicht angegeben'}
+                          {t.beneficiaries[0]!.include_future ? ' · auch künftige Mitglieder erhalten den Zugriff' : ''}
+                          {t.beneficiaries[0]!.note ? ` · ${t.beneficiaries[0]!.note}` : ''}
+                        </span>
+                      ) : (
+                        <span className="body-m">{t.beneficiaries.map((b) => b.name + (b.personnel_no ? ` (${b.personnel_no})` : '')).join(', ')}</span>
+                      )}
+                      <span className="body-s">Ihre Freigabe gilt für alle aufgeführten Personen.</span>
+                    </div>
+                  </div>
+                ) : null}
                 <button className="btn text small" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : t.id)}>
                   <Icon name="list" size={16} />{expanded ? 'Angaben ausblenden' : 'Angaben anzeigen'}
                 </button>

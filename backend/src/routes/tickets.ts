@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { parseFormData } from '../formSchema.js';
+import { BeneficiariesInput, checkBeneficiaries, insertBeneficiaries } from '../beneficiaries.js';
 import {
   addEvent, assertNotFinal, changeStatus, getTicketDetail, lockTicketForUser, markFirstResponse, primaryRole,
   TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
@@ -20,12 +21,16 @@ const CreateTicket = z
     formData: z.record(z.string(), z.unknown()).default({}),
     // Nur bei Katalogeinträgen mit Freigabe: E-Mail der/des Vorgesetzten
     approverEmail: z.string().trim().toLowerCase().max(254).email().optional(),
+    // Nur bei Katalogeinträgen mit Gruppenantrag: mehrere Personen oder eine ganze Abteilung
+    beneficiaries: BeneficiariesInput.optional(),
   })
   .strict();
 
 const ListQuery = pagination
   .extend({
     state: z.enum(['open', 'closed', 'all']).default('all'),
+    // mine = selbst gestellt, for_me = von anderen für mich beantragt (Gruppenantrag)
+    scope: z.enum(['mine', 'for_me']).default('mine'),
     status: z.string().regex(/^[a-z_]{2,32}$/).optional(),
     q: z.string().max(100).optional(),
   })
@@ -51,8 +56,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     const body = CreateTicket.parse(req.body);
 
     const result = await withTx(pool, async (c) => {
-      const item = await c.query<{ id: string; category_id: string; form_schema: unknown; default_priority: Priority; requires_approval: boolean }>(
-        `SELECT ci.id, ci.category_id, ci.form_schema, ci.default_priority, ci.requires_approval
+      const item = await c.query<{ id: string; category_id: string; form_schema: unknown; default_priority: Priority; requires_approval: boolean; allow_group: boolean }>(
+        `SELECT ci.id, ci.category_id, ci.form_schema, ci.default_priority, ci.requires_approval, ci.allow_group
            FROM catalog_items ci JOIN categories cat ON cat.id = ci.category_id
           WHERE ci.id = $1 AND ci.active AND cat.active`,
         [body.catalogItemId],
@@ -80,23 +85,35 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       }
       const status = approver ? 'waiting_for_approval' : 'new';
 
+      // Gruppenantrag: nur wo der Katalogeintrag es erlaubt
+      const group = body.beneficiaries ?? null;
+      if (group) {
+        if (!it.allow_group) throw new HttpError(422, 'Für diesen Katalogeintrag sind keine Gruppenanträge möglich', 'group_not_allowed');
+        checkBeneficiaries(group, allowedEmailDomains);
+      }
+
       const now = new Date();
       const sla = await slaFor(c, prio, now);
       const ins = await c.query<{ id: string; number: string }>(
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
-                              priority, status, response_due_at, due_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9) RETURNING id, number`,
-        [user.sub, it.category_id, it.id, body.title, body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status],
+                              priority, status, response_due_at, due_at, beneficiary_mode)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11) RETURNING id, number`,
+        [user.sub, it.category_id, it.id, body.title, body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
+          group?.mode ?? 'self'],
       );
       const t = ins.rows[0]!;
       await addEvent(c, t.id, user.sub, 'created', null, status);
+      const beneficiaryCount = group ? await insertBeneficiaries(c, t.id, group) : 0;
       if (approver) {
         await c.query('INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ($1, $2)', [t.id, approver]);
         await addEvent(c, t.id, user.sub, 'approval', null, 'requested');
       }
       await writeAudit(c, req, {
         action: 'ticket.create', entityType: 'ticket', entityId: t.number,
-        details: { category: it.category_id, item: it.id, priority: prio, approvalRequested: !!approver },
+        details: {
+          category: it.category_id, item: it.id, priority: prio, approvalRequested: !!approver,
+          ...(group ? { beneficiaryMode: group.mode, beneficiaries: beneficiaryCount } : {}),
+        },
       });
       return t;
     });
@@ -108,8 +125,17 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
   app.get('/api/tickets', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const q = ListQuery.parse(req.query);
-    const where: string[] = ['t.requester_sub = $1'];
-    const params: unknown[] = [user.sub];
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (q.scope === 'for_me') {
+      if (!user.email) return { items: [], total: 0, page: q.page, pageSize: q.pageSize };
+      params.push(user.email.toLowerCase(), user.sub);
+      where.push(`NOT t.anonymized AND t.requester_sub <> $2
+        AND EXISTS (SELECT 1 FROM ticket_beneficiaries b WHERE b.ticket_id = t.id AND b.email = $1)`);
+    } else {
+      params.push(user.sub);
+      where.push('t.requester_sub = $1');
+    }
     if (q.state === 'open') where.push('NOT s.is_final');
     if (q.state === 'closed') where.push('s.is_final');
     if (q.status) {

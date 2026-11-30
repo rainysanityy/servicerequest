@@ -6,6 +6,7 @@ import { ApiError } from '../api/client';
 import type { ColorRole, TicketListItem } from '../api/types';
 import { CATEGORY_ICON, fmtRelative, PRIORITY_LABEL } from '../util/format';
 import { Icon } from './Icon';
+import { UnreadDot } from './Notifications';
 
 /* ---------------------------------------------------------------- Status-Chip */
 export function StatusChip({ label, color }: { label: string; color: ColorRole }) {
@@ -89,13 +90,15 @@ export function TicketRow({ t, to, showRequester }: { t: TicketListItem; to: str
         <Icon name={CATEGORY_ICON[t.category_id] ?? 'help'} size={20} />
       </span>
       <span className="stack">
-        <span className="title-m">{t.title}</span>
+        <span className="title-m row gap-sm"><UnreadDot ticketId={t.id} />{t.title}</span>
         <span className="meta">
           <span className="mono">{t.number}</span>
           <span>{t.item_name ?? t.category_name}</span>
           {showRequester ? <span>von {t.requester_name}</span> : null}
           <span>aktualisiert {fmtRelative(t.updated_at)}</span>
           {showRequester ? <span>{t.assignee_name ? `→ ${t.assignee_name}` : 'nicht zugewiesen'}</span> : null}
+          {t.beneficiary_mode === 'department' ? <span className="row gap-sm"><Icon name="group" size={16} />Abteilung</span>
+            : t.beneficiary_mode === 'persons' ? <span className="row gap-sm"><Icon name="group" size={16} />{t.beneficiary_count} {t.beneficiary_count === 1 ? 'Person' : 'Personen'}</span> : null}
           {t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
       </span>

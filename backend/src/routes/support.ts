@@ -35,6 +35,11 @@ const IdParam = z.object({ id: uuid }).strict();
 const AssignBody = z.object({ assigneeSub: z.string().min(1).max(255).nullable(), version: z.number().int().min(1) }).strict();
 const PriorityBody = z.object({ priority, version: z.number().int().min(1) }).strict();
 const SolutionBody = z.object({ solutionId: uuid, version: z.number().int().min(1) }).strict();
+// Gruppenantrag: Einträge als umgesetzt markieren (oder zurücknehmen); all = alle offenen Einträge
+const BeneficiaryDoneBody = z
+  .object({ ids: z.array(uuid).min(1).max(500).optional(), all: z.literal(true).optional(), done: z.boolean() })
+  .strict()
+  .refine((b) => (b.ids ? 1 : 0) + (b.all ? 1 : 0) === 1, 'Entweder ids oder all angeben');
 
 export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const support = requireRole(pool, 'first-level', 'admin');
@@ -162,6 +167,49 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
         action: 'ticket.priority', entityType: 'ticket', entityId: t.number, details: { from: t.priority, to: body.priority },
       });
       return { version: rows[0]!.version };
+    });
+  });
+
+  // ---- Gruppenantrag: Umsetzung je Person/Abteilung abhaken -----------------
+  app.post('/api/support/tickets/:id/beneficiaries', {
+    preHandler: support,
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+  }, async (req) => {
+    const user = mustUser(req);
+    const { id } = IdParam.parse(req.params);
+    const body = BeneficiaryDoneBody.parse(req.body);
+    return withTx(pool, async (c) => {
+      const t = await lockTicketForUser(c, id, user);
+      const st = await c.query<{ is_final: boolean }>('SELECT is_final FROM ticket_statuses WHERE code = $1', [t.status]);
+      if (st.rows[0]?.is_final) throw new HttpError(422, 'Das Ticket ist abgeschlossen', 'ticket_final');
+      if (t.status === 'waiting_for_approval') {
+        throw new HttpError(422, 'Vor der Freigabe kann nichts umgesetzt werden', 'approval_pending');
+      }
+      const upd = await c.query(
+        `UPDATE ticket_beneficiaries
+            SET done_at = CASE WHEN $3::boolean THEN now() ELSE NULL END,
+                done_by_sub = CASE WHEN $3::boolean THEN $4 ELSE NULL END
+          WHERE ticket_id = $1
+            AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
+            AND (done_at IS NULL) = $3::boolean`,
+        [id, body.ids ?? null, body.done, user.sub],
+      );
+      const changed = upd.rowCount ?? 0;
+      const cnt = await c.query<{ done: number; total: number }>(
+        'SELECT count(*) FILTER (WHERE done_at IS NOT NULL)::int AS done, count(*)::int AS total FROM ticket_beneficiaries WHERE ticket_id = $1',
+        [id],
+      );
+      const { done, total } = cnt.rows[0] ?? { done: 0, total: 0 };
+      if (total === 0) throw notFound();
+      if (changed > 0) {
+        await addEvent(c, id, user.sub, 'beneficiary', null, `${done} von ${total}`);
+        await c.query('UPDATE tickets SET updated_at = now() WHERE id = $1', [id]);
+        await writeAudit(c, req, {
+          action: 'ticket.beneficiary', entityType: 'ticket', entityId: t.number,
+          details: { done: body.done, changed, progress: `${done}/${total}` },
+        });
+      }
+      return { changed, done, total };
     });
   });
 

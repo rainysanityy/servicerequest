@@ -5,6 +5,8 @@
 -- Idempotent: läuft nur, wenn noch keine Demo-Daten vorhanden sind.
 -- =============================================================================
 SET search_path = portal;
+-- Keine Benachrichtigungen für die (rückdatierten) Demo-Ereignisse erzeugen
+SET portal.no_notify = 'on';
 \set ON_ERROR_STOP on
 
 DO $demo$

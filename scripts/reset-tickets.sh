@@ -39,7 +39,7 @@ read -r -p "Zum Bestätigen LÖSCHEN eingeben: " ans
 {
   echo "BEGIN;"
   echo "SET LOCAL search_path = portal, public;"   # Trigger-Funktionen (Hash-Kette) nutzen unqualifizierte Namen
-  echo "TRUNCATE portal.ticket_approvals, portal.ticket_comments, portal.ticket_events, portal.tickets;"
+  echo "TRUNCATE portal.notifications, portal.ticket_beneficiaries, portal.ticket_approvals, portal.ticket_comments, portal.ticket_events, portal.tickets;"
   echo "ALTER SEQUENCE portal.ticket_number_seq RESTART;"
   # TRUNCATE löst den Zeilen-Trigger (append-only) nicht aus; die Hash-Kette beginnt neu bei GENESIS
   $clear_audit && echo "TRUNCATE portal.audit_log RESTART IDENTITY;"

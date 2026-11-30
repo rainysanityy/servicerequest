@@ -25,6 +25,7 @@ const ItemBody = z.object({
   formSchema: FormSchema,
   defaultPriority: priority.default('medium'),
   requiresApproval: z.boolean().default(false),
+  allowGroup: z.boolean().default(false),
   popular: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   active: z.boolean().default(true),
@@ -93,7 +94,7 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   // ------------------------------------------------------------------ Katalog
   app.get('/api/admin/catalog-items', opts, async () =>
     (await pool.query(
-      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, updated_at
+      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, allow_group, popular, sort_order, active, updated_at
          FROM catalog_items ORDER BY category_id, sort_order, name`,
     )).rows);
 
@@ -101,9 +102,9 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     const b = ItemBody.parse(req.body);
     const row = await withTx(pool, async (c) => {
       const { rows } = await c.query<{ id: string }>(
-        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active],
+        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, allow_group)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup],
       );
       await writeAudit(c, req, { action: 'admin.catalog.create', entityType: 'catalog_item', entityId: rows[0]!.id, details: { name: b.name } });
       return rows[0];
@@ -118,8 +119,8 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return withTx(pool, async (c) => {
       const { rowCount } = await c.query(
         `UPDATE catalog_items SET category_id=$2, name=$3, description=$4, form_schema=$5, default_priority=$6,
-                requires_approval=$7, popular=$8, sort_order=$9, active=$10, updated_at=now() WHERE id=$1`,
-        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active],
+                requires_approval=$7, popular=$8, sort_order=$9, active=$10, allow_group=$11, updated_at=now() WHERE id=$1`,
+        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup],
       );
       if (!rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.catalog.update', entityType: 'catalog_item', entityId: id, details: { name: b.name, active: b.active, fields: b.formSchema.fields.length } });
