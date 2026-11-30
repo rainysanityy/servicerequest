@@ -3,10 +3,14 @@ FROM docker.io/library/node:22-alpine AS build
 WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false
 COPY package.json package-lock.json* ./
+# Paketquelle: Standard npmjs über HTTPS. Erlaubt der Proxy nur HTTP, setzt prod-setup.sh
+# http://registry.npmjs.org/ – die Integrität sichern die SHA-512-Hashes aus package-lock.json.
+# Ebenso möglich: interner Spiegel (Nexus/Artifactory).
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 # Proxy mit TLS-Inspektion: CA-Bündel des Hosts als Build-Secret (BUILD_CA_BUNDLE), landet nicht im Image
 RUN --mount=type=secret,id=build_ca,required=false \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
-    if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit; else npm install --ignore-scripts --no-audit; fi
+    if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; else npm install --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; fi
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src

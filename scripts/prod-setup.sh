@@ -156,6 +156,20 @@ if reach https://quay.io/v2/; then set_env KEYCLOAK_IMAGE quay.io/keycloak/keycl
 else set_env KEYCLOAK_IMAGE docker.io/keycloak/keycloak; echo "  • quay.io nicht erreichbar – Keycloak-Image von Docker Hub"; fi
 if reach https://gcr.io/v2/; then set_env BACKEND_RUNTIME distroless
 else set_env BACKEND_RUNTIME alpine; echo "  • gcr.io nicht erreichbar – Backend auf node:22-alpine (Docker Hub, ohne npm) statt distroless"; fi
+# npm: HTTPS bevorzugt, sonst HTTP (Integrität über package-lock-Hashes). Eigener Spiegel in .env bleibt erhalten.
+cur_npm=$(grep -E '^NPM_REGISTRY=' .env 2>/dev/null | cut -d= -f2- || true)
+if [[ -n "$cur_npm" && "$cur_npm" != *registry.npmjs.org* ]]; then
+  echo "  • npm-Spiegel aus .env: $cur_npm"
+elif reach https://registry.npmjs.org/-/ping; then set_env NPM_REGISTRY https://registry.npmjs.org/
+elif reach http://registry.npmjs.org/-/ping; then
+  set_env NPM_REGISTRY http://registry.npmjs.org/
+  echo "  • npmjs nur über HTTP erreichbar – Pakete werden per HTTP geladen und über package-lock-Hashes geprüft"
+else
+  echo "  ! registry.npmjs.org weder per HTTPS noch HTTP erreichbar. Proxy-Freigabe oder internen Spiegel"
+  echo "    in .env eintragen (NPM_REGISTRY=https://nexus.example/repository/npm/) und erneut starten." >&2
+  exit 1
+fi
+if reach https://dl-cdn.alpinelinux.org/alpine/; then set_env APK_HTTP 0; else set_env APK_HTTP 1; fi
 for ca in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt; do
   if [[ -r "$ca" ]]; then set_env BUILD_CA_BUNDLE "$ca"; break; fi
 done

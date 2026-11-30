@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- Build: npm-Paketquelle wählbar (`NPM_REGISTRY`), automatischer Rückfall auf HTTP, wenn der Proxy npmjs per HTTPS sperrt (Integrität über package-lock-Hashes); `APK_HTTP` für Alpine-Spiegel
 - Rootless Docker: `selinux-enabled` aus – Container-Prozesse (container_t) durften die Image-Schichten unter /home/srp nicht ausführen („exec … permission denied“). Host bleibt SELinux enforcing
 - Build: CA-Bündel des Hosts (Fedora 45: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem) für Proxys mit TLS-Inspektion
 - Bezugsquellen umschaltbar: `KEYCLOAK_IMAGE` (quay.io oder Docker Hub) und `BACKEND_RUNTIME` (distroless von gcr.io oder node:22-alpine ohne npm); `prod-setup.sh` erkennt gesperrte Registries automatisch

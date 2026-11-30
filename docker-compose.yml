@@ -90,6 +90,7 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
       # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
       secrets:
         - build_ca
@@ -122,6 +123,8 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+        APK_HTTP: ${APK_HTTP:-0}
       # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
       secrets:
         - build_ca
