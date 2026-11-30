@@ -385,3 +385,62 @@ jobs:
         if: failure()
         run: docker compose ps -a; docker compose logs --tail=150
 
+
+  prebuilt:
+    # Fertige, getestete Bündel für Server ohne npm-Zugang (Branch "prebuilt", genau ein Commit).
+    # Bezug: scripts/fetch-prebuilt.sh – nur über github.com, wie git pull.
+    name: CI-Bündel für Netze ohne npm (Branch prebuilt)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Backend bauen, testen, auf Produktionsabhängigkeiten reduzieren
+        working-directory: backend
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run build
+          npm test
+          npm prune --omit=dev
+          tar -czf prebuilt.tar.gz package.json dist node_modules
+          sha256sum prebuilt.tar.gz > prebuilt.tar.gz.sha256
+      - name: Frontend bauen
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run build
+          tar -czf prebuilt.tar.gz dist
+          sha256sum prebuilt.tar.gz > prebuilt.tar.gz.sha256
+      - name: Images aus den Bündeln ohne Netz bauen (Prüfung)
+        run: |
+          rm -rf backend/node_modules backend/dist frontend/node_modules frontend/dist
+          docker pull -q docker.io/library/node:22-alpine
+          docker pull -q docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+          docker build --network none --target alpine -t srp/backend:prebuilt ./backend
+          docker build --network none -t srp/frontend:prebuilt ./frontend
+          docker run --rm --entrypoint /nodejs/bin/node -w /app srp/backend:prebuilt \
+            -e "Promise.all(['fastify','pg','jose','zod'].map(m=>import(m))).then(()=>console.log('Module ok'))"
+          docker run --rm --entrypoint sh srp/frontend:prebuilt -c 'test -f /usr/share/nginx/html/index.html && echo dist ok'
+      - name: Branch prebuilt aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(mktemp -d)
+          cp backend/prebuilt.tar.gz "$out/backend.tar.gz"
+          cp backend/prebuilt.tar.gz.sha256 "$out/backend.tar.gz.sha256"
+          cp frontend/prebuilt.tar.gz "$out/frontend.tar.gz"
+          cp frontend/prebuilt.tar.gz.sha256 "$out/frontend.tar.gz.sha256"
+          git rev-parse HEAD:backend > "$out/backend.tree"
+          git rev-parse HEAD:frontend > "$out/frontend.tree"
+          git rev-parse HEAD > "$out/SOURCE_COMMIT"
+          cd "$out"
+          git init -q -b prebuilt
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "CI-Bündel aus ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" prebuilt

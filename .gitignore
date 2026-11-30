@@ -8,3 +8,5 @@ keycloak/import/itportal-users-0.json
 *.log
 __pycache__/
 *.pyc
+backend/prebuilt.tar.gz
+frontend/prebuilt.tar.gz

@@ -4,20 +4,23 @@
 FROM docker.io/library/node:22-alpine AS build
 WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false
-COPY package.json package-lock.json* ./
-# Paketquelle: Standard npmjs über HTTPS. Erlaubt der Proxy nur HTTP, setzt prod-setup.sh
-# http://registry.npmjs.org/ – die Integrität sichern die SHA-512-Hashes aus package-lock.json.
-# Ebenso möglich: interner Spiegel (Nexus/Artifactory).
+# prebuilt.tar.gz* (optional): fertiges Bündel aus der CI (dist + Produktions-node_modules), für
+# Netze ohne Zugang zu npm. scripts/fetch-prebuilt.sh legt es ab; sonst wird hier mit npm gebaut.
+COPY package.json package-lock.json* prebuilt.tar.gz* ./
+# Paketquelle: Standard npmjs über HTTPS; alternativ interner Spiegel (Nexus/Artifactory) oder HTTP –
+# die Integrität sichern die SHA-512-Hashes aus package-lock.json.
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 # Proxy mit TLS-Inspektion: CA-Bündel des Hosts als Build-Secret (BUILD_CA_BUNDLE), landet nicht im Image
 RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && rm prebuilt.tar.gz && touch .prebuilt; exit 0; fi; \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; else npm install --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; fi
 COPY tsconfig.json ./
 COPY src ./src
 COPY test ./test
 COPY migrations ./migrations
-RUN npm run build && npm test && npm prune --omit=dev
+# Im CI-Bündel sind Build und Tests bereits gelaufen
+RUN if [ -f .prebuilt ]; then test -f dist/server.js; else npm run build && npm test && npm prune --omit=dev; fi
 # Ablage für hochgeladene TLS-Zertifikate (Volume "tls"): Backend schreibt, Proxy (Gruppe 101) liest
 RUN mkdir -p /out/tls && chmod 0750 /out/tls
 

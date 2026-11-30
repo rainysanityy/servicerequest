@@ -2,19 +2,18 @@
 FROM docker.io/library/node:22-alpine AS build
 WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false
-COPY package.json package-lock.json* ./
-# Paketquelle: Standard npmjs über HTTPS. Erlaubt der Proxy nur HTTP, setzt prod-setup.sh
-# http://registry.npmjs.org/ – die Integrität sichern die SHA-512-Hashes aus package-lock.json.
-# Ebenso möglich: interner Spiegel (Nexus/Artifactory).
+# prebuilt.tar.gz* (optional): fertiges dist aus der CI für Netze ohne npm-Zugang (scripts/fetch-prebuilt.sh)
+COPY package.json package-lock.json* prebuilt.tar.gz* ./
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 # Proxy mit TLS-Inspektion: CA-Bündel des Hosts als Build-Secret (BUILD_CA_BUNDLE), landet nicht im Image
 RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -f prebuilt.tar.gz ]; then exit 0; fi; \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; else npm install --ignore-scripts --no-audit --registry="$NPM_REGISTRY"; fi
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
-RUN npm run build
+RUN if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && test -f dist/index.html; else npm run build; fi
 
 # -------- Stage 2: Runtime (nginx unprivileged, UID 101) ------------------
 FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
