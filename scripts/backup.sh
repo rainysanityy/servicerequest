@@ -11,6 +11,10 @@ cd "$(dirname "$0")/.."
 set -a; source .env; set +a
 
 : "${BACKUP_DIR:?BACKUP_DIR fehlt}"
+if [[ "${BACKUP_MODE:-age}" == vm ]]; then
+  echo "Sicherung erfolgt über die VM (BACKUP_MODE=vm) – kein eigenes Portal-Backup"
+  exit 0
+fi
 if [[ -z "${BACKUP_AGE_RECIPIENT:-}" || "$BACKUP_AGE_RECIPIENT" == age1replace* ]]; then
   echo "Backup nicht eingerichtet: BACKUP_AGE_RECIPIENT in .env fehlt (age-keygen auf einem Offline-Rechner, Public Key eintragen)"
   logger -t srp-backup "backup NICHT eingerichtet (BACKUP_AGE_RECIPIENT fehlt)" 2>/dev/null || true

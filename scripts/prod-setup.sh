@@ -61,14 +61,16 @@ ask ALLOWED_EMAIL_DOMAINS "E-Mail-Domains für Selbstregistrierung (kommagetrenn
 ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
 if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
 else
-  ask BACKUP_AGE_RECIPIENT "age-Public-Key für verschlüsselte Backups (age1…, leer = Backups vorerst aus)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Format: age1… (58 Zeichen) oder leer lassen"
+  ask BACKUP_AGE_RECIPIENT "age-Public-Key für eigene Portal-Backups (age1…, leer = Sicherung über die VM)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Format: age1… (58 Zeichen) oder leer lassen"
 fi
-[[ -z "$BACKUP_AGE_RECIPIENT" ]] && echo "  ⚠ Ohne Key keine Backups – später BACKUP_AGE_RECIPIENT in .env eintragen (age-keygen)"
+if [[ -z "$BACKUP_AGE_RECIPIENT" ]]; then BACKUP_MODE=vm; echo "  • Sicherung über die VM (Snapshots/Backup der Virtualisierung) – eigene Portal-Backups aus"
+else BACKUP_MODE=age; fi
 
 set_env PORTAL_HOSTNAME "$PORTAL_HOSTNAME"
 set_env ALLOWED_EMAIL_DOMAINS "$ALLOWED_EMAIL_DOMAINS"
 set_env ADMIN_ALLOW_CIDR "$ADMIN_ALLOW_CIDR"
 set_env BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
+set_env BACKUP_MODE "$BACKUP_MODE"
 chmod 600 .env
 echo "✓ .env aktualisiert"
 
@@ -197,7 +199,7 @@ cat <<EOF
      https://${PORTAL_HOSTNAME}/auth/admin/  → im Realm "master" personalisierte
      Admin-Konten (mit OTP) anlegen, danach Bootstrap-Konto "$(getenv KEYCLOAK_ADMIN_USER)" löschen
      und KEYCLOAK_ADMIN_PASSWORD aus .env entfernen.
-  3. Backup testen: sudo systemctl start srp-backup.service && ls -l $(getenv BACKUP_DIR)
+  3. Backup: $([[ $BACKUP_MODE == vm ]] && echo "über die VM – Wiederherstellung einer VM-Sicherung einmal testen" || echo "sudo systemctl start srp-backup.service && ls -l $(getenv BACKUP_DIR)")
      Restore einmal in einer Testumgebung durchspielen (scripts/restore.sh).
   4. sudo fedora-hardening/scripts/verify.sh  → keine Abweichungen
   5. Prüfliste docs/GO-LIVE.md abarbeiten und Freigabe dokumentieren.

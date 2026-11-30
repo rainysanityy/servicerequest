@@ -41,7 +41,8 @@ else
   else ok "ADMIN_ALLOW_CIDR=$cidr"; fi
 
   age=$(getenv BACKUP_AGE_RECIPIENT)
-  if [[ -z "$age" || "$age" == age1replace* ]]; then warn "Backups nicht eingerichtet (BACKUP_AGE_RECIPIENT leer) – vor dem Produktivbetrieb nachholen"
+  if [[ "$(getenv BACKUP_MODE)" == vm ]]; then ok "Sicherung über die VM (eigene Portal-Backups aus)"
+  elif [[ -z "$age" || "$age" == age1replace* ]]; then warn "Backups nicht eingerichtet (BACKUP_AGE_RECIPIENT leer, BACKUP_MODE nicht vm)"
   elif [[ "$age" =~ ^age1[0-9a-z]{58}$ ]]; then ok "BACKUP_AGE_RECIPIENT gesetzt"
     command -v age >/dev/null && ok "age installiert" || err "age nicht installiert (sudo dnf install age)"
   else err "BACKUP_AGE_RECIPIENT ist kein gültiger age-Public-Key"; fi
@@ -91,7 +92,8 @@ else warn "getenforce nicht vorhanden – kein Fedora/RHEL?"; fi
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then ok "firewalld aktiv"; else warn "firewalld nicht aktiv/prüfbar"; fi
 if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then ok "Docker läuft rootless"
 else warn "Docker läuft nicht rootless (Härtung: fedora-hardening/scripts/harden.sh)"; fi
-if systemctl is-enabled srp-backup.timer >/dev/null 2>&1; then ok "Backup-Timer aktiviert"; else warn "srp-backup.timer nicht aktiviert"; fi
+if [[ "$(getenv BACKUP_MODE)" == vm ]]; then :
+elif systemctl is-enabled srp-backup.timer >/dev/null 2>&1; then ok "Backup-Timer aktiviert"; else warn "srp-backup.timer nicht aktiviert"; fi
 
 # --------------------------------------------------------------- Laufzeit
 if ! $STATIC; then

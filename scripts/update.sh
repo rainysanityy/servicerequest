@@ -24,6 +24,7 @@ say "1/5 Prüfung vor dem Update"
 
 say "2/5 Verschlüsseltes Backup"
 if [[ -n "$(getenv BACKUP_AGE_RECIPIENT)" && "$(getenv BACKUP_AGE_RECIPIENT)" != age1replace* ]]; then ./scripts/backup.sh
+elif [[ "$(getenv BACKUP_MODE)" == vm ]]; then echo "• Sicherung über die VM – vor dem Update einen VM-Snapshot anlegen!"
 else echo "⚠ Backups nicht eingerichtet – Update ohne Sicherung"; fi
 
 say "3/5 Neue Version übernehmen: $target"
