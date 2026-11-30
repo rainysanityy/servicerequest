@@ -143,6 +143,17 @@ async function setupMfa(realmName, role, what) {
   log(`✓ Zwei-Faktor-Pflicht aktiv (${what}): Konten mit Rolle "${MFA_ROLE}" müssen TOTP nutzen`);
 }
 
+// ------------------------------------------------------- 0a. OTP-Verfahren
+// Google/Microsoft Authenticator ignorieren den Algorithmus aus dem QR-Code und rechnen immer mit SHA-1.
+// Mit HmacSHA256 wären alle Codes "ungültig". TOTP-SHA1 (RFC 6238) ist als zweiter Faktor weiterhin sicher.
+{
+  const realm = await api('GET', '');
+  if (realm.otpPolicyAlgorithm !== 'HmacSHA1' || realm.otpPolicyDigits !== 6 || realm.otpPolicyPeriod !== 30) {
+    await api('PUT', '', { otpPolicyType: 'totp', otpPolicyAlgorithm: 'HmacSHA1', otpPolicyDigits: 6, otpPolicyPeriod: 30, otpPolicyLookAheadWindow: 1 });
+    log('✓ OTP-Verfahren auf TOTP/SHA-1, 6 Stellen, 30 s gestellt (kompatibel mit allen Authenticator-Apps)');
+  }
+}
+
 // ------------------------------------------------------- 0. Adressen des SPA-Clients
 const host = env('PORTAL_HOSTNAME', '').trim();
 if (host) {

@@ -195,6 +195,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Administration | SSH gemäß TR-02102-4: ECDH/DH-Gruppen ≥ 3072 bit, AES-GCM/CTR, HMAC-SHA2-ETM, RSA ≥ 3072 bit |
 | Systemweit | Crypto-Policy `BSI` (sofern verfügbar) bzw. `DEFAULT:NO-SHA1` |
 | Datenbank-Authentisierung | SCRAM-SHA-256 |
+| Zweiter Faktor (TOTP) | RFC 6238, HMAC-SHA-1, 6 Stellen, 30 s – gängige Authenticator-Apps unterstützen nur SHA-1; HMAC-SHA-1 ist (anders als SHA-1-Signaturen) nicht gebrochen |
 | Daten at rest | LUKS2-Volume für `/srv` (Docker-Volumes, Backups) |
 | Backups | `age` (X25519/ChaCha20-Poly1305), privater Schlüssel offline im Tresor |
 | Secrets | Docker-Secrets (Dateien, 0444 in 0700-Verzeichnis), `.env` 0600, nicht im Repository |
