@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { Category, Paged, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
-import { ExpressiveShape, Icon } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
 
@@ -29,8 +29,6 @@ export default function Home() {
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
-        <ExpressiveShape className="shape a" lobes={10} depth={0.06} />
-        <ExpressiveShape className="shape b" lobes={6} depth={0.1} />
         <div>
           <p className="title-m mt-0">{greeting()}, {firstName}!</p>
           <h1 id="hero-title" className="display-m">Wobei können wir helfen?</h1>

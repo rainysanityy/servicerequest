@@ -157,12 +157,15 @@ a { color: var(--md-sys-color-primary); }
   padding: 48px; margin: 8px 0 32px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
   display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center;
 }
-.hero .shape { position: absolute; pointer-events: none; }
-.hero .shape.a { right: -60px; top: -80px; width: 300px; color: var(--md-sys-color-tertiary-container); transform: rotate(12deg); }
-.hero .shape.b { right: 180px; bottom: -110px; width: 200px; color: var(--md-sys-color-secondary-container); opacity: 0.9; transform: rotate(-8deg); }
+/* Dekor als reine CSS-Verläufe (keine großen SVG-Flächen): rendert auch in VDI/RDP und mit
+   Software-Rendering sauber – die frühere SVG-Form zeigte dort Rechteck-Artefakte */
+.hero {
+  background:
+    radial-gradient(circle at 92% 8%, var(--md-sys-color-tertiary-container) 0 150px, transparent 151px),
+    radial-gradient(circle at 70% 115%, var(--md-sys-color-secondary-container) 0 100px, transparent 101px),
+    var(--md-sys-color-primary-container);
+}
 .hero > * { position: relative; }
-/* Formen bewusst statisch: Dauer-Animation flackerte in VDI/RDP-Sitzungen und ohne GPU-Beschleunigung */
-.hero { contain: paint; }
 @media (max-width: 720px) { .hero { padding: 28px; grid-template-columns: 1fr; } }
 
 .grid { display: grid; gap: 16px; }
