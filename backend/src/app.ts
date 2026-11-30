@@ -15,6 +15,7 @@ import { userRoutes } from './routes/users.js';
 import { statsRoutes } from './routes/stats.js';
 import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
+import { notificationRoutes } from './routes/notifications.js';
 
 export interface BuildOptions {
   pool: pg.Pool;
@@ -106,6 +107,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(supportRoutes, { pool: opts.pool });
   await app.register(adminRoutes, { pool: opts.pool });
   await app.register(statsRoutes, { pool: opts.pool });
+  await app.register(notificationRoutes, { pool: opts.pool });
   await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }

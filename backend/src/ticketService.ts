@@ -5,6 +5,7 @@ import { writeAudit } from './audit.js';
 import { withTx, type DbClient } from './db.js';
 import { conflict, forbidden, HttpError, notFound } from './util.js';
 import { allowedTargets, loadTransitions, statusTimestampsSql } from './workflow.js';
+import { isBeneficiary, loadBeneficiaries } from './beneficiaries.js';
 
 export interface TicketRow {
   id: string;
@@ -23,6 +24,8 @@ export const TICKET_LIST_COLUMNS = `
   t.requester_sub, rp.display_name AS requester_name,
   t.assignee_sub, ap.display_name AS assignee_name,
   t.response_due_at, t.due_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,
+  t.beneficiary_mode,
+  (SELECT count(*)::int FROM ticket_beneficiaries b WHERE b.ticket_id = t.id) AS beneficiary_count,
   (NOT s.is_final AND t.status <> 'resolved' AND t.due_at IS NOT NULL AND t.due_at < now()) AS overdue`;
 
 export const TICKET_LIST_JOINS = `
@@ -61,7 +64,33 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   const ticket = rows[0] as Record<string, unknown> | undefined;
   if (!ticket) throw notFound();
   const isRequester = ticket['requester_sub'] === user.sub;
-  if (!isRequester && !isSupport) throw notFound();
+  // Begünstigte eines Gruppenantrags (gleiche E-Mail-Adresse) sehen eine reduzierte Ansicht:
+  // Status, Verlauf der Statuswechsel und nur ihren eigenen Eintrag – keine Formulardaten, keine Nachrichten.
+  if (!isRequester && !isSupport) {
+    if (ticket['anonymized'] || !(await isBeneficiary(db, id, user.email))) throw notFound();
+    const own = await loadBeneficiaries(db, id, (user.email ?? '').toLowerCase());
+    const statusEvents = await db.query(
+      `SELECT e.event_type, e.from_value, e.to_value, e.created_at, NULL::text AS actor_name
+         FROM ticket_events e WHERE e.ticket_id = $1 AND e.event_type IN ('created', 'status', 'withdrawn')
+        ORDER BY e.created_at`,
+      [id],
+    );
+    for (const k of ['description', 'form_data', 'form_schema', 'requester_email', 'assignee_sub', 'requester_sub']) delete ticket[k];
+    ticket['description'] = '';
+    ticket['form_data'] = {};
+    ticket['form_schema'] = null;
+    return {
+      ticket,
+      viewer: 'beneficiary' as const,
+      comments: [],
+      events: statusEvents.rows,
+      allowedTransitions: [],
+      approval: null,
+      beneficiaries: own,
+      canComment: false,
+      canInternalComment: false,
+    };
+  }
 
   const comments = await db.query(
     `SELECT c.id, c.body, c.internal, c.author_role, c.created_at, p.display_name AS author_name,
@@ -94,8 +123,11 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   if (!isSupport) {
     delete ticket['requester_email'];
   }
+  const beneficiaries = ticket['beneficiary_mode'] === 'self' ? [] : await loadBeneficiaries(db, id);
   return {
     ticket,
+    viewer: (isRequester ? 'requester' : 'support') as 'requester' | 'support',
+    beneficiaries,
     comments: comments.rows,
     events: events.rows,
     allowedTransitions: targets.map((code) => ({ code, label: labelOf.get(code) ?? code })),

@@ -3,6 +3,7 @@ import { remoteJwks } from './auth.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db.js';
 import { KeycloakAdmin } from './keycloakAdmin.js';
+import { pruneNotifications } from './routes/notifications.js';
 
 const cfg = loadConfig();
 const { env } = cfg;
@@ -36,10 +37,12 @@ async function runRetention(): Promise<void> {
       'SELECT * FROM apply_retention($1, $2, $3)',
       [env.RETENTION_TICKET_DAYS, env.RETENTION_AUDIT_DAYS, env.RETENTION_IP_DAYS],
     );
-    app.log.info({ retention: rows[0] }, 'retention job finished');
+    const notificationsDeleted = await pruneNotifications(pool);
+    const details = { ...(rows[0] ?? {}), deleted_notifications: notificationsDeleted };
+    app.log.info({ retention: details }, 'retention job finished');
     await pool.query(
       `INSERT INTO audit_log (action, entity_type, entity_id, details) VALUES ('system.retention','system','retention',$1)`,
-      [JSON.stringify(rows[0] ?? {})],
+      [JSON.stringify(details)],
     );
   } catch (err) {
     app.log.error({ err }, 'retention job failed');

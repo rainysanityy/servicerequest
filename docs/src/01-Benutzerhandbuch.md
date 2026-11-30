@@ -217,6 +217,21 @@ Eine **Wunschnummer kann nicht garantiert werden**. Ist sie vergeben oder techni
 
 *Schreiben* schließt *Lesen* ein. Für mehrere Postfächer oder Laufwerke stellen Sie je eine Anfrage – so bleibt jede Berechtigung einzeln nachvollziehbar.
 
+## Gruppenanträge: eine Anfrage für mehrere Personen oder eine Abteilung
+
+Braucht ein ganzes Team denselben Zugriff – z. B. die Abteilung Vertrieb Lesezugriff auf `S:\Vertrieb` –, muss nicht jede Person ein eigenes Ticket stellen. Bei Katalogeinträgen mit dem Hinweis **Gruppenantrag möglich** (Berechtigungen, VPN, Software) wählen Sie im Formular unter **Für wen ist die Anfrage?**:
+
+| Auswahl | Wann | Angaben |
+|---|---|---|
+| **Für mich** | Standard | – |
+| **Mehrere Personen** | Eine Liste bestimmter Personen (bis 200) | Je Person **Name** sowie **Personalnummer** und/oder **dienstliche E-Mail** |
+| **Ganze Abteilung** | Alle Mitglieder einer Abteilung bzw. eines Teams | **Abteilung**, optional ungefähre Anzahl, ob **künftige Mitglieder** den Zugriff automatisch erhalten sollen, Hinweis |
+
+* **Liste einfügen:** Personen lassen sich aus Excel (Spalten Name, Personalnummer, E-Mail) oder aus einer Outlook-Empfängerzeile („Anna Müller <anna.mueller@firma.de>; …“) übernehmen – eine Person pro Zeile.
+* Die **Freigabe** durch Ihre Vorgesetzte bzw. Ihren Vorgesetzten gilt für alle eingetragenen Personen; sie sieht die vollständige Liste.
+* Der Service Desk hakt jede Person einzeln ab. Im Ticket sehen Sie den Fortschritt („12 von 25 umgesetzt“) und erhalten eine Benachrichtigung, sobald alles umgesetzt ist.
+* Eingetragene Personen mit Portal-Konto (gleiche E-Mail-Adresse) werden benachrichtigt und finden die Anfrage unter **Meine Tickets → Für mich beantragt**. Sie sehen dort nur den Stand und ihren eigenen Eintrag, nicht die Angaben der anderen.
+
 ::: info
 Nach dem Prinzip der *minimalen Rechte* beantragen Sie nur, was Sie für Ihre Aufgaben brauchen. VPN-Zugänge sind nur von verwalteten Unternehmensgeräten möglich.
 :::
@@ -271,10 +286,22 @@ Bei „viele betroffen“ oder „Ich kann nicht weiterarbeiten“ setzt das Por
 
 Unter **Meine Tickets** sehen Sie alle Ihre Anfragen.
 
+* **Von mir / Für mich beantragt:** eigene Anfragen bzw. Gruppenanträge anderer, in denen Sie eingetragen sind.
 * **Filter:** *Offen*, *Abgeschlossen*, *Alle*.
 * **Suche:** nach Titel oder Ticketnummer (z. B. `SR-001234`).
 * **Aktualisieren:** Symbol mit kreisförmigem Pfeil.
-* Jede Zeile zeigt Titel, Ticketnummer, Katalogeintrag, letzte Aktualisierung und den **Status-Chip**.
+* Jede Zeile zeigt Titel, Ticketnummer, Katalogeintrag, letzte Aktualisierung und den **Status-Chip**. Ein **farbiger Punkt** vor dem Titel bedeutet: Es gibt Neuigkeiten, die Sie noch nicht angesehen haben.
+
+## Benachrichtigungen
+
+Die **Glocke** oben rechts zeigt, wie viele ungelesene Benachrichtigungen es gibt (auch im Browser-Tab, z. B. „(2) IT-Service-Portal“). Sie werden informiert, wenn
+
+* der Support eine **Rückfrage** stellt, eine **Nachricht** schreibt, Ihr Ticket **übernimmt** oder den **Status** ändert (z. B. *Gelöst*),
+* Ihre Vorgesetzte bzw. Ihr Vorgesetzter die Anfrage **genehmigt** oder **ablehnt**,
+* jemand eine **Freigabe** von Ihnen braucht,
+* jemand etwas **für Sie beantragt** hat oder es für Sie **umgesetzt** wurde.
+
+Ein Klick auf eine Benachrichtigung öffnet das Ticket und markiert sie als gelesen; **Alle gelesen** leert den Zähler. Wer das Portal im Hintergrund geöffnet lässt, kann unten in der Liste **Desktop-Hinweise** einschalten (der Browser fragt einmal nach der Erlaubnis). E-Mails verschickt das Portal nicht. Benachrichtigungen werden nach 30 Tagen (gelesen) bzw. 180 Tagen gelöscht.
 
 ## Statuswerte
 

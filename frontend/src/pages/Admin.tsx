@@ -71,13 +71,13 @@ function Overview() {
 /* =============================================================== Katalog */
 interface AdminItem {
   id: string; category_id: string; name: string; description: string; form_schema: FormSchema;
-  default_priority: Priority; requires_approval: boolean; popular: boolean; sort_order: number; active: boolean;
+  default_priority: Priority; requires_approval: boolean; allow_group: boolean; popular: boolean; sort_order: number; active: boolean;
 }
 interface AdminCategory { id: string; name: string; description: string; icon: string; sort_order: number; active: boolean }
 
 const EMPTY_ITEM: Omit<AdminItem, 'id'> = {
   category_id: 'general', name: '', description: '', form_schema: { fields: [] }, default_priority: 'medium',
-  requires_approval: false, popular: false, sort_order: 0, active: true,
+  requires_approval: false, allow_group: false, popular: false, sort_order: 0, active: true,
 };
 
 function CatalogAdmin() {
@@ -96,7 +96,7 @@ function CatalogAdmin() {
     try { schema = JSON.parse(schemaText) as FormSchema; } catch { s.setError(new Error('Formulardefinition ist kein gültiges JSON')); return; }
     const body = {
       categoryId: edit.category_id, name: edit.name, description: edit.description, formSchema: schema,
-      defaultPriority: edit.default_priority, requiresApproval: edit.requires_approval, popular: edit.popular,
+      defaultPriority: edit.default_priority, requiresApproval: edit.requires_approval, allowGroup: edit.allow_group, popular: edit.popular,
       sortOrder: edit.sort_order, active: edit.active,
     };
     await s.save(() => (edit.id ? api.put(`/api/admin/catalog-items/${edit.id}`, body) : api.post('/api/admin/catalog-items', body)),
@@ -136,7 +136,7 @@ function CatalogAdmin() {
             <tr key={i.id}>
               <td><strong>{i.name}</strong><br /><span className="body-s muted">{i.description}</span></td>
               <td>{i.category_id}</td><td>{i.form_schema.fields.length}</td><td>{PRIORITY_LABEL[i.default_priority]}</td>
-              <td>{i.requires_approval ? 'Ja' : 'Nein'}</td>
+              <td>{i.requires_approval ? 'Ja' : 'Nein'}{i.allow_group ? ' · Gruppe' : ''}</td>
               <td>{i.active ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-neutral">inaktiv</span>}</td>
               <td><button className="icon-btn" aria-label={`${i.name} bearbeiten`} onClick={() => open(i)}><Icon name="edit" /></button></td>
             </tr>
@@ -164,6 +164,7 @@ function CatalogAdmin() {
             </div>
             <div className="row">
               <label className="checkbox"><input type="checkbox" checked={edit.requires_approval} onChange={(e) => setEdit({ ...edit, requires_approval: e.target.checked })} /> Freigabe erforderlich</label>
+              <label className="checkbox" title="Antrag für mehrere Personen oder eine ganze Abteilung"><input type="checkbox" checked={edit.allow_group} onChange={(e) => setEdit({ ...edit, allow_group: e.target.checked })} /> Gruppenantrag möglich</label>
               <label className="checkbox"><input type="checkbox" checked={edit.popular} onChange={(e) => setEdit({ ...edit, popular: e.target.checked })} /> Schnellzugriff</label>
               <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
             </div>

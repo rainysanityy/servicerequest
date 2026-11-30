@@ -54,7 +54,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 
 * Beschäftigte, die Anfragen stellen (inkl. Auszubildende, Leiharbeitnehmende mit Unternehmenskonto),
 * Beschäftigte des IT-Supports und der Portal-Administration,
-* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail; bei Freigabe im Portal zusätzlich Entscheidung, Zeitpunkt, Kommentar – bei der Anonymisierung des Tickets entfernt), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung),
+* in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail; bei Freigabe im Portal zusätzlich Entscheidung, Zeitpunkt, Kommentar – bei der Anonymisierung des Tickets entfernt), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung; bei Gruppenanträgen je Person Name, Personalnummer und/oder dienstliche E-Mail sowie Umsetzungsstand),
 * künftige Beschäftigte, für die vor dem Eintritt ein Onboarding beantragt wird (Personalnummer, Abteilung, benötigte Hardware und Berechtigungen).
 
 ## Datenkategorien
@@ -122,7 +122,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 |---|---|
 | Pseudonyme Schlüssel | Datensätze referenzieren die Keycloak-ID (`sub`) statt Name/E-Mail |
 | Minimale Token-Claims | Nur `sub`, Benutzername, Name, E-Mail, Rollen; keine weiteren Attribute (Abteilung, Kostenstelle) werden aus dem IdP übernommen |
-| Rollenabhängige Sichten | Nutzende sehen nur eigene Tickets; interne Notizen und E-Mail-Adressen nur für Support |
+| Rollenabhängige Sichten | Nutzende sehen nur eigene Tickets; interne Notizen und E-Mail-Adressen nur für Support; Begünstigte eines Gruppenantrags sehen nur Status und ihren eigenen Eintrag |
+| Benachrichtigungen ohne E-Mail | Hinweise nur im Portal (optional als Browser-Hinweis auf dem eigenen Gerät); kein Mailversand, Meldungen enthalten nur Ticketnummer, Titel und Ereignis |
 | Keine Datei-Uploads | Verhindert unkontrollierte Ablage von Dokumenten (Screenshots mit Fremddaten) |
 | Eingabehinweise | „Bitte keine Passwörter oder sonstigen Zugangsdaten angeben“ in Formularen |
 | Kein Tracking | Keine externen Dienste, keine Analyse-Cookies, keine Fremdschriften |
@@ -137,6 +138,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Datenkategorie | Frist | Umsetzung |
 |---|---|---|
 | Ticketinhalte (Titel, Beschreibung, Formulardaten) abgeschlossener Tickets | **3 Jahre** nach Abschluss (`RETENTION_TICKET_DAYS=1095`) | Automatische **Anonymisierung** durch täglichen Löschlauf (`apply_retention`) |
+| Begünstigte eines Gruppenantrags (Name, Personalnummer, E-Mail, Hinweis) | mit Anonymisierung des Tickets | Entfernung im selben Lauf (Trigger) |
+| Benachrichtigungen im Portal | gelesen: **30 Tage**, ungelesen: **180 Tage**; bei Anonymisierung des Tickets sofort | Täglicher Löschlauf bzw. Trigger |
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
 | Benutzerprofile (Name, E-Mail, Benutzername) | 3 Jahre nach letzter Anmeldung, sofern keine offenen Tickets | Pseudonymisierung („Ehemalige Person“) im selben Lauf |
 | Audit-Log-Einträge | **365 Tage** (`RETENTION_AUDIT_DAYS`) | Löschung im täglichen Lauf (einzige zulässige Löschung) |
@@ -229,3 +232,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 |---|---|---|---|
 | 1.0 | November 2026 | Erstfassung | DSB (ausstehend) |
 | 1.1 | November 2026 | Bestellformulare v3: zusätzlich Personalnummer und Abteilung in jedem Formular, Seriennummern, Standortdaten, Telefonnummer für Rückfragen; Onboarding ersetzt „Neues Benutzerkonto“ (keine Referenzperson mehr) | DSB (ausstehend) |
+| 1.2 | November 2026 | Gruppenanträge (Liste begünstigter Personen bzw. Abteilung, Sicht der Begünstigten), Benachrichtigungen im Portal mit Löschfristen | DSB (ausstehend) |

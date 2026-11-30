@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
 import { DynamicForm, toPayload, validateAll, type FormValues } from '../components/DynamicForm';
 import { Icon } from '../components/Icon';
+import { emptyGroup, GroupRecipients, groupPayload, validateGroup, type GroupState } from '../components/GroupRecipients';
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
@@ -18,6 +19,7 @@ export default function RequestForm() {
   const [description, setDescription] = useState('');
   const [approver, setApprover] = useState('');
   const [values, setValues] = useState<FormValues>({});
+  const [group, setGroup] = useState<GroupState>(emptyGroup);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -44,12 +46,19 @@ export default function RequestForm() {
     if (item.requires_approval && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(approver.trim())) {
       errs['__approver'] = 'Bitte die E-Mail-Adresse Ihrer/Ihres Vorgesetzten angeben';
     }
+    if (item.allow_group) Object.assign(errs, validateGroup(group));
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       const first = Object.keys(errs)[0]!;
-      const target = first === '__title' ? 'f-title' : first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`;
+      const groupTarget = first.startsWith('__p') ? `g-name-${first.slice(3)}` : first === '__dept' ? 'g-dept' : first === '__deptCount' ? 'g-count' : first === '__group' ? 'g-name-0' : null;
+      const target = groupTarget ?? (first === '__title' ? 'f-title' : first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`);
       document.getElementById(target)?.focus();
       return;
+    }
+    // Leere Zeilen entfernen, damit Fehlermeldungen des Servers (Index) zur Anzeige passen
+    if (group.mode === 'persons') {
+      const compact = group.persons.filter((p) => p.name.trim() || p.personnelNo.trim() || p.email.trim());
+      if (compact.length !== group.persons.length) setGroup({ ...group, persons: compact });
     }
     setBusy(true);
     setSubmitError(null);
@@ -60,6 +69,7 @@ export default function RequestForm() {
         description: description.trim(),
         formData: toPayload(item.form_schema, values),
         ...(item.requires_approval ? { approverEmail: approver.trim() } : {}),
+        ...(item.allow_group && group.mode !== 'self' ? { beneficiaries: groupPayload(group) } : {}),
       });
       snack(`Anfrage ${res.number} wurde erstellt`);
       navigate(`/tickets/${res.id}`, { replace: true });
@@ -67,8 +77,16 @@ export default function RequestForm() {
       setSubmitError(err);
       if (err instanceof ApiError) {
         const fieldErrs: Record<string, string> = {};
-        for (const i of err.issues) fieldErrs[i.path === 'approverEmail' ? '__approver' : i.path.replace(/^formData\./, '') || '__oneOf'] = i.message;
+        for (const i of err.issues) {
+          const pm = /^beneficiaries\.persons\.(\d+)/.exec(i.path);
+          const key = pm ? `__p${pm[1]}`
+            : i.path.startsWith('beneficiaries.department') ? '__dept'
+              : i.path.startsWith('beneficiaries') ? '__group'
+                : i.path === 'approverEmail' ? '__approver' : i.path.replace(/^formData\./, '') || '__oneOf';
+          fieldErrs[key] = i.message;
+        }
         if (err.code?.startsWith('approver_')) fieldErrs['__approver'] = err.message;
+        if (err.code?.startsWith('beneficiary_') || err.code === 'group_not_allowed') fieldErrs['__group'] = err.message;
         setErrors(fieldErrs);
       }
     } finally {
@@ -107,6 +125,11 @@ export default function RequestForm() {
           <DynamicForm schema={item.form_schema} values={values} errors={errors}
             onChange={(n, v) => { setValues((s) => ({ ...s, [n]: v })); setErrors((s) => { const c = { ...s }; delete c[n]; delete c['__oneOf']; return c; }); }} />
 
+          {item.allow_group ? (
+            <GroupRecipients value={group} errors={errors}
+              onChange={(g) => { setGroup(g); setErrors((s) => { const c: Record<string, string> = {}; for (const [k, v] of Object.entries(s)) if (!/^__(p\d+|group|dept|deptCount)$/.test(k)) c[k] = v; return c; }); }} />
+          ) : null}
+
           {item.requires_approval ? (
             <div className={`field ${errors['__approver'] ? 'invalid' : ''}`}>
               <label htmlFor="f-approver">E-Mail der/des Vorgesetzten (Freigabe)<span className="req" aria-hidden="true"> *</span></label>
@@ -138,6 +161,7 @@ export default function RequestForm() {
             <span className="title-m row"><Icon name="info" /> So geht es weiter</span>
             <ol className="body-m">
               <li>Ihre Anfrage erhält eine Ticketnummer (SR-…).</li>
+              {item.allow_group ? <li>Brauchen mehrere Personen oder eine ganze Abteilung dasselbe? Ein Antrag genügt – wählen Sie oben „Mehrere Personen“ oder „Ganze Abteilung“.</li> : null}
               {item.requires_approval ? <li>Ihre Vorgesetzte bzw. Ihr Vorgesetzter genehmigt die Anfrage im Portal – erst danach beginnt die Bearbeitung.</li> : null}
               <li>Der Service Desk bearbeitet das Ticket – Rückfragen sehen Sie unter „Meine Tickets“.</li>
               <li>Nach der Lösung bestätigen Sie den Abschluss oder öffnen das Ticket erneut.</li>
@@ -146,6 +170,7 @@ export default function RequestForm() {
           <div className="card outlined stack">
             <span className="row"><span className="label-l">Standardpriorität</span><span className={`prio ${item.default_priority}`}>{PRIORITY_LABEL[item.default_priority]}</span></span>
             {item.requires_approval ? <span className="chip tone-warning"><Icon name="verified" size={16} /> Freigabe erforderlich</span> : null}
+            {item.allow_group ? <span className="chip tone-secondary"><Icon name="group" size={16} /> Gruppenantrag möglich</span> : null}
           </div>
         </aside>
       </div>

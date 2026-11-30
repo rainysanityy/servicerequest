@@ -6,6 +6,7 @@ import { accountUrl, logout } from '../auth/keycloak';
 import { SEEDS, useTheme, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
+import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
@@ -14,13 +15,14 @@ function useNav(): NavEntry[] {
   const { pathname } = useLocation();
   // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
   const [approvals, setApprovals] = useState(0);
+  const { unread } = useNotifications();
   useEffect(() => {
     let alive = true;
     api.get<{ approvals_pending?: string }>('/api/tickets/summary')
       .then((r) => { if (alive) setApprovals(Number(r.approvals_pending ?? 0)); })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [pathname]);
+  }, [pathname, unread]);
   const items: NavEntry[] = [
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
@@ -141,6 +143,10 @@ function UserMenu() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return <NotificationsProvider><Shell>{children}</Shell></NotificationsProvider>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const items = useNav();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -166,6 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>IT-Service-Portal</span>
           </Link>
           <span className="grow" />
+          <NotificationBell />
           <ThemeToggle />
           <UserMenu />
         </header>

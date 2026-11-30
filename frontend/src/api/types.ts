@@ -34,6 +34,7 @@ export interface CatalogItem {
   name: string;
   description: string;
   requires_approval: boolean;
+  allow_group: boolean;
   popular: boolean;
 }
 export interface Category {
@@ -73,6 +74,8 @@ export interface TicketListItem {
   closed_at: string | null;
   version: number;
   overdue: boolean;
+  beneficiary_mode: BeneficiaryMode;
+  beneficiary_count: number;
 }
 
 export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
@@ -102,6 +105,8 @@ export interface TicketDetail {
     anonymized: boolean;
     requester_email?: string | null;
   };
+  viewer: 'requester' | 'support' | 'beneficiary';
+  beneficiaries: Beneficiary[];
   comments: Comment[];
   events: TicketEvent[];
   allowedTransitions: { code: string; label: string }[];
@@ -125,3 +130,39 @@ export interface Approval {
   decided_by_first_seen: string | null;
   approver_has_account: boolean;
 }
+
+/* ---------------------------------------------------------------- Gruppenanträge */
+export type BeneficiaryMode = 'self' | 'persons' | 'department';
+export interface Beneficiary {
+  id: string;
+  position: number;
+  kind: 'person' | 'department';
+  name: string;
+  personnel_no: string | null;
+  email: string | null;
+  member_count: number | null;
+  include_future: boolean;
+  note: string | null;
+  done_at: string | null;
+  done_by_name: string | null;
+  has_account: boolean;
+}
+export interface PersonInput { name: string; personnelNo: string; email: string }
+export interface DepartmentInput { name: string; memberCount?: number; includeFuture: boolean; note: string }
+export type BeneficiariesPayload =
+  | { mode: 'persons'; persons: PersonInput[] }
+  | { mode: 'department'; department: DepartmentInput };
+
+/* ---------------------------------------------------------------- Benachrichtigungen */
+export interface AppNotification {
+  id: string;
+  ticket_id: string;
+  kind: string;
+  message: string;
+  created_at: string;
+  read_at: string | null;
+  number: string;
+  title: string;
+  actor_name: string | null;
+}
+export interface NotificationList { items: AppNotification[]; unread: number; unreadTicketIds: string[] }

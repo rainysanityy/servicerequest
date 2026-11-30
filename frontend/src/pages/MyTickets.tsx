@@ -6,11 +6,14 @@ import { Icon } from '../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi } from '../components/ui';
 
 type State = 'open' | 'closed' | 'all';
+type Scope = 'mine' | 'for_me';
 
 export default function MyTickets() {
   const [params, setParams] = useSearchParams();
   const state = (['open', 'closed', 'all'].includes(params.get('filter') ?? '') ? params.get('filter') : 'open') as State;
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
+  // "Für mich beantragt": Gruppenanträge anderer, in denen ich als Person eingetragen bin
+  const scope: Scope = params.get('scope') === 'for_me' ? 'for_me' : 'mine';
   const [q, setQ] = useState(params.get('q') ?? '');
   const [debounced, setDebounced] = useState(q);
 
@@ -28,8 +31,8 @@ export default function MyTickets() {
   useEffect(() => { if ((params.get('q') ?? '') !== debounced) update({ q: debounced, page: null }); /* eslint-disable-next-line */ }, [debounced]);
 
   const { data, error, loading, reload } = useApi(
-    () => api.get<Paged<TicketListItem>>('/api/tickets', { state, q: debounced, page, pageSize: 15 }),
-    [state, debounced, page],
+    () => api.get<Paged<TicketListItem>>('/api/tickets', { state, scope, q: debounced, page, pageSize: 15 }),
+    [state, scope, debounced, page],
   );
 
   return (
@@ -42,6 +45,8 @@ export default function MyTickets() {
         <Link to="/katalog" className="btn filled"><Icon name="add" /> Neue Anfrage</Link>
       </div>
       <div className="toolbar">
+        <Segmented<Scope> label="Welche Tickets" value={scope} onChange={(v) => update({ scope: v === 'mine' ? null : v, page: null })}
+          options={[{ value: 'mine', label: 'Von mir' }, { value: 'for_me', label: 'Für mich beantragt' }]} />
         <Segmented<State> label="Ticketstatus filtern" value={state} onChange={(v) => update({ filter: v, page: null })}
           options={[{ value: 'open', label: 'Offen' }, { value: 'closed', label: 'Abgeschlossen' }, { value: 'all', label: 'Alle' }]} />
         <div className="search">
@@ -59,9 +64,15 @@ export default function MyTickets() {
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : (
-        <EmptyState title={state === 'open' ? 'Keine offenen Tickets' : 'Keine Tickets gefunden'}>
-          <Link to="/katalog" className="btn tonal">Neue Anfrage stellen</Link>
-        </EmptyState>
+        scope === 'for_me' ? (
+          <EmptyState icon="group" title="Keine Anfragen für Sie">
+            <p>Hier erscheinen Anfragen, die andere für Sie gestellt haben, z. B. ein Laufwerkszugriff für die ganze Abteilung.</p>
+          </EmptyState>
+        ) : (
+          <EmptyState title={state === 'open' ? 'Keine offenen Tickets' : 'Keine Tickets gefunden'}>
+            <Link to="/katalog" className="btn tonal">Neue Anfrage stellen</Link>
+          </EmptyState>
+        )
       )}
     </>
   );

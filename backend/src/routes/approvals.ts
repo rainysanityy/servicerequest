@@ -28,7 +28,7 @@ export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.
     if (!user.email) return { pending: [], decided: [] };
     const email = user.email.toLowerCase();
     const pending = await pool.query(
-      `SELECT t.id, t.number, t.title, t.description, t.priority, t.created_at, t.form_data,
+      `SELECT t.id, t.number, t.title, t.description, t.priority, t.created_at, t.form_data, t.beneficiary_mode,
               ci.name AS item_name, ci.form_schema, c.name AS category_name,
               rp.display_name AS requester_name, rp.email AS requester_email
          FROM ticket_approvals a
@@ -50,7 +50,20 @@ export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.
         ORDER BY a.decided_at DESC LIMIT 50`,
       [user.sub],
     );
-    return { pending: pending.rows, decided: decided.rows };
+    // Gruppenanträge: Vorgesetzte sehen, für wen genau die Freigabe gilt
+    const ids = pending.rows.map((r: { id: string }) => r.id);
+    const ben = ids.length
+      ? await pool.query<{ ticket_id: string }>(
+        `SELECT ticket_id, kind, name, personnel_no, email, member_count, include_future, note
+           FROM ticket_beneficiaries WHERE ticket_id = ANY($1::uuid[]) ORDER BY ticket_id, position`,
+        [ids],
+      )
+      : { rows: [] as { ticket_id: string }[] };
+    const items = pending.rows.map((r: { id: string }) => ({
+      ...r,
+      beneficiaries: ben.rows.filter((b) => b.ticket_id === r.id),
+    }));
+    return { pending: items, decided: decided.rows };
   });
 
   app.post('/api/approvals/:id/decision', { preHandler: anyRole, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
