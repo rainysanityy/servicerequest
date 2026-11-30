@@ -18,6 +18,8 @@
 #     PROXY_URL        HTTP-Proxy für Internetzugang, z. B. http://191.4.3.9:8080
 #                      (dnf, git, curl, Docker-Pulls und -Builds des Dienstkontos)
 #     NO_PROXY_EXTRA   zusätzliche Ausnahmen, kommagetrennt (z. B. .firma.local,10.0.0.0/8)
+#     CRYPTO_MIN_RSA   2048 = Ausnahme für Proxys mit SSL-Inspection und RSA-2048-Zertifikaten
+#                      (Standard: BSI-Richtlinie, RSA >= 3072)
 #
 #  WSL2 (Fedora unter Windows) wird erkannt: alles, was der WSL-Kernel kann, wird
 #  wie auf einem echten Server umgesetzt. Nicht möglich sind SELinux und auditd
@@ -127,10 +129,21 @@ ok "SELinux: $(getenforce 2>/dev/null || echo n/a)"
 
 # -----------------------------------------------------------------------------
 step "4. Kryptorichtlinie (TR-02102 / SC-13)"
+# Ausnahme (dokumentiert): Proxys mit SSL-Inspection stellen oft RSA-2048-Zertifikate aus, die die
+# BSI-Richtlinie (RSA >= 3072) ablehnt. CRYPTO_MIN_RSA=2048 senkt nur die RSA-Mindestlänge.
+SUB=""
+if [[ -n "${CRYPTO_MIN_RSA:-}" ]]; then
+  [[ "$CRYPTO_MIN_RSA" =~ ^(2048|3072)$ ]] || { echo "CRYPTO_MIN_RSA muss 2048 oder 3072 sein"; exit 1; }
+  install -d -m 0755 /etc/crypto-policies/policies/modules
+  printf 'min_rsa_size = %s\nmin_dh_size = %s\n' "$CRYPTO_MIN_RSA" "$CRYPTO_MIN_RSA" > /etc/crypto-policies/policies/modules/SRPRSA.pmod
+  chmod 0644 /etc/crypto-policies/policies/modules/SRPRSA.pmod
+  SUB=":SRPRSA"
+  warn "Abweichung von TR-02102: RSA/DH-Mindestlänge ${CRYPTO_MIN_RSA} bit (z. B. wegen SSL-Inspection des Proxys) – im Sicherheitskonzept dokumentieren"
+fi
 if [[ -f /usr/share/crypto-policies/policies/BSI.pol ]]; then
-  update-crypto-policies --set BSI && ok "Crypto-Policy BSI aktiv"
+  update-crypto-policies --set "BSI${SUB}" && ok "Crypto-Policy BSI${SUB} aktiv"
 else
-  update-crypto-policies --set DEFAULT:NO-SHA1 && ok "Crypto-Policy DEFAULT:NO-SHA1 aktiv (BSI-Policy nicht verfügbar)"
+  update-crypto-policies --set "DEFAULT:NO-SHA1${SUB}" && ok "Crypto-Policy DEFAULT:NO-SHA1${SUB} aktiv (BSI-Policy nicht verfügbar)"
 fi
 
 # -----------------------------------------------------------------------------
