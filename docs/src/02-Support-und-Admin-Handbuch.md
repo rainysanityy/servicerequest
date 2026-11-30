@@ -366,6 +366,7 @@ Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen 
   * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
 * **Konto löschen** (nur Administration): *Administration → Benutzer* → Papierkorb-Symbol. Begründung ist Pflicht, zur Bestätigung muss der Benutzername eingetippt werden. Das Konto wird in Keycloak endgültig gelöscht; Tickets und Audit-Log bleiben erhalten (Audit: `admin.user.delete`). Das eigene Konto und der letzte Administrator lassen sich nicht löschen. Für eine vorübergehende Abwesenheit stattdessen **Sperren**.
+* **Testdaten vor dem Go-live entfernen:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/reset-tickets.sh` – löscht alle Tickets samt Kommentaren und Verlauf, die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Benutzerkonten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert (nur vor dem Go-live). Bestätigung durch Eingabe von `LÖSCHEN`; vorher VM-Snapshot anlegen.
 
 ## TLS-Zertifikat austauschen
 

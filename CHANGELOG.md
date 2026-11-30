@@ -11,6 +11,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Geändert
+- `scripts/reset-tickets.sh`: Testtickets vor dem Go-live löschen, Nummerierung neu ab SR-001000, optional Audit-Log leeren (`--audit`)
 - Administration → Benutzer: **Konto löschen** mit Pflicht-Begründung und Eingabe des Benutzernamens; Tickets und Audit bleiben erhalten, Schutz für eigenes Konto und letzten Admin
 - **Zugang zurücksetzen** (Menü *Konten* für UHD und Administration, außerdem Administration → Benutzer): temporäres Passwort erzeugen (einmalig angezeigt) und Zwei-Faktor-App zurücksetzen, Pflicht-Begründung im Audit-Log; das UHD nur für Konten mit Rolle Mitarbeitende; `scripts/reset-password.sh` für die Kommandozeile
 - Startseite: Dekor im Kopfbereich als CSS-Verläufe statt rotierender SVG-Formen (Artefakte/Flackern in VDI/RDP)

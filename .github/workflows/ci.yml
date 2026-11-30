@@ -381,6 +381,20 @@ jobs:
           echo "Admin-Konsole: HTTP $code"; test "$code" != 403
           ./scripts/prod-preflight.sh | grep -q 'aus allen Netzen erreichbar'
           grep -q 'Keycloak-Admin-Konsole' /tmp/setup.log
+      - name: Testdaten zurücksetzen (reset-tickets.sh)
+        run: |
+          q() { docker compose exec -T -e PGPASSWORD="$(cat secrets/postgres_superuser_password)" db psql -U postgres -d portal -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
+          q "INSERT INTO portal.user_profiles (sub, username, display_name, email, roles) VALUES ('ci-sub','ci','CI','ci@example.org','{user}') ON CONFLICT DO NOTHING"
+          q "INSERT INTO portal.tickets (requester_sub, category_id, title) SELECT 'ci-sub', id, 'CI-Testticket' FROM portal.categories LIMIT 1"
+          q "INSERT INTO portal.ticket_comments (ticket_id, author_sub, author_role, body) SELECT id, 'ci-sub', 'user', 'Kommentar' FROM portal.tickets LIMIT 1"
+          test "$(q "SELECT count(*) FROM portal.tickets")" -ge 1
+          echo LÖSCHEN | ./scripts/reset-tickets.sh --audit
+          test "$(q "SELECT count(*) FROM portal.tickets")" = 0
+          test "$(q "SELECT count(*) FROM portal.ticket_comments")" = 0
+          test "$(q "SELECT action FROM portal.audit_log ORDER BY id")" = admin.tickets.reset
+          test "$(q "SELECT prev_hash FROM portal.audit_log")" = GENESIS
+          q "INSERT INTO portal.tickets (requester_sub, category_id, title) SELECT 'ci-sub', id, 'Nach Reset' FROM portal.categories LIMIT 1"
+          test "$(q "SELECT number FROM portal.tickets")" = SR-001000
       - name: Logs bei Fehler
         if: failure()
         run: docker compose ps -a; docker compose logs --tail=150
