@@ -372,6 +372,12 @@ if [[ "$INSTALL_DOCKER" == "yes" ]]; then
   }
   systemctl start "user@${SRP_UID}.service" 2>/dev/null || true
   for _ in $(seq 1 15); do [[ -S "/run/user/${SRP_UID}/bus" ]] && break; sleep 1; done
+  # Wiederholung: vorherige (fehlgeschlagene) Einrichtung entfernen – Daten in ~/.local/share/docker bleiben
+  if [[ -f "${SRP_HOME}/.config/systemd/user/docker.service" ]]; then
+    as_srp systemctl --user stop docker >/dev/null 2>&1 || true
+    as_srp systemctl --user reset-failed docker >/dev/null 2>&1 || true
+    as_srp dockerd-rootless-setuptool.sh uninstall --skip-iptables >/dev/null 2>&1 || true
+  fi
   if ! as_srp dockerd-rootless-setuptool.sh install --skip-iptables >/tmp/srp-rootless.log 2>&1; then
     cat /tmp/srp-rootless.log >>"$LOG"
     warn "dockerd-rootless-setuptool fehlgeschlagen – letzte Zeilen:"
