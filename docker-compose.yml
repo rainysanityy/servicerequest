@@ -90,6 +90,9 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
+      # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
+      secrets:
+        - build_ca
     image: srp/frontend:${PORTAL_VERSION:-1.1.0}
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -119,6 +122,9 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
+      # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
+      secrets:
+        - build_ca
     image: srp/backend:${PORTAL_VERSION:-1.1.0}
     environment:
       NODE_ENV: production
@@ -340,6 +346,9 @@ volumes:
   tls:
 
 secrets:
+  # Nur für den Build: Vertrauensspeicher des Hosts (Fedora: /etc/pki/tls/certs/ca-bundle.crt)
+  build_ca:
+    file: ${BUILD_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
   postgres_superuser_password:
     file: ./secrets/postgres_superuser_password
   portal_migrator_db_password:

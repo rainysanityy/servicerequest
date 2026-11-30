@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 # Gehärtetes, vorgebautes Keycloak-Image ("optimized") -> erlaubt read-only rootfs
 ARG KEYCLOAK_VERSION=26.4
 # quay.io (Standard) oder docker.io/keycloak/keycloak, falls quay.io gesperrt ist

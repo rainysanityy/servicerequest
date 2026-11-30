@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
 LABEL org.opencontainers.image.title="srp-proxy" org.opencontainers.image.version="1.1.0"
 COPY nginx.conf /etc/nginx/nginx.conf
