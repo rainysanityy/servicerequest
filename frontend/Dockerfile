@@ -13,7 +13,8 @@ RUN --mount=type=secret,id=build_ca,required=false \
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
-RUN if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && test -f dist/index.html; else npm run build; fi
+# Lokale Laufzeit-Konfiguration (Support-Telefon/-Zeiten aus prod-setup.sh) gilt auch für das CI-Bündel
+RUN if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && test -f dist/index.html && cp public/config.json dist/config.json; else npm run build; fi
 
 # -------- Stage 2: Runtime (nginx unprivileged, UID 101) ------------------
 FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine

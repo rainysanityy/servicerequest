@@ -158,11 +158,11 @@ a { color: var(--md-sys-color-primary); }
   display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center;
 }
 .hero .shape { position: absolute; pointer-events: none; }
-.hero .shape.a { right: -60px; top: -80px; width: 300px; color: var(--md-sys-color-tertiary-container); animation: spin 60s linear infinite; }
-.hero .shape.b { right: 180px; bottom: -110px; width: 200px; color: var(--md-sys-color-secondary-container); opacity: 0.9; animation: spin 80s linear infinite reverse; }
+.hero .shape.a { right: -60px; top: -80px; width: 300px; color: var(--md-sys-color-tertiary-container); transform: rotate(12deg); }
+.hero .shape.b { right: 180px; bottom: -110px; width: 200px; color: var(--md-sys-color-secondary-container); opacity: 0.9; transform: rotate(-8deg); }
 .hero > * { position: relative; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .hero .shape { animation: none; } }
+/* Formen bewusst statisch: Dauer-Animation flackerte in VDI/RDP-Sitzungen und ohne GPU-Beschleunigung */
+.hero { contain: paint; }
 @media (max-width: 720px) { .hero { padding: 28px; grid-template-columns: 1fr; } }
 
 .grid { display: grid; gap: 16px; }
