@@ -74,6 +74,7 @@ export no_proxy="${NO_PROXY_LIST}" NO_PROXY="${NO_PROXY_LIST}"
 PEOF
   chmod 0644 /etc/profile.d/90-proxy.sh
   git config --system http.proxy "$PROXY_URL" 2>/dev/null || true
+  chmod 0644 /etc/gitconfig 2>/dev/null || true   # umask 027 würde sie für Dienstkonten unlesbar machen
 fi
 
 echo "Start Härtung: $(date -Is) auf $(hostname -f 2>/dev/null || cat /etc/hostname)$([[ $IS_WSL == yes ]] && echo ' (WSL2)')"
