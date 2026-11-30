@@ -12,6 +12,8 @@ HOST="${HOST:-portal.example.local}"
 
 if [[ "$HOST" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then SAN="IP:${HOST}"; else SAN="DNS:${HOST}"; fi
 mkdir -p proxy/certs
+# vorhandene Dateien sind 0444 (schreibgeschützt) -> vorher entfernen
+rm -f proxy/certs/tls.key proxy/certs/tls.crt
 umask 077
 openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 \
   -keyout proxy/certs/tls.key -out proxy/certs/tls.crt -days 365 -sha384 \
