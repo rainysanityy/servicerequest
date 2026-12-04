@@ -44,7 +44,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   const detail = async (u: U) => (await call(u, 'GET', `/api/tickets/${ticketId}`)).body;
 
   const formData = {
-    personnelNo: 'P-100', requesterEmail: anna.email, department: 'Vertrieb',
+    personnelNo: '61000100', requesterEmail: anna.email, department: 'Vertrieb',
     needFile: true, drive: 'S:\\Vertrieb', fileRight: 'read',
   };
 
@@ -93,7 +93,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   it('legt einen Gruppenantrag an und benachrichtigt Freigabeperson und Begünstigte', async () => {
     const r = await call(anna, 'POST', '/api/tickets', {
       catalogItemId: accessItem, title: 'Lesezugriff S:\\Vertrieb für das Team', formData, approverEmail: mia.email,
-      beneficiaries: { mode: 'persons', persons: [{ name: 'Ben B', email: ben.email }, { name: 'Carla C', personnelNo: 'C-1' }] },
+      beneficiaries: { mode: 'persons', persons: [{ name: 'Ben B', email: ben.email }, { name: 'Carla C', personnelNo: '91000001' }] },
     });
     expect(r.status).toBe(201);
     ticketId = r.body['id'];

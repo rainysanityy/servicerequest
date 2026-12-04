@@ -219,6 +219,12 @@ jobs:
           # ohne PKCE muss die Anfrage abgelehnt werden
           code=$(curl -s -o /dev/null -w '%{http_code}' "$U")
           echo "ohne PKCE: HTTP $code"; test "$code" != 200 -o -n "$(curl -s "$U" | grep -i 'code_challenge')"
+      - name: Altkonto vor der Umstellung auf Personalnummern anlegen
+        run: |
+          ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap \
+            "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
+          curl -sf -H "Authorization: Bearer $ADM" -H 'Content-Type: application/json' -X POST "$KC/admin/realms/itportal/users" \
+            -d '{"username":"ci.legacy","email":"ci.legacy@example.com","firstName":"CI","lastName":"Legacy","enabled":true}'
       - name: Registrierung – Hinweise und Prüfung der E-Mail-Domain (keycloak-setup.mjs)
         run: |
           set -e
@@ -236,6 +242,7 @@ jobs:
             --data-urlencode firstName=Ci --data-urlencode lastName=Privat \
             --data-urlencode password=Ci-Test-Pass-2026! --data-urlencode password-confirm=Ci-Test-Pass-2026!
           grep -q 'dienstliche E-Mail-Adresse verwenden' res.html || { echo 'Domain-Fehlermeldung fehlt'; grep -io 'kc-feedback[^<]*<[^<]*' res.html | head; exit 1; }
+          grep -q '8-stellige Personalnummer' res.html || { echo 'Fehlermeldung Personalnummer fehlt'; exit 1; }
           ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap \
             "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
           test "$(curl -sf -H "Authorization: Bearer $ADM" "$KC/admin/realms/itportal/users?username=ci.privat&exact=true" | jq length)" = 0
@@ -252,8 +259,18 @@ jobs:
           UHD=$(curl -sf -H "$H" "$A/group-by-path/IT-UHD" | jq -r .id)
           # Benutzer anlegen, Standardgruppe prüfen, Rolle UHD vergeben/entziehen, sperren
           curl -sf -H "$H" -H 'Content-Type: application/json' -X POST "$A/users" \
-            -d '{"username":"ci.user","email":"ci.user@example.com","firstName":"CI","lastName":"User","enabled":true}'
-          ID=$(curl -sf -H "$H" "$A/users?username=ci.user&exact=true" | jq -r '.[0].id')
+            -d '{"username":"61234567","email":"ci.user@example.com","firstName":"CI","lastName":"User","enabled":true}'
+          ID=$(curl -sf -H "$H" "$A/users?username=61234567&exact=true" | jq -r '.[0].id')
+          # neues Konto mit falschem Format wird abgelehnt
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$H" -H 'Content-Type: application/json' -X POST "$A/users" \
+            -d '{"username":"ci.falsch","email":"ci.falsch@example.com","firstName":"CI","lastName":"Falsch","enabled":true}')
+          test "$code" = 400 || { echo "Format nicht erzwungen: HTTP $code"; exit 1; }
+          # Altkonto (vor der Umstellung) bleibt verwaltbar: sperren, 2FA anfordern, entsperren
+          LID=$(curl -sf -H "$H" "$A/users?username=ci.legacy&exact=true" | jq -r '.[0].id')
+          curl -sf -H "$H" -H 'Content-Type: application/json' -X PUT "$A/users/$LID" -d '{"enabled":false}'
+          curl -sf -H "$H" -H 'Content-Type: application/json' -X PUT "$A/users/$LID" -d '{"requiredActions":["CONFIGURE_TOTP"]}'
+          curl -sf -H "$H" -H 'Content-Type: application/json' -X PUT "$A/users/$LID" -d '{"enabled":true}'
+          curl -sf -H "$H" "$A/users/$LID" | jq -e '.enabled == true and (.requiredActions | index("CONFIGURE_TOTP"))' >/dev/null
           curl -sf -H "$H" "$A/users/$ID/groups" | jq -e 'map(.path) | index("/Mitarbeitende")' >/dev/null
           curl -sf -H "$H" -X PUT "$A/users/$ID/groups/$UHD"
           curl -sf -H "$H" "$A/groups/$UHD/members?briefRepresentation=true" | jq -e --arg id "$ID" 'map(.id) | index($id)' >/dev/null
@@ -284,8 +301,8 @@ jobs:
       - name: MFA-Pflicht und erstes Admin-Konto (scripts/keycloak-setup.mjs, zweimal = idempotent)
         run: |
           export KC_URL=$KC KC_ADMIN_USER=bootstrap KC_ADMIN_PASSWORD=bootstrap
-          FIRST_ADMIN_USERNAME=ci.portaladmin FIRST_ADMIN_EMAIL=ci.portaladmin@example.com node scripts/keycloak-setup.mjs
-          FIRST_ADMIN_USERNAME=ci.portaladmin FIRST_ADMIN_EMAIL=ci.portaladmin@example.com node scripts/keycloak-setup.mjs
+          FIRST_ADMIN_USERNAME=91000001 FIRST_ADMIN_EMAIL=ci.portaladmin@example.com node scripts/keycloak-setup.mjs
+          FIRST_ADMIN_USERNAME=91000001 FIRST_ADMIN_EMAIL=ci.portaladmin@example.com node scripts/keycloak-setup.mjs
           ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap \
             "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
           A="$KC/admin/realms/itportal"; H="Authorization: Bearer $ADM"
@@ -294,14 +311,14 @@ jobs:
           curl -sf -H "$H" "$A/authentication/flows/browser-mfa/executions" | tee /tmp/flow.json | jq -r '.[] | "\(.level) \(.requirement) \(.displayName)"'
           test "$(jq '[.[] | select(.displayName == "browser-mfa MFA-Pflicht")] | length' /tmp/flow.json)" = 1
           test "$(jq '[.[] | select(.providerId == "conditional-user-role")] | length' /tmp/flow.json)" = 2
-          ID=$(curl -sf -H "$H" "$A/users?username=ci.portaladmin&exact=true" | jq -r '.[0].id')
+          ID=$(curl -sf -H "$H" "$A/users?username=91000001&exact=true" | jq -r '.[0].id')
           curl -sf -H "$H" "$A/users/$ID/groups" | jq -e 'map(.path) | index("/IT-Portal-Admins")' >/dev/null
           # Testkonten: normaler Nutzer und UHD (ohne eingerichtetes OTP)
-          for u in ci.mfa.user ci.mfa.uhd; do
-            curl -sf -H "$H" -H 'Content-Type: application/json' -X POST "$A/users" -d "{\"username\":\"$u\",\"email\":\"$u@example.com\",\"emailVerified\":true,\"firstName\":\"CI\",\"lastName\":\"Test\",\"enabled\":true,\"credentials\":[{\"type\":\"password\",\"value\":\"Ci-Test-Pass-2026!\",\"temporary\":false}]}"
+          for u in 61000001 61000002; do
+            curl -sf -H "$H" -H 'Content-Type: application/json' -X POST "$A/users" -d "{\"username\":\"$u\",\"email\":\"ci$u@example.com\",\"emailVerified\":true,\"firstName\":\"CI\",\"lastName\":\"Test\",\"enabled\":true,\"credentials\":[{\"type\":\"password\",\"value\":\"Ci-Test-Pass-2026!\",\"temporary\":false}]}"
           done
           UHDG=$(curl -sf -H "$H" "$A/group-by-path/IT-UHD" | jq -r .id)
-          UID2=$(curl -sf -H "$H" "$A/users?username=ci.mfa.uhd&exact=true" | jq -r '.[0].id')
+          UID2=$(curl -sf -H "$H" "$A/users?username=61000002&exact=true" | jq -r '.[0].id')
           curl -sf -H "$H" -X PUT "$A/users/$UID2/groups/$UHDG"
       - name: Login-Ablauf – Nutzer ohne 2FA, UHD muss TOTP einrichten
         run: |
@@ -314,9 +331,9 @@ jobs:
             curl -s -c "$jar" -b "$jar" -o /tmp/after.html -w '%{http_code} %{redirect_url}' \
               --data-urlencode "username=$1" --data-urlencode "password=Ci-Test-Pass-2026!" -d credentialId= "$action"
           }
-          r=$(login ci.mfa.user); echo "Nutzer: $r"
+          r=$(login 61000001); echo "Nutzer: $r"
           [[ "$r" == 302\ https://localhost/* && "$r" == *code=* ]] || { head -c 1500 /tmp/after.html; exit 1; }
-          r=$(login ci.mfa.uhd); echo "UHD: $r"
+          r=$(login 61000002); echo "UHD: $r"
           # Keycloak leitet zur Pflichtaktion "TOTP einrichten" weiter (kein Code für die Anwendung)
           [[ "$r" == *required-action*CONFIGURE_TOTP* || ( "$r" == 200* && $(grep -ci totp /tmp/after.html) -gt 0 ) ]] \
             || { head -c 1500 /tmp/after.html; exit 1; }
@@ -401,11 +418,11 @@ jobs:
         run: |
           NONINTERACTIVE=1 PORTAL_HOSTNAME=$H ALLOWED_EMAIL_DOMAINS=firma.de ADMIN_ALLOW_CIDR=10.10.0.0/24 \
           BACKUP_AGE_RECIPIENT="$(cat /tmp/backup.pub)" \
-          FIRST_ADMIN_USERNAME=max.admin FIRST_ADMIN_EMAIL=max.admin@firma.de FIRST_ADMIN_FIRSTNAME=Max FIRST_ADMIN_LASTNAME=Admin \
+          FIRST_ADMIN_USERNAME=91234567 FIRST_ADMIN_EMAIL=max.admin@firma.de FIRST_ADMIN_FIRSTNAME=Max FIRST_ADMIN_LASTNAME=Admin \
           SUPPORT_PHONE="+49 30 9999-0" SUPPORT_HOURS="Mo–Fr 7–18 Uhr" \
             ./scripts/prod-setup.sh 2>&1 | tee /tmp/setup.log
           grep -q 'Zwei-Faktor-Pflicht aktiv' /tmp/setup.log
-          grep -q 'Portal-Admin "max.admin"' /tmp/setup.log
+          grep -q 'Portal-Admin "91234567"' /tmp/setup.log
           grep -q 'Temporäres Passwort' /tmp/setup.log
           grep -q 'Vorläufiges Zertifikat aktiv' /tmp/setup.log
       - name: Go-Live-Prüfung (nur Plattform-Warnungen erlaubt)

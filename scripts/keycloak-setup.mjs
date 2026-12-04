@@ -20,6 +20,8 @@
 //   KC_REALM                                   Standard: itportal
 //   MFA_ROLE                                   Standard: first-level
 //   FIRST_ADMIN_USERNAME, FIRST_ADMIN_EMAIL, FIRST_ADMIN_FIRSTNAME, FIRST_ADMIN_LASTNAME   optional
+//   PERSONNEL_NO_PATTERN                       Format des Anmeldenamens (Personalnummer) für neue Konten;
+//                                              Standard ^[169][0-9]{7}$ (8 Ziffern, beginnt mit 1, 6 oder 9), "off" = altes Format
 // =============================================================================
 import { randomBytes } from 'node:crypto';
 
@@ -28,6 +30,8 @@ const KC = env('KC_URL', 'http://keycloak:8080/auth').replace(/\/$/, '');
 const REALM = env('KC_REALM', 'itportal');
 let MFA_ROLE = env('MFA_ROLE', 'first-level');
 const FLOW = 'browser-mfa';
+const PN_PATTERN = env('PERSONNEL_NO_PATTERN', '^[169][0-9]{7}$');
+const LEGACY_USERNAME = '^[a-z0-9._-]+$';
 const PRIV_FLOW = `${FLOW} MFA-Pflicht`;
 let A = `${KC}/admin/realms/${encodeURIComponent(REALM)}`;
 
@@ -168,6 +172,9 @@ async function setupMfa(realmName, role, what) {
     // Anmeldename = Personalnummer (Beschriftung + Hinweis im Registrierungsformular)
     user.displayName = '${personnelNo}';
     user.validations = { ...(user.validations ?? {}), length: { min: 2, max: 64 } };
+    user.validations.pattern = PN_PATTERN === 'off'
+      ? { pattern: LEGACY_USERNAME, 'error-message': 'Nur Kleinbuchstaben, Ziffern, Punkt, Unterstrich und Bindestrich' }
+      : { pattern: PN_PATTERN, 'error-message': 'Bitte Ihre 8-stellige Personalnummer eingeben (beginnt mit 1, 6 oder 9).' };
     user.annotations = { ...(user.annotations ?? {}), inputHelperTextAfter: '${usernameHint}' };
   }
   if (mail) {
@@ -217,7 +224,8 @@ A = `${KC}/admin/realms/${enc(REALM)}`;
 const username = env('FIRST_ADMIN_USERNAME', '').trim().toLowerCase();
 if (username) {
   const email = env('FIRST_ADMIN_EMAIL', '').trim();
-  if (!/^[a-z0-9._-]{3,64}$/.test(username)) die('FIRST_ADMIN_USERNAME: nur a–z, 0–9, Punkt, Minus, Unterstrich (3–64 Zeichen).');
+  if (PN_PATTERN !== 'off' && !new RegExp(PN_PATTERN).test(username)) die('FIRST_ADMIN_USERNAME: Personalnummer erwartet (8 Ziffern, beginnt mit 1, 6 oder 9).');
+  if (!/^[a-z0-9._-]{2,64}$/.test(username)) die('FIRST_ADMIN_USERNAME: nur a–z, 0–9, Punkt, Minus, Unterstrich (2–64 Zeichen).');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) die('FIRST_ADMIN_EMAIL ist keine gültige E-Mail-Adresse.');
   const existing = await api('GET', `/users?username=${enc(username)}&exact=true`);
   let id = existing[0]?.id;

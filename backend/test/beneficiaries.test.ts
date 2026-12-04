@@ -18,13 +18,13 @@ describe('Gruppenanträge – Eingaben', () => {
     const v = parse({
       mode: 'persons',
       persons: [
-        { name: ' Anna Müller ', personnelNo: '104711', email: '' },
+        { name: ' Anna Müller ', personnelNo: '61047110', email: '' },
         { name: 'Ben Schulz', email: 'Ben.Schulz@Firma.de' },
       ],
     });
     expect(v.mode).toBe('persons');
     if (v.mode !== 'persons') return;
-    expect(v.persons[0]).toEqual({ name: 'Anna Müller', personnelNo: '104711', email: null });
+    expect(v.persons[0]).toEqual({ name: 'Anna Müller', personnelNo: '61047110', email: null });
     expect(v.persons[1]).toEqual({ name: 'Ben Schulz', personnelNo: null, email: 'ben.schulz@firma.de' });
     expect(codeOf(() => checkBeneficiaries(v, domains))).toBeNull();
   });
@@ -40,7 +40,7 @@ describe('Gruppenanträge – Eingaben', () => {
   });
 
   it('lehnt Dubletten und fremde Domains ab', () => {
-    const dupNo = parse({ mode: 'persons', persons: [{ name: 'A A', personnelNo: 'x-1' }, { name: 'B B', personnelNo: 'X-1' }] });
+    const dupNo = parse({ mode: 'persons', persons: [{ name: 'A A', personnelNo: '91000001' }, { name: 'B B', personnelNo: '91000001' }] });
     expect(codeOf(() => checkBeneficiaries(dupNo, domains))).toBe('beneficiary_duplicate');
     const dupMail = parse({ mode: 'persons', persons: [{ name: 'A A', email: 'a@firma.de' }, { name: 'B B', email: 'A@firma.de' }] });
     expect(codeOf(() => checkBeneficiaries(dupMail, domains))).toBe('beneficiary_duplicate');
@@ -55,11 +55,13 @@ describe('Gruppenanträge – Eingaben', () => {
   it('weist ungültige Strukturen ab', () => {
     expect(() => parse({ mode: 'persons', persons: [] })).toThrow();
     expect(() => parse({ mode: 'persons', persons: [{ name: 'A A', personnelNo: 'ä ö' }] })).toThrow();
+    expect(() => parse({ mode: 'persons', persons: [{ name: 'A A', personnelNo: '21234567' }] })).toThrow(); // muss mit 1, 6 oder 9 beginnen
+    expect(() => parse({ mode: 'persons', persons: [{ name: 'A A', personnelNo: '6123456' }] })).toThrow(); // 7 Stellen
     expect(() => parse({ mode: 'persons', persons: [{ name: 'A A', email: 'kein-mail' }] })).toThrow();
     expect(() => parse({ mode: 'persons', persons: [{ name: 'A A', email: 'a@firma.de', extra: 1 }] })).toThrow();
     expect(() => parse({ mode: 'department', department: { name: 'X' } })).toThrow();
     expect(() => parse({ mode: 'everyone' })).toThrow();
-    const many = Array.from({ length: MAX_PERSONS + 1 }, (_, i) => ({ name: `P ${i}`, personnelNo: `p-${i}` }));
+    const many = Array.from({ length: MAX_PERSONS + 1 }, (_, i) => ({ name: `P ${i}`, personnelNo: `6${String(i).padStart(7, '0')}` }));
     expect(() => parse({ mode: 'persons', persons: many })).toThrow();
   });
 });

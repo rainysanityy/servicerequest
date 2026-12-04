@@ -11,7 +11,7 @@ const form = (name: string) => {
   if (!f) throw new Error(`Formular fehlt: ${name}`);
   return f;
 };
-const who = { personnelNo: '104711', requesterEmail: 'anna.mueller@firma.de', department: 'Vertrieb' };
+const who = { personnelNo: '61047110', requesterEmail: 'anna.mueller@firma.de', department: 'Vertrieb' };
 
 describe('Katalog v3 (004_catalog_v3.sql)', () => {
   it('enthält alle acht Formulare, jedes gültig und mit Personalnummer/E-Mail/Abteilung', () => {

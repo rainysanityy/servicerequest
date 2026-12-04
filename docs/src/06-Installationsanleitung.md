@@ -146,7 +146,7 @@ Das Skript fragt nacheinander:
 | age-Public-Key | `age1…` aus Schritt 4 |
 | Telefonnummer / Servicezeiten | Werte des Service-Desks oder Enter |
 | Zertifikat (PEM) jetzt einspielen? | **Enter** (= Nein, vorläufiges Zertifikat) |
-| Erster Portal-Admin | Benutzername (Personalnummer), E-Mail, Vor- und Nachname |
+| Erster Portal-Admin | Personalnummer (8 Ziffern, beginnt mit 1, 6 oder 9), E-Mail, Vor- und Nachname |
 
 Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht ein und führt einen Funktionstest durch.
 
