@@ -232,7 +232,7 @@ jobs:
           CH=E9Melhoe2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
           U="$KC/realms/itportal/protocol/openid-connect/registrations?client_id=portal-frontend&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Flocalhost%2F&code_challenge=$CH&code_challenge_method=S256"
           rm -f jar; curl -s -c jar -b jar -H 'Accept-Language: de' -o reg.html "$U"
-          grep -q 'Ihre Personalnummer' reg.html || { echo 'Hinweis Personalnummer fehlt'; exit 1; }
+          grep -q 'Ihre 8-stellige Personalnummer' reg.html || { echo 'Hinweis Personalnummer fehlt'; exit 1; }
           # Keycloak kodiert @ als &#64;
           grep -qE 'Nur dienstliche Adresse: (@|&#64;)firma.example' reg.html || { echo 'Hinweis E-Mail fehlt'; exit 1; }
           ACTION=$(grep -o 'id="kc-register-form"[^>]*action="[^"]*"' reg.html | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
