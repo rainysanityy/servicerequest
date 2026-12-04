@@ -1,10 +1,20 @@
-import type { FieldDef, FormSchema } from '../api/types';
+import type { FieldDef, FormSchema, WhenCond } from '../api/types';
 
 export type FormValues = Record<string, string | number | boolean | undefined>;
 
-/** Bedingtes Feld aktiv? (when: { field, equals }) */
+/** Alle Vergleiche einer when-Bedingung */
+export function whenConditions(w: NonNullable<FieldDef['when']>): WhenCond[] {
+  return 'anyOf' in w ? w.anyOf : 'allOf' in w ? w.allOf : [w];
+}
+
+/** Bedingtes Feld aktiv? when: {field, equals} | {anyOf: [...]} (ODER) | {allOf: [...]} (UND) */
 export function isActive(f: FieldDef, values: FormValues): boolean {
-  return !f.when || values[f.when.field] === f.when.equals;
+  const w = f.when;
+  if (!w) return true;
+  const hit = (c: WhenCond) => values[c.field] === c.equals;
+  if ('anyOf' in w) return w.anyOf.some(hit);
+  if ('allOf' in w) return w.allOf.every(hit);
+  return hit(w);
 }
 
 function isFilled(v: FormValues[string]): boolean {
@@ -76,7 +86,7 @@ export function DynamicForm({
   onChange: (name: string, value: FormValues[string]) => void;
 }) {
   // Häkchen, von denen andere Felder abhängen (z. B. "Mail-Postfach"), stehen als Schalter in einer eigenen Zeile
-  const toggles = new Set(schema.fields.map((x) => x.when?.field).filter(Boolean));
+  const toggles = new Set(schema.fields.flatMap((x) => (x.when ? whenConditions(x.when).map((c) => c.field) : [])));
   return (
     <div className="form-grid">
       {schema.fields.filter((f) => isActive(f, values)).map((f, i, active) => {

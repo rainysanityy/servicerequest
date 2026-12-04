@@ -30,11 +30,13 @@ export default function RequestForm() {
     if (!item) return;
     const pre: FormValues = {};
     for (const f of item.form_schema.fields) {
-      const v = f.prefill === 'email' ? me.email : f.prefill === 'name' ? me.name : null;
+      // Personalnummer = Anmeldename, aber nur wenn er auch so aussieht (alte Namen wie max.mustermann nicht)
+      const pn = /^[a-z0-9-]{2,20}$/i.test(me.username) && /\d/.test(me.username) ? me.username : null;
+      const v = f.prefill === 'email' ? me.email : f.prefill === 'name' ? me.name : f.prefill === 'personnelNo' ? pn : null;
       if (v) pre[f.name] = v;
     }
     if (Object.keys(pre).length > 0) setValues((cur) => ({ ...pre, ...cur }));
-  }, [item, me.email, me.name]);
+  }, [item, me.email, me.name, me.username]);
 
   if (loading) return <PageLoader />;
   if (error || !item) return <ErrorBanner error={error ?? new ApiError(404, 'Katalogeintrag nicht gefunden')} />;

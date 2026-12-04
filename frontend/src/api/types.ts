@@ -10,6 +10,7 @@ export interface Me {
   roles: Role[];
 }
 
+export interface WhenCond { field: string; equals: string | boolean }
 export interface FieldOption { value: string; label: string }
 export interface FieldDef {
   name: string;
@@ -22,9 +23,9 @@ export interface FieldDef {
   min?: number;
   max?: number;
   options?: FieldOption[];
-  when?: { field: string; equals: string | boolean };
+  when?: WhenCond | { anyOf: WhenCond[] } | { allOf: WhenCond[] };
   requiredIfAny?: string[];
-  prefill?: 'email' | 'name';
+  prefill?: 'email' | 'name' | 'personnelNo';
   section?: string;
 }
 export interface FormSchema { fields: FieldDef[]; requireOneOf?: string[]; requireOneOfHint?: string }

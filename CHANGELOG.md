@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Formular-Editor mit Live-Vorschau:** Das Formular wird beim Bearbeiten des JSON sofort angezeigt und lässt sich ausprobieren („Prüfen“ zeigt Pflichtfeld-Meldungen)
+- `when` mit mehreren Bedingungen: `{"anyOf": [...]}` (ODER) und `{"allOf": [...]}` (UND)
+- `prefill: "personnelNo"` – Personalnummer aus dem Anmeldenamen vorbelegen (nur wenn dieser wie eine Personalnummer aussieht)
+- **„2FA anfordern“** in der Kontoverwaltung für UHD-/Admin-Konten ohne zweiten Faktor (Person wird abgemeldet, Einrichtung beim nächsten Login); Warnung zusätzlich auf der Startseite für Admins
 - **Kontoverwaltung:** Warnung (rot), wenn UHD- oder Admin-Konten keine Zwei-Faktor-Authentisierung eingerichtet haben – mit Liste der Konten und Status („Einrichtung angefordert“/„nicht angefordert“); in der Tabelle Hinweis „2FA fehlt“ bzw. „2FA aktiv“
 - **Benachrichtigungen löschen:** einzeln (×) oder „Alle löschen“ in der Glocke (`POST /api/notifications/delete`, nur eigene Meldungen)
 - Formular-Attribut `requiredIfAny` [Feldnamen]: Feld wird Pflicht, sobald eines der genannten Felder ausgefüllt/angehakt ist (z. B. Begründung bei Hardware)

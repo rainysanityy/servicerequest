@@ -21,6 +21,11 @@ export default function Home() {
   const cfg = getRuntimeConfig();
   const catalog = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
   const summary = useApi(() => api.get<Summary>('/api/tickets/summary'), []);
+  const isAdmin = me.roles.includes('admin');
+  const otpMissing = useApi(
+    () => (isAdmin ? api.get<{ enabled: boolean; items: { id: string }[] }>('/api/admin/users/otp-missing') : Promise.resolve(null)),
+    [isAdmin],
+  );
   const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 5 }), []);
 
   const popular = catalog.data?.categories.flatMap((c) => c.items.filter((i) => i.popular).map((i) => ({ ...i, icon: c.icon }))).slice(0, 6) ?? [];
@@ -40,6 +45,13 @@ export default function Home() {
         </div>
       </section>
 
+      {otpMissing.data && otpMissing.data.items.length > 0 ? (
+        <div className="banner tone-error" role="alert">
+          <Icon name="warning" />
+          <div><strong>{otpMissing.data.items.length}</strong> {otpMissing.data.items.length === 1 ? 'Konto' : 'Konten'} mit UHD-/Admin-Rechten ohne Zwei-Faktor-Authentisierung.</div>
+          <Link to="/admin/rollen" className="btn tonal small">Zur Kontoverwaltung</Link>
+        </div>
+      ) : null}
       {summary.data && Number(summary.data.approvals_pending ?? 0) > 0 ? (
         <div className="banner tone-secondary" role="status">
           <Icon name="verified" />
