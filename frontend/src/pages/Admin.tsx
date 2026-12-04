@@ -387,15 +387,62 @@ const BLOCKS: Block[] = [
   } },
 ];
 
-/** Feldbausteine per Klick ans Ende der Formulardefinition anhängen (Feldnamen werden eindeutig gemacht). */
+/** Entfernt ein Feld und alle Verweise darauf (when, requiredIfAny, requireOneOf), damit die Definition gültig bleibt. */
+function removeField(schema: FormSchema, name: string): FormSchema {
+  const fields = schema.fields.filter((f) => f.name !== name).map((f) => {
+    const out: FieldDef = { ...f };
+    if (out.requiredIfAny) {
+      const rest = out.requiredIfAny.filter((n) => n !== name);
+      if (rest.length) out.requiredIfAny = rest; else delete out.requiredIfAny;
+    }
+    if (out.when) {
+      const w = out.when;
+      if ('anyOf' in w || 'allOf' in w) {
+        const key = 'anyOf' in w ? 'anyOf' : 'allOf';
+        const list = ('anyOf' in w ? w.anyOf : w.allOf).filter((c) => c.field !== name);
+        if (list.length === 0) delete out.when;
+        else out.when = (key === 'anyOf' ? { anyOf: list } : { allOf: list });
+      } else if (w.field === name) {
+        delete out.when;
+      }
+    }
+    return out;
+  });
+  const next: FormSchema = { ...schema, fields };
+  if (next.requireOneOf) {
+    const rest = next.requireOneOf.filter((n) => n !== name);
+    if (rest.length >= 2) next.requireOneOf = rest;
+    else { delete next.requireOneOf; delete next.requireOneOfHint; }
+  }
+  return next;
+}
+
+function parseSchemaText(text: string): FormSchema | null {
+  try {
+    const schema = text.trim() ? (JSON.parse(text) as FormSchema) : { fields: [] };
+    if (!schema || typeof schema !== 'object') return null;
+    if (!Array.isArray(schema.fields)) schema.fields = [];
+    return schema;
+  } catch {
+    return null;
+  }
+}
+
+/** Feldbausteine per Klick anhängen (Feldnamen werden eindeutig gemacht) und Felder wieder entfernen. */
 function FieldPalette({ text, onChange, onError }: { text: string; onChange: (t: string) => void; onError: (msg: string) => void }) {
+  const [undo, setUndo] = useState<string[]>([]);
+  const apply = (next: FormSchema) => {
+    setUndo((u) => [...u.slice(-19), text]);
+    onChange(JSON.stringify(next, null, 2));
+  };
+  const current = parseSchemaText(text);
+  const remove = (name: string) => {
+    if (!current) return;
+    apply(removeField(current, name));
+  };
   const insert = (b: Block) => {
-    let schema: FormSchema;
-    try {
-      schema = text.trim() ? (JSON.parse(text) as FormSchema) : { fields: [] };
-      if (!schema || typeof schema !== 'object') throw new Error();
-      if (!Array.isArray(schema.fields)) schema.fields = [];
-    } catch {
+    const schema = parseSchemaText(text);
+    if (!schema) {
       onError('Baustein nicht eingefügt: Die Formulardefinition ist kein gültiges JSON. Bitte zuerst korrigieren.');
       return;
     }
@@ -406,17 +453,34 @@ function FieldPalette({ text, onChange, onError }: { text: string; onChange: (t:
       used.add(name);
       return name;
     };
-    schema.fields = [...schema.fields, ...b.fields(n)];
-    onChange(JSON.stringify(schema, null, 2));
+    apply({ ...schema, fields: [...schema.fields, ...b.fields(n)] });
   };
   return (
-    <div className="field-palette" role="group" aria-label="Feldbausteine einfügen">
-      <span className="label-l">Bausteine einfügen:</span>
-      {BLOCKS.map((b) => (
-        <button key={b.label} type="button" className="chip filter" onClick={() => insert(b)} title={`„${b.label}“ ans Ende anhängen`}>
-          <Icon name={b.icon} size={16} />{b.label}
-        </button>
-      ))}
+    <div className="stack gap-xs">
+      <div className="field-palette" role="group" aria-label="Feldbausteine einfügen">
+        <span className="label-l">Bausteine einfügen:</span>
+        {BLOCKS.map((b) => (
+          <button key={b.label} type="button" className="chip filter" onClick={() => insert(b)} title={`„${b.label}“ ans Ende anhängen`}>
+            <Icon name={b.icon} size={16} />{b.label}
+          </button>
+        ))}
+      </div>
+      {current && current.fields.length > 0 ? (
+        <div className="field-palette" role="group" aria-label="Felder entfernen">
+          <span className="label-l">Felder im Formular:</span>
+          {current.fields.map((f) => (
+            <button key={f.name} type="button" className="chip filter field-remove" onClick={() => remove(f.name)}
+              title={`Feld „${f.label}“ (${f.name}) entfernen`} aria-label={`Feld ${f.label} entfernen`}>
+              {f.label}<span className="mono muted"> {f.name}</span><Icon name="close" size={16} />
+            </button>
+          ))}
+          {undo.length > 0 ? (
+            <button type="button" className="btn text small" onClick={() => { onChange(undo[undo.length - 1]!); setUndo((u) => u.slice(0, -1)); }}>
+              <Icon name="undo" size={16} />Rückgängig
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
