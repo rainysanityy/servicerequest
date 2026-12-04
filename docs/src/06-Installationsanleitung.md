@@ -1,8 +1,8 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf einem Fedora Server – Schritt für Schritt"
-version: "1.1"
-date: "November 2026"
+version: "1.2"
+date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
 ---
@@ -146,7 +146,7 @@ Das Skript fragt nacheinander:
 | age-Public-Key | `age1…` aus Schritt 4 |
 | Telefonnummer / Servicezeiten | Werte des Service-Desks oder Enter |
 | Zertifikat (PEM) jetzt einspielen? | **Enter** (= Nein, vorläufiges Zertifikat) |
-| Erster Portal-Admin | Benutzername, E-Mail, Vor- und Nachname |
+| Erster Portal-Admin | Benutzername (Personalnummer), E-Mail, Vor- und Nachname |
 
 Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht ein und führt einen Funktionstest durch.
 

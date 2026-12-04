@@ -1,8 +1,8 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.1"
-date: "November 2026"
+version: "1.2"
+date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
 ---
@@ -44,7 +44,7 @@ Das Portal verwendet die zentrale Anmeldung des Unternehmens (**Single Sign-On �
 
 1. Öffnen Sie die Portal-Adresse im Browser (z. B. `https://portal.example.local`). Unterstützt werden aktuelle Versionen von Edge, Chrome, Firefox und Safari.
 2. Sie werden automatisch zur Anmeldeseite im Portal-Design weitergeleitet (heller oder dunkler Modus je nach Systemeinstellung). Prüfen Sie, dass die Adresszeile **dieselbe Portal-Domain** und ein **Schloss-Symbol** zeigt.
-3. Geben Sie **Benutzername oder E-Mail-Adresse** und Ihr **Passwort** ein.
+3. Geben Sie Ihre **Personalnummer** (bzw. bei älteren Konten Ihren Benutzernamen) **oder E-Mail-Adresse** und Ihr **Passwort** ein.
 4. Beim **ersten Login** werden Sie aufgefordert, Ihr Initialpasswort zu ändern. Das neue Passwort muss mindestens 12 Zeichen lang sein und Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen enthalten.
 5. Nach erfolgreicher Anmeldung gelangen Sie auf die Startseite.
 
@@ -57,12 +57,21 @@ Das Portal verwendet die zentrale Anmeldung des Unternehmens (**Single Sign-On �
 * Ihre Sitzung endet automatisch nach 30 Minuten Inaktivität. Melden Sie sich an gemeinsam genutzten Geräten immer aktiv ab.
 :::
 
+## Zwei-Faktor-Authentisierung (UHD und Administration)
+
+Für Konten mit Support- oder Administrationsrechten ist ein zweiter Faktor Pflicht. Bei der Einrichtung (beim ersten Login oder nach Aufforderung durch die Administration) zeigt die Anmeldeseite einen QR-Code und einen Schlüssel:
+
+* **Diensthandy:** App **Aegis Authenticator** öffnen, auf **„+“** tippen und den QR-Code scannen.
+* **Dienstrechner:** In **KeePass/KeePassXC** einen Eintrag anlegen, **„TOTP einrichten“** wählen und den Schlüssel über **„Sie können den Barcode nicht scannen?“** eintragen.
+
+Geben Sie danach den angezeigten 6-stelligen Code ein. Private Apps (z. B. Microsoft oder Google Authenticator) sind nicht vorgesehen. Bei Verlust des Geräts setzt die Administration den zweiten Faktor zurück.
+
 ## Selbst registrieren (neues Konto)
 
 Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 
 1. Öffnen Sie die Portal-Adresse. Auf der Anmeldeseite klicken Sie auf **„Registrieren“**.
-2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, einen Benutzernamen** (Kleinbuchstaben, Ziffern, Punkt, Bindestrich) und ein **Passwort** ein.
+2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, Ihre Personalnummer** (sie ist Ihr Anmeldename; Buchstaben werden klein geschrieben) und ein **Passwort** ein.
 3. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
 
 ::: info
@@ -301,7 +310,7 @@ Die **Glocke** oben rechts zeigt, wie viele ungelesene Benachrichtigungen es gib
 * jemand eine **Freigabe** von Ihnen braucht,
 * jemand etwas **für Sie beantragt** hat oder es für Sie **umgesetzt** wurde.
 
-Ein Klick auf eine Benachrichtigung öffnet das Ticket und markiert sie als gelesen; **Alle gelesen** leert den Zähler. Wer das Portal im Hintergrund geöffnet lässt, kann unten in der Liste **Desktop-Hinweise** einschalten (der Browser fragt einmal nach der Erlaubnis). E-Mails verschickt das Portal nicht. Benachrichtigungen werden nach 30 Tagen (gelesen) bzw. 180 Tagen gelöscht.
+Ein Klick auf eine Benachrichtigung öffnet das Ticket und markiert sie als gelesen; **Alle gelesen** leert den Zähler. Mit dem **×** neben einer Meldung löschen Sie diese, **Alle löschen** leert die Liste vollständig. Wer das Portal im Hintergrund geöffnet lässt, kann unten in der Liste den Schalter **Desktop-Hinweise** einschalten (der Browser fragt einmal nach der Erlaubnis). E-Mails verschickt das Portal nicht. Benachrichtigungen werden nach 30 Tagen (gelesen) bzw. 180 Tagen gelöscht.
 
 ## Statuswerte
 
@@ -381,7 +390,7 @@ Aus Sicherheitsgründen ist kein Datei-Upload an Tickets vorgesehen. Beschreiben
 Die Fristen hängen von der Priorität ab und werden in der Ticketübersicht unter *Reaktion bis* und *Lösung bis* angezeigt.
 
 **Die Anmeldung schlägt fehl.**
-Prüfen Sie Benutzername und Passwort. Nach mehreren Fehlversuchen warten Sie ca. 15 Minuten. Bei weiterhin bestehenden Problemen wenden Sie sich telefonisch an den Service Desk.
+Prüfen Sie Personalnummer bzw. Benutzername und Passwort. Nach mehreren Fehlversuchen warten Sie ca. 15 Minuten. Bei weiterhin bestehenden Problemen wenden Sie sich telefonisch an den Service Desk.
 
 **Welche Daten werden über mich gespeichert?**
 Name, Benutzerkennung, E-Mail-Adresse und Ihre Ticketinhalte – ausschließlich zur Bearbeitung Ihrer Anfragen. Details enthält die Datenschutzinformation des Unternehmens; abgeschlossene Tickets werden nach Ablauf der Aufbewahrungsfrist anonymisiert.

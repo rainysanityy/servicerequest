@@ -1,8 +1,8 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.1"
-date: "November 2026"
+version: "1.2"
+date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
 ---
@@ -170,7 +170,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 ## Schritt 6 – Keycloak einrichten
 
 1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
-2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
+2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung und Hinweis) – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
 4. **Bootstrap-Konto löschen** und `KEYCLOAK_ADMIN_PASSWORD` aus `.env` entfernen. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
 5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`) und `portal-api` (Audience), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen.
@@ -192,7 +192,8 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 |---|---|
 | `verify.sh` | keine Abweichungen |
 | `prod-preflight.sh` | keine Fehler, Warnungen bewertet |
-| Login als UHD-Konto ohne TOTP | Keycloak erzwingt die TOTP-Einrichtung |
+| Login als UHD-Konto ohne TOTP | Keycloak erzwingt die TOTP-Einrichtung (Hinweis auf KeePass/Aegis) |
+| *Benutzer & Rollen* als Admin | keine Warnung „Konten ohne Zwei-Faktor“ (sonst „2FA anfordern“) |
 | `smoke-test.sh` | alle Prüfungen ✓ |
 | Login als Testnutzer je Rolle | korrekte Navigation, `/api/me` liefert Rollen |
 | Zugriff `/support` als `user` | „Kein Zugriff“, Audit-Eintrag `authz.denied` bei API-Aufruf |
@@ -429,4 +430,5 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | Version | Datum | Änderung |
 |---|---|---|
 | 1.0 | November 2026 | Erstfassung |
+| 1.2 | Dezember 2026 | Personalnummer als Anmeldename und 2FA-Texte (Keycloak-Theme; bei bestehenden Installationen Image neu bauen und `keycloak-setup.sh` erneut ausführen), 2FA-Warnung und -Anforderung in der Kontoverwaltung |
 | 1.1 | November 2026 | Geführte Produktiv-Einrichtung (`prod-setup.sh`, `prod-preflight.sh`, `update.sh`), Zwei-Faktor-Pflicht per Skript, Zertifikatstausch über die Admin-Oberfläche, WSL2-Hinweise |

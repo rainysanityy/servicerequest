@@ -1,8 +1,8 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.1"
-date: "November 2026"
+version: "1.2"
+date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
 ---
@@ -32,7 +32,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, Erstellen von A
 Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins`) und von Administratoren direkt im Portal unter **Admin → Benutzer & Rollen** vergeben (siehe Teil B). Neue Konten aus der **Selbstregistrierung** erhalten automatisch die Rolle `user` (Gruppe `/Mitarbeitende`). Das Portal prüft jede Aktion **serverseitig**; ausgeblendete Schaltflächen sind keine Sicherheitsmaßnahme, sondern Komfort.
 
 ::: warning
-**Pflicht für Support und Administration:** Zwei-Faktor-Authentisierung (TOTP: KeePass/KeePassXC am Dienstrechner oder Aegis Authenticator am Diensthandy). Keycloak fordert die Einrichtung beim ersten Login an – auch nach einer Hochstufung zu UHD/Admin (die Person wird dann sofort abgemeldet). Zugangsdaten und Authenticator-Gerät dürfen nicht weitergegeben werden.
+**Pflicht für Support und Administration:** Zwei-Faktor-Authentisierung (TOTP: KeePass/KeePassXC am Dienstrechner oder Aegis Authenticator am Diensthandy). Keycloak fordert die Einrichtung beim ersten Login an – auch nach einer Hochstufung zu UHD/Admin (die Person wird dann sofort abgemeldet). Konten ohne zweiten Faktor zeigt das Portal den Administratoren als Warnung an (Startseite und *Benutzer & Rollen*). Zugangsdaten und Authenticator-Gerät dürfen nicht weitergegeben werden.
 :::
 
 # Teil A – Support-Arbeitsbereich
@@ -133,7 +133,7 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 
 ### Benachrichtigungen für den Support
 
-Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, Bestätigung, erneutes Öffnen oder Zurückziehen durch die anfragende Person sowie geänderte Prioritäten. Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Nicht zugewiesene neue Tickets erscheinen wie bisher in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
+Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, Bestätigung, erneutes Öffnen oder Zurückziehen durch die anfragende Person sowie geänderte Prioritäten. Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Nicht zugewiesene neue Tickets erscheinen wie bisher in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
 
 ### 5. Kommunikation und interne Notizen
 
@@ -276,16 +276,20 @@ Ein Formular besteht aus einer Liste `fields` (max. 30 Felder):
 | `checkbox` | – | Ja/Nein |
 | `select` | `options` (1–50, `value`: a–z, 0–9, `-`, `_`) | Auswahlliste |
 
-Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `prefill`, `section`.
+Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `requiredIfAny`, `prefill`, `section`.
+
+**Live-Vorschau:** Im Dialog *Katalogeintrag bearbeiten* steht neben dem JSON eine Vorschau des Formulars, so wie Antragstellende es sehen. Sie können Felder ausfüllen und Häkchen setzen (bedingte Felder erscheinen entsprechend); **Prüfen** zeigt die Pflichtfeld-Meldungen. Ungültiges JSON wird direkt in der Vorschau gemeldet. Maßgeblich bleibt die serverseitige Prüfung beim Speichern.
 
 **Erweiterte Formularlogik:**
 
 | Attribut | Ebene | Wirkung | Beispiel |
 |---|---|---|---|
 | `when: { "field": "...", "equals": ... }` | Feld | Feld wird nur angezeigt und (falls `required`) nur dann Pflicht, wenn das Bezugsfeld den Wert hat; sonst wird sein Wert verworfen | *Wunschnummer* nur bei Rufnummer = `wish`; *Briefkasten* nur, wenn das Häkchen *Mail-Postfach* gesetzt ist (`equals: true`) |
+| `when: { "anyOf": [ {…}, {…} ] }` bzw. `{ "allOf": [ … ] }` | Feld | Wie `when`, aber mit mehreren Bedingungen: `anyOf` = mindestens eine erfüllt (ODER), `allOf` = alle erfüllt (UND) | *MDM-Gruppe* nur, wenn *Notebook* **oder** *Tablet* angehakt ist |
+| `requiredIfAny: ["feldA", "feldB", …]` | Feld | Feld bleibt sichtbar, wird aber erst Pflicht, sobald eines der genannten Felder ausgefüllt/angehakt ist | *Begründung Hardware* Pflicht, sobald ein Gerät angehakt ist |
 | `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Mail-Postfach **oder** Laufwerk in *Berechtigungen Mail & Fileservice* |
 | `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | Bestätigung von Nutzungsbedingungen |
-| `prefill: "email"` bzw. `"name"` | Feld | Feld wird mit E-Mail bzw. Namen der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in* |
+| `prefill: "email"`, `"name"` bzw. `"personnelNo"` | Feld | Feld wird mit E-Mail, Namen bzw. Personalnummer (= Anmeldename, nur wenn er wie eine Personalnummer aussieht) der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in*, *Personalnummer* (nicht beim Onboarding – dort ist es die neue Person) |
 | `section: "…"` | Feld | Abschnittsüberschrift vor dem ersten sichtbaren Feld eines neuen Abschnitts; Häkchen werden darunter kompakt nebeneinander angeordnet | *Benötigte Hardware*, *Standort* |
 | `requireOneOfHint: "…"` | Formular | Hinweistext zur `requireOneOf`-Regel (über dem Formular und als Fehlermeldung) | „Bitte Mail-Postfach und/oder Laufwerk auswählen.“ |
 
@@ -305,8 +309,19 @@ Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), 
 }
 ```
 
+Beispiel für bedingte Pflichtfelder bei Hardware:
+
+```json
+{ "name": "hwNotebook", "label": "Notebook", "type": "checkbox", "section": "Benötigte Hardware" },
+{ "name": "hwTablet",   "label": "Tablet",   "type": "checkbox", "section": "Benötigte Hardware" },
+{ "name": "mdmGroup", "label": "MDM-Gruppe", "type": "text", "required": true,
+  "when": { "anyOf": [ { "field": "hwNotebook", "equals": true }, { "field": "hwTablet", "equals": true } ] } },
+{ "name": "hwReason", "label": "Begründung Hardware", "type": "textarea", "maxLength": 200,
+  "requiredIfAny": ["hwNotebook", "hwTablet"] }
+```
+
 ::: info
-**Sicherheit:** Das Backend validiert jede Formulardefinition gegen ein Meta-Schema. Unbekannte Attribute, doppelte Feldnamen, ungültige reguläre Ausdrücke sowie **ReDoS-anfällige Muster** (verschachtelte Quantoren wie `(a+)+`) werden abgelehnt. Eingaben der Nutzer werden serverseitig strikt gegen das Formular geprüft; unbekannte Felder werden verworfen.
+**Sicherheit:** Das Backend validiert jede Formulardefinition gegen ein Meta-Schema. Unbekannte Attribute, doppelte Feldnamen, unbekannte Bezugsfelder in `when`/`requiredIfAny`, ungültige reguläre Ausdrücke sowie **ReDoS-anfällige Muster** (verschachtelte Quantoren wie `(a+)+`) werden abgelehnt. Eingaben der Nutzer werden serverseitig strikt gegen das Formular geprüft; unbekannte Felder werden verworfen.
 :::
 
 ::: warning
@@ -341,7 +356,9 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 
 **Übersicht:** Drei Karten zeigen die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit zugehöriger Keycloak-Gruppe und Anzahl der Mitglieder. Warnungen weisen auf fehlende oder zu viele Administratoren sowie lange inaktive Admin-Konten hin.
 
-**Benutzer suchen:** Suche nach Name, Benutzername oder E-Mail. Die Tabelle zeigt Person, E-Mail (inkl. Hinweis *E-Mail nicht bestätigt*), Benutzername, Status (*aktiv* / *gesperrt*) und die Rolle im Portal.
+**Benutzer suchen:** Suche nach Name, Benutzername (Personalnummer) oder E-Mail. Die Tabelle zeigt Person, E-Mail (inkl. Hinweis *E-Mail nicht bestätigt*), Benutzername, Status (*aktiv* / *gesperrt*), bei UHD und Admin zusätzlich **2FA aktiv** bzw. **2FA fehlt**, und die Rolle im Portal.
+
+**Konten ohne Zwei-Faktor:** Hat ein UHD- oder Admin-Konto keinen zweiten Faktor eingerichtet, erscheint oben eine **rote Warnung** mit allen betroffenen Konten (unabhängig von Suche und Seite) und deren Stand: *gesperrt*, *Einrichtung beim nächsten Login angefordert* oder *Einrichtung nicht angefordert*. Administratoren sehen zusätzlich einen Hinweis auf der **Startseite**. Mit **2FA anfordern** wird die Person sofort abgemeldet und muss den zweiten Faktor bei der nächsten Anmeldung einrichten (Audit `admin.user.require_otp`).
 
 **Rolle vergeben:**
 
@@ -351,7 +368,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 
 | Änderung | Wirkung |
 |---|---|
-| Höhere Rolle (z. B. Mitarbeitende → UHD) | wirksam bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten (Token-Laufzeit) |
+| Höhere Rolle (z. B. Mitarbeitende → UHD) | wirksam bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten (Token-Laufzeit). **Ohne zweiten Faktor:** Einrichtung wird erzwungen und alle Sitzungen werden sofort beendet |
 | Niedrigere Rolle (z. B. Admin → UHD) | **alle Sitzungen der Person werden sofort beendet**, die neue Rolle gilt ab der nächsten Anmeldung |
 | Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet |
 | Entsperren | Anmeldung wieder möglich |
@@ -375,7 +392,7 @@ Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen 
 * Unplausible oder missbräuchliche Konten (fremder Name zur Adresse, Doppelkonten) sperren Sie unter *Benutzer & Rollen* bzw. löschen sie in der Keycloak-Konsole.
 * **Passwort vergessen / Zwei-Faktor-App verloren:** Nach Identitätsprüfung (z. B. Rückruf über Telefonverzeichnis) im Menü **Konten** (UHD und Administration) bzw. unter *Administration → Benutzer* die Schaltfläche **Zugang**:
   * **Temporäres Passwort** – das Portal erzeugt ein zufälliges Passwort (16 Zeichen, ohne verwechselbare Zeichen) und zeigt es **einmalig** an. Persönlich oder telefonisch weitergeben, nicht per E-Mail. Beim nächsten Login wählt die Person ein eigenes Passwort; bestehende Sitzungen werden beendet.
-  * **Zwei-Faktor zurücksetzen** – entfernt die hinterlegte Authenticator-App (Handy verloren/getauscht); die Einrichtung folgt beim nächsten Login.
+  * **Zwei-Faktor zurücksetzen** – entfernt den hinterlegten zweiten Faktor (Aegis/KeePass, z. B. Handy verloren/getauscht); bei UHD und Admin wird die Neueinrichtung beim nächsten Login erzwungen.
   * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
   * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
@@ -464,6 +481,7 @@ Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – au
 ## Quartalsweise (Administration)
 
 - [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen)
+- [ ] Warnung *Konten ohne Zwei-Faktor* in *Benutzer & Rollen* abarbeiten (2FA anfordern oder Rolle entziehen)
 - [ ] Neu registrierte Konten sichten (wöchentlich); unplausible Konten sperren
 - [ ] Keycloak: inaktive Konten, Admin-Konten, Clients und Redirect-URIs prüfen
 - [ ] Restore-Test aus Backup (gemeinsam mit Betrieb, siehe *Betriebskonzept*)

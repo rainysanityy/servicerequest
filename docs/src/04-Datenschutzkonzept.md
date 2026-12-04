@@ -1,8 +1,8 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.1"
-date: "November 2026"
+version: "1.3"
+date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
 ---
@@ -61,7 +61,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
-| Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername, Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
+| Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername (bei neuen Konten die Personalnummer), Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
 | Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen | Eingabe der Person / Support | Z1, Z5 |
 | Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
 | Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
@@ -70,7 +70,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Kommunikationsdaten | Kommentare, interne Notizen, Verlaufsereignisse | Person / Support | Z2, Z3 |
 | Audit-Daten | Akteur (ID, Name, Rollen), Aktion, Objekt, Ergebnis, Zeitpunkt, Request-ID, IP-Adresse | System | Z3, Z4 |
 | Technische Protokolle | IP-Adresse, Zeit, Pfad (ohne Parameter), Statuscode, User-Agent | Reverse Proxy, Backend | Z4 |
-| Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Benutzername, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
+| Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Personalnummer als Anmeldename, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
 | Authentisierungsdaten | Login-Ereignisse, Fehlversuche, IP-Adresse, Sitzungen; Passwort-Hash und TOTP-Geheimnis ausschließlich in Keycloak | Keycloak | Z4 |
 | Präferenzen | Farbmodus/Farbpalette (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
@@ -123,7 +123,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Pseudonyme Schlüssel | Datensätze referenzieren die Keycloak-ID (`sub`) statt Name/E-Mail |
 | Minimale Token-Claims | Nur `sub`, Benutzername, Name, E-Mail, Rollen; keine weiteren Attribute (Abteilung, Kostenstelle) werden aus dem IdP übernommen |
 | Rollenabhängige Sichten | Nutzende sehen nur eigene Tickets; interne Notizen und E-Mail-Adressen nur für Support; Begünstigte eines Gruppenantrags sehen nur Status und ihren eigenen Eintrag |
-| Benachrichtigungen ohne E-Mail | Hinweise nur im Portal (optional als Browser-Hinweis auf dem eigenen Gerät); kein Mailversand, Meldungen enthalten nur Ticketnummer, Titel und Ereignis |
+| Benachrichtigungen ohne E-Mail | Hinweise nur im Portal (optional als Browser-Hinweis auf dem eigenen Gerät); kein Mailversand, Meldungen enthalten nur Ticketnummer, Titel und Ereignis; jede Person kann eigene Meldungen jederzeit löschen |
 | Keine Datei-Uploads | Verhindert unkontrollierte Ablage von Dokumenten (Screenshots mit Fremddaten) |
 | Eingabehinweise | „Bitte keine Passwörter oder sonstigen Zugangsdaten angeben“ in Formularen |
 | Kein Tracking | Keine externen Dienste, keine Analyse-Cookies, keine Fremdschriften |
@@ -233,3 +233,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.0 | November 2026 | Erstfassung | DSB (ausstehend) |
 | 1.1 | November 2026 | Bestellformulare v3: zusätzlich Personalnummer und Abteilung in jedem Formular, Seriennummern, Standortdaten, Telefonnummer für Rückfragen; Onboarding ersetzt „Neues Benutzerkonto“ (keine Referenzperson mehr) | DSB (ausstehend) |
 | 1.2 | November 2026 | Gruppenanträge (Liste begünstigter Personen bzw. Abteilung, Sicht der Begünstigten), Benachrichtigungen im Portal mit Löschfristen | DSB (ausstehend) |
+| 1.3 | Dezember 2026 | Personalnummer als Anmeldename bei Registrierung (und Vorbelegung in Formularen), Benachrichtigungen durch Nutzende löschbar, Anzeige des 2FA-Status von UHD-/Admin-Konten für Administratoren | DSB (ausstehend) |

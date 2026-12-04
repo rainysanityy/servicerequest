@@ -1,8 +1,8 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.1"
-date: "November 2026"
+version: "1.2"
+date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
 ---
@@ -150,7 +150,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Moderner Flow | OIDC Authorization Code Flow mit **PKCE (S256)**, öffentlicher Client ohne Secret, kein Implicit/Password Grant | IA-2, SC-23 |
 | Token-Härtung | Access Token 5 min, SSO-Idle 30 min, max. 10 h, Refresh-Token-Rotation (`revokeRefreshToken`), Tokens nur im Browser-Speicher | AC-12, SC-23 |
 | Token-Prüfung | Signatur via JWKS, `iss`, `aud=portal-api`, `azp=portal-frontend`, `exp/iat`, Algorithmus-Allowlist, 30 s Toleranz | IA-2, SC-13 |
-| MFA | TOTP verpflichtend für Support/Admin (Required Action), optional für alle | IA-2(1), IA-2(2) |
+| MFA | TOTP verpflichtend für Support/Admin (Browser-Flow `browser-mfa` + Required Action `CONFIGURE_TOTP`), optional für alle. Bei Hochstufung zu UHD/Admin ohne OTP wird die Einrichtung erzwungen und alle Sitzungen beendet; Administratoren sehen Konten ohne zweiten Faktor als Warnung und können die Einrichtung anfordern (Audit `admin.user.require_otp`). Zugelassene Apps: KeePass/KeePassXC (Dienstrechner), Aegis (Diensthandy) | IA-2(1), IA-2(2) |
 | Passwortrichtlinie | ≥ 12 Zeichen, Komplexität, Historie 5, nicht Benutzername/E-Mail; Speicherung mit dem Keycloak-Hashverfahren (Argon2 bzw. PBKDF2) und erhöhten Iterationen | IA-5 |
 | Brute-Force-Schutz | 5 Fehlversuche → progressive Sperre bis 15 min; zusätzlich nginx-Limit 10 req/min auf Login-Endpunkte | AC-7 |
 | RBAC | Realm-Rollen `user`, `first-level`, `admin` über Gruppen; Allowlist im Backend; Prüfung **an jedem Endpunkt** | AC-3, AC-6 |
@@ -327,3 +327,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | Version | Datum | Änderung | Freigabe |
 |---|---|---|---|
 | 1.0 | November 2026 | Erstfassung zur Produktivsetzung | ISB (ausstehend) |
+| 1.2 | Dezember 2026 | 2FA-Erzwingung bei Rollenwechsel, 2FA-Status und -Anforderung in der Kontoverwaltung, dienstliche TOTP-Apps (KeePass/Aegis) | ISB (ausstehend) |

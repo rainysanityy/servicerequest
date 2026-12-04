@@ -25,6 +25,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
 ### Geändert
+- **Dokumentation 1.2 (Dezember 2026):** Benutzerhandbuch (Personalnummer, 2FA mit KeePass/Aegis, Benachrichtigungen löschen), Support- & Admin-Handbuch (2FA-Warnung, „2FA anfordern“, `when` anyOf/allOf, `requiredIfAny`, `prefill: personnelNo`, Live-Vorschau), Infosicherheits-, Datenschutz- und Betriebskonzept, Installationsanleitung, README; PDFs neu gebaut
 - Registrierung und Anmeldung: Anmeldename ist die **Personalnummer** (Beschriftung, Hinweis); für bestehende Installationen `./scripts/keycloak-setup.sh` erneut ausführen
 - Zwei-Faktor-Einrichtung nennt KeePass (Dienstrechner) und Aegis (Diensthandy) statt Microsoft/Google Authenticator
 - **Freigabe durch Vorgesetzte im Portal:** Antragsformulare mit Freigabe fragen die E-Mail der/des Vorgesetzten ab; das Ticket wartet auf Freigabe, die Person genehmigt/lehnt im Menü *Freigaben* ab (Zähler, Hinweis auf der Startseite). Ohne Konto bleibt die Freigabe durch den Support möglich und wird als solche vermerkt (Migration 005)

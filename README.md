@@ -90,8 +90,9 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 ## Funktionen
 
 **Für Mitarbeitende**
-- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Material-3-Theme (Dark/Light), ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
+- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Material-3-Theme (Dark/Light), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
 - Startseite mit Kategorien, Schnellzugriff und Hinweisen auf offene Rückfragen
+- **Benachrichtigungen** (Glocke): Zähler, „Alle gelesen“, einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
 - Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder; Personalnummer, E-Mail – vorbelegt – und Abteilung in jedem Formular):
 
   | Kategorie | Katalogeinträge |
@@ -116,12 +117,12 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen
 
 **Für die Administration**
-- Katalog und Formulare (JSON-Definition mit bedingten Feldern `when`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill`, serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
+- Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
 - **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit
-- **Zwei-Faktor-Pflicht** (TOTP) für UHD und Admins, erzwungen in Keycloak
+- **Zwei-Faktor-Pflicht** (TOTP mit KeePass/KeePassXC oder Aegis) für UHD und Admins, erzwungen in Keycloak – auch nach Rollenwechsel; Konten ohne zweiten Faktor zeigt das Portal Admins als Warnung (Startseite, *Benutzer & Rollen*) mit **„2FA anfordern“**
 - Audit-Log mit Filter und Integritätsprüfung (Hash-Kette), Systemsicht
 
 ## Architektur
@@ -183,7 +184,7 @@ cd /srv/srp/app
 |---|---|
 | `scripts/prod-setup.sh` | geführte Produktiv-Einrichtung (wiederholbar) |
 | `scripts/prod-preflight.sh` | Go-Live-Prüfung: Platzhalter, Zertifikat, Demo-Reste, SELinux, Rootless, Backup, Issuer |
-| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), erstes Portal-Admin-Konto |
+| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), Personalnummer als Anmeldename, erstes Portal-Admin-Konto |
 | `scripts/update.sh` | Update auf neue Version: Prüfung, Backup, Übernahme, Build, Neustart, Smoke-Test |
 | `scripts/smoke-test.sh` | Funktions- und Sicherheitsprüfung nach Deployment/Update |
 
