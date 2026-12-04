@@ -29,17 +29,42 @@ const option = z.object({
   label: z.string().min(1).max(120).transform(cleanLine),
 });
 
+// Bedingung für bedingte Felder: ein Vergleich oder mehrere, verknüpft mit ODER (anyOf) bzw. UND (allOf)
+const condition = z.object({ field: z.string().regex(FIELD_NAME), equals: z.union([z.string().max(60), z.boolean()]) }).strict();
+const whenDef = z.union([
+  condition,
+  z.object({ anyOf: z.array(condition).min(1).max(20) }).strict(),
+  z.object({ allOf: z.array(condition).min(1).max(20) }).strict(),
+]);
+export type WhenDef = z.infer<typeof whenDef>;
+
+/** Alle Vergleiche einer when-Bedingung (für Prüfungen der Definition). */
+export function whenConditions(w: WhenDef): { field: string; equals: string | boolean }[] {
+  return 'anyOf' in w ? w.anyOf : 'allOf' in w ? w.allOf : [w];
+}
+
+/** Ist die when-Bedingung mit diesen Werten erfüllt? */
+export function whenActive(w: WhenDef | undefined, values: Record<string, unknown>): boolean {
+  if (!w) return true;
+  const hit = (c: { field: string; equals: string | boolean }) => values[c.field] === c.equals;
+  if ('anyOf' in w) return w.anyOf.some(hit);
+  if ('allOf' in w) return w.allOf.every(hit);
+  return hit(w);
+}
+
 const base = {
   name: z.string().regex(FIELD_NAME),
   label: z.string().min(1).max(120).transform(cleanLine),
   required: z.boolean().optional(),
   help: z.string().max(300).transform(cleanLine).optional(),
   // Bedingtes Feld: nur sichtbar/gültig (und ggf. Pflicht), wenn ein anderes Feld einen bestimmten Wert hat
-  when: z.object({ field: z.string().regex(FIELD_NAME), equals: z.union([z.string().max(60), z.boolean()]) }).strict().optional(),
+  // Bedingtes Feld: {field, equals} oder {anyOf: [...]} (ODER) bzw. {allOf: [...]} (UND)
+  when: whenDef.optional(),
   // Pflicht nur, wenn mindestens eines dieser Felder ausgefüllt/angehakt ist (z. B. Begründung bei Hardware)
   requiredIfAny: z.array(z.string().regex(FIELD_NAME)).min(1).max(30).optional(),
   // Vorbelegung im Formular aus dem Profil der angemeldeten Person (nur Komfort, Wert bleibt änderbar)
-  prefill: z.enum(['email', 'name']).optional(),
+  // personnelNo: Anmeldename, sofern er wie eine Personalnummer aussieht
+  prefill: z.enum(['email', 'name', 'personnelNo']).optional(),
   // Abschnittsüberschrift: wird vor dem ersten (sichtbaren) Feld eines neuen Abschnitts angezeigt
   section: z.string().min(1).max(80).transform(cleanLine).optional(),
 };
@@ -71,8 +96,10 @@ export const FormSchema = z
       if (!names.has(n)) ctx.addIssue({ code: 'custom', message: `requireOneOf: unbekanntes Feld ${n}` });
     }
     for (const f of schema.fields) {
-      if (f.when && (!names.has(f.when.field) || f.when.field === f.name)) {
-        ctx.addIssue({ code: 'custom', message: `when: ungültiges Bezugsfeld bei ${f.name}` });
+      for (const c of f.when ? whenConditions(f.when) : []) {
+        if (!names.has(c.field) || c.field === f.name) {
+          ctx.addIssue({ code: 'custom', message: `when: ungültiges Bezugsfeld ${c.field} bei ${f.name}` });
+        }
       }
       for (const n of f.requiredIfAny ?? []) {
         if (!names.has(n) || n === f.name) ctx.addIssue({ code: 'custom', message: `requiredIfAny: ungültiges Bezugsfeld ${n} bei ${f.name}` });
@@ -163,7 +190,7 @@ export function buildFormValidator(schema: FormSchema) {
       const out: Record<string, unknown> = { ...data };
       for (const f of schema.fields) {
         if (!f.when) continue;
-        const active = out[f.when.field] === f.when.equals;
+        const active = whenActive(f.when, out);
         if (!active) {
           delete out[f.name]; // Werte inaktiver Felder werden verworfen
         } else if (f.required && !isFilled(out[f.name])) {
@@ -172,7 +199,7 @@ export function buildFormValidator(schema: FormSchema) {
       }
       for (const f of schema.fields) {
         if (!f.requiredIfAny) continue;
-        if (f.when && out[f.when.field] !== f.when.equals) continue; // inaktives Feld
+        if (!whenActive(f.when, out)) continue; // inaktives Feld
         if (f.requiredIfAny.some((n) => isFilled(out[n])) && !isFilled(out[f.name])) {
           ctx.addIssue({ code: 'custom', path: [f.name], message: `${f.label} ist ein Pflichtfeld` });
         }

@@ -21,6 +21,37 @@ const DeleteBody = z.object({ reason: text(3, 300), confirmUsername: z.string().
 const RANK: Record<PortalRole, number> = { user: 0, 'first-level': 1, admin: 2 };
 
 /**
+ * Zwei-Faktor-Status aller UHD-/Admin-Konten (max. 200): OTP je Konto und Liste der Konten ohne OTP.
+ */
+async function otpStatus(k: KeycloakAdmin, admins: Set<string>, uhd: Set<string>) {
+  const privileged = [...new Set([...admins, ...uhd])].slice(0, 200);
+  const otpById = new Map<string, boolean>();
+  await Promise.all(privileged.map(async (pid) => {
+    try {
+      otpById.set(pid, (await k.credentials(pid)).some((c) => c.type === 'otp'));
+    } catch { /* Konto evtl. gerade gelöscht – ignorieren */ }
+  }));
+  const missingOtp = (await Promise.all(
+    privileged.filter((pid) => otpById.get(pid) === false).map(async (pid) => {
+      try {
+        const u = await k.getUser(pid);
+        return {
+          id: u.id,
+          username: u.username,
+          name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username,
+          role: roleFromGroups(u.id, admins, uhd),
+          enabled: u.enabled,
+          setupPending: (u.requiredActions ?? []).includes('CONFIGURE_TOTP'),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  )).filter(<T>(x: T | null): x is T => x !== null);
+  return { otpById, missingOtp };
+}
+
+/**
  * Benutzer- und Rollenverwaltung für Administratoren.
  * Rollen werden ausschließlich über die drei Portal-Gruppen in Keycloak abgebildet.
  */
@@ -41,31 +72,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       k.groupMemberIds(PORTAL_GROUPS.admin),
       k.groupMemberIds(PORTAL_GROUPS['first-level']),
     ]);
-    // Zwei-Faktor-Status aller UHD-/Admin-Konten (nicht nur der aktuellen Seite) → Warnung in der Kontoverwaltung
-    const privileged = [...new Set([...admins, ...uhd])].slice(0, 200);
-    const otpById = new Map<string, boolean>();
-    await Promise.all(privileged.map(async (pid) => {
-      try {
-        otpById.set(pid, (await k.credentials(pid)).some((c) => c.type === 'otp'));
-      } catch { /* Konto evtl. gerade gelöscht – ignorieren */ }
-    }));
-    const missingOtp = (await Promise.all(
-      privileged.filter((pid) => otpById.get(pid) === false).map(async (pid) => {
-        try {
-          const u = await k.getUser(pid);
-          return {
-            id: u.id,
-            username: u.username,
-            name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username,
-            role: roleFromGroups(u.id, admins, uhd),
-            enabled: u.enabled,
-            setupPending: (u.requiredActions ?? []).includes('CONFIGURE_TOTP'),
-          };
-        } catch {
-          return null;
-        }
-      }),
-    )).filter(<T>(x: T | null): x is T => x !== null);
+    const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
     return {
       missingOtp,
       items: users.map((u) => ({
@@ -130,6 +137,30 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired },
     });
     return { role: body.role, changed: true, otpSetupRequired: otpRequired };
+  });
+
+  // Kurzinfo für die Startseite der Administration: UHD-/Admin-Konten ohne Zwei-Faktor
+  app.get('/api/admin/users/otp-missing', { preHandler: admin }, async () => {
+    if (!kc) return { enabled: false, items: [] };
+    const [admins, uhd] = await Promise.all([kc.groupMemberIds(PORTAL_GROUPS.admin), kc.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    return { enabled: true, items: (await otpStatus(kc, admins, uhd)).missingOtp };
+  });
+
+  // Zwei-Faktor-Einrichtung beim nächsten Login erzwingen (z. B. für Konten, die schon vor der Pflicht UHD/Admin waren)
+  app.post('/api/admin/users/:id/require-otp', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const k = need();
+    const { id } = IdParam.parse(req.params);
+    const body = z.object({ reason: text(0, 300).default('') }).strict().parse(req.body ?? {});
+    const target = await k.getUser(id);
+    const hasOtp = (await k.credentials(id)).some((c) => c.type === 'otp');
+    if (hasOtp) throw new HttpError(422, 'Für dieses Konto ist bereits ein zweiter Faktor eingerichtet', 'otp_present');
+    const newlyRequired = await k.requireOtpSetup(id);
+    await k.logout(id); // erneute Anmeldung → Einrichtung sofort fällig
+    await writeAudit(pool, req, {
+      action: 'admin.user.require_otp', entityType: 'user', entityId: target.username,
+      details: { reason: body.reason, newlyRequired, sessionsRevoked: true },
+    });
+    return { required: true, newlyRequired };
   });
 
   app.put('/api/admin/users/:id/enabled', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {

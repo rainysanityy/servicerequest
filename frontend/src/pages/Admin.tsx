@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ColorRole, FormSchema, Paged, Priority, Solution } from '../api/types';
@@ -8,6 +8,7 @@ import { fmtDateTime, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { AccessDialog } from '../components/AccessDialog';
+import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
 /* =============================================================== Hilfen */
 function useSaver() {
@@ -170,8 +171,11 @@ function CatalogAdmin() {
             </div>
             <div className="field">
               <label htmlFor="i-schema">Formulardefinition (JSON)</label>
-              <textarea id="i-schema" className="textarea code-edit" spellCheck={false} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
-              <span className="supporting">Feldtypen: text, textarea, email, number, date, checkbox, select. Attribute: name, label, required, help, maxLength, pattern, min, max, options[], when {`{field, equals}`} (bedingtes Feld), requiredIfAny [Feldnamen] (Pflicht, sobald eines davon ausgefüllt/angehakt ist). Formularebene: requireOneOf [Feldnamen] (mind. eines ausgefüllt, z. B. Bundles). Die Definition wird serverseitig validiert (u. a. ReDoS-Schutz für Muster).</span>
+              <div className="schema-editor">
+                <textarea id="i-schema" className="textarea code-edit" spellCheck={false} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
+                <SchemaPreview text={schemaText} />
+              </div>
+              <span className="supporting">Feldtypen: text, textarea, email, number, date, checkbox, select. Attribute: name, label, required, help, maxLength, pattern, min, max, options[], when {`{field, equals}`} oder {`{anyOf: [...]}`} (ODER) bzw. {`{allOf: [...]}`} (UND) (bedingtes Feld), prefill (email, name, personnelNo), requiredIfAny [Feldnamen] (Pflicht, sobald eines davon ausgefüllt/angehakt ist). Formularebene: requireOneOf [Feldnamen] (mind. eines ausgefüllt, z. B. Bundles). Die Definition wird serverseitig validiert (u. a. ReDoS-Schutz für Muster).</span>
             </div>
           </>
         ) : null}
@@ -360,6 +364,46 @@ function SolutionsAdmin() {
   );
 }
 
+/* =============================================================== Formular-Vorschau */
+/** Live-Vorschau der Formulardefinition (nur Ansicht; maßgeblich bleibt die serverseitige Prüfung beim Speichern). */
+function SchemaPreview({ text }: { text: string }) {
+  const [values, setValues] = useState<FormValues>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const parsed = useMemo<{ schema?: FormSchema; error?: string }>(() => {
+    try {
+      const s = JSON.parse(text) as FormSchema;
+      if (!s || !Array.isArray(s.fields)) return { error: 'Es fehlt die Liste "fields".' };
+      const bad = s.fields.find((f) => !f || typeof f.name !== 'string' || typeof f.label !== 'string' || typeof f.type !== 'string');
+      if (bad) return { error: 'Jedes Feld braucht name, label und type.' };
+      return { schema: s };
+    } catch (e) {
+      return { error: `Kein gültiges JSON: ${e instanceof Error ? e.message : String(e)}` };
+    }
+  }, [text]);
+  return (
+    <section className="schema-preview card outlined stack" aria-label="Vorschau des Formulars">
+      <div className="row between">
+        <span className="title-s">Vorschau</span>
+        {parsed.schema ? (
+          <span className="row">
+            <button type="button" className="btn text small" onClick={() => parsed.schema && setErrors(validateAll(parsed.schema, values))}>Prüfen</button>
+            <button type="button" className="btn text small" onClick={() => { setValues({}); setErrors({}); }}>Zurücksetzen</button>
+          </span>
+        ) : null}
+      </div>
+      {parsed.error ? <div className="banner tone-error"><Icon name="warning" />{parsed.error}</div> : null}
+      {parsed.schema ? (
+        <>
+          {parsed.schema.requireOneOf ? <div className="banner tone-neutral"><Icon name="info" />{parsed.schema.requireOneOfHint ?? 'Bitte mindestens eine Position angeben.'}</div> : null}
+          {errors['__oneOf'] ? <div className="banner tone-error"><Icon name="warning" />{errors['__oneOf']}</div> : null}
+          <DynamicForm schema={parsed.schema} values={values} errors={errors}
+            onChange={(n, v) => { setValues((cur) => ({ ...cur, [n]: v })); setErrors((cur) => { const c = { ...cur }; delete c[n]; return c; }); }} />
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 /* =============================================================== Benutzer & Rollen */
 interface RolesInfo {
   expectedRoles: { role: string; keycloakGroup: string; description: string }[];
@@ -463,10 +507,20 @@ function UsersAdmin() {
                     <li key={m.id}>
                       {m.name} (<span className="mono">{m.username}</span>) · {ROLE_LABEL[m.role]}
                       {!m.enabled ? ' · gesperrt' : m.setupPending ? ' · Einrichtung beim nächsten Login angefordert' : ' · Einrichtung nicht angefordert'}
+                      {m.enabled && !m.setupPending ? (
+                        <button className="btn small tonal otp-req" disabled={s.busy}
+                          onClick={() => void s.save(
+                            () => api.post(`/api/admin/users/${m.id}/require-otp`, { reason: 'Zwei-Faktor-Pflicht UHD/Admin' }),
+                            `2FA für ${m.name} angefordert – die Person wurde abgemeldet`,
+                            () => { list.reload(); },
+                          )}>
+                          <Icon name="key" size={16} />2FA anfordern
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
-                <span className="body-s">Zwei-Faktor ist für UHD und Administration Pflicht (KeePass am Dienstrechner oder Aegis am Diensthandy). Die Person muss sich ab- und wieder anmelden, um die Einrichtung abzuschließen.</span>
+                <span className="body-s">Zwei-Faktor ist für UHD und Administration Pflicht (KeePass am Dienstrechner oder Aegis am Diensthandy). Mit „2FA anfordern“ wird die Person abgemeldet und muss den zweiten Faktor bei der nächsten Anmeldung einrichten.</span>
               </div>
             </div>
           ) : null}
