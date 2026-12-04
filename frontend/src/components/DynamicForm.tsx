@@ -13,11 +13,16 @@ function isFilled(v: FormValues[string]): boolean {
   return true;
 }
 
+/** Pflichtfeld – fest (required) oder abhängig davon, ob eines der requiredIfAny-Felder ausgefüllt ist. */
+export function isRequired(f: FieldDef, values: FormValues): boolean {
+  return !!f.required || (!!f.requiredIfAny && f.requiredIfAny.some((n) => isFilled(values[n])));
+}
+
 /** Clientseitige Vorprüfung (Komfort) – maßgeblich ist die serverseitige Validierung. */
-export function validateField(f: FieldDef, v: FormValues[string]): string | null {
+export function validateField(f: FieldDef, v: FormValues[string], required = !!f.required): string | null {
   const empty = v === undefined || v === '' || (f.type === 'number' && Number.isNaN(v));
-  if (f.required && f.type === 'checkbox' && v !== true) return 'Bitte bestätigen';
-  if (f.required && f.type !== 'checkbox' && empty) return `${f.label} ist ein Pflichtfeld`;
+  if (required && f.type === 'checkbox' && v !== true) return 'Bitte bestätigen';
+  if (required && f.type !== 'checkbox' && empty) return `${f.label} ist ein Pflichtfeld`;
   if (empty) return null;
   if ((f.type === 'text' || f.type === 'textarea' || f.type === 'email') && typeof v === 'string') {
     if (f.maxLength && v.length > f.maxLength) return `Maximal ${f.maxLength} Zeichen`;
@@ -41,7 +46,7 @@ export function validateAll(schema: FormSchema, values: FormValues): Record<stri
   const errs: Record<string, string> = {};
   for (const f of schema.fields) {
     if (!isActive(f, values)) continue;
-    const e = validateField(f, values[f.name]);
+    const e = validateField(f, values[f.name], isRequired(f, values));
     if (e) errs[f.name] = e;
   }
   if (schema.requireOneOf && !schema.requireOneOf.some((n) => isFilled(values[n]))) {
@@ -86,12 +91,13 @@ export function DynamicForm({
         const id = `f-${f.name}`;
         const err = errors[f.name];
         const descId = err || f.help ? `${id}-desc` : undefined;
+        const req = isRequired(f, values);
         const common = {
           id,
           name: f.name,
           'aria-invalid': err ? true : undefined,
           'aria-describedby': descId,
-          'aria-required': f.required || undefined,
+          'aria-required': req || undefined,
         };
         const wide = f.type === 'textarea' || (f.type === 'checkbox' && (f.required === true || toggles.has(f.name)));
         if (f.type === 'checkbox') {
@@ -108,7 +114,7 @@ export function DynamicForm({
         }
         return (
           <div key={f.name} className={`field ${wide ? 'span-all' : ''} ${err ? 'invalid' : ''}`}>
-            <label htmlFor={id}>{f.label}{f.required ? <span className="req" aria-hidden="true"> *</span> : null}</label>
+            <label htmlFor={id}>{f.label}{req ? <span className="req" aria-hidden="true"> *</span> : null}</label>
             {f.type === 'select' ? (
               <select className="select" {...common} value={String(values[f.name] ?? '')} onChange={(e) => onChange(f.name, e.target.value)}>
                 <option value="">Bitte wählen …</option>

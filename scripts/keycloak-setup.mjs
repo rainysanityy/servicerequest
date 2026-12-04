@@ -164,7 +164,12 @@ async function setupMfa(realmName, role, what) {
   const attr = (n) => up.attributes.find((a) => a.name === n);
   const user = attr('username');
   const mail = attr('email');
-  if (user) user.annotations = { ...(user.annotations ?? {}), inputHelperTextAfter: '${usernameHint}' };
+  if (user) {
+    // Anmeldename = Personalnummer (Beschriftung + Hinweis im Registrierungsformular)
+    user.displayName = '${personnelNo}';
+    user.validations = { ...(user.validations ?? {}), length: { min: 2, max: 64 } };
+    user.annotations = { ...(user.annotations ?? {}), inputHelperTextAfter: '${usernameHint}' };
+  }
   if (mail) {
     mail.validations = { ...(mail.validations ?? {}) };
     if (domains.length) {

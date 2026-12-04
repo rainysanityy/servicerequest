@@ -200,3 +200,7 @@ ol#kc-totp-settings li { color: var(--md-on-surface); margin-bottom: 10px; }
   #kc-header-wrapper { font-size: 22px !important; }
   #kc-page-title { font-size: 28px !important; line-height: 36px; }
 }
+
+/* 2FA-Einrichtung: Liste der Standard-Apps (FreeOTP/Google/Microsoft) ausblenden –
+   die dienstlichen Apps (KeePass, Aegis) stehen im Text von Schritt 1 */
+#kc-totp-supported-apps { display: none; }

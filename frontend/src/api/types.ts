@@ -23,6 +23,7 @@ export interface FieldDef {
   max?: number;
   options?: FieldOption[];
   when?: { field: string; equals: string | boolean };
+  requiredIfAny?: string[];
   prefill?: 'email' | 'name';
   section?: string;
 }

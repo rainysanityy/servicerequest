@@ -32,7 +32,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, Erstellen von A
 Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins`) und von Administratoren direkt im Portal unter **Admin → Benutzer & Rollen** vergeben (siehe Teil B). Neue Konten aus der **Selbstregistrierung** erhalten automatisch die Rolle `user` (Gruppe `/Mitarbeitende`). Das Portal prüft jede Aktion **serverseitig**; ausgeblendete Schaltflächen sind keine Sicherheitsmaßnahme, sondern Komfort.
 
 ::: warning
-**Pflicht für Support und Administration:** Zwei-Faktor-Authentisierung (TOTP-App, z. B. FreeOTP, Microsoft/Google Authenticator). Keycloak fordert die Einrichtung beim ersten Login an. Zugangsdaten und Authenticator-Gerät dürfen nicht weitergegeben werden.
+**Pflicht für Support und Administration:** Zwei-Faktor-Authentisierung (TOTP: KeePass/KeePassXC am Dienstrechner oder Aegis Authenticator am Diensthandy). Keycloak fordert die Einrichtung beim ersten Login an – auch nach einer Hochstufung zu UHD/Admin (die Person wird dann sofort abgemeldet). Zugangsdaten und Authenticator-Gerät dürfen nicht weitergegeben werden.
 :::
 
 # Teil A – Support-Arbeitsbereich
