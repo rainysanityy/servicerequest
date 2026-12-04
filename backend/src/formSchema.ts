@@ -36,6 +36,8 @@ const base = {
   help: z.string().max(300).transform(cleanLine).optional(),
   // Bedingtes Feld: nur sichtbar/gültig (und ggf. Pflicht), wenn ein anderes Feld einen bestimmten Wert hat
   when: z.object({ field: z.string().regex(FIELD_NAME), equals: z.union([z.string().max(60), z.boolean()]) }).strict().optional(),
+  // Pflicht nur, wenn mindestens eines dieser Felder ausgefüllt/angehakt ist (z. B. Begründung bei Hardware)
+  requiredIfAny: z.array(z.string().regex(FIELD_NAME)).min(1).max(30).optional(),
   // Vorbelegung im Formular aus dem Profil der angemeldeten Person (nur Komfort, Wert bleibt änderbar)
   prefill: z.enum(['email', 'name']).optional(),
   // Abschnittsüberschrift: wird vor dem ersten (sichtbaren) Feld eines neuen Abschnitts angezeigt
@@ -71,6 +73,12 @@ export const FormSchema = z
     for (const f of schema.fields) {
       if (f.when && (!names.has(f.when.field) || f.when.field === f.name)) {
         ctx.addIssue({ code: 'custom', message: `when: ungültiges Bezugsfeld bei ${f.name}` });
+      }
+      for (const n of f.requiredIfAny ?? []) {
+        if (!names.has(n) || n === f.name) ctx.addIssue({ code: 'custom', message: `requiredIfAny: ungültiges Bezugsfeld ${n} bei ${f.name}` });
+      }
+      if (f.requiredIfAny && f.required) {
+        ctx.addIssue({ code: 'custom', message: `${f.name}: requiredIfAny und required schließen sich aus` });
       }
       if (seen.has(f.name)) ctx.addIssue({ code: 'custom', message: `Feldname doppelt: ${f.name}` });
       seen.add(f.name);
@@ -130,7 +138,7 @@ function fieldValidator(f: FieldDef): z.ZodType {
       break;
   }
   // Bedingte Felder: Pflicht wird erst im Formular-Kontext geprüft (siehe buildFormValidator)
-  if (f.when) return v.optional();
+  if (f.when || f.requiredIfAny) return v.optional();
   if (f.required) {
     if (f.type === 'checkbox') return z.literal(true, { message: `${f.label}: Bestätigung erforderlich` });
     return v.refine((x) => x !== '' && x !== undefined && x !== null, `${f.label} ist ein Pflichtfeld`);
@@ -159,6 +167,13 @@ export function buildFormValidator(schema: FormSchema) {
         if (!active) {
           delete out[f.name]; // Werte inaktiver Felder werden verworfen
         } else if (f.required && !isFilled(out[f.name])) {
+          ctx.addIssue({ code: 'custom', path: [f.name], message: `${f.label} ist ein Pflichtfeld` });
+        }
+      }
+      for (const f of schema.fields) {
+        if (!f.requiredIfAny) continue;
+        if (f.when && out[f.when.field] !== f.when.equals) continue; // inaktives Feld
+        if (f.requiredIfAny.some((n) => isFilled(out[n])) && !isFilled(out[f.name])) {
           ctx.addIssue({ code: 'custom', path: [f.name], message: `${f.label} ist ein Pflichtfeld` });
         }
       }

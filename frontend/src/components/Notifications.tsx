@@ -20,9 +20,12 @@ interface Ctx {
   refresh: () => void;
   markTicketRead: (ticketId: string) => void;
   markAllRead: () => void;
+  remove: (id: string) => void;
+  removeAll: () => void;
 }
 const NotificationCtx = createContext<Ctx>({
   items: [], unread: 0, unreadTickets: new Set(), refresh: () => undefined, markTicketRead: () => undefined, markAllRead: () => undefined,
+  remove: () => undefined, removeAll: () => undefined,
 });
 export const useNotifications = () => useContext(NotificationCtx);
 
@@ -88,9 +91,29 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     api.post('/api/notifications/read', { all: true }).catch(() => undefined);
   }, []);
 
+  const remove = useCallback((id: string) => {
+    setData((d) => {
+      const gone = d.items.find((n) => n.id === id);
+      const items = d.items.filter((n) => n.id !== id);
+      if (!gone || gone.read_at) return { ...d, items };
+      const stillUnread = items.some((n) => n.ticket_id === gone.ticket_id && !n.read_at);
+      return {
+        items,
+        unread: Math.max(0, d.unread - 1),
+        unreadTicketIds: stillUnread ? d.unreadTicketIds : d.unreadTicketIds.filter((t) => t !== gone.ticket_id),
+      };
+    });
+    api.post('/api/notifications/delete', { ids: [Number(id)] }).then(refresh).catch(refresh);
+  }, [refresh]);
+
+  const removeAll = useCallback(() => {
+    setData({ items: [], unread: 0, unreadTicketIds: [] });
+    api.post('/api/notifications/delete', { all: true }).then(refresh).catch(refresh);
+  }, [refresh]);
+
   const value = useMemo<Ctx>(() => ({
-    items: data.items, unread: data.unread, unreadTickets: new Set(data.unreadTicketIds), refresh, markTicketRead, markAllRead,
-  }), [data, refresh, markTicketRead, markAllRead]);
+    items: data.items, unread: data.unread, unreadTickets: new Set(data.unreadTicketIds), refresh, markTicketRead, markAllRead, remove, removeAll,
+  }), [data, refresh, markTicketRead, markAllRead, remove, removeAll]);
 
   return <NotificationCtx.Provider value={value}>{children}</NotificationCtx.Provider>;
 }
@@ -117,16 +140,16 @@ function DesktopToggle() {
     } catch { /* Speicher/Berechtigung nicht verfügbar */ }
   };
   return (
-    <label className="checkbox notif-foot">
-      <input type="checkbox" className="switch" checked={on} onChange={() => void toggle()} />
-      Desktop-Hinweise, wenn das Portal im Hintergrund ist
+    <label className="notif-switch">
+      <span className="body-m">Desktop-Hinweise, wenn das Portal im Hintergrund ist</span>
+      <input type="checkbox" role="switch" className="switch" checked={on} onChange={() => void toggle()} />
     </label>
   );
 }
 
 /** Glocke in der Kopfzeile mit Liste der letzten Meldungen. */
 export function NotificationBell() {
-  const { items, unread, markTicketRead, markAllRead, refresh } = useNotifications();
+  const { items, unread, markTicketRead, markAllRead, remove, removeAll, refresh } = useNotifications();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -158,16 +181,21 @@ export function NotificationBell() {
         <div className="menu-pop notif-pop" role="dialog" aria-label="Benachrichtigungen">
           <div className="row between notif-head">
             <span className="title-m">Benachrichtigungen</span>
-            {unread > 0 ? (
-              <button className="btn text small" onClick={markAllRead}><Icon name="done_all" size={18} /> Alle gelesen</button>
-            ) : null}
+            <span className="row notif-actions">
+              {unread > 0 ? (
+                <button className="btn text small" onClick={markAllRead}><Icon name="done_all" size={18} /> Alle gelesen</button>
+              ) : null}
+              {items.length > 0 ? (
+                <button className="btn text small" onClick={removeAll}><Icon name="delete" size={18} /> Alle löschen</button>
+              ) : null}
+            </span>
           </div>
           {items.length === 0 ? (
             <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel, Freigaben und neue Nachrichten zu Ihren Tickets.</p>
           ) : (
             <ul className="notif-list">
               {items.map((n) => (
-                <li key={n.id}>
+                <li key={n.id} className="notif-row">
                   <button className={`notif-item ${n.read_at ? '' : 'unread'}`} onClick={() => openItem(n)}>
                     <span className="notif-dot" aria-hidden="true" />
                     <span className="stack gap-xs">
@@ -175,6 +203,10 @@ export function NotificationBell() {
                       <span className="body-s muted"><span className="mono">{n.number}</span> · {n.title}</span>
                       <time className="body-s muted" dateTime={n.created_at} title={fmtDateTime(n.created_at)}>{fmtRelative(n.created_at)}</time>
                     </span>
+                  </button>
+                  <button className="icon-btn notif-del" onClick={() => remove(n.id)}
+                    aria-label={`Benachrichtigung löschen: ${n.message}`} title="Löschen">
+                    <Icon name="close" size={18} />
                   </button>
                 </li>
               ))}

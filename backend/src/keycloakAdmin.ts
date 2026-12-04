@@ -29,6 +29,7 @@ export interface KcUser {
   emailVerified?: boolean;
   enabled: boolean;
   createdTimestamp?: number;
+  requiredActions?: string[];
 }
 
 interface KcGroup {
@@ -148,6 +149,19 @@ export class KeycloakAdmin {
     const otp = (await this.credentials(userId)).filter((c) => c.type === 'otp');
     for (const c of otp) await this.call('DELETE', `/users/${encodeURIComponent(userId)}/credentials/${encodeURIComponent(c.id)}`);
     return otp.length;
+  }
+
+  /**
+   * Erzwingt die Einrichtung des zweiten Faktors beim nächsten Login, sofern noch kein OTP-Gerät
+   * hinterlegt ist (z. B. nach Hochstufung zu UHD/Admin). Liefert true, wenn die Pflicht neu gesetzt wurde.
+   */
+  async requireOtpSetup(userId: string): Promise<boolean> {
+    if ((await this.credentials(userId)).some((c) => c.type === 'otp')) return false;
+    const user = await this.getUser(userId);
+    const actions = user.requiredActions ?? [];
+    if (actions.includes('CONFIGURE_TOTP')) return false;
+    await this.call('PUT', `/users/${encodeURIComponent(userId)}`, { requiredActions: [...actions, 'CONFIGURE_TOTP'] });
+    return true;
   }
 
   /** Löscht das Konto endgültig (Keycloak). Portal-Daten (Tickets, Audit) bleiben erhalten. */

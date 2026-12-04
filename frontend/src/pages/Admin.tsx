@@ -171,7 +171,7 @@ function CatalogAdmin() {
             <div className="field">
               <label htmlFor="i-schema">Formulardefinition (JSON)</label>
               <textarea id="i-schema" className="textarea code-edit" spellCheck={false} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
-              <span className="supporting">Feldtypen: text, textarea, email, number, date, checkbox, select. Attribute: name, label, required, help, maxLength, pattern, min, max, options[], when {`{field, equals}`} (bedingtes Feld). Formularebene: requireOneOf [Feldnamen] (mind. eines ausgefüllt, z. B. Bundles). Die Definition wird serverseitig validiert (u. a. ReDoS-Schutz für Muster).</span>
+              <span className="supporting">Feldtypen: text, textarea, email, number, date, checkbox, select. Attribute: name, label, required, help, maxLength, pattern, min, max, options[], when {`{field, equals}`} (bedingtes Feld), requiredIfAny [Feldnamen] (Pflicht, sobald eines davon ausgefüllt/angehakt ist). Formularebene: requireOneOf [Feldnamen] (mind. eines ausgefüllt, z. B. Bundles). Die Definition wird serverseitig validiert (u. a. ReDoS-Schutz für Muster).</span>
             </div>
           </>
         ) : null}
@@ -539,7 +539,9 @@ function UsersAdmin() {
             </p>
             {(pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
-              : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
+              : pending.role === 'admin' || pending.role === 'first-level'
+                ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
+                : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
             {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" />Administratoren haben Zugriff auf Audit-Log, Katalog, Workflow und Benutzerverwaltung. Zwei-Faktor-Authentisierung ist Pflicht.</div> : null}
             <div className="field">
               <label htmlFor="r-reason">Begründung / Ticketnummer (wird im Audit-Log gespeichert)</label>

@@ -18,6 +18,14 @@ const ReadBody = z
   .strict()
   .refine((b) => [b.ids, b.ticketId, b.all].filter((x) => x !== undefined).length === 1, 'Genau eine Auswahl angeben');
 
+const DeleteBody = z
+  .object({
+    ids: z.array(z.coerce.number().int().positive()).min(1).max(200).optional(),
+    all: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((b) => (b.ids === undefined) !== (b.all === undefined), 'Genau eine Auswahl angeben');
+
 export async function notificationRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
 
@@ -68,6 +76,19 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
       );
     }
     return { updated: res.rowCount ?? 0 };
+  });
+
+  // Meldungen aus der eigenen Glocke entfernen (einzeln oder alle). Nur eigene Datensätze.
+  app.post('/api/notifications/delete', {
+    preHandler: anyRole,
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+  }, async (req) => {
+    const user = mustUser(req);
+    const body = DeleteBody.parse(req.body);
+    const res = body.all
+      ? await pool.query('DELETE FROM notifications WHERE recipient_sub = $1', [user.sub])
+      : await pool.query('DELETE FROM notifications WHERE recipient_sub = $1 AND id = ANY($2::bigint[])', [user.sub, body.ids]);
+    return { deleted: res.rowCount ?? 0 };
   });
 }
 

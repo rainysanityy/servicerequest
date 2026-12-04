@@ -245,6 +245,7 @@ a { color: var(--md-sys-color-primary); }
 .search svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--md-sys-color-on-surface-variant); }
 .checkbox { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
 .checkbox input { width: 20px; height: 20px; accent-color: var(--md-sys-color-primary); }
+.checkbox input.switch { width: 52px; height: 32px; flex: none; margin: 0; }
 .switch { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--md-sys-color-surface-container-highest); border: 2px solid var(--md-sys-color-outline); position: relative; cursor: pointer; transition: background-color var(--md-sys-motion-duration-short); }
 .switch::after { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--md-sys-color-outline); transition: all var(--md-sys-motion-duration-medium) var(--md-sys-motion-spring-fast-spatial); }
 .switch:checked { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
@@ -507,6 +508,15 @@ details[open] > summary { margin-bottom: 8px; }
 .notif-item.unread .notif-msg { font-weight: 600; }
 .notif-empty { padding: 8px 16px 12px; margin: 0; }
 .notif-foot { padding: 4px 16px 8px; margin: 0; }
+.notif-actions { gap: 0; flex-wrap: wrap; justify-content: flex-end; }
+.notif-row { position: relative; }
+.notif-row .notif-item { padding-right: 52px; }
+.notif-del { position: absolute; top: 4px; right: 8px; width: 36px; height: 36px; opacity: 0; }
+.notif-row:hover .notif-del, .notif-del:focus-visible, .notif-row:focus-within .notif-del { opacity: 1; }
+@media (hover: none) { .notif-del { opacity: 1; } }
+.notif-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px;
+  padding: 4px 16px 8px; cursor: pointer; }
+.notif-switch .switch { flex: none; }
 .unread-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--md-sys-color-primary); }
 
 /* ---------------- Gruppenanträge ----------------------------------------- */

@@ -166,7 +166,7 @@ exit
 
 1. `https://servicedesk.firma.de` öffnen (bei vorläufigem Zertifikat die Browserwarnung einmalig bestätigen).
 2. Mit dem ersten Admin und dem temporären Passwort anmelden.
-3. Neues Passwort vergeben und die Authenticator-App einrichten (z. B. Microsoft Authenticator, FreeOTP).
+3. Neues Passwort vergeben und die Authenticator-App einrichten (KeePass/KeePassXC am Dienstrechner oder Aegis am Diensthandy).
 
 ## Keycloak-Admin-Konsole
 

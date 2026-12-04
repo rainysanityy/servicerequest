@@ -89,14 +89,20 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       if (admins.has(id)) await k.removeFromGroup(id, PORTAL_GROUPS.admin);
       if (uhd.has(id)) await k.removeFromGroup(id, PORTAL_GROUPS['first-level']);
     }
+    // Hochstufung zu UHD/Admin: Zwei-Faktor beim nächsten Login verpflichtend einrichten, falls noch
+    // kein OTP-Gerät hinterlegt ist. Laufende Sitzungen werden beendet, damit die erhöhten Rechte erst
+    // nach erneuter Anmeldung mit zweitem Faktor wirken.
+    const privileged = RANK[body.role] >= RANK['first-level'];
+    const otpRequired = privileged ? await k.requireOtpSetup(id) : false;
     // Rechteentzug sofort wirksam machen (bestehende Tokens/Sitzungen beenden)
-    if (RANK[body.role] < RANK[current]) await k.logout(id);
+    const sessionsRevoked = RANK[body.role] < RANK[current] || otpRequired;
+    if (sessionsRevoked) await k.logout(id);
 
     await writeAudit(pool, req, {
       action: 'admin.user.role', entityType: 'user', entityId: target.username,
-      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked: RANK[body.role] < RANK[current] },
+      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired },
     });
-    return { role: body.role, changed: true };
+    return { role: body.role, changed: true, otpSetupRequired: otpRequired };
   });
 
   app.put('/api/admin/users/:id/enabled', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
@@ -159,7 +165,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_privileged', targetRole: role } });
       throw new HttpError(403, 'Konten von UHD und Administration setzt nur die Administration zurück', 'forbidden');
     }
-    return { k, me, target };
+    return { k, me, target, role };
   };
 
   app.get('/api/support/users', { preHandler: support }, async (req) => {
@@ -210,8 +216,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App setzt eine andere berechtigte Person zurück', 'self_reset');
-    const { k, target } = await guardTarget(req, id);
+    const { k, target, role } = await guardTarget(req, id);
     const removed = await k.removeOtp(id);
+    // UHD/Admin: Neueinrichtung beim nächsten Login erzwingen (unabhängig vom Login-Flow)
+    if (role !== 'user') await k.requireOtpSetup(id);
     if (removed > 0) await k.logout(id);
     await writeAudit(pool, req, {
       action: 'user.otp_reset', entityType: 'user', entityId: target.username,
