@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Kontoverwaltung:** Warnung (rot), wenn UHD- oder Admin-Konten keine Zwei-Faktor-Authentisierung eingerichtet haben – mit Liste der Konten und Status („Einrichtung angefordert“/„nicht angefordert“); in der Tabelle Hinweis „2FA fehlt“ bzw. „2FA aktiv“
 - **Benachrichtigungen löschen:** einzeln (×) oder „Alle löschen“ in der Glocke (`POST /api/notifications/delete`, nur eigene Meldungen)
 - Formular-Attribut `requiredIfAny` [Feldnamen]: Feld wird Pflicht, sobald eines der genannten Felder ausgefüllt/angehakt ist (z. B. Begründung bei Hardware)
 - **Zwei-Faktor nach Rollenwechsel:** Wird ein Konto zu UHD oder Admin hochgestuft und hat noch keinen zweiten Faktor, wird die Einrichtung beim nächsten Login erzwungen und die Person sofort abgemeldet; ebenso nach „Zwei-Faktor zurücksetzen“ bei UHD/Admin
