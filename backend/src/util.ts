@@ -36,6 +36,9 @@ export const line = (min: number, max: number) =>
   z.string().max(max * 2).transform(cleanLine).pipe(z.string().min(min).max(max));
 
 export const uuid = z.string().uuid();
+/** Personalnummer: 8 Ziffern, beginnt mit 1, 6 oder 9 */
+export const PERSONNEL_NO = /^[169][0-9]{7}$/;
+export const PERSONNEL_NO_HINT = 'Personalnummer: 8 Ziffern, beginnt mit 1, 6 oder 9';
 export const priority = z.enum(['low', 'medium', 'high', 'critical']);
 export type Priority = z.infer<typeof priority>;
 

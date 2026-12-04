@@ -5,7 +5,7 @@
 #   - optional erstes Portal-Admin-Konto anlegen
 #
 #   ./scripts/keycloak-setup.sh                         # nur MFA-Pflicht
-#   ./scripts/keycloak-setup.sh max.admin max.admin@firma.de "Max" "Admin"
+#   ./scripts/keycloak-setup.sh 91234567 max.admin@firma.de "Max" "Admin"   # Benutzername = Personalnummer
 #
 # Läuft im Backend-Image (Node) im internen Docker-Netz – kein Zugriff aus dem
 # Admin-Netz nötig. Anmeldung mit KEYCLOAK_ADMIN_USER/-PASSWORD aus .env oder,

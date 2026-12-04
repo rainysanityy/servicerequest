@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { DbClient } from './db.js';
-import { HttpError, line, text } from './util.js';
+import { HttpError, line, text, PERSONNEL_NO, PERSONNEL_NO_HINT } from './util.js';
 
 /**
  * Gruppenanträge: ein Ticket für mehrere Personen oder eine ganze Abteilung.
@@ -16,7 +16,7 @@ const optionalTrimmed = (schema: z.ZodType<string>) =>
 const Person = z
   .object({
     name: line(2, 120),
-    personnelNo: optionalTrimmed(z.string().trim().regex(/^[A-Za-z0-9-]{2,20}$/, 'Personalnummer: 2–20 Zeichen (Buchstaben, Ziffern, -)')),
+    personnelNo: optionalTrimmed(z.string().trim().regex(PERSONNEL_NO, PERSONNEL_NO_HINT)),
     email: optionalTrimmed(z.string().trim().toLowerCase().max(254).email('Ungültige E-Mail-Adresse')),
   })
   .strict();

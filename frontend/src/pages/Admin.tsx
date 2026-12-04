@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ColorRole, FormSchema, Paged, Priority, Solution } from '../api/types';
+import type { ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
 import { fmtDateTime, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
@@ -171,6 +171,7 @@ function CatalogAdmin() {
             </div>
             <div className="field">
               <label htmlFor="i-schema">Formulardefinition (JSON)</label>
+              <FieldPalette text={schemaText} onChange={setSchemaText} onError={(m) => s.setError(new Error(m))} />
               <div className="schema-editor">
                 <textarea id="i-schema" className="textarea code-edit" spellCheck={false} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
                 <SchemaPreview text={schemaText} />
@@ -360,6 +361,62 @@ function SolutionsAdmin() {
           </>
         ) : null}
       </Dialog>
+    </div>
+  );
+}
+
+/* =============================================================== Feldbausteine */
+type Block = { label: string; icon: string; fields: (names: (base: string) => string) => FieldDef[] };
+const PN_FIELD = { pattern: '^[169][0-9]{7}$', maxLength: 8, help: '8 Ziffern, beginnt mit 1, 6 oder 9' };
+const BLOCKS: Block[] = [
+  { label: 'Personalnummer', icon: 'person', fields: (n) => [{ name: n('personnelNo'), label: 'Personalnummer', type: 'text', required: true, ...PN_FIELD, prefill: 'personnelNo' }] },
+  { label: 'E-Mail Antragsteller/in', icon: 'send', fields: (n) => [{ name: n('requesterEmail'), label: 'E-Mail Antragsteller/in', type: 'email', required: true, maxLength: 254, prefill: 'email' }] },
+  { label: 'Name', icon: 'person_add', fields: (n) => [{ name: n('requesterName'), label: 'Name', type: 'text', required: true, maxLength: 120, prefill: 'name' }] },
+  { label: 'Abteilung', icon: 'group', fields: (n) => [{ name: n('department'), label: 'Abteilung', type: 'text', required: true, maxLength: 80 }] },
+  { label: 'Telefon für Rückfragen', icon: 'call', fields: (n) => [{ name: n('phone'), label: 'Telefon für Rückfragen', type: 'text', maxLength: 30, pattern: '^[0-9 +/-]{3,30}$' }] },
+  { label: 'Kostenstelle', icon: 'category', fields: (n) => [{ name: n('costCenter'), label: 'Kostenstelle', type: 'text', maxLength: 10, pattern: '^[0-9]{3,10}$' }] },
+  { label: 'Datum', icon: 'schedule', fields: (n) => [{ name: n('neededBy'), label: 'Benötigt bis', type: 'date' }] },
+  { label: 'Begründung', icon: 'edit', fields: (n) => [{ name: n('reason'), label: 'Begründung', type: 'textarea', required: true, maxLength: 2000 }] },
+  { label: 'Häkchen', icon: 'check', fields: (n) => [{ name: n('option'), label: 'Neue Option', type: 'checkbox' }] },
+  { label: 'Auswahlliste', icon: 'list', fields: (n) => [{ name: n('choice'), label: 'Auswahl', type: 'select', required: true,
+    options: [{ value: 'option-a', label: 'Option A' }, { value: 'option-b', label: 'Option B' }] }] },
+  { label: 'Bestätigung', icon: 'verified', fields: (n) => [{ name: n('confirm'), label: 'Ich bestätige die Richtigkeit der Angaben', type: 'checkbox', required: true }] },
+  { label: 'Hardware + Begründung', icon: 'laptop', fields: (n) => {
+    const hw = [['hwNotebook', 'Notebook'], ['hwMonitor', 'Monitor'], ['hwHeadset', 'Headset'], ['hwWebcam', 'Webcam']].map(([b, l]) => ({ name: n(b!), label: l!, type: 'checkbox' as const, section: 'Benötigte Hardware' }));
+    return [...hw, { name: n('hwReason'), label: 'Begründung Hardware', type: 'textarea', maxLength: 500, section: 'Benötigte Hardware', requiredIfAny: hw.map((f) => f.name) }];
+  } },
+];
+
+/** Feldbausteine per Klick ans Ende der Formulardefinition anhängen (Feldnamen werden eindeutig gemacht). */
+function FieldPalette({ text, onChange, onError }: { text: string; onChange: (t: string) => void; onError: (msg: string) => void }) {
+  const insert = (b: Block) => {
+    let schema: FormSchema;
+    try {
+      schema = text.trim() ? (JSON.parse(text) as FormSchema) : { fields: [] };
+      if (!schema || typeof schema !== 'object') throw new Error();
+      if (!Array.isArray(schema.fields)) schema.fields = [];
+    } catch {
+      onError('Baustein nicht eingefügt: Die Formulardefinition ist kein gültiges JSON. Bitte zuerst korrigieren.');
+      return;
+    }
+    const used = new Set(schema.fields.map((f) => f.name));
+    const n = (base: string) => {
+      let name = base;
+      for (let i = 2; used.has(name); i++) name = `${base}${i}`;
+      used.add(name);
+      return name;
+    };
+    schema.fields = [...schema.fields, ...b.fields(n)];
+    onChange(JSON.stringify(schema, null, 2));
+  };
+  return (
+    <div className="field-palette" role="group" aria-label="Feldbausteine einfügen">
+      <span className="label-l">Bausteine einfügen:</span>
+      {BLOCKS.map((b) => (
+        <button key={b.label} type="button" className="chip filter" onClick={() => insert(b)} title={`„${b.label}“ ans Ende anhängen`}>
+          <Icon name={b.icon} size={16} />{b.label}
+        </button>
+      ))}
     </div>
   );
 }

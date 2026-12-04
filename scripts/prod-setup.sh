@@ -194,7 +194,7 @@ docker compose ps
 # ------------------------------------------- 6. Keycloak: MFA + erster Admin
 say "6/7 Keycloak: Zwei-Faktor-Pflicht und erstes Portal-Admin-Konto"
 if [[ -z "${FIRST_ADMIN_USERNAME:-}" && "${NONINTERACTIVE:-0}" != 1 ]]; then
-  read -r -p "Benutzername des ersten Portal-Admins (leer = überspringen): " FIRST_ADMIN_USERNAME
+  read -r -p "Personalnummer des ersten Portal-Admins (8 Ziffern, leer = überspringen): " FIRST_ADMIN_USERNAME
   if [[ -n "$FIRST_ADMIN_USERNAME" ]]; then
     read -r -p "  E-Mail: " FIRST_ADMIN_EMAIL
     read -r -p "  Vorname: " FIRST_ADMIN_FIRSTNAME

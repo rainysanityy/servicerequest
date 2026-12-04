@@ -20,7 +20,7 @@ export const emptyGroup = (): GroupState => ({
   department: { name: '', memberCount: '', includeFuture: false, note: '' },
 });
 
-const PNO = /^[A-Za-z0-9-]{2,20}$/;
+const PNO = /^[169][0-9]{7}$/; // Personalnummer: 8 Ziffern, beginnt mit 1, 6 oder 9
 const MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const isEmptyRow = (p: PersonInput) => !p.name.trim() && !p.personnelNo.trim() && !p.email.trim();
 
@@ -45,7 +45,7 @@ export function validateGroup(g: GroupState): Record<string, string> {
     let msg = '';
     if (name.length < 2) msg = 'Name fehlt';
     else if (!no && !mail) msg = 'Personalnummer oder E-Mail angeben';
-    else if (no && !PNO.test(no)) msg = 'Personalnummer: 2–20 Zeichen (Buchstaben, Ziffern, -)';
+    else if (no && !PNO.test(no)) msg = 'Personalnummer: 8 Ziffern, beginnt mit 1, 6 oder 9';
     else if (mail && !MAIL.test(mail)) msg = 'Ungültige E-Mail-Adresse';
     else if (no && seenNo.has(no.toLowerCase())) msg = 'Personalnummer doppelt';
     else if (mail && seenMail.has(mail)) msg = 'E-Mail doppelt';
@@ -112,7 +112,7 @@ export function parsePasted(text: string): PersonInput[] {
         if (n) rest.push(n);
       } else if (!email && MAIL.test(part)) {
         email = part;
-      } else if (!personnelNo && PNO.test(part) && /\d/.test(part)) {
+      } else if (!personnelNo && PNO.test(part)) {
         personnelNo = part;
       } else {
         rest.push(part);
@@ -180,7 +180,7 @@ export function GroupRecipients({ value, onChange, errors }: {
                           onChange={(e) => setPerson(i, { name: e.target.value })} />
                         {err ? <span id={`g-err-${i}`} className="supporting error-text">{err}</span> : null}
                       </td>
-                      <td><input className="input mono" value={p.personnelNo} maxLength={20} aria-label={`Personalnummer Person ${i + 1}`}
+                      <td><input className="input mono" value={p.personnelNo} maxLength={8} inputMode="numeric" aria-label={`Personalnummer Person ${i + 1}`}
                         onChange={(e) => setPerson(i, { personnelNo: e.target.value })} /></td>
                       <td><input className="input" type="email" value={p.email} maxLength={254} autoComplete="off" aria-label={`E-Mail Person ${i + 1}`}
                         onChange={(e) => setPerson(i, { email: e.target.value })} /></td>

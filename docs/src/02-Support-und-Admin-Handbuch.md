@@ -278,6 +278,8 @@ Ein Formular besteht aus einer Liste `fields` (max. 30 Felder):
 
 Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), `label`, `required`, `help`, `when`, `requiredIfAny`, `prefill`, `section`.
 
+**Bausteine:** Über der Formulardefinition fügen Sie häufige Felder per Klick ans Ende an – *Personalnummer* (Format und Vorbelegung), *E-Mail Antragsteller/in*, *Name*, *Abteilung*, *Telefon für Rückfragen*, *Kostenstelle*, *Datum*, *Begründung*, *Häkchen*, *Auswahlliste*, *Bestätigung* sowie *Hardware + Begründung* (Häkchen mit `requiredIfAny`-Begründung). Feldnamen werden automatisch eindeutig gemacht (z. B. `reason2`); Beschriftungen und Optionen passen Sie danach im JSON an.
+
 **Live-Vorschau:** Im Dialog *Katalogeintrag bearbeiten* steht neben dem JSON eine Vorschau des Formulars, so wie Antragstellende es sehen. Sie können Felder ausfüllen und Häkchen setzen (bedingte Felder erscheinen entsprechend); **Prüfen** zeigt die Pflichtfeld-Meldungen. Ungültiges JSON wird direkt in der Vorschau gemeldet. Maßgeblich bleibt die serverseitige Prüfung beim Speichern.
 
 **Erweiterte Formularlogik:**
@@ -290,6 +292,8 @@ Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), 
 | `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Mail-Postfach **oder** Laufwerk in *Berechtigungen Mail & Fileservice* |
 | `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | Bestätigung von Nutzungsbedingungen |
 | `prefill: "email"`, `"name"` bzw. `"personnelNo"` | Feld | Feld wird mit E-Mail, Namen bzw. Personalnummer (= Anmeldename, nur wenn er wie eine Personalnummer aussieht) der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in*, *Personalnummer* (nicht beim Onboarding – dort ist es die neue Person) |
+
+**Personalnummer:** 8 Ziffern, beginnt mit 1, 6 oder 9 (Muster `^[169][0-9]{7}$`). Das gilt für Formularfelder `personnelNo` (Migration 007 stellt die ausgelieferten Formulare um), Personenlisten in Gruppenanträgen und – für neue Konten – den Anmeldenamen in Keycloak.
 | `section: "…"` | Feld | Abschnittsüberschrift vor dem ersten sichtbaren Feld eines neuen Abschnitts; Häkchen werden darunter kompakt nebeneinander angeordnet | *Benötigte Hardware*, *Standort* |
 | `requireOneOfHint: "…"` | Formular | Hinweistext zur `requireOneOf`-Regel (über dem Formular und als Fehlermeldung) | „Bitte Mail-Postfach und/oder Laufwerk auswählen.“ |
 

@@ -31,7 +31,7 @@ export default function RequestForm() {
     const pre: FormValues = {};
     for (const f of item.form_schema.fields) {
       // Personalnummer = Anmeldename, aber nur wenn er auch so aussieht (alte Namen wie max.mustermann nicht)
-      const pn = /^[a-z0-9-]{2,20}$/i.test(me.username) && /\d/.test(me.username) ? me.username : null;
+      const pn = /^[169][0-9]{7}$/.test(me.username) ? me.username : null;
       const v = f.prefill === 'email' ? me.email : f.prefill === 'name' ? me.name : f.prefill === 'personnelNo' ? pn : null;
       if (v) pre[f.name] = v;
     }
