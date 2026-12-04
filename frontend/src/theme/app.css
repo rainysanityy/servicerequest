@@ -534,3 +534,7 @@ details[open] > summary { margin-bottom: 8px; }
 .group-box legend { padding: 0 8px; }
 .error-text { display: block; font-size: 12px; padding: 4px 0 0 4px; color: var(--md-sys-color-error); }
 .group-table input.input[aria-invalid='true'] { border-color: var(--md-sys-color-error); box-shadow: inset 0 0 0 1px var(--md-sys-color-error); }
+
+/* Kontoverwaltung: Konten ohne Zwei-Faktor */
+.otp-missing { margin: 4px 0; padding-left: 20px; }
+.otp-chips { gap: 6px; }

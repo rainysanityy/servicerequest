@@ -41,7 +41,33 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       k.groupMemberIds(PORTAL_GROUPS.admin),
       k.groupMemberIds(PORTAL_GROUPS['first-level']),
     ]);
+    // Zwei-Faktor-Status aller UHD-/Admin-Konten (nicht nur der aktuellen Seite) → Warnung in der Kontoverwaltung
+    const privileged = [...new Set([...admins, ...uhd])].slice(0, 200);
+    const otpById = new Map<string, boolean>();
+    await Promise.all(privileged.map(async (pid) => {
+      try {
+        otpById.set(pid, (await k.credentials(pid)).some((c) => c.type === 'otp'));
+      } catch { /* Konto evtl. gerade gelöscht – ignorieren */ }
+    }));
+    const missingOtp = (await Promise.all(
+      privileged.filter((pid) => otpById.get(pid) === false).map(async (pid) => {
+        try {
+          const u = await k.getUser(pid);
+          return {
+            id: u.id,
+            username: u.username,
+            name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username,
+            role: roleFromGroups(u.id, admins, uhd),
+            enabled: u.enabled,
+            setupPending: (u.requiredActions ?? []).includes('CONFIGURE_TOTP'),
+          };
+        } catch {
+          return null;
+        }
+      }),
+    )).filter(<T>(x: T | null): x is T => x !== null);
     return {
+      missingOtp,
       items: users.map((u) => ({
         id: u.id,
         username: u.username,
@@ -51,6 +77,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
         enabled: u.enabled,
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
+        otp: otpById.has(u.id) ? otpById.get(u.id)! : null,
       })),
       total,
       page: q.page,

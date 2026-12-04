@@ -370,7 +370,10 @@ type PortalRole = 'user' | 'first-level' | 'admin';
 interface KcUserRow {
   id: string; username: string; name: string; email: string | null; emailVerified: boolean;
   enabled: boolean; createdAt: string | null; role: PortalRole;
+  /** Zwei-Faktor eingerichtet? null = nicht geprüft (Mitarbeitende) */
+  otp: boolean | null;
 }
+interface MissingOtp { id: string; username: string; name: string; role: PortalRole; enabled: boolean; setupPending: boolean }
 const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
   { value: 'user', label: 'Mitarbeitende', icon: 'person' },
   { value: 'first-level', label: 'UHD', icon: 'support' },
@@ -387,7 +390,7 @@ function UsersAdmin() {
   const [page, setPage] = useState(1);
   const enabled = status.data?.enabled === true;
   const list = useApi(
-    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number> }>('/api/admin/users', { q: applied, page, pageSize: 20 }) : Promise.resolve(null)),
+    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[] }>('/api/admin/users', { q: applied, page, pageSize: 20 }) : Promise.resolve(null)),
     [applied, page, enabled],
   );
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
@@ -447,6 +450,26 @@ function UsersAdmin() {
             <button className="icon-btn" aria-label="Aktualisieren" onClick={list.reload}><Icon name="refresh" /></button>
           </div>
           <ErrorBanner error={list.error ?? s.error} />
+          {list.data?.missingOtp && list.data.missingOtp.length > 0 ? (
+            <div className="banner tone-error" role="alert"><Icon name="warning" />
+              <div className="stack gap-xs">
+                <strong>
+                  {list.data.missingOtp.length === 1
+                    ? '1 Konto mit UHD-/Admin-Rechten hat keine Zwei-Faktor-Authentisierung eingerichtet'
+                    : `${list.data.missingOtp.length} Konten mit UHD-/Admin-Rechten haben keine Zwei-Faktor-Authentisierung eingerichtet`}
+                </strong>
+                <ul className="otp-missing">
+                  {list.data.missingOtp.map((m) => (
+                    <li key={m.id}>
+                      {m.name} (<span className="mono">{m.username}</span>) · {ROLE_LABEL[m.role]}
+                      {!m.enabled ? ' · gesperrt' : m.setupPending ? ' · Einrichtung beim nächsten Login angefordert' : ' · Einrichtung nicht angefordert'}
+                    </li>
+                  ))}
+                </ul>
+                <span className="body-s">Zwei-Faktor ist für UHD und Administration Pflicht (KeePass am Dienstrechner oder Aegis am Diensthandy). Die Person muss sich ab- und wieder anmelden, um die Einrichtung abzuschließen.</span>
+              </div>
+            </div>
+          ) : null}
           {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
             <>
               <div className="table-wrap"><table className="data">
@@ -456,7 +479,13 @@ function UsersAdmin() {
                     <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
                       <span className="body-s muted">{u.email ?? '–'}{u.createdAt && Date.now() - new Date(u.createdAt).getTime() < 7 * 86_400_000 ? ' · neu registriert' : ''}</span></td>
                     <td className="mono">{u.username}</td>
-                    <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
+                    <td>
+                      <span className="row otp-chips">
+                        {u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}
+                        {u.otp === false ? <span className="chip tone-error" title="UHD/Admin ohne zweiten Faktor"><Icon name="warning" size={16} />2FA fehlt</span> : null}
+                        {u.otp === true ? <span className="chip tone-neutral" title="Zwei-Faktor eingerichtet">2FA aktiv</span> : null}
+                      </span>
+                    </td>
                     <td>
                       <div className="segmented segmented-sm" role="group" aria-label={`Rolle für ${u.name}`}>
                         {ROLE_OPTIONS.map((r) => (
