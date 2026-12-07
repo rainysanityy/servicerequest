@@ -17,7 +17,7 @@ export const CHANGELOG: ChangeEntry[] = [
       { text: 'Standardlösungen als Selbsthilfe-Artikel freigeben und Suchbegriffe pflegen (Lösungen & Selbsthilfe, Katalog).', for: 'admin' },
       { text: 'Zugang für Mitarbeitende mit einem Klick sperren und freigeben (z. B. Wartung oder vor dem Go-live) – unter Administration → Übersicht.', for: 'admin' },
       { text: 'Im Antrag und im offenen Ticket sehen Sie, wie lange vergleichbare Anfragen meist dauern.' },
-      { text: 'Prognosen unter Statistik: erwartetes Aufkommen, Spitzenzeiten, Besetzungsvorschlag und gefährdete Fristen; in der Queue der Hinweis „Frist gefährdet“.', for: 'support' },
+      { text: 'Prognosen unter Statistik: erwartetes Aufkommen, Spitzenzeiten und gefährdete Fristen; in der Queue der Hinweis „Frist gefährdet“.', for: 'support' },
       { text: 'Wichtige Hinweise des Service Desks (z. B. Wartungsarbeiten) erscheinen als Banner oben auf jeder Seite.' },
       { text: 'Die Startseite zeigt Feiertage und Schließtage des Service Desks.' },
       { text: 'SLA-Ampel in der Queue: Restzeit bis zur Reaktion bzw. Lösung, gelb ab 50 %, rot ab 80 % oder überfällig.', for: 'support' },

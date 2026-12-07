@@ -632,8 +632,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .viz-heat-cell { height: 22px; border-radius: 4px; background: var(--md-sys-color-surface-container-low); }
 .forecast-risk { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .forecast-risk li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.staff-table td, .staff-table th { padding: 4px 8px; text-align: right; }
-.staff-table td:first-child, .staff-table th:first-child { text-align: left; }
 @media print { .viz-heat-cell { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 .locked-message { white-space: pre-line; }
 .card.outlined-error { box-shadow: inset 0 0 0 2px var(--md-sys-color-error); }

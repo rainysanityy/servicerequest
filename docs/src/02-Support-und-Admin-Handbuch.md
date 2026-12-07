@@ -208,7 +208,6 @@ Darunter folgt der Bereich **Prognosen**. Er rechnet nur mit den eigenen Tickets
 | *Erwartet nach Kategorie* | Wochenprognose verteilt nach dem Anteil der Kategorien in den letzten 8 Wochen. |
 | *Gefährdete Fristen* und Hinweis **„Frist gefährdet (x %)“** in der Queue | Für jedes offene Ticket mit laufender Frist: Wie viele vergleichbare erledigte Tickets, die schon so lange offen waren, wurden noch rechtzeitig fertig? Vergleichsgruppe ist der gleiche Katalogeintrag, sonst die Kategorie, die Priorität oder alle Tickets – jeweils erst ab 8 erledigten Tickets der letzten 12 Monate. Vor der ersten Antwort zählt die Reaktionsfrist, danach die Lösungsfrist. Die Queue zeigt den Hinweis ab 60 %, die Liste in der Statistik ab 50 %. Bereits überfällige Tickets zeigt die rote Ampel. |
 | *Spitzenzeiten* | Durchschnittlicher Eingang je Wochentag und Stunde der letzten 8 Wochen; darunter die drei stärksten Zwei-Stunden-Fenster. |
-| *Besetzungsvorschlag* | Eingang in der Spitzenstunde je Wochentag geteilt durch *Erledigungen pro Person und Stunde*. Diesen Wert tragen Sie nach Ihrer Erfahrung ein (Standard 3); er wird nur im Browser gespeichert, weil das Portal keinen Zeitaufwand je Ticket erfasst. |
 
 Aufkommens-Prognosen erscheinen ab 14 Tagen Historie und 10 Tickets – nach dem Werkszustand also erst nach rund zwei Wochen Betrieb – und werden mit jeder Woche genauer.
 

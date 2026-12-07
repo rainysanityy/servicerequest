@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { BarChart, ChartCard, fmtNum, Heatmap, HBarChart, StatTile, type BarDatum } from '../components/charts';
@@ -20,7 +19,6 @@ interface Forecast {
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-const CAP_KEY = 'srp.forecast.capacity';
 const dayLabel = (iso: string) => {
   const d = new Date(`${iso}T12:00:00`);
   return `${WD[(d.getDay() + 6) % 7]} ${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`;
@@ -30,14 +28,6 @@ const hh = (h: number) => `${String(h).padStart(2, '0')}`;
 /** Prognosen für UHD/Admin (Statistikseite). */
 export function ForecastSection() {
   const { data: f, error, loading } = useApi(() => api.get<Forecast>('/api/forecast'), []);
-  const [cap, setCap] = useState<number>(() => {
-    try { const v = Number(localStorage.getItem(CAP_KEY)); return v > 0 && v <= 30 ? v : 3; } catch { return 3; }
-  });
-  const setCapacity = (v: number) => {
-    const c = Math.max(0.5, Math.min(30, v || 3));
-    setCap(c);
-    try { localStorage.setItem(CAP_KEY, String(c)); } catch { /* nur für diese Sitzung */ }
-  };
 
   if (loading && !f) return <><h2 className="headline-s section-h">Prognosen</h2><Skeleton height={280} radius={28} /></>;
   if (error || !f) return <><h2 className="headline-s section-h">Prognosen</h2><ErrorBanner error={error} /></>;
@@ -47,12 +37,6 @@ export function ForecastSection() {
   const hFrom = Math.min(7, ...active), hTo = Math.max(18, ...active);
   const hours = Array.from({ length: hTo - hFrom + 1 }, (_, i) => hFrom + i);
   const cells = f.heatmap.cells.map((r) => hours.map((h) => r[h] ?? 0));
-  const staffing = f.heatmap.cells.map((r, wd) => {
-    const total = r.reduce((a, b) => a + b, 0);
-    const peakH = r.indexOf(Math.max(...r));
-    const peak = r[peakH] ?? 0;
-    return { wd, total, peakH, peak, staff: peak > 0 ? Math.ceil(peak / cap) : 0 };
-  });
   const today = f.daily[0];
   const bars: BarDatum[] = [
     ...f.history.filter((h) => h.actual !== null).slice(-14).map((h) => ({ label: dayLabel(h.date), value: h.actual ?? 0 })),
@@ -114,27 +98,6 @@ export function ForecastSection() {
           {f.peaks.length ? (
             <p className="body-m">Spitzen: {f.peaks.map((p) => `${WD_LONG[p.weekday - 1]} ${hh(p.hour)}–${hh(p.hour + 2)} Uhr (Ø ${fmtNum(p.perHour)}/Std.)`).join(' · ')}</p>
           ) : null}
-        </ChartCard>
-        <ChartCard title="Besetzungsvorschlag" subtitle="aus dem Eingang zur Spitzenstunde je Wochentag" wide
-          table={{ columns: ['Wochentag', 'Ø Tickets/Tag', 'Spitzenstunde', 'Tickets/Std.', 'Personen'], rows: staffing.map((s) => [WD_LONG[s.wd]!, fmtNum(s.total), s.peak ? `${hh(s.peakH)} Uhr` : '–', fmtNum(s.peak), s.staff]) }}>
-          <div className="stack">
-            <div className="field">
-              <label htmlFor="cap">Erledigungen pro Person und Stunde (Ihre Erfahrung)</label>
-              <input id="cap" className="input" type="number" min={0.5} max={30} step={0.5} value={cap} onChange={(e) => setCapacity(Number(e.target.value))} />
-              <span className="supporting">Das Portal erfasst keinen Zeitaufwand je Ticket – der Wert wird nur in diesem Browser gespeichert.</span>
-            </div>
-            <div className="table-wrap"><table className="data staff-table">
-              <thead><tr><th>Wochentag</th><th>Ø Tickets/Tag</th><th>Spitzenstunde</th><th>Tickets/Std.</th><th>Personen zur Spitze</th></tr></thead>
-              <tbody>
-                {staffing.filter((s) => s.total > 0 || s.wd < 5).map((s) => (
-                  <tr key={s.wd}>
-                    <td>{WD_LONG[s.wd]}</td><td>{fmtNum(s.total)}</td><td>{s.peak ? `${hh(s.peakH)} Uhr` : '–'}</td>
-                    <td>{fmtNum(s.peak)}</td><td><strong>{s.staff}</strong></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          </div>
         </ChartCard>
       </div>
     </>
