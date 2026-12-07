@@ -57,6 +57,9 @@ if grep -qE '^USE_PREBUILT=1' .env; then ./scripts/fetch-prebuilt.sh; fi   # Net
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull   # Bezugsquellen aus .env (KEYCLOAK_IMAGE, BACKEND_RUNTIME)
 docker compose up -d --remove-orphans
+# nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
+# IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.
+docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || docker compose restart proxy
 host=$(getenv PORTAL_HOSTNAME); port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
   code=$(curl --noproxy "*" -sk --resolve "${host}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' "https://${host}:${port}/api/health/ready" || true)
