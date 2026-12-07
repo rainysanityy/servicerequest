@@ -169,4 +169,34 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const t = (list.body['items'] as { id: string; beneficiary_mode: string; beneficiary_count: number }[]).find((x) => x.id === r.body['id']);
     expect([t?.beneficiary_mode, t?.beneficiary_count]).toEqual(['department', 1]);
   });
+
+  it('liefert Prognosen: Dauer, Fristrisiko und Aufkommen', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, title: `Prognose ${i}`, formData: {} });
+      expect(r.status).toBe(201);
+      ids.push(r.body['id']);
+    }
+    // 8 davon als erledigt nach 1 … 8 Stunden markieren
+    for (let i = 0; i < 8; i++) {
+      await pool.query(`UPDATE tickets SET created_at = now() - interval '2 days', resolved_at = now() - interval '2 days' + make_interval(hours => $2) WHERE id = $1`, [ids[i], i + 1]);
+    }
+    const d = await call(anna, 'GET', `/api/catalog/items/${noGroupItem}/duration`);
+    expect(d.status).toBe(200);
+    expect([d.body['n'], d.body['basis'], (d.body['profile'] as number[]).length]).toEqual([8, 'item', 21]);
+    expect((d.body['profile'] as number[])[20]).toBe(8);
+
+    expect((await call(anna, 'GET', '/api/forecast')).status).toBe(403);
+    expect((await call(anna, 'GET', '/api/support/sla-risk')).status).toBe(403);
+    const risk = await call(udo, 'GET', '/api/support/sla-risk');
+    expect(risk.status).toBe(200);
+    const mine = risk.body['items'][ids[8]!] as { risk: number; basis: string; n: number } | undefined;
+    if (mine) expect(mine.basis).toBe('item');
+
+    const f = await call(udo, 'GET', '/api/forecast');
+    expect(f.status).toBe(200);
+    expect(f.body['history']).toHaveLength(28);
+    expect((f.body['heatmap'] as { cells: number[][] }).cells).toHaveLength(7);
+    expect(Array.isArray(f.body['atRisk'])).toBe(true);
+  });
 });
