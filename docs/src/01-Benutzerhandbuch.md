@@ -295,6 +295,10 @@ Bei „viele betroffen“ oder „Ich kann nicht weiterarbeiten“ setzt das Por
 
 Unter **Meine Tickets** sehen Sie alle Ihre Anfragen.
 
+::: tip
+**Wie lange dauert das?** Sobald genügend vergleichbare Anfragen erledigt wurden, zeigt das Antragsformular rechts einen **Erfahrungswert** und das offene Ticket unter *Übersicht* **„Voraussichtlich erledigt“**. Das ist eine Schätzung aus bisherigen Tickets, keine Zusage.
+:::
+
 * **Von mir / Für mich beantragt:** eigene Anfragen bzw. Gruppenanträge anderer, in denen Sie eingetragen sind.
 * **Filter:** *Offen*, *Abgeschlossen*, *Alle*.
 * **Suche:** nach Titel oder Ticketnummer (z. B. `SR-001234`).

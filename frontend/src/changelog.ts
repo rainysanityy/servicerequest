@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Im Antrag und im offenen Ticket sehen Sie, wie lange vergleichbare Anfragen meist dauern.' },
+      { text: 'Prognosen unter Statistik: erwartetes Aufkommen, Spitzenzeiten, Besetzungsvorschlag und gefährdete Fristen; in der Queue der Hinweis „Frist gefährdet“.', for: 'support' },
       { text: 'Wichtige Hinweise des Service Desks (z. B. Wartungsarbeiten) erscheinen als Banner oben auf jeder Seite.' },
       { text: 'Die Startseite zeigt Feiertage und Schließtage des Service Desks.' },
       { text: 'SLA-Ampel in der Queue: Restzeit bis zur Reaktion bzw. Lösung, gelb ab 50 %, rot ab 80 % oder überfällig.', for: 'support' },

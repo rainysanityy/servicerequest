@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Prognosen** aus den eigenen Tickets (`backend/src/forecast.ts`, keine externen Dienste, nur Aggregate): Statistik für UHD/Admin mit Ist + 14-Tage-Prognose (Wochentagsmuster, gedämpfter Trend, 80-%-Spanne, Feiertage), Rückblick-Genauigkeit, Erwartung je Kategorie, Spitzenzeiten-Heatmap, Besetzungsvorschlag und Liste gefährdeter Fristen (`/api/forecast`); in der Support-Queue „Frist gefährdet (x %)“ aus vergleichbaren erledigten Tickets (`/api/support/sla-risk`); im Antrag Erfahrungswert zur Dauer und im Ticket „Voraussichtlich erledigt“ (`/api/catalog/items/:id/duration`, ab 8 Vergleichstickets)
 - **SLA-Ampel mit Restzeit** in der Support-Queue und im Ticket: „Reaktion/Lösung noch 1 h 20 min“ bzw. „überfällig seit …“, grün/gelb (ab 50 %)/rot (ab 80 %), minütlich aktualisiert
 - **Hinweisbanner** für alle (Administration → Übersicht): Information/Warnung/Störung, optionales Ablaufdatum, ausblendbar außer bei Störung (`/api/announcement`, Einstellung in `portal_settings`)
 - **Feiertage & Schließtage** in *SLA & Servicezeiten*: bundesweite Feiertage (schaltbar, Ostern-basiert berechnet) und eigene Schließtage; SLA-Fristen pausieren, Startseite zeigt „heute geschlossen“ und anstehende Schließtage (Migration `011_service_closures.sql`)

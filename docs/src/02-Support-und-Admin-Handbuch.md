@@ -187,6 +187,23 @@ Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick d
 Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und Mitbestimmungsvorgaben). Kennzahlen dienen der Steuerung des Teams, nicht der Leistungskontrolle.
 :::
 
+### Prognosen
+
+Darunter folgt der Bereich **Prognosen**. Er rechnet nur mit den eigenen Tickets, ohne externe Dienste und ohne Auswertung einzelner Personen. Es sind Schätzungen zur Planung, keine Zusagen.
+
+| Anzeige | Wie gerechnet wird |
+|---|---|
+| *Erwartet heute / nächste 7 Tage*, Grafik *Ist und Prognose* | Für jeden Wochentag der gewichtete Mittelwert der letzten 8 gleichen Wochentage (jüngere zählen mehr), mal einem gedämpften Trend (letzte 4 Wochen gegenüber den 4 davor, begrenzt auf −20 %/+25 %). Der Strich über der Säule ist die 80-%-Spanne. Feier- und Schließtage werden wie das Wochenende geschätzt und verzerren den Wochentag nicht. |
+| *Treffergenauigkeit* | Rückblick: Das Modell sagt jeden der letzten 14 Tage nur mit den Daten davor vorher; angezeigt wird die mittlere Abweichung in Tickets pro Tag. |
+| *Erwartet nach Kategorie* | Wochenprognose verteilt nach dem Anteil der Kategorien in den letzten 8 Wochen. |
+| *Gefährdete Fristen* und Hinweis **„Frist gefährdet (x %)“** in der Queue | Für jedes offene Ticket mit laufender Frist: Wie viele vergleichbare erledigte Tickets, die schon so lange offen waren, wurden noch rechtzeitig fertig? Vergleichsgruppe ist der gleiche Katalogeintrag, sonst die Kategorie, die Priorität oder alle Tickets – jeweils erst ab 8 erledigten Tickets der letzten 12 Monate. Vor der ersten Antwort zählt die Reaktionsfrist, danach die Lösungsfrist. Die Queue zeigt den Hinweis ab 60 %, die Liste in der Statistik ab 50 %. Bereits überfällige Tickets zeigt die rote Ampel. |
+| *Spitzenzeiten* | Durchschnittlicher Eingang je Wochentag und Stunde der letzten 8 Wochen; darunter die drei stärksten Zwei-Stunden-Fenster. |
+| *Besetzungsvorschlag* | Eingang in der Spitzenstunde je Wochentag geteilt durch *Erledigungen pro Person und Stunde*. Diesen Wert tragen Sie nach Ihrer Erfahrung ein (Standard 3); er wird nur im Browser gespeichert, weil das Portal keinen Zeitaufwand je Ticket erfasst. |
+
+Aufkommens-Prognosen erscheinen ab 14 Tagen Historie und 10 Tickets – nach dem Werkszustand also erst nach rund zwei Wochen Betrieb – und werden mit jeder Woche genauer.
+
+**Für Antragstellende:** Im Antragsformular steht ein **Erfahrungswert** („meist nach etwa 2 Tagen erledigt, 8 von 10 nach höchstens 4 Tagen“), im offenen Ticket unter *Übersicht* **Voraussichtlich erledigt**. Grundlage sind erledigte Tickets desselben Katalogeintrags oder derselben Kategorie (mindestens 8); ist ein Ticket schon länger offen, rechnet die Anzeige nur mit Vergleichstickets, die mindestens so lange gedauert haben.
+
 # Teil B – Administration
 
 Den Admin-Bereich öffnen Sie über **Admin** in der Navigation. Er gliedert sich in Registerkarten. **Jede Änderung wird im Audit-Log protokolliert** (wer, wann, was, vorher/nachher-Kennzahlen).
