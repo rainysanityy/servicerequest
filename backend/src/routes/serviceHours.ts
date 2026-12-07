@@ -93,6 +93,13 @@ export function upcoming(days: Day[], holidays: boolean, closures: { date: strin
   return { upcoming: list.slice(0, 8), closedToday: all.get(today)?.label ?? null };
 }
 
+/** Jetzt geöffnet? (Serverzeit, wie die SLA-Berechnung; Feier-/Schließtage prüft der Aufrufer) */
+export function openNow(days: Day[], now = new Date()): boolean {
+  const d = days.find((x) => x.weekday === ((now.getDay() + 6) % 7) + 1);
+  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return !!d?.ranges.some((r) => hm >= r.open && hm < r.close);
+}
+
 export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const admin = requireRole(pool, 'admin');
