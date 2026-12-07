@@ -24,7 +24,7 @@ export const TICKET_LIST_COLUMNS = `
   t.requester_sub, rp.display_name AS requester_name,
   t.assignee_sub, ap.display_name AS assignee_name,
   t.response_due_at, t.due_at, t.first_response_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,
-  t.beneficiary_mode,
+  t.beneficiary_mode, t.snoozed_until, t.snooze_note,
   (SELECT count(*)::int FROM ticket_beneficiaries b WHERE b.ticket_id = t.id) AS beneficiary_count,
   (NOT s.is_final AND t.status <> 'resolved' AND t.due_at IS NOT NULL AND t.due_at < now()) AS overdue`;
 

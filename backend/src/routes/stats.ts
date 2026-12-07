@@ -115,7 +115,19 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
                   count(*) FILTER (WHERE t.status = 'waiting_for_user')::int AS waiting_for_user
              FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final`),
       ]);
+      // Zufriedenheit (nur Durchschnitt/Verteilung; erst ab K_MIN Bewertungen)
+      const fb = (await q<{ n: number; avg: string | null; d1: number; d2: number; d3: number; d4: number; d5: number; closed: number }>(
+        `SELECT count(f.*)::int AS n, round(avg(f.rating)::numeric, 1)::text AS avg,
+                count(*) FILTER (WHERE f.rating = 1)::int AS d1, count(*) FILTER (WHERE f.rating = 2)::int AS d2,
+                count(*) FILTER (WHERE f.rating = 3)::int AS d3, count(*) FILTER (WHERE f.rating = 4)::int AS d4,
+                count(*) FILTER (WHERE f.rating = 5)::int AS d5,
+                (SELECT count(*)::int FROM tickets t WHERE t.resolved_at >= now() - make_interval(days => $1) AND t.merged_into IS NULL) AS closed
+           FROM ticket_feedback f WHERE f.created_at >= now() - make_interval(days => $1)`, [days]))[0];
+      const feedback = fb && fb.n >= K_MIN
+        ? { n: fb.n, avg: num(fb.avg), dist: [fb.d1, fb.d2, fb.d3, fb.d4, fb.d5], responseRate: fb.closed ? Math.round((fb.n / fb.closed) * 100) : null }
+        : { n: fb?.n ?? 0, avg: null, dist: null, responseRate: null };
       result['support'] = {
+        feedback,
         openByStatus, openByPriority, flow, aging, categoryVolume,
         slaByPriority: slaByPriority.map((r) => ({ ...r, sla_pct: num(r['sla_pct']), median_first_response_h: num(r['median_first_response_h']) })),
         unassigned: ops?.['unassigned'] ?? 0, overdue: ops?.['overdue'] ?? 0, waitingForUser: ops?.['waiting_for_user'] ?? 0,
@@ -148,7 +160,10 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
         q(`SELECT action AS label, count(*)::int AS value FROM audit_log
             WHERE ts >= now() - make_interval(days => $1) GROUP BY action ORDER BY value DESC LIMIT 8`, [days]),
       ]);
-      result['admin'] = { topItems, outcomes, usersWeekly, users: userCounts, deniedFlow, topActions };
+      const feedbackComments = await q(
+        `SELECT t.number, f.rating, f.comment, f.created_at FROM ticket_feedback f JOIN tickets t ON t.id = f.ticket_id
+          WHERE f.comment IS NOT NULL AND f.created_at >= now() - make_interval(days => $1) ORDER BY f.created_at DESC LIMIT 10`, [days]);
+      result['admin'] = { topItems, outcomes, usersWeekly, users: userCounts, deniedFlow, topActions, feedbackComments };
     }
     return result;
   });

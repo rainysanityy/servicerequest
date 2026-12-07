@@ -5,6 +5,7 @@ import { createPool } from './db.js';
 import { KeycloakAdmin } from './keycloakAdmin.js';
 import { pruneNotifications } from './routes/notifications.js';
 import { runAccountLifecycle } from './accountLifecycle.js';
+import { runFrequentJobs } from './scheduler.js';
 
 const cfg = loadConfig();
 const { env } = cfg;
@@ -51,6 +52,8 @@ async function runRetention(): Promise<void> {
       [env.RETENTION_TICKET_DAYS, env.RETENTION_AUDIT_DAYS, env.RETENTION_IP_DAYS],
     );
     const notificationsDeleted = await pruneNotifications(pool);
+    // Freitext der Zufriedenheitsabfrage verschwindet mit der Anonymisierung des Tickets
+    await pool.query(`UPDATE ticket_feedback f SET comment = NULL FROM tickets t WHERE t.id = f.ticket_id AND t.anonymized AND f.comment IS NOT NULL`);
     const details = { ...(rows[0] ?? {}), deleted_notifications: notificationsDeleted };
     app.log.info({ retention: details }, 'retention job finished');
     await pool.query(
@@ -74,10 +77,27 @@ const retentionTimer = setInterval(runRetention, 24 * 60 * 60 * 1000);
 retentionTimer.unref();
 setTimeout(runRetention, 60_000).unref();
 
+// --- Alle 5 Minuten: Freigabe-Erinnerungen, Wiedervorlagen, Wartungsfenster --------
+let jobsRunning = false;
+async function runJobs(): Promise<void> {
+  if (jobsRunning) return;
+  jobsRunning = true;
+  try {
+    const r = await runFrequentJobs(pool, { remindHours: env.APPROVAL_REMIND_HOURS, escalateHours: env.APPROVAL_ESCALATE_HOURS });
+    if (Object.values(r).some((v) => v > 0)) app.log.info({ jobs: r }, 'scheduled jobs finished');
+  } catch (err) {
+    app.log.error({ err }, 'scheduled jobs failed');
+  } finally { jobsRunning = false; }
+}
+const jobTimer = setInterval(runJobs, 5 * 60 * 1000);
+jobTimer.unref();
+setTimeout(runJobs, 30_000).unref();
+
 // --- Graceful Shutdown -----------------------------------------------------
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');
   clearInterval(retentionTimer);
+  clearInterval(jobTimer);
   await app.close();
   await pool.end();
   process.exit(0);

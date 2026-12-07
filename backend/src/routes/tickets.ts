@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { parseFormData, type FormSchema } from '../formSchema.js';
+import { approverEmailsFor, notifyDelegate } from '../delegation.js';
 import { BeneficiariesInput, checkBeneficiaries, insertBeneficiaries } from '../beneficiaries.js';
 import {
   addEvent, assertNotFinal, changeStatus, getTicketDetail, lockTicketForUser, markFirstResponse, primaryRole,
@@ -128,6 +129,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       if (approver) {
         await c.query('INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ($1, $2)', [t.id, approver]);
         await addEvent(c, t.id, user.sub, 'approval', null, 'requested');
+        await notifyDelegate(c, t.id, approver, user.sub, `Freigabe angefragt von ${user.name || user.username} (Vertretung für ${approver})`);
       }
       await writeAudit(c, req, {
         action: 'ticket.create', entityType: 'ticket', entityId: t.number,
@@ -192,8 +194,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     );
     const ap = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM ticket_approvals a JOIN tickets t ON t.id = a.ticket_id
-        WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = $1 AND t.requester_sub <> $2`,
-      [(user.email ?? '').toLowerCase(), user.sub],
+        WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = ANY($1::text[]) AND t.requester_sub <> $2`,
+      [await approverEmailsFor(pool, user.email), user.sub],
     );
     return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0' };
   });
@@ -231,6 +233,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       if (!body.internal) await markFirstResponse(c, t, user);
 
       // Antwort auf Rückfrage -> Ticket geht automatisch zurück an den Support
+      // Nachricht der anfragenden Person holt ein zurückgestelltes Ticket sofort zurück in die Queue
+      if (isRequester && !isSupport) await c.query('UPDATE tickets SET snoozed_until = NULL WHERE id = $1 AND snoozed_until IS NOT NULL', [id]);
       if (isRequester && t.status === 'waiting_for_user') {
         await c.query(
           `UPDATE tickets SET status = 'in_progress', version = version + 1, updated_at = now() WHERE id = $1`,

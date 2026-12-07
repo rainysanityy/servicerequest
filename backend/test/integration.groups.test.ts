@@ -9,6 +9,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import { runFrequentJobs } from '../src/scheduler.js';
 
 const enabled = process.env['INTEGRATION_PG'] === '1';
 const ISS = 'https://idp.test/realms/itportal';
@@ -290,5 +291,98 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(anna, 'GET', `/api/tickets/${r.body['id']}`)).body['ticket']['title']).toBe(`Test ohne Gruppe ${run}: Monitor flackert`);
     const bare = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {} });
     expect((await call(anna, 'GET', `/api/tickets/${bare.body['id']}`)).body['ticket']['title']).toBe(`Test ohne Gruppe ${run}`);
+  });
+
+  it('Zufriedenheit: einmal je Ticket, nur Antragsteller/in, erst nach Lösung', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Bewertung' });
+    const id = r.body['id'] as string;
+    expect((await call(anna, 'POST', `/api/tickets/${id}/feedback`, { rating: 5 })).status).toBe(422);
+    await pool.query(`UPDATE tickets SET status = 'closed', resolved_at = now(), closed_at = now() WHERE id = $1`, [id]);
+    expect((await call(anna, 'GET', `/api/tickets/${id}/feedback`)).body['canRate']).toBe(true);
+    expect((await call(ben, 'POST', `/api/tickets/${id}/feedback`, { rating: 1 })).status).toBe(404);
+    expect((await call(anna, 'POST', `/api/tickets/${id}/feedback`, { rating: 4, comment: 'Schnell erledigt' })).status).toBe(201);
+    expect((await call(anna, 'POST', `/api/tickets/${id}/feedback`, { rating: 1 })).status).toBe(409);
+    const fb = await call(udo, 'GET', `/api/tickets/${id}/feedback`);
+    expect([fb.body['feedback']['rating'], fb.body['canRate']]).toEqual([4, false]);
+  });
+
+  it('Freigabe in Vertretung, Erinnerung und Hinweis an den UHD', async () => {
+    expect((await call(mia, 'PUT', '/api/approvals/delegation', { delegateEmail: mia.email })).body['error']).toBe('delegate_self');
+    expect((await call(mia, 'PUT', '/api/approvals/delegation', { delegateEmail: dave.email })).status).toBe(200);
+    expect((await call(dave, 'GET', '/api/approvals/delegation')).body['forOthers'][0]['approver_email']).toBe(mia.email);
+    const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: accessItem, formData, approverEmail: mia.email });
+    expect(r.status).toBe(201);
+    const id = r.body['id'] as string;
+    // Vertretung sieht und entscheidet die Freigabe
+    const list = await call(dave, 'GET', '/api/approvals');
+    const p = (list.body['pending'] as { id: string; on_behalf_of: string | null }[]).find((x) => x.id === id);
+    expect(p?.on_behalf_of).toBe(mia.email);
+    expect((await notes(dave)).items.some((n) => n.ticket_id === id && n.kind === 'approval_requested')).toBe(true);
+
+    // Erinnerung/Eskalation (Freigabe künstlich älter machen)
+    await pool.query(`UPDATE ticket_approvals SET created_at = now() - interval '6 days' WHERE ticket_id = $1`, [id]);
+    const job = await runFrequentJobs(pool, { remindHours: 48, escalateHours: 120 });
+    expect(job.reminded).toBeGreaterThanOrEqual(1);
+    expect(job.escalated).toBeGreaterThanOrEqual(1);
+    expect((await notes(mia)).items.some((n) => n.ticket_id === id && (n.kind as string) === 'approval_reminder')).toBe(true);
+    expect((await notes(udo)).items.some((n) => n.ticket_id === id && (n.kind as string) === 'approval_overdue')).toBe(true);
+    const again = await runFrequentJobs(pool, { remindHours: 48, escalateHours: 120 });
+    expect(again.reminded + again.escalated).toBe(0);
+
+    const d = await call(dave, 'POST', `/api/approvals/${id}/decision`, { decision: 'approve' });
+    expect(d.status).toBe(200);
+    const comments = (await call(anna, 'GET', `/api/tickets/${id}`)).body['comments'] as { body: string }[];
+    expect(comments.some((c) => c.body.includes(`in Vertretung für ${mia.email}`))).toBe(true);
+    expect((await call(mia, 'POST', '/api/approvals/delegation/delete')).status).toBe(200);
+  });
+
+  it('Wiedervorlage, Sammelaktionen und Platzhalter', async () => {
+    const a = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage A' })).body['id'] as string;
+    const b = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage B' })).body['id'] as string;
+    const bulk = await call(udo, 'POST', '/api/support/tickets/bulk', { ids: [a, b], action: 'assign', assigneeSub: udo.sub });
+    expect([bulk.body['ok'], bulk.body['failed']]).toEqual([2, 0]);
+    expect((await call(anna, 'POST', '/api/support/tickets/bulk', { ids: [a], action: 'priority', priority: 'high' })).status).toBe(403);
+
+    const v = (await call(udo, 'GET', `/api/tickets/${a}`)).body['ticket']['version'];
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    expect((await call(udo, 'POST', `/api/support/tickets/${a}/snooze`, { until, note: 'Gerät kommt', version: v })).status).toBe(200);
+    const ids = async (qs: string) => ((await call(udo, 'GET', `/api/support/tickets?pageSize=100&q=Wiedervorlage${qs}`)).body['items'] as { id: string }[]).map((x) => x.id);
+    expect(await ids('')).not.toContain(a);
+    expect(await ids('&snoozed=only')).toContain(a);
+    // Antwort der anfragenden Person holt das Ticket zurück
+    await call(anna, 'POST', `/api/tickets/${a}/comments`, { body: 'Noch eine Info' });
+    expect(await ids('')).toContain(a);
+    // fällige Wiedervorlage über den Job
+    await pool.query(`UPDATE tickets SET snoozed_until = now() - interval '1 minute', snooze_note = 'Test' WHERE id = $1`, [b]);
+    expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0 })).woken).toBeGreaterThanOrEqual(1);
+    expect((await notes(udo)).items.some((n) => n.ticket_id === b && (n.kind as string) === 'snooze_due')).toBe(true);
+
+    // Standardlösung mit Platzhaltern als Sammelaktion
+    const admin: U = mk('ada', ['admin']);
+    const sol = await call(admin, 'POST', '/api/admin/solutions', { categoryId: null, title: `Platzhalter ${run}`, body: 'Hallo {Name}, {Ticketnummer} ist erledigt. {Bearbeiter}' });
+    const res = await call(udo, 'POST', '/api/support/tickets/bulk', { ids: [a, b], action: 'solution', solutionId: sol.body['id'] });
+    expect(res.body['ok']).toBe(2);
+    const det = (await call(anna, 'GET', `/api/tickets/${a}`)).body;
+    expect((det['comments'] as { body: string }[]).some((c) => c.body === `Hallo anna, ${det['ticket']['number']} ist erledigt. udo`)).toBe(true);
+
+    const tpl = await call(udo, 'GET', '/api/support/reply-templates');
+    expect((tpl.body['items'] as unknown[]).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Wartungsfenster sperrt und gibt automatisch frei', async () => {
+    const admin: U = mk('ada', ['admin']);
+    const start = new Date(Date.now() + 2 * 86_400_000), end = new Date(start.getTime() + 3600_000);
+    const w = await call(admin, 'POST', '/api/admin/maintenance', { startsAt: start.toISOString(), endsAt: end.toISOString(), message: 'Update der Server', announceDays: 3 });
+    expect(w.status).toBe(201);
+    expect((await call(anna, 'GET', '/api/announcement')).body['maintenance']?.id).toBe(w.body['id']);
+    // Beginn simulieren
+    await pool.query(`UPDATE maintenance_windows SET starts_at = now() - interval '1 minute', ends_at = now() + interval '1 hour' WHERE id = $1`, [w.body['id']]);
+    expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0 })).maintenanceStarted).toBe(1);
+    const blocked = await call(anna, 'GET', '/api/me');
+    expect([blocked.status, String(blocked.body['message']).startsWith('Update der Server')]).toEqual([423, true]);
+    // Ende simulieren
+    await pool.query(`UPDATE maintenance_windows SET ends_at = now() - interval '1 second' WHERE id = $1`, [w.body['id']]);
+    expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0 })).maintenanceEnded).toBe(1);
+    expect((await call(anna, 'GET', '/api/me')).status).toBe(200);
   });
 });

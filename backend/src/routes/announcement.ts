@@ -69,7 +69,16 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
 
   app.get('/api/announcement', { preHandler: anyRole }, async () => {
     const a = await read(pool);
-    return { announcement: isActive(a) ? a : null };
+    // nächstes angekündigtes bzw. laufendes Wartungsfenster
+    const m = (await pool.query<{ id: string; starts_at: Date; ends_at: Date; message: string; state: string; lock_access: boolean }>(
+      `SELECT id, starts_at, ends_at, message, state, lock_access FROM maintenance_windows
+        WHERE (state = 'active' AND ends_at > now())
+           OR (state = 'planned' AND ends_at > now() AND starts_at <= now() + make_interval(days => announce_days))
+        ORDER BY starts_at LIMIT 1`)).rows[0];
+    return {
+      announcement: isActive(a) ? a : null,
+      maintenance: m ? { id: m.id, startsAt: m.starts_at.toISOString(), endsAt: m.ends_at.toISOString(), message: m.message, active: m.state === 'active', lockAccess: m.lock_access } : null,
+    };
   });
 
   app.get('/api/admin/announcement', { preHandler: admin }, async () => {

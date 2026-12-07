@@ -14,6 +14,7 @@ import { serviceHoursRoutes } from './routes/serviceHours.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
 import { assistantRoutes } from './routes/assistant.js';
+import { qolRoutes } from './routes/qol.js';
 import type { AuditOptions } from './securityAudit.js';
 import { supportRoutes } from './routes/support.js';
 import { adminRoutes } from './routes/admin.js';
@@ -147,6 +148,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
+  await app.register(qolRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
   if (opts.securityAudit) await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
   await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
   let tlsHost: string | null = null;

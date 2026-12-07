@@ -5,10 +5,11 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import {
-  addEvent, lockTicketForUser, markFirstResponse, primaryRole, TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
+  addEvent, lockTicketForUser, TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
 } from '../ticketService.js';
 import { conflict, HttpError, likeEscape, notFound, pagination, priority, uuid } from '../util.js';
-import { allowedTargets, loadTransitions, slaFor, statusTimestampsSql } from '../workflow.js';
+import { slaFor } from '../workflow.js';
+import { applySolution } from './qol.js';
 
 const SORTS = {
   newest: 't.created_at DESC',
@@ -26,6 +27,8 @@ const QueueQuery = pagination
     category: z.string().regex(/^[a-z0-9-]{2,40}$/).optional(),
     assignee: z.union([z.enum(['me', 'unassigned']), z.string().min(1).max(255)]).optional(),
     overdue: z.enum(['true', 'false']).optional(),
+    // Wiedervorlage: zurückgestellte Tickets in der Ansicht „Offen“ standardmäßig ausblenden
+    snoozed: z.enum(['hide', 'only', 'all']).default('hide'),
     q: z.string().max(100).optional(),
     sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS, ...(keyof typeof SORTS)[]]).default('priority'),
   })
@@ -53,7 +56,8 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
               count(*) FILTER (WHERE t.status = 'waiting_for_user')                     AS waiting_for_user,
               count(*) FILTER (WHERE NOT s.is_final AND t.status <> 'resolved' AND t.due_at < now()) AS overdue,
               count(*) FILTER (WHERE NOT s.is_final AND t.priority = 'critical')        AS critical,
-              count(*) FILTER (WHERE t.resolved_at > now() - interval '7 days')         AS resolved_7d
+              count(*) FILTER (WHERE t.resolved_at > now() - interval '7 days')         AS resolved_7d,
+              count(*) FILTER (WHERE NOT s.is_final AND t.snoozed_until > now())        AS snoozed
          FROM tickets t JOIN ticket_statuses s ON s.code = t.status`,
       [user.sub],
     );
@@ -77,6 +81,8 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     if (q.assignee === 'me') add('t.assignee_sub = ?', user.sub);
     else if (q.assignee === 'unassigned') where.push('t.assignee_sub IS NULL');
     else if (q.assignee) add('t.assignee_sub = ?', q.assignee);
+    if (q.snoozed === 'only') where.push('t.snoozed_until > now()');
+    else if (q.snoozed === 'hide' && q.view === 'open') where.push('(t.snoozed_until IS NULL OR t.snoozed_until <= now())');
     if (q.overdue === 'true') where.push(`NOT s.is_final AND t.status <> 'resolved' AND t.due_at < now()`);
     if (q.q && q.q.trim()) {
       const term = `%${likeEscape(q.q.trim())}%`;
@@ -221,33 +227,11 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     return withTx(pool, async (c) => {
       const t = await lockTicketForUser(c, id, user);
       if (t.version !== body.version) throw conflict();
-      const sol = await c.query<{ title: string; body: string }>(
-        'SELECT title, body FROM standard_solutions WHERE id = $1 AND active',
-        [body.solutionId],
-      );
-      const s = sol.rows[0];
-      if (!s) throw notFound();
-      const targets = allowedTargets(await loadTransitions(c), t.status, user, false);
-      if (!targets.includes('resolved')) {
-        throw new HttpError(422, 'Aus dem aktuellen Status kann nicht auf „Gelöst“ gewechselt werden', 'invalid_transition');
-      }
-      await c.query(
-        'INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,false)',
-        [id, user.sub, primaryRole(user), s.body],
-      );
-      await markFirstResponse(c, t, user);
-      const { rows } = await c.query<{ version: number }>(
-        `UPDATE tickets SET status = $2, ${statusTimestampsSql('$2')},
-                assignee_sub = COALESCE(assignee_sub, $3), version = version + 1, updated_at = now()
-          WHERE id = $1 RETURNING version`,
-        [id, 'resolved', user.sub],
-      );
-      await addEvent(c, id, user.sub, 'solution', null, s.title);
-      await addEvent(c, id, user.sub, 'status', t.status, 'resolved');
-      await writeAudit(c, req, {
-        action: 'ticket.solution', entityType: 'ticket', entityId: t.number, details: { solution: body.solutionId, from: t.status },
-      });
-      return { version: rows[0]!.version };
+      const sol = (await c.query<{ title: string; body: string }>(
+        'SELECT title, body FROM standard_solutions WHERE id = $1 AND active', [body.solutionId])).rows[0];
+      if (!sol) throw notFound();
+      return { version: await applySolution(c, req, user, t, sol, body.solutionId) };
     });
+  });
   });
 }

@@ -40,6 +40,9 @@ const EnvSchema = z.object({
   // Bericht der Server-Prüfung (vom Host stündlich erzeugt, nur lesend eingebunden)
   SECURITY_REPORT_FILE: z.string().min(1).default('/host-report/report.json'),
   PROXY_TLS_ADDR: z.string().regex(/^[a-z0-9.-]+:\d{2,5}$/).default('proxy:8443'),
+  // Offene Freigaben: Erinnerung an die Freigabeperson nach … Stunden, Hinweis an den UHD nach … Stunden (0 = aus)
+  APPROVAL_REMIND_HOURS: z.coerce.number().int().min(0).max(24 * 60).default(48),
+  APPROVAL_ESCALATE_HOURS: z.coerce.number().int().min(0).max(24 * 90).default(120),
   // Kommagetrennte E-Mail-Domains für Mitarbeitende (Selbstregistrierung). Leer = keine Einschränkung.
   ALLOWED_EMAIL_DOMAINS: z.string().default('').transform((v) =>
     v.split(',').map((d) => d.trim().toLowerCase()).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))),

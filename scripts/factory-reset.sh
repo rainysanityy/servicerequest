@@ -32,8 +32,8 @@ echo "==> Datenbank"
 docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q <<'SQL'
 BEGIN;
 SET LOCAL search_path = portal, public;
-TRUNCATE notifications, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
-         account_lifecycle, user_profiles;
+TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
+         account_lifecycle, approval_delegations, maintenance_windows, user_profiles;
 TRUNCATE audit_log RESTART IDENTITY;
 ALTER SEQUENCE ticket_number_seq RESTART;
 INSERT INTO audit_log (actor_name, action, entity_type, details)
