@@ -20,7 +20,14 @@ na()   { printf '  \033[33mN/A \033[0m  %s – %s\n' "$1" "$2"; nas=$((nas+1)); 
 chk()  { if eval "$2" &>/dev/null; then pass "$1"; else fail "$1"; fi; }
 # chk_k: Kontrolle, die der WSL-Kernel technisch nicht bereitstellt
 chk_k() { if [[ $IS_WSL == yes ]]; then na "$1" "im WSL-Kernel nicht verfügbar"; else chk "$1" "$2"; fi; }
-sshv() { sshd -T 2>/dev/null | awk -v k="$1" '$1==k{print $2}'; }
+# Wirksame SSH-Konfiguration: sshd -T; gelingt das nicht (z. B. im systemd-Timer ohne /run/sshd),
+# werden die Konfigurationsdateien ausgewertet – wie sshd: erster Treffer gilt, Drop-ins zuerst, bis zum ersten Match-Block.
+SSHD_T="$(sshd -T 2>/dev/null)"
+if [[ -z "$SSHD_T" ]]; then
+  SSHD_T="$( { for f in /etc/ssh/sshd_config.d/*.conf; do [[ -r "$f" ]] && cat "$f"; done; cat /etc/ssh/sshd_config 2>/dev/null; } \
+    | awk 'tolower($1)=="match"{exit} /^[[:space:]]*($|#)/{next} tolower($1)=="include"{next} {k=tolower($1); if(!(k in s)){s[k]=1; $1=k; if(NF==2) $2=tolower($2); print}}')"
+fi
+sshv() { awk -v k="$1" '$1==k{print $2; exit}' <<<"$SSHD_T"; }
 
 echo "Härtungsprüfung $(hostname -f 2>/dev/null || cat /etc/hostname) – $(date -Is)$([[ $IS_WSL == yes ]] && echo ' – WSL2')"
 sec "SELinux"
@@ -34,7 +41,7 @@ chk "KbdInteractiveAuthentication no"         '[[ $(sshv kbdinteractiveauthentic
 chk "X11Forwarding no"                        '[[ $(sshv x11forwarding) == no ]]'
 chk "AllowTcpForwarding no"                   '[[ $(sshv allowtcpforwarding) == no ]]'
 chk "MaxAuthTries <= 3"                       '(( $(sshv maxauthtries) <= 3 ))'
-chk "Keine CBC-/SHA1-Algorithmen"             '! sshd -T | grep -E "^(ciphers|macs) " | grep -qiE "cbc|hmac-sha1|md5"'
+chk "Keine CBC-/SHA1-Algorithmen"             '[[ -n "$SSHD_T" ]] && ! grep -E "^(ciphers|macs) " <<<"$SSHD_T" | grep -qiE "cbc|hmac-sha1|md5"'
 sec "Firewall"
 chk "firewalld aktiv"                         'systemctl is-active firewalld'
 chk "Default-Zone srp"                        '[[ $(firewall-cmd --get-default-zone) == srp ]]'

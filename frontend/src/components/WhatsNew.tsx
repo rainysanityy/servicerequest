@@ -9,8 +9,9 @@ const KEY = 'srp.changelog.seen';
 const read = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
 const write = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* privater Modus */ } };
 
-/** Kleiner Knopf „Neuigkeiten“ mit Hinweis-Punkt, solange es Neues seit dem letzten Öffnen gibt. */
-export function WhatsNew() {
+/** Knopf „Neuigkeiten“ mit Hinweis-Punkt, solange es Neues seit dem letzten Öffnen gibt.
+ *  variant="rail": unten in der Seitenleiste; variant="menu": im Kontomenü (mobile Ansicht). */
+export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
   const { hasRole } = useAuth();
   const [seen, setSeen] = useState(read);
   const [open, setOpen] = useState(false);
@@ -26,11 +27,16 @@ export function WhatsNew() {
 
   return (
     <>
-      <div className="whats-new no-print">
-        <button className="btn text small" onClick={show} aria-haspopup="dialog">
-          <Icon name="history" size={16} />Neuigkeiten{hasNew ? <span className="new-dot" aria-label="neu" /> : null}
+      {variant === 'rail' ? (
+        <button type="button" className="nav-item whats-new-rail no-print" onClick={show} aria-haspopup="dialog" title="Neuigkeiten im Portal">
+          <span className="indicator"><Icon name="history" />{hasNew ? <span className="new-dot rail" aria-label="neu" /> : null}</span>
+          <span>Neuigkeiten</span>
         </button>
-      </div>
+      ) : (
+        <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={show} aria-haspopup="dialog">
+          <Icon name="history" /> Neuigkeiten{hasNew ? <span className="new-dot" aria-label="neu" /> : null}
+        </button>
+      )}
       <Dialog open={open} title="Neuigkeiten im Portal" onClose={close}
         actions={<button className="btn filled" onClick={close}>Schließen</button>}>
         <div className="stack changelog">

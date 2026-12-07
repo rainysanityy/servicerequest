@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
+import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
@@ -625,12 +626,13 @@ function UsersAdmin() {
   const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
   const enabled = status.data?.enabled === true;
   const list = useApi(
-    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20 }) : Promise.resolve(null)),
-    [applied, page, enabled],
+    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }) : Promise.resolve(null)),
+    [applied, page, enabled, filter],
   );
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
   const [reason, setReason] = useState('');
@@ -686,6 +688,7 @@ function UsersAdmin() {
               <label htmlFor="u-search" className="sr-only">Benutzer suchen</label>
               <input id="u-search" className="input" type="search" placeholder="Name, Benutzername oder E-Mail" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
             </div>
+            <UserFilters idPrefix="u-search" value={filter} onChange={(f) => { setPage(1); setFilter(f); }} />
             <button className="icon-btn" aria-label="Aktualisieren" onClick={list.reload}><Icon name="refresh" /></button>
           </div>
           <ErrorBanner error={list.error ?? s.error} />

@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
-import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type PortalRole } from '../keycloakAdmin.js';
+import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 
@@ -11,7 +11,35 @@ const ListQuery = z.object({
   q: z.string().max(100).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  // Filter der Konten-Übersicht
+  role: z.enum(['all', 'user', 'first-level', 'admin']).default('all'),
+  status: z.enum(['all', 'active', 'locked', 'inactive']).default('all'),
 }).strict();
+type ListQ = z.infer<typeof ListQuery>;
+
+/**
+ * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Rollen-/Statusfilter werden die
+ * Treffer der Suche (max. 5000) geladen, gefiltert und hier seitenweise ausgegeben.
+ */
+async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>) {
+  const search = (q.q ?? '').trim();
+  if (q.role === 'all' && q.status === 'all') return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
+  const all: KcUser[] = [];
+  for (let first = 0; first < 5000; first += 200) {
+    const { users } = await k.searchUsers(search, first, 200);
+    all.push(...users);
+    if (users.length < 200) break;
+  }
+  let inactive = new Set<string>();
+  if (q.status === 'inactive') {
+    inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
+  }
+  const hit = all.filter((u) =>
+    (q.role === 'all' || roleFromGroups(u.id, admins, uhd) === q.role)
+    && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
+        || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
+  return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
+}
 const RoleBody = z.object({ role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default('') }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
@@ -68,11 +96,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
   app.get('/api/admin/users', { preHandler: admin }, async (req) => {
     const k = need();
     const q = ListQuery.parse(req.query);
-    const [{ users, total }, admins, uhd] = await Promise.all([
-      k.searchUsers((q.q ?? '').trim(), (q.page - 1) * q.pageSize, q.pageSize),
-      k.groupMemberIds(PORTAL_GROUPS.admin),
-      k.groupMemberIds(PORTAL_GROUPS['first-level']),
-    ]);
+    const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    const { users, total } = await listUsers(k, pool, q, admins, uhd);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
     const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: admins });
     // Zwei-Faktor je angezeigtem Konto (Seite mit max. 50 Einträgen): eingerichtet / angefordert
@@ -248,11 +273,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
   app.get('/api/support/users', { preHandler: support }, async (req) => {
     const k = need();
     const q = ListQuery.parse(req.query);
-    const [{ users, total }, admins, uhd] = await Promise.all([
-      k.searchUsers((q.q ?? '').trim(), (q.page - 1) * q.pageSize, q.pageSize),
-      k.groupMemberIds(PORTAL_GROUPS.admin),
-      k.groupMemberIds(PORTAL_GROUPS['first-level']),
-    ]);
+    const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    const { users, total } = await listUsers(k, pool, q, admins, uhd);
     return {
       items: users.map((u) => ({
         id: u.id,

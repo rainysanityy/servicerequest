@@ -526,6 +526,22 @@ jobs:
           test "$(q "SELECT prev_hash FROM portal.audit_log")" = GENESIS
           q "INSERT INTO portal.tickets (requester_sub, category_id, title) SELECT 'ci-sub', id, 'Nach Reset' FROM portal.categories LIMIT 1"
           test "$(q "SELECT number FROM portal.tickets")" = SR-001000
+      - name: Werkszustand (factory-reset.sh)
+        run: |
+          q() { docker compose exec -T -e PGPASSWORD="$(cat secrets/postgres_superuser_password)" db psql -U postgres -d portal -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
+          q "INSERT INTO portal.user_profiles (sub, username, display_name, email, roles) VALUES ('fr-sub','fr','FR','fr@example.org','{user}') ON CONFLICT DO NOTHING"
+          q "INSERT INTO portal.tickets (requester_sub, category_id, title) SELECT 'fr-sub', id, 'Vor Werkszustand' FROM portal.categories LIMIT 1"
+          printf 'WERKSZUSTAND\n\n' | ./scripts/factory-reset.sh
+          test "$(q "SELECT count(*) FROM portal.tickets")" = 0
+          test "$(q "SELECT count(*) FROM portal.user_profiles")" = 0
+          test "$(q "SELECT action FROM portal.audit_log ORDER BY id LIMIT 1")" = admin.factory_reset
+          test "$(q "SELECT count(*) FROM portal.catalog_items")" -gt 0
+          # nur noch technische Dienstkonten im Realm
+          KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
+          n=$(docker compose exec -T keycloak sh -c "/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/k.cfg --server http://localhost:8080/auth --realm master --user '${KCU:-kc-bootstrap}' --password '$KCP' >/dev/null && /opt/keycloak/bin/kcadm.sh get users -r itportal --config /tmp/k.cfg --fields username --format csv --noquotes" | grep -vc '^service-account-' || true)
+          test "$n" = 0 || { echo "Noch $n Konten im Realm"; exit 1; }
+          ./scripts/smoke-test.sh
+
       - name: Logs bei Fehler
         if: failure()
         run: docker compose ps -a; docker compose logs --tail=150

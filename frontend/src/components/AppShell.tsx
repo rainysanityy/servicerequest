@@ -6,6 +6,7 @@ import { accountUrl, logout } from '../auth/keycloak';
 import { SEEDS, useTheme, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
+import { WhatsNew } from './WhatsNew';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -130,6 +131,7 @@ function UserMenu() {
             </div>
           </div>
           <hr />
+          <WhatsNew variant="menu" />
           <a className="menu-item" role="menuitem" href={accountUrl()} rel="noopener noreferrer">
             <Icon name="person" /> Konto & Sicherheit (Keycloak)
           </a>
@@ -164,6 +166,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <NavItems items={items} />
         <div className="nav-spacer" />
+        <WhatsNew variant="rail" />
       </nav>
       <div className="main">
         <header className="top-bar">

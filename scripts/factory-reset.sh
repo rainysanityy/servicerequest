@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Werkszustand vor dem Go-live – NICHT UMKEHRBAR. Vorher VM-Snapshot anlegen.
+#   Löscht:   alle Tickets (inkl. Kommentare, Verlauf, Freigaben, Gruppenanträge), Benachrichtigungen,
+#             Benutzerprofile, Audit-Log, Inaktivitäts-Daten sowie ALLE Konten im Portal-Realm (Keycloak)
+#             und dessen Anmelde-/Admin-Ereignisse.
+#   Behält:   Katalog & Formulare, Status/Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat,
+#             Konfiguration (.env, Secrets) und den Keycloak-Master-Admin.
+#   Danach:   erstes Admin-Konto mit Personalnummer anlegen (wird abgefragt).
+#
+#   ./scripts/factory-reset.sh        # als Dienstkonto srp in /srv/srp/app
+# =============================================================================
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $EUID -ne 0 ]] || { echo "Als Dienstkonto srp ausführen, nicht als root."; exit 1; }
+getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
+
+pw="$(cat secrets/postgres_superuser_password)"
+db="$(getenv PORTAL_DB_NAME)"; db="${db:-portal}"
+val() { docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -qtAX -c "$1" </dev/null; }
+
+echo "WERKSZUSTAND – folgendes wird endgültig gelöscht:"
+echo "  • $(val 'SELECT count(*) FROM portal.tickets') Tickets mit Kommentaren, Verlauf, Freigaben und Gruppenanträgen"
+echo "  • $(val 'SELECT count(*) FROM portal.user_profiles') Benutzerprofile, $(val 'SELECT count(*) FROM portal.audit_log') Audit-Einträge, alle Benachrichtigungen"
+echo "  • ALLE Konten im Portal (Keycloak), auch Admin- und UHD-Konten, sowie deren Anmeldeprotokoll"
+echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat, Konfiguration."
+echo
+read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans
+[[ "$ans" == "WERKSZUSTAND" ]] || { echo "Abgebrochen."; exit 1; }
+
+echo "==> Datenbank"
+docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q <<'SQL'
+BEGIN;
+SET LOCAL search_path = portal, public;
+TRUNCATE notifications, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
+         account_lifecycle, user_profiles;
+TRUNCATE audit_log RESTART IDENTITY;
+ALTER SEQUENCE ticket_number_seq RESTART;
+INSERT INTO audit_log (actor_name, action, entity_type, details)
+  VALUES ('factory-reset.sh (srp)', 'admin.factory_reset', 'system', '{"scope":"tickets, profiles, audit, keycloak users"}');
+COMMIT;
+SQL
+echo "✓ Datenbank zurückgesetzt (nächstes Ticket: SR-$(printf '%06d' "$(val "SELECT start_value FROM pg_sequences WHERE schemaname='portal' AND sequencename='ticket_number_seq'")"))"
+
+echo "==> Keycloak"
+KC_ADMIN_USER="${KC_ADMIN_USER:-$(getenv KEYCLOAK_ADMIN_USER)}"; KC_ADMIN_USER="${KC_ADMIN_USER:-kc-bootstrap}"
+KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(getenv KEYCLOAK_ADMIN_PASSWORD)}"
+if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
+  read -r -p "Keycloak-Master-Admin: " KC_ADMIN_USER
+  read -r -s -p "Passwort: " KC_ADMIN_PASSWORD; echo
+fi
+KC_REALM="$(getenv KEYCLOAK_REALM)"; KC_REALM="${KC_REALM:-itportal}"
+export KC_ADMIN_USER KC_ADMIN_PASSWORD KC_REALM
+docker compose run --rm --no-deps -T -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
+  backend --input-type=module - < scripts/factory-reset.mjs
+
+# Zwischengespeicherte Profile/Sitzungen im Backend verwerfen
+docker compose restart backend >/dev/null
+docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || true
+
+echo
+echo "==> Erstes Admin-Konto anlegen"
+read -r -p "Personalnummer (8 Ziffern, leer = später): " pn
+if [[ -n "$pn" ]]; then
+  read -r -p "Dienstliche E-Mail-Adresse: " mail
+  read -r -p "Vorname: " fn
+  read -r -p "Nachname: " ln
+  ./scripts/keycloak-setup.sh "$pn" "$mail" "$fn" "$ln"
+else
+  echo "Später mit: ./scripts/keycloak-setup.sh <Personalnummer> <E-Mail> <Vorname> <Nachname>"
+fi
+echo "✓ Werkszustand hergestellt."

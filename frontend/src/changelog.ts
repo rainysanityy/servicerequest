@@ -16,6 +16,7 @@ export const CHANGELOG: ChangeEntry[] = [
       { text: 'Startseite aufgeräumt: Ihre offenen Tickets stehen jetzt in voller Breite.' },
       { text: 'Konten, die 90 Tage nicht im Portal angemeldet waren, werden gesperrt und nach 180 Tagen gelöscht. Ihre Tickets bleiben erhalten.' },
       { text: 'Die Schaltfläche „Zugang“ heißt jetzt „Passwort & 2FA“.', for: 'support' },
+      { text: 'Konten lassen sich nach Rolle und Status filtern.', for: 'support' },
       { text: 'Neuer Bereich Administration → Sicherheit: Sicherheits-Audit von Portal und Server, druckbar als Nachweis.', for: 'admin' },
       { text: 'Benutzerverwaltung: letzte Anmeldung, „2FA erzwingen“ für jedes Konto, Sperrgrund sowie geplante Sperre und Löschung.', for: 'admin' },
     ],

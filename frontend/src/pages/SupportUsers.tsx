@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Paged } from '../api/types';
 import { AccessDialog } from '../components/AccessDialog';
 import { Icon } from '../components/Icon';
+import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, useApi } from '../components/ui';
 import { useAuth } from '../auth/AuthProvider';
 import { ROLE_LABEL } from '../util/format';
@@ -17,10 +18,11 @@ export default function SupportUsers() {
   const { me, hasRole } = useAuth();
   const isAdmin = hasRole('admin');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
   const [access, setAccess] = useState<Row | null>(null);
-  const list = useApi(() => api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20 }), [applied, page]);
+  const list = useApi(() => api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }), [applied, page, filter]);
 
   useEffect(() => {
     const t = window.setTimeout(() => { setPage(1); setApplied(q.trim()); }, 350);
@@ -53,6 +55,7 @@ export default function SupportUsers() {
           <label htmlFor="su-search" className="sr-only">Konto suchen</label>
           <input id="su-search" className="input" type="search" placeholder="Name, Benutzername oder E-Mail" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
         </div>
+            <UserFilters idPrefix="su-search" value={filter} onChange={(f) => { setPage(1); setFilter(f); }} />
       </div>
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (

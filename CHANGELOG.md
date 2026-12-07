@@ -5,6 +5,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- `scripts/factory-reset.sh`: **Werkszustand** vor dem Go-live – Tickets, Profile, Audit-Log, Benachrichtigungen und alle Portal-Konten (Keycloak) löschen, Konfiguration und Katalog behalten, danach erstes Admin-Konto mit Personalnummer anlegen
+- Konten-Übersichten (Administration und *Konten*): **Filter nach Rolle und Status**
+- Knopf **„Neuigkeiten“** unten in der Seitenleiste (mobil im Kontomenü) statt auf der Startseite
 - **Servicezeiten je Wochentag** in *Administration → SLA & Servicezeiten* (geöffnet/geschlossen, von/bis, Hinweis); Anzeige auf der Startseite mit „jetzt erreichbar/derzeit geschlossen“, Grundlage der SLA-Fristen „Nur Geschäftszeiten“ statt fest Mo–Fr 08–17 Uhr (Migration `009_service_hours.sql`)
 - Startseite: kleiner Knopf **„Neuigkeiten“** mit kurzen, rollenbezogenen Änderungen; roter Punkt bei Neuem seit dem letzten Öffnen (`frontend/src/changelog.ts`)
 - **Sicherheits-Audit** unter *Administration → Sicherheit*: Live-Prüfungen von TLS/Headern, Keycloak, Konten, Datenbank (Audit-Hash-Kette inkl. Inhalt) und Konfiguration sowie stündlicher **Server-Bericht** (SELinux, Firewall, SSH, Kernel, Updates, AIDE, Platten, Uhrzeit, Container) über einen root-eigenen Timer (`install-security-report.sh`, nur lesend eingebunden); Drucken/PDF als Nachweis. Dienst-Client erhält dafür die Leserechte `view-realm`/`view-events`
@@ -30,6 +33,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Behoben
+- Server-Prüfung: Sicherheitsupdates über `dnf check-upgrade --security` (vorher wurden Kopfzeilen mitgezählt, „5 offen“ obwohl keine Updates), Paketnamen im Hinweis; SSH-Prüfungen werten bei fehlgeschlagenem `sshd -T` die Konfigurationsdateien aus (vorher fälschlich „nicht erfüllt“ im Timer)
+- Lange Hinweise im Sicherheits-Audit werden umbrochen statt abgeschnitten
 - Druckansicht (Sicherheits-Audit): ohne Schaltfläche „Neue Anfrage“ und Navigation, kein abgeschnittener Text mehr an Seitenumbrüchen (Firefox), Statusfarben bleiben erhalten
 - Sicherheits-Audit: Prüfungen heißen neutral („Sicherheitsupdates“, „Letzte AIDE-Integritätsprüfung“ …) und nennen das Ergebnis im Text („5 offen – installieren mit …“), statt einen Soll-Zustand als Titel zu zeigen, der dem Ergebnis widersprach
 - `prod-preflight.sh`: Dienste im Zustand „starting“ werden bis zu 90 s abgewartet statt als Fehler gemeldet (sporadischer Abbruch direkt nach Proxy-Reload)

@@ -24,12 +24,20 @@ if command -v needs-restarting >/dev/null 2>&1; then
   if needs-restarting -r >/dev/null 2>&1; then add "Updates & Integrität" "Neustart nach Updates" pass "nicht erforderlich"
   else add "Updates & Integrität" "Neustart nach Updates" warn "erforderlich – Server zu einem passenden Zeitpunkt neu starten"; fi
 fi
-# Ausstehende Sicherheitsupdates (Cache, keine Netzabfrage)
+# Ausstehende Sicherheitsupdates: dnf check-upgrade --security (Exit 100 = Updates vorhanden, 0 = keine).
+# Gezählt werden nur Paketzeilen (name.arch version repo) – keine Kopf- oder Hinweiszeilen.
 if command -v dnf >/dev/null 2>&1; then
-  if ! out=$(dnf -q -C updateinfo list --security 2>/dev/null); then
-    add "Updates & Integrität" "Sicherheitsupdates" warn "nicht prüfbar – Paket-Cache fehlt (sudo dnf makecache)"
-  elif n=$(grep -c . <<<"$out"); [[ "$n" -eq 0 ]]; then add "Updates & Integrität" "Sicherheitsupdates" pass "alle installiert"
-  else add "Updates & Integrität" "Sicherheitsupdates" warn "$n offen – installieren mit: sudo dnf upgrade --security"; fi
+  out=$(dnf -q check-upgrade --security 2>/dev/null); rc=$?
+  if [[ $rc -eq 0 ]]; then
+    add "Updates & Integrität" "Sicherheitsupdates" pass "alle installiert"
+  elif [[ $rc -eq 100 ]]; then
+    pk=$(awk 'NF>=3 && $1 ~ /\.[a-z0-9_]+$/ {print $1}' <<<"$out" | sort -u)
+    n=$(grep -c . <<<"$pk")
+    names=$(head -5 <<<"$pk" | sed 's/\.[^.]*$//' | paste -sd, - | sed 's/,/, /g')
+    add "Updates & Integrität" "Sicherheitsupdates" warn "${n} Paket(e) mit Sicherheitsupdate offen (${names}$( (( n > 5 )) && echo ', …')) – installieren mit: sudo dnf upgrade --security"
+  else
+    add "Updates & Integrität" "Sicherheitsupdates" info "nicht prüfbar (Paketquellen nicht erreichbar)"
+  fi
 fi
 # Plattenplatz
 for m in / /srv /var; do

@@ -4,7 +4,6 @@ import type { Category, Paged, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
-import { WhatsNew } from '../components/WhatsNew';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
 
@@ -111,7 +110,6 @@ export default function Home() {
         {hours.data?.note ? <span className="body-s muted">{hours.data.note}</span> : null}
       </div>
 
-      <WhatsNew />
     </>
   );
 }
