@@ -53,42 +53,42 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
   await guard(TLS, 'tls.cert', 'Server-Zertifikat', async () => {
     const cert = await peerCert(proxyHost, Number(proxyPort), host);
     const days = Math.floor((new Date(cert.valid_to).getTime() - Date.now()) / DAY);
-    add({ id: 'tls.cert.expiry', category: TLS, title: 'Zertifikat gültig',
+    add({ id: 'tls.cert.expiry', category: TLS, title: 'Zertifikat – Laufzeit',
       status: days < 14 ? 'fail' : days < 30 ? 'warn' : 'ok', detail: `läuft ab am ${new Date(cert.valid_to).toLocaleDateString('de-DE')} (in ${days} Tagen)`,
       hint: days < 30 ? 'Neues Zertifikat unter Administration → Zertifikat hochladen' : undefined });
     const selfSigned = JSON.stringify(cert.issuer) === JSON.stringify(cert.subject);
-    add({ id: 'tls.cert.issuer', category: TLS, title: 'Zertifikat von der PKI ausgestellt',
+    add({ id: 'tls.cert.issuer', category: TLS, title: 'Zertifikat – Aussteller',
       status: selfSigned ? 'warn' : 'ok', detail: selfSigned ? 'selbstsigniert (vorläufig) – Browser warnen' : `Aussteller: ${cert.issuer?.CN ?? cert.issuer?.O ?? '–'}`,
       hint: selfSigned ? '.p12 der PKI unter Administration → Zertifikat hochladen' : undefined });
     const bits = cert.bits ?? 0;
     const isRsa = !!cert.modulus;
     const strong = isRsa ? bits >= 3072 : bits >= 256;
-    add({ id: 'tls.cert.key', category: TLS, title: 'Schlüssellänge (BSI TR-02102)',
+    add({ id: 'tls.cert.key', category: TLS, title: 'Zertifikat – Schlüssellänge (BSI TR-02102)',
       status: strong ? 'ok' : isRsa && bits >= 2048 ? 'warn' : 'fail', detail: `${isRsa ? 'RSA' : 'EC'} ${bits} Bit`,
       hint: strong ? undefined : 'RSA ≥ 3072 Bit oder EC ≥ 256 Bit verwenden' });
   });
   await guard(TLS, 'tls.v13', 'TLS 1.3 verfügbar', async () => {
     const ok = await handshake(proxyHost, Number(proxyPort), host, 'TLSv1.3', 'TLSv1.3');
-    add({ id: 'tls.v13', category: TLS, title: 'TLS 1.3 verfügbar', status: ok ? 'ok' : 'warn' });
+    add({ id: 'tls.v13', category: TLS, title: 'TLS 1.3', status: ok ? 'ok' : 'warn', detail: ok ? 'unterstützt' : 'nicht unterstützt' });
   });
   await guard(TLS, 'tls.legacy', 'Veraltete Protokolle', async () => {
     const legacy = await handshake(proxyHost, Number(proxyPort), host, 'TLSv1', 'TLSv1.1');
-    add({ id: 'tls.legacy', category: TLS, title: 'TLS 1.0/1.1 abgelehnt', status: legacy ? 'fail' : 'ok',
-      detail: legacy ? 'Server akzeptiert TLS ≤ 1.1' : undefined });
+    add({ id: 'tls.legacy', category: TLS, title: 'Veraltete Protokolle (TLS 1.0/1.1)', status: legacy ? 'fail' : 'ok',
+      detail: legacy ? 'werden akzeptiert – im Proxy abschalten' : 'werden abgelehnt' });
   });
   await guard(TLS, 'http.headers', 'Security-Header', async () => {
     const h = await headers(proxyHost, Number(proxyPort), host);
     const hsts = /max-age=(\d+)/.exec(h['strict-transport-security'] ?? '');
-    add({ id: 'http.hsts', category: TLS, title: 'HSTS (≥ 180 Tage)', status: hsts && Number(hsts[1]) >= 15_552_000 ? 'ok' : 'fail', detail: h['strict-transport-security'] ?? 'fehlt' });
+    add({ id: 'http.hsts', category: TLS, title: 'HSTS (Soll: mindestens 180 Tage)', status: hsts && Number(hsts[1]) >= 15_552_000 ? 'ok' : 'fail', detail: h['strict-transport-security'] ?? 'fehlt' });
     const csp = h['content-security-policy'] ?? '';
     add({ id: 'http.csp', category: TLS, title: 'Content-Security-Policy', status: csp && !/unsafe-eval/.test(csp) ? 'ok' : csp ? 'warn' : 'fail',
       detail: csp ? (/unsafe-eval/.test(csp) ? 'enthält unsafe-eval' : 'gesetzt') : 'fehlt' });
-    add({ id: 'http.nosniff', category: TLS, title: 'X-Content-Type-Options: nosniff', status: h['x-content-type-options'] === 'nosniff' ? 'ok' : 'fail' });
+    add({ id: 'http.nosniff', category: TLS, title: 'X-Content-Type-Options', status: h['x-content-type-options'] === 'nosniff' ? 'ok' : 'fail', detail: h['x-content-type-options'] ?? 'fehlt' });
     const frame = h['x-frame-options'] || /frame-ancestors/.test(csp);
-    add({ id: 'http.frame', category: TLS, title: 'Schutz vor Clickjacking', status: frame ? 'ok' : 'fail' });
+    add({ id: 'http.frame', category: TLS, title: 'Schutz vor Clickjacking', status: frame ? 'ok' : 'fail', detail: frame ? 'aktiv' : 'fehlt' });
     add({ id: 'http.referrer', category: TLS, title: 'Referrer-Policy', status: h['referrer-policy'] ? 'ok' : 'warn', detail: h['referrer-policy'] ?? 'fehlt' });
     const server = h['server'] ?? '';
-    add({ id: 'http.server', category: TLS, title: 'Keine Versionsangabe im Server-Header', status: /\d/.test(server) ? 'warn' : 'ok', detail: server || 'nicht gesetzt' });
+    add({ id: 'http.server', category: TLS, title: 'Server-Header', status: /\d/.test(server) ? 'warn' : 'ok', detail: server ? (/\d/.test(server) ? `${server} – verrät die Version` : `${server} (ohne Version)`) : 'nicht gesetzt' });
   });
 
   // ------------------------------------------------------------------ Keycloak
@@ -102,21 +102,21 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
         detail: r['bruteForceProtected'] ? `Sperre nach ${r['failureFactor']} Fehlversuchen` : 'aus', hint: r['bruteForceProtected'] ? undefined : 'Realm-Einstellungen → Security Defenses → Brute Force Detection' });
       const pol = String(r['passwordPolicy'] ?? '');
       const len = Number(/length\((\d+)\)/.exec(pol)?.[1] ?? 0);
-      add({ id: 'kc.pwpolicy', category: IDP, title: 'Passwortrichtlinie (≥ 12 Zeichen)', status: len >= 12 ? 'ok' : len > 0 ? 'warn' : 'fail', detail: pol || 'keine' });
-      add({ id: 'kc.ssl', category: IDP, title: 'HTTPS erzwungen', status: ['external', 'all'].includes(String(r['sslRequired'])) ? 'ok' : 'fail', detail: `sslRequired=${r['sslRequired']}` });
-      add({ id: 'kc.events', category: IDP, title: 'Anmeldeereignisse protokolliert', status: r['eventsEnabled'] ? 'ok' : 'warn' });
-      add({ id: 'kc.adminevents', category: IDP, title: 'Admin-Ereignisse protokolliert', status: r['adminEventsEnabled'] ? 'ok' : 'warn' });
+      add({ id: 'kc.pwpolicy', category: IDP, title: 'Passwortrichtlinie (Soll: mindestens 12 Zeichen)', status: len >= 12 ? 'ok' : len > 0 ? 'warn' : 'fail', detail: pol || 'keine' });
+      add({ id: 'kc.ssl', category: IDP, title: 'HTTPS-Pflicht', status: ['external', 'all'].includes(String(r['sslRequired'])) ? 'ok' : 'fail', detail: ['external', 'all'].includes(String(r['sslRequired'])) ? 'aktiv' : `nicht aktiv (sslRequired=${r['sslRequired']})` });
+      add({ id: 'kc.events', category: IDP, title: 'Protokoll der Anmeldeereignisse', status: r['eventsEnabled'] ? 'ok' : 'warn', detail: r['eventsEnabled'] ? 'aktiv' : 'aus' });
+      add({ id: 'kc.adminevents', category: IDP, title: 'Protokoll der Admin-Änderungen in Keycloak', status: r['adminEventsEnabled'] ? 'ok' : 'warn', detail: r['adminEventsEnabled'] ? 'aktiv' : 'aus' });
       const at = Number(r['accessTokenLifespan'] ?? 0);
-      add({ id: 'kc.token', category: IDP, title: 'Kurze Token-Laufzeit (≤ 15 min)', status: at > 0 && at <= 900 ? 'ok' : 'warn', detail: `${Math.round(at / 60)} min` });
-      add({ id: 'kc.otp', category: IDP, title: 'Zwei-Faktor-Verfahren TOTP', status: r['otpPolicyType'] === 'totp' ? 'ok' : 'warn',
+      add({ id: 'kc.token', category: IDP, title: 'Laufzeit der Anmelde-Token (Soll: höchstens 15 min)', status: at > 0 && at <= 900 ? 'ok' : 'warn', detail: `${Math.round(at / 60)} min` });
+      add({ id: 'kc.otp', category: IDP, title: 'Zwei-Faktor-Verfahren', status: r['otpPolicyType'] === 'totp' ? 'ok' : 'warn',
         detail: `${r['otpPolicyAlgorithm']}, ${r['otpPolicyDigits']} Stellen, ${r['otpPolicyPeriod']} s` });
-      add({ id: 'kc.emaillogin', category: IDP, title: 'Anmeldung nur mit Personalnummer', status: r['loginWithEmailAllowed'] ? 'info' : 'ok',
-        detail: r['loginWithEmailAllowed'] ? 'Anmeldung auch mit E-Mail-Adresse möglich' : undefined });
+      add({ id: 'kc.emaillogin', category: IDP, title: 'Anmeldename', status: r['loginWithEmailAllowed'] ? 'info' : 'ok',
+        detail: r['loginWithEmailAllowed'] ? 'Personalnummer oder E-Mail-Adresse' : 'nur Personalnummer' });
       if (r['registrationAllowed']) {
         const up = await kc.userProfileConfig();
         const mail = up.attributes.find((a) => a.name === 'email');
-        add({ id: 'kc.regdomain', category: IDP, title: 'Selbstregistrierung nur mit dienstlicher Domain',
-          status: mail?.validations?.['pattern'] ? 'ok' : 'warn', hint: mail?.validations?.['pattern'] ? undefined : 'ALLOWED_EMAIL_DOMAINS setzen und ./scripts/keycloak-setup.sh ausführen' });
+        add({ id: 'kc.regdomain', category: IDP, title: 'Domain-Prüfung bei der Selbstregistrierung',
+          status: mail?.validations?.['pattern'] ? 'ok' : 'warn', detail: mail?.validations?.['pattern'] ? 'aktiv' : 'fehlt – private Adressen möglich', hint: mail?.validations?.['pattern'] ? undefined : 'ALLOWED_EMAIL_DOMAINS setzen und ./scripts/keycloak-setup.sh ausführen' });
       }
     });
     await guard(IDP, 'kc.loginerrors', 'Fehlgeschlagene Anmeldungen (24 h)', async () => {
@@ -136,8 +136,8 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
         const creds = await kc.credentials(id);
         if (!creds.some((c) => c.type === 'otp')) noOtp.push((await kc.getUser(id)).username);
       }));
-      add({ id: 'acc.otp', category: 'Konten', title: 'Zwei-Faktor für UHD und Admins', status: noOtp.length ? 'fail' : 'ok',
-        detail: noOtp.length ? `ohne 2FA: ${noOtp.sort().join(', ')}` : `${privileged.length} Konten mit 2FA`, hint: noOtp.length ? 'Benutzer & Rollen → „2FA erzwingen“' : undefined });
+      add({ id: 'acc.otp', category: 'Konten', title: 'Zwei-Faktor bei UHD und Admins', status: noOtp.length ? 'fail' : 'ok',
+        detail: noOtp.length ? `ohne 2FA: ${noOtp.sort().join(', ')}` : `alle ${privileged.length} Konten eingerichtet`, hint: noOtp.length ? 'Benutzer & Rollen → „2FA erzwingen“' : undefined });
       add({ id: 'acc.admincount', category: 'Konten', title: 'Anzahl Administratoren', status: admins.size === 0 ? 'fail' : admins.size === 1 ? 'warn' : admins.size > 5 ? 'warn' : 'ok',
         detail: `${admins.size} Admin(s), ${uhd.size} UHD`, hint: admins.size === 1 ? 'Vertretung anlegen, damit niemand ausgesperrt wird' : admins.size > 5 ? 'Admin-Rechte auf das Nötigste beschränken' : undefined });
       const { users } = await kc.searchUsers('', 0, 500);
@@ -145,7 +145,7 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
       add({ id: 'acc.total', category: 'Konten', title: 'Konten im Portal', status: 'info', detail: `${users.length}${users.length === 500 ? '+' : ''} Konten, davon ${disabled} gesperrt` });
     });
   }
-  add({ id: 'acc.lifecycle', category: 'Konten', title: 'Inaktive Konten werden gesperrt/gelöscht', status: o.lockDays > 0 ? 'ok' : 'warn',
+  add({ id: 'acc.lifecycle', category: 'Konten', title: 'Inaktive Konten', status: o.lockDays > 0 ? 'ok' : 'warn',
     detail: o.lockDays > 0 ? `Sperre nach ${o.lockDays}, Löschung nach ${o.deleteDays || '–'} Tagen` : 'aus (ACCOUNT_LOCK_AFTER_DAYS=0)' });
 
   // ------------------------------------------------------------------ Datenbank & Protokollierung
@@ -164,8 +164,8 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
                  FROM audit_log) x`);
     const broken = Number(rows[0]?.broken ?? 0);
     const altered = Number(rows[0]?.altered ?? 0);
-    add({ id: 'db.chain', category: DB, title: 'Audit-Log unverändert (Hash-Kette)', status: broken || altered ? 'fail' : 'ok',
-      detail: `${rows[0]?.total} Einträge geprüft${broken ? `, ${broken} Bruchstellen` : ''}${altered ? `, ${altered} veränderte Einträge` : ''}`,
+    add({ id: 'db.chain', category: DB, title: 'Audit-Log – Manipulationsschutz (Hash-Kette)', status: broken || altered ? 'fail' : 'ok',
+      detail: broken || altered ? `${rows[0]?.total} Einträge geprüft – ${broken ? `${broken} Bruchstellen` : ''}${broken && altered ? ', ' : ''}${altered ? `${altered} veränderte Einträge` : ''}` : `${rows[0]?.total} Einträge geprüft, keine Veränderung`,
       hint: broken || altered ? 'Mögliche Manipulation – als Sicherheitsvorfall behandeln' : undefined });
   });
   await guard(DB, 'db.rights', 'Rechte der Anwendung', async () => {
@@ -173,14 +173,14 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
       `SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS su,
               has_table_privilege('audit_log', 'DELETE') AS del, has_table_privilege('audit_log', 'UPDATE') AS upd`);
     const r = rows[0]!;
-    add({ id: 'db.rights', category: DB, title: 'Least Privilege der Datenbankrolle', status: r.su || r.del || r.upd ? 'fail' : 'ok',
+    add({ id: 'db.rights', category: DB, title: 'Rechte der Anwendung in der Datenbank', status: r.su || r.del || r.upd ? 'fail' : 'ok',
       detail: r.su ? 'Anwendung läuft als Superuser' : r.del || r.upd ? 'Anwendung darf Audit-Log ändern/löschen' : 'kein Superuser, Audit-Log nur anfügbar' });
   });
   await guard(DB, 'db.retention', 'Täglicher Löschlauf', async () => {
     const { rows } = await pool.query<{ ts: Date | null }>(`SELECT max(ts) AS ts FROM audit_log WHERE action = 'system.retention'`);
     const ts = rows[0]?.ts;
     const age = ts ? (Date.now() - ts.getTime()) / 3_600_000 : Infinity;
-    add({ id: 'db.retention', category: DB, title: 'Löschlauf (Datenschutz) läuft täglich', status: age <= 26 ? 'ok' : 'warn',
+    add({ id: 'db.retention', category: DB, title: 'Täglicher Löschlauf (Datenschutz)', status: age <= 26 ? 'ok' : 'warn',
       detail: ts ? `zuletzt ${ts.toLocaleString('de-DE')}` : 'noch nie gelaufen',
       hint: age <= 26 ? undefined : 'Backend-Protokoll prüfen (docker compose logs backend)' });
   });
@@ -188,7 +188,7 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
     const { rows } = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM audit_log WHERE outcome = 'denied' AND ts > now() - interval '24 hours'`);
     const n = Number(rows[0]?.n ?? 0);
-    add({ id: 'db.denied', category: DB, title: 'Abgewiesene Zugriffe im Portal (24 h)', status: n > 50 ? 'warn' : 'ok', detail: `${n}`,
+    add({ id: 'db.denied', category: DB, title: 'Abgewiesene Zugriffe im Portal (24 h)', status: n > 50 ? 'warn' : 'ok', detail: `${n} abgewiesen`,
       hint: n > 50 ? 'Audit-Log nach „authz.denied“ filtern' : undefined });
   });
   add({ id: 'cfg.retention', category: DB, title: 'Aufbewahrungsfristen', status: 'info',
@@ -196,9 +196,9 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
 
   // ------------------------------------------------------------------ Anwendung
   const APP = 'Anwendung';
-  add({ id: 'cfg.domains', category: APP, title: 'Zugang nur mit dienstlicher E-Mail-Domain', status: o.allowedEmailDomains.length ? 'ok' : 'warn',
+  add({ id: 'cfg.domains', category: APP, title: 'Zulässige E-Mail-Domains', status: o.allowedEmailDomains.length ? 'ok' : 'warn',
     detail: o.allowedEmailDomains.length ? o.allowedEmailDomains.map((d) => `@${d}`).join(', ') : 'keine Einschränkung (ALLOWED_EMAIL_DOMAINS leer)' });
-  add({ id: 'cfg.ratelimit', category: APP, title: 'Rate Limiting der API', status: o.rateLimitMax > 0 && o.rateLimitMax <= 600 ? 'ok' : 'warn', detail: `${o.rateLimitMax} Anfragen/min je Client` });
+  add({ id: 'cfg.ratelimit', category: APP, title: 'Begrenzung der API-Anfragen (Rate Limiting)', status: o.rateLimitMax > 0 && o.rateLimitMax <= 600 ? 'ok' : 'warn', detail: `${o.rateLimitMax} Anfragen/min je Client` });
   add({ id: 'cfg.origin', category: APP, title: 'Portal-Adresse', status: /^\d+\.\d+\.\d+\.\d+$/.test(host) ? 'info' : 'ok',
     detail: /^\d+\.\d+\.\d+\.\d+$/.test(host) ? `${o.publicOrigin} – vorläufig über IP, DNS-Namen einrichten` : o.publicOrigin });
   add({ id: 'cfg.node', category: APP, title: 'Laufzeit', status: 'info', detail: `Node.js ${process.version}, ${process.env['NODE_ENV'] ?? 'production'}` });
@@ -216,13 +216,15 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
     for (const [i, c] of (rep.checks ?? []).slice(0, 300).entries()) {
       add({ id: `host.${i}`, category: `Server – ${String(c.section).slice(0, 60)}`, title: String(c.title).slice(0, 200),
         status: c.status === 'pass' ? 'ok' : c.status === 'fail' ? 'fail' : c.status === 'warn' ? 'warn' : 'info',
-        detail: c.status === 'na' ? 'auf dieser Plattform nicht anwendbar' : c.detail ? String(c.detail).slice(0, 300) : undefined });
+        detail: c.detail ? String(c.detail).slice(0, 300)
+          : c.status === 'na' ? 'auf dieser Plattform nicht anwendbar'
+          : c.status === 'pass' ? 'erfüllt' : c.status === 'fail' ? 'nicht erfüllt – Härtung prüfen (sudo fedora-hardening/scripts/verify.sh)' : undefined });
     }
-    if (hostInfo.stale) add({ id: 'host.stale', category: 'Server', title: 'Server-Bericht aktuell', status: 'warn',
+    if (hostInfo.stale) add({ id: 'host.stale', category: 'Server', title: 'Aktualität des Server-Berichts', status: 'warn',
       detail: `Stand ${new Date(rep.generatedAt).toLocaleString('de-DE')}`, hint: 'Timer prüfen: systemctl status srp-security-report.timer' });
   } catch {
-    add({ id: 'host.missing', category: 'Server', title: 'Server-Prüfung eingerichtet', status: 'warn',
-      detail: 'kein Bericht vom Server vorhanden', hint: 'Einmalig als Admin-Benutzer: sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh' });
+    add({ id: 'host.missing', category: 'Server', title: 'Server-Prüfung', status: 'warn',
+      detail: 'nicht eingerichtet – kein Bericht vom Server vorhanden', hint: 'Einmalig als Admin-Benutzer: sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh' });
   }
 
   const summary: Record<Status, number> = { ok: 0, warn: 0, fail: 0, info: 0 };
