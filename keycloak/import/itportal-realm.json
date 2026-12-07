@@ -7,7 +7,7 @@
   "resetPasswordAllowed": false,
   "rememberMe": false,
   "verifyEmail": false,
-  "loginWithEmailAllowed": true,
+  "loginWithEmailAllowed": false,
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
@@ -37,8 +37,7 @@
   "defaultSignatureAlgorithm": "RS256",
   "internationalizationEnabled": true,
   "supportedLocales": [
-    "de",
-    "en"
+    "de"
   ],
   "defaultLocale": "de",
   "eventsEnabled": true,
