@@ -191,7 +191,8 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const risk = await call(udo, 'GET', '/api/support/sla-risk');
     expect(risk.status).toBe(200);
     const mine = risk.body['items'][ids[8]!] as { risk: number; basis: string; n: number } | undefined;
-    if (mine) expect(mine.basis).toBe('item');
+    // Reaktionsphase: die Testtickets haben keine erste Antwort -> nächstgrößere Vergleichsgruppe
+    if (mine) expect(mine.n).toBeGreaterThanOrEqual(8);
 
     const f = await call(udo, 'GET', '/api/forecast');
     expect(f.status).toBe(200);
