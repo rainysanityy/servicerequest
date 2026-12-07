@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireRole, ROLES } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
+import { invalidateAssistant } from './assistant.js';
 import { FormSchema } from '../formSchema.js';
 import { APP_VERSION } from '../config.js';
 import { HttpError, likeEscape, line, notFound, pagination, priority, text, uuid } from '../util.js';
@@ -90,6 +91,65 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
         [b.id, b.name, b.description, b.icon, b.sortOrder, b.active],
       );
       await writeAudit(c, req, { action: 'admin.category.upsert', entityType: 'category', entityId: id, details: { name: b.name, active: b.active } });
+      return { ok: true };
+    });
+  });
+
+  /** Was hängt an einer Kategorie bzw. einem Katalogeintrag? (für die Lösch-Rückfrage) */
+  const catId = z.object({ id: z.string().regex(/^[a-z0-9-]{2,40}$/) });
+  app.get('/api/admin/categories/:id/usage', opts, async (req) => {
+    const { id } = catId.parse(req.params);
+    const { rows } = await pool.query<{ tickets: number; items: number; solutions: number }>(
+      `SELECT (SELECT count(*) FROM tickets WHERE category_id = $1)::int AS tickets,
+              (SELECT count(*) FROM catalog_items WHERE category_id = $1)::int AS items,
+              (SELECT count(*) FROM standard_solutions WHERE category_id = $1)::int AS solutions`, [id]);
+    return { ...rows[0], protected: id === 'general' };
+  });
+
+  app.post('/api/admin/categories/:id/delete', opts, async (req) => {
+    const { id } = catId.parse(req.params);
+    if (id === 'general') throw new HttpError(422, 'Die Kategorie „general“ dient als Standard für neue Einträge und kann nicht gelöscht werden', 'category_protected');
+    return withTx(pool, async (c) => {
+      const cat = (await c.query<{ name: string }>('SELECT name FROM categories WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      if (!cat) throw notFound();
+      const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM tickets WHERE category_id = $1', [id])).rows[0]!.n;
+      if (n > 0) {
+        throw new HttpError(409, `Es gibt noch ${n} ${n === 1 ? 'Ticket' : 'Tickets'} in dieser Kategorie. Deaktivieren Sie sie stattdessen – löschen ist erst möglich, wenn keine Tickets mehr darauf verweisen (z. B. nach dem Werkszustand).`, 'category_in_use');
+      }
+      const items = await c.query<{ name: string }>('DELETE FROM catalog_items WHERE category_id = $1 RETURNING name', [id]);
+      const sol = await c.query('UPDATE standard_solutions SET category_id = NULL, updated_at = now() WHERE category_id = $1', [id]);
+      await c.query('DELETE FROM categories WHERE id = $1', [id]);
+      await writeAudit(c, req, {
+        action: 'admin.category.delete', entityType: 'category', entityId: id,
+        details: { name: cat.name, deletedItems: items.rows.map((r) => r.name), solutionsToAll: sol.rowCount ?? 0 },
+      });
+      invalidateAssistant();
+      return { ok: true, deletedItems: items.rowCount ?? 0 };
+    });
+  });
+
+  app.get('/api/admin/catalog-items/:id/usage', opts, async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    const { rows } = await pool.query<{ tickets: number; anonymized: number }>(
+      `SELECT count(*) FILTER (WHERE NOT anonymized)::int AS tickets, count(*) FILTER (WHERE anonymized)::int AS anonymized
+         FROM tickets WHERE catalog_item_id = $1`, [id]);
+    return rows[0];
+  });
+
+  app.post('/api/admin/catalog-items/:id/delete', opts, async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    return withTx(pool, async (c) => {
+      const item = (await c.query<{ name: string }>('SELECT name FROM catalog_items WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      if (!item) throw notFound();
+      const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM tickets WHERE catalog_item_id = $1 AND NOT anonymized', [id])).rows[0]!.n;
+      if (n > 0) {
+        throw new HttpError(409, `Es gibt noch ${n} ${n === 1 ? 'Ticket' : 'Tickets'} zu diesem Eintrag – ihre Angaben würden ohne das Formular unlesbar. Deaktivieren Sie den Eintrag stattdessen.`, 'item_in_use');
+      }
+      // Anonymisierte Tickets haben keine Formularangaben mehr – Verweis lösen
+      const anon = await c.query('UPDATE tickets SET catalog_item_id = NULL WHERE catalog_item_id = $1 AND anonymized', [id]);
+      await c.query('DELETE FROM catalog_items WHERE id = $1', [id]);
+      await writeAudit(c, req, { action: 'admin.catalog.delete', entityType: 'catalog_item', entityId: id, details: { name: item.name, anonymizedTicketsUnlinked: anon.rowCount ?? 0 } });
+      invalidateAssistant();
       return { ok: true };
     });
   });

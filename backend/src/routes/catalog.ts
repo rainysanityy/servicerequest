@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
+import { APP_VERSION } from '../config.js';
 import { mustUser, requireRole } from '../auth.js';
 import { notFound, uuid } from '../util.js';
 
@@ -11,6 +12,15 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     const u = mustUser(req);
     return { sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles };
   });
+
+  /** Kleine Systeminfo für die Fußzeile der Startseite (Version, Code-Stand, Laufzeit). */
+  app.get('/api/system/info', { preHandler: anyRole }, async () => ({
+    version: APP_VERSION,
+    commit: /^[0-9a-f]{7,40}$/.test(process.env['PORTAL_COMMIT'] ?? '') ? process.env['PORTAL_COMMIT'] : null,
+    commitDate: /^\d{4}-\d{2}-\d{2}T/.test(process.env['PORTAL_COMMIT_DATE'] ?? '') ? process.env['PORTAL_COMMIT_DATE'] : null,
+    startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    uptimeSeconds: Math.round(process.uptime()),
+  }));
 
   app.get('/api/catalog', { preHandler: anyRole }, async () => {
     const cats = await pool.query(

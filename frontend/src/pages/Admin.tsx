@@ -268,7 +268,27 @@ function CatalogAdmin() {
   const [schemaText, setSchemaText] = useState('');
   const [catEdit, setCatEdit] = useState<AdminCategory | null>(null);
   const [preview, setPreview] = useState<CatalogItemDetail | null>(null);
+  const [del, setDel] = useState<
+    | { kind: 'item'; id: string; name: string; usage: { tickets: number; anonymized: number } | null }
+    | { kind: 'category'; id: string; name: string; usage: { tickets: number; items: number; solutions: number; protected: boolean } | null }
+    | null>(null);
+  const [delConfirm, setDelConfirm] = useState('');
   const s = useSaver();
+  const askDelete = async (kind: 'item' | 'category', id: string, name: string) => {
+    s.setError(null); setDelConfirm('');
+    setDel({ kind, id, name, usage: null } as typeof del);
+    try {
+      const usage = kind === 'item'
+        ? await api.get<{ tickets: number; anonymized: number }>(`/api/admin/catalog-items/${id}/usage`)
+        : await api.get<{ tickets: number; items: number; solutions: number; protected: boolean }>(`/api/admin/categories/${encodeURIComponent(id)}/usage`);
+      setDel({ kind, id, name, usage } as typeof del);
+    } catch (e) { s.setError(e); }
+  };
+  const blocked = (() => {
+    if (!del || !del.usage) return true;
+    if (del.kind === 'item') return del.usage!.tickets > 0;
+    return del.usage!.tickets > 0 || del.usage!.protected;
+  })();
 
   const open = (it: (Omit<AdminItem, 'id'> & { id?: string })) => { setEdit(it); setSchemaText(JSON.stringify(it.form_schema, null, 2)); s.setError(null); };
   /** Kopie als neuer, zunächst inaktiver Eintrag – erst „Speichern“ legt ihn an. */
@@ -320,7 +340,10 @@ function CatalogAdmin() {
         <thead><tr><th>ID</th><th>Name</th><th>Beschreibung</th><th>Reihenfolge</th><th>Aktiv</th><th /></tr></thead>
         <tbody>{cats.data?.map((c) => (
           <tr key={c.id}><td className="mono">{c.id}</td><td><span className="row"><Icon name={c.icon} size={18} />{c.name}</span></td><td>{c.description}</td><td>{c.sort_order}</td>
-            <td>{c.active ? 'Ja' : 'Nein'}</td><td><button className="icon-btn" aria-label={`${c.name} bearbeiten`} onClick={() => setCatEdit(c)}><Icon name="edit" /></button></td></tr>
+            <td>{c.active ? 'Ja' : 'Nein'}</td><td><span className="row nowrap">
+              <button className="icon-btn" aria-label={`${c.name} bearbeiten`} title="Bearbeiten" onClick={() => setCatEdit(c)}><Icon name="edit" /></button>
+              {c.id !== 'general' ? <button className="icon-btn danger-text" aria-label={`${c.name} löschen`} title="Endgültig löschen" onClick={() => void askDelete('category', c.id, c.name)}><Icon name="delete" /></button> : null}
+            </span></td></tr>
         ))}</tbody>
       </table></div>
 
@@ -342,6 +365,7 @@ function CatalogAdmin() {
                 <button className="icon-btn" aria-label={`${i.name} in der Vorschau ansehen`} title="Vorschau wie Mitarbeitende" onClick={() => showPreview(i)}><Icon name="search" /></button>
                 <button className="icon-btn" aria-label={`${i.name} duplizieren`} title="Duplizieren" onClick={() => duplicate(i)}><Icon name="add" /></button>
                 <button className="icon-btn" aria-label={`${i.name} bearbeiten`} title="Bearbeiten" onClick={() => open(i)}><Icon name="edit" /></button>
+                <button className="icon-btn danger-text" aria-label={`${i.name} löschen`} title="Endgültig löschen" onClick={() => void askDelete('item', i.id, i.name)}><Icon name="delete" /></button>
               </span></td>
             </tr>
           ))}</tbody>
@@ -395,6 +419,43 @@ function CatalogAdmin() {
               <span className="supporting">Feldtypen: text, textarea, email, number, date, checkbox, select. Attribute: name, label, required, help, maxLength, pattern, min, max, options[], when {`{field, equals}`} oder {`{anyOf: [...]}`} (ODER) bzw. {`{allOf: [...]}`} (UND) (bedingtes Feld), prefill (email, name, personnelNo), requiredIfAny [Feldnamen] (Pflicht, sobald eines davon ausgefüllt/angehakt ist). Formularebene: requireOneOf [Feldnamen] (mind. eines ausgefüllt, z. B. Bundles). Die Definition wird serverseitig validiert (u. a. ReDoS-Schutz für Muster).</span>
             </div>
           </>
+        ) : null}
+      </Dialog>
+
+      <Dialog open={!!del} title={del?.kind === 'category' ? 'Kategorie endgültig löschen?' : 'Katalogeintrag endgültig löschen?'} onClose={() => setDel(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setDel(null)}>Abbrechen</button>
+          <button className="btn filled danger" disabled={s.busy || blocked || delConfirm.trim() !== del?.name}
+            onClick={() => del && void s.save(
+              () => api.post(del.kind === 'item' ? `/api/admin/catalog-items/${del.id}/delete` : `/api/admin/categories/${encodeURIComponent(del.id)}/delete`),
+              `„${del.name}“ gelöscht`, () => { setDel(null); items.reload(); cats.reload(); })}>
+            <Icon name="delete" size={18} /> Endgültig löschen
+          </button>
+        </>}>
+        {del ? (
+          <div className="stack">
+            <ErrorBanner error={s.error} />
+            {!del.usage ? <span className="body-m muted">Prüfe Verwendung …</span> : del.kind === 'item' ? (
+              del.usage!.tickets > 0 ? (
+                <div className="banner tone-warning"><Icon name="warning" /><div>Es gibt noch <strong>{del.usage!.tickets} {del.usage!.tickets === 1 ? 'Ticket' : 'Tickets'}</strong> zu „{del.name}“. Ohne das Formular wären deren Angaben nicht mehr lesbar – <strong>deaktivieren</strong> Sie den Eintrag stattdessen. Löschen geht, sobald keine Tickets mehr darauf verweisen (z. B. nach dem Werkszustand).</div></div>
+              ) : (
+                <p className="body-m">„{del.name}“ und sein Formular werden <strong>endgültig gelöscht</strong>. Das lässt sich nicht rückgängig machen – zum vorübergehenden Ausblenden genügt „Aktiv“ abwählen.
+                  {del.usage!.anonymized ? ` ${del.usage!.anonymized} anonymisierte Altickets verlieren den Verweis (sie enthalten keine Formularangaben mehr).` : ''}</p>
+              )
+            ) : del.usage!.protected ? (
+              <div className="banner tone-info"><Icon name="info" /><div>Die Kategorie „general“ ist der Standard für neue Einträge und kann nicht gelöscht werden.</div></div>
+            ) : del.usage!.tickets > 0 ? (
+              <div className="banner tone-warning"><Icon name="warning" /><div>Es gibt noch <strong>{del.usage!.tickets} {del.usage!.tickets === 1 ? 'Ticket' : 'Tickets'}</strong> in „{del.name}“ – <strong>deaktivieren</strong> Sie die Kategorie stattdessen. Löschen geht, sobald keine Tickets mehr darauf verweisen (z. B. nach dem Werkszustand).</div></div>
+            ) : (
+              <p className="body-m">Die Kategorie „{del.name}“ wird <strong>endgültig gelöscht</strong>
+                {del.usage!.items ? <>, zusammen mit <strong>{del.usage!.items} {del.usage!.items === 1 ? 'Katalogeintrag' : 'Katalogeinträgen'}</strong> samt Formularen</> : ''}.
+                {del.usage!.solutions ? ` ${del.usage!.solutions} Standardlösung(en) gelten danach für alle Kategorien.` : ''} Das lässt sich nicht rückgängig machen.</p>
+            )}
+            {del.usage && !blocked ? (
+              <div className="field"><label htmlFor="del-confirm">Zur Bestätigung den Namen eingeben: <strong>{del.name}</strong></label>
+                <input id="del-confirm" className="input" autoComplete="off" value={delConfirm} onChange={(e) => setDelConfirm(e.target.value)} /></div>
+            ) : null}
+          </div>
         ) : null}
       </Dialog>
 
@@ -1087,7 +1148,7 @@ function UsersAdmin() {
                           title={u.id === me.sub ? 'Eigenes Passwort über Ihr Konto ändern' : undefined}>
                           <Icon name="key" size={16} />Passwort &amp; 2FA
                         </button>
-                        {u.otp === false && !u.otpPending ? (
+                        {u.otp === false && !u.otpPending && u.role !== 'user' ? (
                           <button className="btn small tonal" disabled={s.busy || !u.enabled}
                             title="Person wird abgemeldet und muss beim nächsten Login eine Zwei-Faktor-App einrichten"
                             onClick={() => void s.save(

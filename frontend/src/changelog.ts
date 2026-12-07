@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Kategorien und Katalogeinträge lassen sich endgültig löschen, sofern keine Tickets mehr darauf verweisen.', for: 'admin' },
       { text: 'Neu: der Hilfe-Assistent (Roboter-Symbol unten rechts) – automatische Antworten, kein Chat mit dem Service Desk. Anliegen in eigenen Worten beschreiben, passende Anleitung oder den richtigen Antrag finden, Ticketstatus abfragen.' },
       { text: 'Beim Antrag sehen Sie, ob Sie zum selben Thema schon eine offene Anfrage haben.' },
       { text: 'Mögliche Duplikate im Ticket und Zusammenführen mit einem Klick.', for: 'support' },
@@ -31,7 +32,7 @@ export const CHANGELOG: ChangeEntry[] = [
       { text: 'Die Schaltfläche „Zugang“ heißt jetzt „Passwort & 2FA“.', for: 'support' },
       { text: 'Konten lassen sich nach Rolle und Status filtern.', for: 'support' },
       { text: 'Neuer Bereich Administration → Sicherheit: Sicherheits-Audit von Portal und Server, druckbar als Nachweis.', for: 'admin' },
-      { text: 'Benutzerverwaltung: letzte Anmeldung, „2FA erzwingen“ für jedes Konto, Sperrgrund sowie geplante Sperre und Löschung.', for: 'admin' },
+      { text: 'Benutzerverwaltung: letzte Anmeldung, „2FA erzwingen“ für UHD- und Admin-Konten, Sperrgrund sowie geplante Sperre und Löschung.', for: 'admin' },
     ],
   },
   {

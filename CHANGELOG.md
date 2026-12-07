@@ -4,7 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Geändert
+- „2FA erzwingen“ nur noch für UHD- und Admin-Konten (auch serverseitig)
+- Hilfe-Assistent heißt „Hilfe-Assistent“ (Roboter-Symbol) und weist darauf hin, dass er kein Chat mit dem Service Desk ist
+- Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“
+
 ### Hinzugefügt
+- Administration: **Kategorien und Katalogeinträge endgültig löschen** (Rückfrage mit Namenseingabe; gesperrt, solange Tickets darauf verweisen; `general` geschützt; Migration `013_catalog_delete.sql`)
+- Startseite: dezente Fußzeile mit **Version, Code-Stand und Laufzeit** (`/api/system/info`; `prod-setup.sh`/`update.sh` übergeben `PORTAL_COMMIT`/`PORTAL_COMMIT_DATE`)
 - **Hilfe-Assistent ohne KI** (Schaltfläche „Hilfe-Assistent“ mit Roboter-Symbol, ausdrücklich kein Support-Chat): sucht Selbsthilfe-Artikel und Katalogeinträge (Umlaute, Wortendungen, Synonyme, Tippfehler – `backend/src/search.ts`), öffnet den passenden Antrag vorausgefüllt (`/anfrage/:id?text=`), Ticketstatus per Nummer, Hinweis auf Störung/Servicezeiten; Eingaben werden nicht gespeichert (`/api/assistant`)
 - Standardlösungen als **Selbsthilfe-Artikel** freigeben, **Suchbegriffe** für Lösungen und Katalogeinträge, neun allgemeine Artikel ausgeliefert (Migration `012_assistant_duplicates.sql`)
 - **Ähnliche Tickets:** Hinweis beim Antrag auf eigene offene Anfragen (`/api/tickets/similar`); im Support Karte *Mögliche Duplikate* und **Zusammenführen** (Duplikat wird geschlossen, Nachricht an die Person, interne Notiz im Ziel, `merged_into`, Audit `ticket.merge`)
@@ -23,7 +30,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Startseite: kleiner Knopf **„Neuigkeiten“** mit kurzen, rollenbezogenen Änderungen; roter Punkt bei Neuem seit dem letzten Öffnen (`frontend/src/changelog.ts`)
 - **Sicherheits-Audit** unter *Administration → Sicherheit*: Live-Prüfungen von TLS/Headern, Keycloak, Konten, Datenbank (Audit-Hash-Kette inkl. Inhalt) und Konfiguration sowie stündlicher **Server-Bericht** (SELinux, Firewall, SSH, Kernel, Updates, AIDE, Platten, Uhrzeit, Container) über einen root-eigenen Timer (`install-security-report.sh`, nur lesend eingebunden); Drucken/PDF als Nachweis. Dienst-Client erhält dafür die Leserechte `view-realm`/`view-events`
 - Benutzerverwaltung: je Konto **Sperrdatum, Sperrgrund und wer gesperrt hat**, geplantes **Lösch-** bzw. **Sperrdatum** bei Inaktivität
-- Benutzerverwaltung: Spalte **Letzte Anmeldung** (letzte Aktivität im Portal bzw. „noch nie“) und Schaltfläche **2FA erzwingen** für jedes Konto ohne zweiten Faktor (auch Mitarbeitende), Status „2FA aktiv / angefordert / ohne 2FA“
+- Benutzerverwaltung: Spalte **Letzte Anmeldung** (letzte Aktivität im Portal bzw. „noch nie“) und Schaltfläche **2FA erzwingen** für UHD-/Admin-Konten ohne zweiten Faktor, Status „2FA aktiv / angefordert / ohne 2FA“
 - **Inaktive Konten:** täglicher Lauf sperrt Konten ohne Anmeldung im Portal nach 90 Tagen und löscht sie nach 180 Tagen (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus). Admins ausgenommen, gelöscht werden nur vom Lauf gesperrte Konten, Entsperren startet die Frist neu, Schonfrist ab Einführung, höchstens 200 Konten je Lauf; Status „inaktiv gesperrt“ in der Benutzerverwaltung, Audit-Einträge (Migration `008_account_lifecycle.sql`)
 - Formular-Editor: Felder per Klick **entfernen** (inkl. Verweise in `when`, `requiredIfAny`, `requireOneOf`) und **Rückgängig**
 - **Feldbausteine im Formular-Editor:** häufige Felder (Personalnummer, E-Mail, Name, Abteilung, Telefon, Kostenstelle, Datum, Begründung, Häkchen, Auswahlliste, Bestätigung, Hardware + Begründung) per Klick einfügen

@@ -108,6 +108,8 @@ Das Portal folgt der Designsprache **Material 3 Expressive**: klare Karten, krä
 
 ## Startseite
 
+Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals sowie seit wann es läuft – hilfreich bei Rückfragen an den Service Desk.
+
 Die Startseite zeigt Ihnen auf einen Blick:
 
 * **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten oder eine Lösung bestätigt werden soll,

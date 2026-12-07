@@ -132,6 +132,9 @@ services:
     environment:
       NODE_ENV: production
       TZ: Europe/Berlin
+      # Code-Stand für die Anzeige unten auf der Startseite (setzt prod-setup.sh/update.sh)
+      PORTAL_COMMIT: ${PORTAL_COMMIT:-}
+      PORTAL_COMMIT_DATE: ${PORTAL_COMMIT_DATE:-}
       PORT: "3000"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PUBLIC_ORIGIN: https://${PORTAL_HOSTNAME}

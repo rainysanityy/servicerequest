@@ -184,6 +184,10 @@ else set_env SECURITY_REPORT_DIR ./security-report
   echo "  • Server-Prüfung nicht eingerichtet – optional: sudo fedora-hardening/scripts/install-security-report.sh"; fi
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull
+# Code-Stand für die Anzeige im Portal (Startseite unten)
+PORTAL_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
+PORTAL_COMMIT_DATE="$(git log -1 --format=%cI 2>/dev/null || true)"
+export PORTAL_COMMIT PORTAL_COMMIT_DATE
 docker compose up -d
 # nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
 # IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.

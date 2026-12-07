@@ -116,6 +116,29 @@ export default function Home() {
         {hours.data?.note ? <span className="body-s muted">{hours.data.note}</span> : null}
       </div>
 
+      <SystemFooter />
     </>
+  );
+}
+
+function fmtUptime(sec: number): string {
+  const d = Math.floor(sec / 86_400), h = Math.floor((sec % 86_400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d) return `${d} ${d === 1 ? 'Tag' : 'Tagen'} ${h} Std.`;
+  if (h) return `${h} Std. ${m} Min.`;
+  return `${m} Min.`;
+}
+
+/** Klein und unauffällig: Version, Code-Stand, Laufzeit des Portals. */
+function SystemFooter() {
+  const { data } = useApi(() => api.get<{ version: string; commit: string | null; commitDate: string | null; startedAt: string; uptimeSeconds: number }>('/api/system/info')
+    .catch(() => null), []);
+  if (!data) return null;
+  const fmt = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  return (
+    <footer className="system-footer body-s" aria-label="Systeminformationen">
+      <span>Servicerequest-Portal {data.version}</span>
+      {data.commit ? <span title={data.commitDate ? `Code-Stand vom ${fmt(data.commitDate)}` : undefined}>Stand <span className="mono">{data.commit}</span>{data.commitDate ? ` vom ${new Date(data.commitDate).toLocaleDateString('de-DE')}` : ''}</span> : null}
+      <span title={`gestartet ${fmt(data.startedAt)}`}>läuft seit {fmtUptime(data.uptimeSeconds)}</span>
+    </footer>
   );
 }

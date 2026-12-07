@@ -196,6 +196,9 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const { id } = IdParam.parse(req.params);
     const body = z.object({ reason: text(0, 300).default('') }).strict().parse(req.body ?? {});
     const target = await k.getUser(id);
+    // Nur für UHD und Administration – Mitarbeitende richten 2FA freiwillig ein
+    const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+    if (!admins.has(id) && !uhd.has(id)) throw new HttpError(422, '2FA erzwingen gibt es nur für UHD- und Admin-Konten', 'otp_not_for_users');
     const hasOtp = (await k.credentials(id)).some((c) => c.type === 'otp');
     if (hasOtp) throw new HttpError(422, 'Für dieses Konto ist bereits ein zweiter Faktor eingerichtet', 'otp_present');
     const newlyRequired = await k.requireOtpSetup(id);

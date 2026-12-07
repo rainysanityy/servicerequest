@@ -685,3 +685,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .assist-launcher-label { display: none; }
   .assist-panel { right: 8px; left: 8px; width: auto; bottom: 88px; height: min(640px, calc(100vh - 110px)); }
 }
+.system-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 32px 0 8px; color: var(--md-sys-color-outline); font-size: 11px; }
+@media (max-width: 840px) { .system-footer { margin-bottom: 140px; } }
+@media print { .system-footer { display: none; } }

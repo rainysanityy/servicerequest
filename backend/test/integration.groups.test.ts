@@ -257,4 +257,25 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const again = await call(udo, 'POST', `/api/support/tickets/${dup.body['id']}/merge`, { targetId: first.body['id'], version: after['ticket']['version'] });
     expect([again.status, again.body['error']]).toEqual([422, 'ticket_final']);
   });
+
+  it('löscht Kategorien und Katalogeinträge nur ohne Tickets', async () => {
+    const admin: U = mk('ada', ['admin']);
+    const used = await call(admin, 'POST', `/api/admin/catalog-items/${noGroupItem}/delete`);
+    expect([used.status, used.body['error']]).toEqual([409, 'item_in_use']);
+    expect((await call(udo, 'POST', `/api/admin/catalog-items/${noGroupItem}/delete`)).status).toBe(403);
+
+    const cat = `tst-${run}`;
+    expect((await call(admin, 'PUT', `/api/admin/categories/${cat}`, { id: cat, name: `Test ${run}`, description: '', icon: 'help', sortOrder: 99, active: true })).status).toBe(200);
+    const item = await call(admin, 'POST', '/api/admin/catalog-items', { categoryId: cat, name: `Löschbar ${run}`, formSchema: { fields: [] } });
+    expect(item.status).toBe(201);
+    const usage = await call(admin, 'GET', `/api/admin/categories/${cat}/usage`);
+    expect(usage.body).toEqual({ tickets: 0, items: 1, solutions: 0, protected: false });
+    const delCat = await call(admin, 'POST', `/api/admin/categories/${cat}/delete`);
+    expect([delCat.status, delCat.body['deletedItems']]).toEqual([200, 1]);
+    expect((await pool.query('SELECT 1 FROM catalog_items WHERE id = $1', [item.body['id']])).rowCount).toBe(0);
+    expect((await call(admin, 'POST', '/api/admin/categories/general/delete')).body['error']).toBe('category_protected');
+
+    const single = await call(admin, 'POST', '/api/admin/catalog-items', { categoryId: 'general', name: `Einzeln ${run}`, formSchema: { fields: [] } });
+    expect((await call(admin, 'POST', `/api/admin/catalog-items/${single.body['id']}/delete`)).status).toBe(200);
+  });
 });
