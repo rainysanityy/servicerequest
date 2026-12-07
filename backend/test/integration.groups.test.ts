@@ -283,4 +283,12 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const single = await call(admin, 'POST', '/api/admin/catalog-items', { categoryId: 'general', name: `Einzeln ${run}`, formSchema: { fields: [] } });
     expect((await call(admin, 'POST', `/api/admin/catalog-items/${single.body['id']}/delete`)).status).toBe(200);
   });
+
+  it('bildet den Tickettitel ohne Kurzbeschreibung automatisch', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Monitor flackert\nseit gestern' });
+    expect(r.status).toBe(201);
+    expect((await call(anna, 'GET', `/api/tickets/${r.body['id']}`)).body['ticket']['title']).toBe(`Test ohne Gruppe ${run}: Monitor flackert`);
+    const bare = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {} });
+    expect((await call(anna, 'GET', `/api/tickets/${bare.body['id']}`)).body['ticket']['title']).toBe(`Test ohne Gruppe ${run}`);
+  });
 });

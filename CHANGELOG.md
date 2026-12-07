@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Antragsformulare ohne Feld **Kurzbeschreibung**: Der Server bildet den Tickettitel aus Antragsname und erster Angabe (Weitere Hinweise bzw. erstes Text-/Auswahlfeld ohne Profil-Vorbelegung); `title` in `POST /api/tickets` ist optional
+- Katalogverwaltung: Vorschau mit Augen-, Duplizieren mit Kopier-Symbol
 - Hilfe-Assistent: Ticketstatus ausführlich – was gerade passiert und was zu tun ist, Bearbeiter/in, letzte Nachricht des Service Desks, voraussichtliche Erledigung, Zieltermin; bei Statusfragen keine Antragsvorschläge mehr
 - „2FA erzwingen“ nur noch für UHD- und Admin-Konten (auch serverseitig)
 - Hilfe-Assistent heißt „Hilfe-Assistent“ (Roboter-Symbol) und weist darauf hin, dass er kein Chat mit dem Service Desk ist

@@ -52,8 +52,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const navigate = useNavigate();
   const snack = useSnackbar();
 
-  // Vorbelegung aus dem Assistenten (?text=…): erste Zeile als Kurzbeschreibung, alles als Beschreibung
-  const [title, setTitle] = useState(() => initialText.split('\n')[0]!.trim().slice(0, 160));
+  // Vorbelegung aus dem Assistenten (?text=…) als Hinweis; den Tickettitel bildet der Server
   const [description, setDescription] = useState(() => initialText.trim().slice(0, 4000));
   const [approver, setApprover] = useState('');
   const [values, setValues] = useState<FormValues>({});
@@ -79,7 +78,6 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const errs = validateAll(item.form_schema, values);
-    if (title.trim().length < 3) errs['__title'] = 'Bitte eine Kurzbeschreibung mit mindestens 3 Zeichen angeben';
     if (item.requires_approval && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(approver.trim())) {
       errs['__approver'] = 'Bitte die E-Mail-Adresse Ihrer/Ihres Vorgesetzten angeben';
     }
@@ -88,7 +86,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
     if (Object.keys(errs).length > 0) {
       const first = Object.keys(errs)[0]!;
       const groupTarget = first.startsWith('__p') ? `g-name-${first.slice(3)}` : first === '__dept' ? 'g-dept' : first === '__deptCount' ? 'g-count' : first === '__group' ? 'g-name-0' : null;
-      const target = groupTarget ?? (first === '__title' ? 'f-title' : first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`);
+      const target = groupTarget ?? (first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`);
       document.getElementById(target)?.focus();
       return;
     }
@@ -103,7 +101,6 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
     try {
       const res = await api.post<{ id: string; number: string }>('/api/tickets', {
         catalogItemId: item.id,
-        title: title.trim(),
         description: description.trim(),
         formData: toPayload(item.form_schema, values),
         ...(item.requires_approval ? { approverEmail: approver.trim() } : {}),
@@ -149,18 +146,8 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
           {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : <h1 id="form-title" className="headline-l">{item.name}</h1>}
           <p className="muted">{item.description}</p>
-          {!preview ? <OwnSimilarHint itemId={item.id} text={`${title} ${description}`} /> : null}
+          {!preview ? <OwnSimilarHint itemId={item.id} text={description} /> : null}
           <ErrorBanner error={submitError} />
-
-          <div className="form-grid">
-            <div className={`field span-all ${errors['__title'] ? 'invalid' : ''}`}>
-              <label htmlFor="f-title">Kurzbeschreibung<span className="req" aria-hidden="true"> *</span></label>
-              <input id="f-title" className="input" value={title} maxLength={160} required aria-required
-                aria-invalid={errors['__title'] ? true : undefined} aria-describedby="f-title-desc"
-                placeholder="z. B. Ersatz-Notebook für defektes Gerät" onChange={(e) => setTitle(e.target.value)} />
-              <span id="f-title-desc" className="supporting">{errors['__title'] ?? 'Erscheint als Titel Ihres Tickets'}</span>
-            </div>
-          </div>
 
           {errors['__oneOf'] ? (
             <div className="banner tone-error" role="alert"><Icon name="warning" />{errors['__oneOf']}</div>

@@ -362,8 +362,8 @@ function CatalogAdmin() {
               <td>{i.requires_approval ? 'Ja' : 'Nein'}{i.allow_group ? ' · Gruppe' : ''}</td>
               <td>{i.active ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-neutral">inaktiv</span>}</td>
               <td><span className="row nowrap">
-                <button className="icon-btn" aria-label={`${i.name} in der Vorschau ansehen`} title="Vorschau wie Mitarbeitende" onClick={() => showPreview(i)}><Icon name="search" /></button>
-                <button className="icon-btn" aria-label={`${i.name} duplizieren`} title="Duplizieren" onClick={() => duplicate(i)}><Icon name="add" /></button>
+                <button className="icon-btn" aria-label={`${i.name} in der Vorschau ansehen`} title="Vorschau: so sehen Mitarbeitende den Antrag" onClick={() => showPreview(i)}><Icon name="visibility" /></button>
+                <button className="icon-btn" aria-label={`${i.name} duplizieren`} title="Duplizieren (Kopie anlegen)" onClick={() => duplicate(i)}><Icon name="copy" /></button>
                 <button className="icon-btn" aria-label={`${i.name} bearbeiten`} title="Bearbeiten" onClick={() => open(i)}><Icon name="edit" /></button>
                 <button className="icon-btn danger-text" aria-label={`${i.name} löschen`} title="Endgültig löschen" onClick={() => void askDelete('item', i.id, i.name)}><Icon name="delete" /></button>
               </span></td>
@@ -374,12 +374,12 @@ function CatalogAdmin() {
 
       <Dialog open={!!edit} title={edit?.id ? 'Katalogeintrag bearbeiten' : 'Neuer Katalogeintrag'} onClose={() => setEdit(null)}
         actions={<>
-          {edit ? <button className="btn text" onClick={() => showPreview(edit, schemaText)}><Icon name="search" size={18} /> Vorschau wie Mitarbeitende</button> : null}
+          {edit ? <button className="btn text" onClick={() => showPreview(edit, schemaText)}><Icon name="visibility" size={18} /> Vorschau wie Mitarbeitende</button> : null}
           {edit?.id ? <button className="btn text" title="Neuen Eintrag mit diesen Angaben anlegen" onClick={() => {
             let schema: FormSchema;
             try { schema = JSON.parse(schemaText) as FormSchema; } catch { s.setError(new Error('Formulardefinition ist kein gültiges JSON')); return; }
             duplicate(edit, schema);
-          }}><Icon name="add" size={18} /> Duplizieren</button> : null}
+          }}><Icon name="copy" size={18} /> Duplizieren</button> : null}
           <span className="grow" />
           <button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button><button className="btn filled" disabled={s.busy} onClick={() => void saveItem()}>Speichern</button></>}>
         {edit ? (

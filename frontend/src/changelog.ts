@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Anträge sind kürzer: Das Feld „Kurzbeschreibung“ entfällt, den Tickettitel bildet das Portal automatisch.' },
+      { text: 'Der Hilfe-Assistent zeigt bei Ihren Anfragen, was gerade passiert und ob Sie etwas tun müssen.' },
       { text: 'Kategorien und Katalogeinträge lassen sich endgültig löschen, sofern keine Tickets mehr darauf verweisen.', for: 'admin' },
       { text: 'Neu: der Hilfe-Assistent (Roboter-Symbol unten rechts) – automatische Antworten, kein Chat mit dem Service Desk. Anliegen in eigenen Worten beschreiben, passende Anleitung oder den richtigen Antrag finden, Ticketstatus abfragen.' },
       { text: 'Beim Antrag sehen Sie, ob Sie zum selben Thema schon eine offene Anfrage haben.' },

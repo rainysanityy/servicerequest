@@ -143,7 +143,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 Über **Hilfe-Assistent** (Roboter-Symbol) unten rechts – auf dem Smartphone über „Neue Anfrage“ – öffnen Sie den Assistenten. Er antwortet automatisch; es ist **kein Chat mit dem Service Desk**. Für Rückfragen an den Service Desk stellen Sie eine Anfrage. Beschreiben Sie Ihr Anliegen in eigenen Worten, z. B. *„Drucker im 2. OG druckt nicht“*, *„brauche eine neue Maus“* oder *„Status SR-001234“*:
 
 * Gibt es eine **Anleitung zum Selbermachen**, zeigt er sie an. Hat sie nicht geholfen, klicken Sie „Nein“ – der Assistent bietet dann eine Anfrage an.
-* Passt ein **Antrag**, öffnet ein Klick das Formular; Ihre Beschreibung ist schon eingetragen.
+* Passt ein **Antrag**, öffnet ein Klick das Formular; Ihre Beschreibung steht schon unter *Weitere Hinweise*.
 * Mit einer **Ticketnummer** oder „Status meiner Anfragen“ sehen Sie je Anfrage, was gerade passiert und ob Sie etwas tun müssen (z. B. „Rückfrage – bitte antworten“), wer sie bearbeitet, die letzte Nachricht des Service Desks, die voraussichtliche Erledigung und den Zieltermin.
 * Ist es dringend oder betrifft es mehrere Personen, nennt er die Servicezeiten des Service Desks – rufen Sie dann bitte an.
 
@@ -159,11 +159,10 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 2. Wählen Sie eine **Kategorie** oder nutzen Sie das **Suchfeld** (z. B. „Monitor“, „Lizenz“, „Laufwerk“).
 3. Wählen Sie den passenden **Katalogeintrag**. Die Karte zeigt, ob eine **Freigabe erforderlich** ist.
 4. Füllen Sie das Formular aus:
-    * **Kurzbeschreibung** (Pflicht, 3–160 Zeichen) – erscheint als Titel Ihres Tickets.
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.
     * Bei **Freigabe erforderlich**: die **E-Mail-Adresse Ihrer/Ihres Vorgesetzten** (dienstlich, nicht Ihre eigene).
-5. Klicken Sie auf **„Anfrage absenden“**. Sie erhalten eine Bestätigung mit der **Ticketnummer** und gelangen direkt zur Ticketansicht.
+5. Klicken Sie auf **„Anfrage absenden“**. Den Titel des Tickets bildet das Portal automatisch aus dem Namen des Antrags und Ihrer ersten Angabe (z. B. „Hardware beantragen: Monitor 27 Zoll“). Sie erhalten eine Bestätigung mit der **Ticketnummer** und gelangen direkt zur Ticketansicht.
 
 ::: warning
 Geben Sie in Formularen und Kommentaren **niemals Passwörter, PINs oder andere Zugangsdaten** an. Fehlerhafte Eingaben werden direkt am Feld erklärt; das Formular wird erst gesendet, wenn alle Pflichtangaben gültig sind.

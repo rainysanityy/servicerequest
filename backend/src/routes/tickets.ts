@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
-import { parseFormData } from '../formSchema.js';
+import { parseFormData, type FormSchema } from '../formSchema.js';
 import { BeneficiariesInput, checkBeneficiaries, insertBeneficiaries } from '../beneficiaries.js';
 import {
   addEvent, assertNotFinal, changeStatus, getTicketDetail, lockTicketForUser, markFirstResponse, primaryRole,
@@ -16,7 +16,8 @@ import { slaFor } from '../workflow.js';
 const CreateTicket = z
   .object({
     catalogItemId: uuid,
-    title: line(3, 160),
+    // optional: ohne Angabe bildet der Server den Titel aus Antragsname und Angaben (autoTitle)
+    title: line(3, 160).optional(),
     description: text(0, 5000).default(''),
     formData: z.record(z.string(), z.unknown()).default({}),
     // Nur bei Katalogeinträgen mit Freigabe: E-Mail der/des Vorgesetzten
@@ -25,6 +26,26 @@ const CreateTicket = z
     beneficiaries: BeneficiariesInput.optional(),
   })
   .strict();
+
+/**
+ * Tickettitel ohne Kurzbeschreibung: Antragsname + erste aussagekräftige Angabe
+ * (erste Zeile der Hinweise, sonst erstes Text-/Auswahlfeld ohne Profil-Vorbelegung).
+ */
+export function autoTitle(itemName: string, description: string, schema: FormSchema, data: Record<string, unknown>): string {
+  const clean = (v: string) => v.replace(/\s+/g, ' ').trim();
+  let detail = clean(description.split('\n').find((l) => l.trim()) ?? '');
+  if (!detail) {
+    for (const f of schema.fields) {
+      if (f.prefill || f.type === 'email' || f.type === 'checkbox' || f.type === 'date' || f.type === 'number') continue;
+      const v = data[f.name];
+      if (typeof v !== 'string' || !v.trim()) continue;
+      detail = clean(f.type === 'select' ? (f.options?.find((o) => o.value === v)?.label ?? v) : v.split('\n')[0] ?? '');
+      if (detail) break;
+    }
+  }
+  const t = detail ? `${itemName}: ${detail}` : itemName;
+  return t.length > 160 ? `${t.slice(0, 159)}…` : t;
+}
 
 const ListQuery = pagination
   .extend({
@@ -56,8 +77,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     const body = CreateTicket.parse(req.body);
 
     const result = await withTx(pool, async (c) => {
-      const item = await c.query<{ id: string; category_id: string; form_schema: unknown; default_priority: Priority; requires_approval: boolean; allow_group: boolean }>(
-        `SELECT ci.id, ci.category_id, ci.form_schema, ci.default_priority, ci.requires_approval, ci.allow_group
+      const item = await c.query<{ id: string; name: string; category_id: string; form_schema: unknown; default_priority: Priority; requires_approval: boolean; allow_group: boolean }>(
+        `SELECT ci.id, ci.name, ci.category_id, ci.form_schema, ci.default_priority, ci.requires_approval, ci.allow_group
            FROM catalog_items ci JOIN categories cat ON cat.id = ci.category_id
           WHERE ci.id = $1 AND ci.active AND cat.active`,
         [body.catalogItemId],
@@ -98,7 +119,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
                               priority, status, response_due_at, due_at, beneficiary_mode)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11) RETURNING id, number`,
-        [user.sub, it.category_id, it.id, body.title, body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
+        [user.sub, it.category_id, it.id, body.title ?? autoTitle(it.name, body.description, it.form_schema as FormSchema, formData), body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
           group?.mode ?? 'self'],
       );
       const t = ins.rows[0]!;
