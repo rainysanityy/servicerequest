@@ -147,6 +147,22 @@ async function setupMfa(realmName, role, what) {
   log(`✓ Zwei-Faktor-Pflicht aktiv (${what}): Konten mit Rolle "${MFA_ROLE}" müssen TOTP nutzen`);
 }
 
+// ------------------------------------------------------- 0. Sprache
+// Nur Deutsch: Keycloak blendet die Sprachauswahl aus, sobald nur eine Sprache unterstützt wird.
+// Anmeldung nur mit der Personalnummer (nicht mit der E-Mail-Adresse), solange PERSONNEL_NO_PATTERN aktiv ist.
+{
+  const realm = await api('GET', '');
+  if (realm.defaultLocale !== 'de' || JSON.stringify(realm.supportedLocales ?? []) !== '["de"]') {
+    await api('PUT', '', { internationalizationEnabled: true, supportedLocales: ['de'], defaultLocale: 'de' });
+    log('✓ Anmeldeseiten nur auf Deutsch (Sprachauswahl ausgeblendet)');
+  }
+  const emailLogin = PN_PATTERN === 'off';
+  if (realm.loginWithEmailAllowed !== emailLogin) {
+    await api('PUT', '', { loginWithEmailAllowed: emailLogin });
+    log(emailLogin ? '✓ Anmeldung mit Benutzername oder E-Mail' : '✓ Anmeldung nur mit der Personalnummer');
+  }
+}
+
 // ------------------------------------------------------- 0a. OTP-Verfahren
 // Google/Microsoft Authenticator ignorieren den Algorithmus aus dem QR-Code und rechnen immer mit SHA-1.
 // Mit HmacSHA256 wären alle Codes "ungültig". TOTP-SHA1 (RFC 6238) ist als zweiter Faktor weiterhin sicher.

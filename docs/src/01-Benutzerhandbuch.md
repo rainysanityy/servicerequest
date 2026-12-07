@@ -71,7 +71,7 @@ Geben Sie danach den angezeigten 6-stelligen Code ein. Private Apps (z. B. Micro
 Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 
 1. Öffnen Sie die Portal-Adresse. Auf der Anmeldeseite klicken Sie auf **„Registrieren“**.
-2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, Ihre Personalnummer** (8 Ziffern, beginnt mit 1, 6 oder 9 – sie ist Ihr Anmeldename) und ein **Passwort** ein.
+2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, Ihre Personalnummer** (8 Ziffern, beginnt mit 1, 6 oder 9 – sie ist Ihr Anmeldename; angemeldet wird ausschließlich mit der Personalnummer, nicht mit der E-Mail-Adresse) und ein **Passwort** ein.
 3. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
 
 ::: info
