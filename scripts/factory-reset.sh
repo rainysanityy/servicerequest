@@ -25,7 +25,7 @@ echo "  • $(val 'SELECT count(*) FROM portal.user_profiles') Benutzerprofile, 
 echo "  • ALLE Konten im Portal (Keycloak), auch Admin- und UHD-Konten, sowie deren Anmeldeprotokoll"
 echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat, Konfiguration."
 echo
-read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans
+read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans || ans=""
 [[ "$ans" == "WERKSZUSTAND" ]] || { echo "Abgebrochen."; exit 1; }
 
 echo "==> Datenbank"
@@ -55,16 +55,16 @@ docker compose run --rm --no-deps -T -e KC_URL=http://keycloak:8080/auth -e KC_R
   backend --input-type=module - < scripts/factory-reset.mjs
 
 # Zwischengespeicherte Profile/Sitzungen im Backend verwerfen
-docker compose restart backend >/dev/null
-docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || true
+docker compose restart backend >/dev/null </dev/null
+docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 </dev/null || true
 
 echo
 echo "==> Erstes Admin-Konto anlegen"
-read -r -p "Personalnummer (8 Ziffern, leer = später): " pn
+read -r -p "Personalnummer (8 Ziffern, leer = später): " pn || pn=""
 if [[ -n "$pn" ]]; then
-  read -r -p "Dienstliche E-Mail-Adresse: " mail
-  read -r -p "Vorname: " fn
-  read -r -p "Nachname: " ln
+  read -r -p "Dienstliche E-Mail-Adresse: " mail || mail=""
+  read -r -p "Vorname: " fn || fn=""
+  read -r -p "Nachname: " ln || ln=""
   ./scripts/keycloak-setup.sh "$pn" "$mail" "$fn" "$ln"
 else
   echo "Später mit: ./scripts/keycloak-setup.sh <Personalnummer> <E-Mail> <Vorname> <Nachname>"
