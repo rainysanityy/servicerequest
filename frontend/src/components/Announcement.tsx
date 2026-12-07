@@ -50,26 +50,43 @@ export function AnnouncementBanner() {
   return <>{hasRole('first-level', 'admin') ? <AccessLockNotice /> : null}<PortalAnnouncement /></>;
 }
 
+export interface Maintenance { id: string; startsAt: string; endsAt: string; message: string; active: boolean; lockAccess: boolean }
+const MKEY = 'srp.maintenance.dismissed';
+const fmtWin = (iso: string) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
 function PortalAnnouncement() {
   const [a, setA] = useState<Announcement | null>(null);
+  const [m, setM] = useState<Maintenance | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(dismissedId);
+  const [mDismissed, setMDismissed] = useState<string | null>(() => { try { return window.localStorage.getItem(MKEY); } catch { return null; } });
 
   useEffect(() => {
     let alive = true;
-    const load = () => api.get<{ announcement: Announcement | null }>('/api/announcement')
-      .then((r) => { if (alive) setA(r.announcement); }).catch(() => { /* Banner ist optional */ });
+    const load = () => api.get<{ announcement: Announcement | null; maintenance?: Maintenance | null }>('/api/announcement')
+      .then((r) => { if (alive) { setA(r.announcement); setM(r.maintenance ?? null); } }).catch(() => { /* Banner ist optional */ });
     void load();
     const t = window.setInterval(load, 5 * 60_000);
     return () => { alive = false; window.clearInterval(t); };
   }, []);
 
-  if (!a) return null;
-  if (a.until && new Date(a.until).getTime() <= Date.now()) return null;
-  if (a.level !== 'critical' && dismissed === a.updatedAt) return null;
-  return <AnnouncementView a={a} onDismiss={a.level === 'critical' ? undefined : () => {
-    try { window.localStorage.setItem(KEY, a.updatedAt); } catch { /* nur für diese Sitzung */ }
-    setDismissed(a.updatedAt);
-  }} />;
+  const showA = !!a && !(a.until && new Date(a.until).getTime() <= Date.now()) && !(a.level !== 'critical' && dismissed === a.updatedAt);
+  const showM = !!m && new Date(m.endsAt).getTime() > Date.now() && (m.active || mDismissed !== m.id);
+  return (
+    <>
+      {showM && m ? (
+        <AnnouncementView
+          a={{ level: m.active ? 'critical' : 'warning', until: null,
+            text: m.active
+              ? `Wartungsarbeiten laufen bis ${fmtWin(m.endsAt)} Uhr. ${m.message}`
+              : `Geplante Wartung ${fmtWin(m.startsAt)} – ${fmtWin(m.endsAt)} Uhr${m.lockAccess ? ' (Portal in dieser Zeit nicht erreichbar)' : ''}. ${m.message}` }}
+          onDismiss={m.active ? undefined : () => { try { window.localStorage.setItem(MKEY, m.id); } catch { /* nur Sitzung */ } setMDismissed(m.id); }} />
+      ) : null}
+      {showA && a ? <AnnouncementView a={a} onDismiss={a.level === 'critical' ? undefined : () => {
+        try { window.localStorage.setItem(KEY, a.updatedAt); } catch { /* nur für diese Sitzung */ }
+        setDismissed(a.updatedAt);
+      }} /> : null}
+    </>
+  );
 }
 
 export function AnnouncementView({ a, onDismiss }: { a: Pick<Announcement, 'text' | 'level' | 'until'>; onDismiss?: () => void }) {

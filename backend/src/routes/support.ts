@@ -233,5 +233,4 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
       return { version: await applySolution(c, req, user, t, sol, body.solutionId) };
     });
   });
-  });
 }

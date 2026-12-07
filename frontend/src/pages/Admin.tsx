@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
 import { RequestFormBody } from './RequestForm';
+import { PLACEHOLDER_HELP } from '../util/placeholders';
 import { AccessDialog } from '../components/AccessDialog';
 import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } from '../components/Announcement';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
@@ -70,6 +71,7 @@ function Overview() {
       </div>
       <AccessLockAdmin />
       <UpdateCard />
+      <MaintenanceAdmin />
       <AnnouncementAdmin />
     </div>
   );
@@ -188,6 +190,82 @@ function UpdateCard() {
           </div>
         </>
       ) : null}
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Wartung planen */
+interface MWindow {
+  id: string; starts_at: string; ends_at: string; message: string; announce_days: number; lock_access: boolean;
+  state: 'planned' | 'active' | 'done' | 'cancelled'; locked_by_window: boolean; created_by: string | null;
+}
+const M_STATE: Record<MWindow['state'], { label: string; tone: string }> = {
+  planned: { label: 'geplant', tone: 'tone-info' }, active: { label: 'läuft', tone: 'tone-error' },
+  done: { label: 'beendet', tone: 'tone-neutral' }, cancelled: { label: 'abgesagt', tone: 'tone-neutral' },
+};
+function MaintenanceAdmin() {
+  const list = useApi(() => api.get<{ items: MWindow[] }>('/api/admin/maintenance'), []);
+  const [form, setForm] = useState<{ start: string; end: string; message: string; announce: number; lock: boolean } | null>(null);
+  const [cancel, setCancel] = useState<MWindow | null>(null);
+  const s = useSaver();
+  const items = list.data?.items ?? [];
+  const fmt = (iso: string) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const startForm = () => {
+    const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(17, 0, 0, 0);
+    const e = new Date(d); e.setHours(18);
+    setForm({ start: toLocalInput(d.toISOString()), end: toLocalInput(e.toISOString()), message: 'Wartungsarbeiten am Portal.', announce: 3, lock: true });
+    s.setError(null);
+  };
+  return (
+    <section className="card stack" aria-labelledby="mw-title">
+      <div className="row between wrap">
+        <h2 id="mw-title" className="title-l row"><Icon name="schedule" /> Wartung planen</h2>
+        {!form ? <button className="btn tonal small" onClick={startForm}><Icon name="add" size={16} /> Wartungsfenster</button> : null}
+      </div>
+      <p className="body-m muted">Das Portal kündigt die Wartung als Banner an (ab der eingestellten Vorlaufzeit), sperrt zu Beginn auf Wunsch den Zugang für Mitarbeitende und gibt ihn zum Ende automatisch wieder frei. UHD und Administration können weiterarbeiten. Ein manuell gesperrter Zugang wird dabei nicht verändert.</p>
+      <ErrorBanner error={list.error ?? s.error} />
+      {form ? (
+        <div className="stack">
+          <div className="form-grid">
+            <div className="field"><label htmlFor="mw-s">Beginn</label><input id="mw-s" type="datetime-local" className="input" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></div>
+            <div className="field"><label htmlFor="mw-e">Ende</label><input id="mw-e" type="datetime-local" className="input" value={form.end} min={form.start} onChange={(e) => setForm({ ...form, end: e.target.value })} /></div>
+            <div className="field span-all"><label htmlFor="mw-m">Hinweis für Mitarbeitende</label>
+              <textarea id="mw-m" className="textarea" rows={2} maxLength={500} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></div>
+            <div className="field"><label htmlFor="mw-a">Ankündigen ab … Tagen vorher</label>
+              <input id="mw-a" type="number" className="input" min={0} max={30} value={form.announce} onChange={(e) => setForm({ ...form, announce: Math.max(0, Math.min(30, Number(e.target.value) || 0)) })} /></div>
+            <label className="checkbox"><input type="checkbox" checked={form.lock} onChange={(e) => setForm({ ...form, lock: e.target.checked })} /> Zugang für Mitarbeitende während der Wartung sperren</label>
+          </div>
+          <div className="row">
+            <button className="btn text" onClick={() => setForm(null)}>Abbrechen</button>
+            <button className="btn filled" disabled={s.busy || !form.start || !form.end || !form.message.trim()} onClick={() => void s.save(
+              () => api.post('/api/admin/maintenance', { startsAt: new Date(form.start).toISOString(), endsAt: new Date(form.end).toISOString(), message: form.message.trim(), announceDays: form.announce, lockAccess: form.lock }),
+              'Wartungsfenster geplant', () => { setForm(null); list.reload(); })}>Planen</button>
+          </div>
+        </div>
+      ) : null}
+      {items.length ? (
+        <ul className="closure-list">
+          {items.map((w) => (
+            <li key={w.id}>
+              <span className={`chip ${M_STATE[w.state].tone}`}>{M_STATE[w.state].label}</span>
+              <span><strong>{fmt(w.starts_at)} – {fmt(w.ends_at)}</strong> · {w.message}{w.lock_access ? ' · Zugang gesperrt' : ''}</span>
+              {w.state === 'planned' || w.state === 'active' ? (
+                <button className="btn text small" onClick={() => { s.setError(null); setCancel(w); }}>{w.state === 'active' ? 'Vorzeitig beenden' : 'Absagen'}</button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : !form ? <span className="body-s muted">Keine Wartungsfenster geplant.</span> : null}
+      <Dialog open={!!cancel} title={cancel?.state === 'active' ? 'Wartung vorzeitig beenden?' : 'Wartung absagen?'} onClose={() => setCancel(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setCancel(null)}>Zurück</button>
+          <button className="btn filled" disabled={s.busy} onClick={() => cancel && void s.save(() => api.post(`/api/admin/maintenance/${cancel.id}/cancel`),
+            cancel.state === 'active' ? 'Wartung beendet' : 'Wartung abgesagt', () => { setCancel(null); list.reload(); })}>
+            {cancel?.state === 'active' ? 'Beenden und Zugang freigeben' : 'Absagen'}
+          </button>
+        </>}>
+        <p className="body-m">{cancel?.state === 'active' ? 'Die Wartungssperre wird sofort aufgehoben.' : 'Die Ankündigung verschwindet, es wird nichts gesperrt.'}</p>
+      </Dialog>
     </section>
   );
 }
@@ -809,6 +887,60 @@ function SolutionsAdmin() {
   );
 }
 
+/* =============================================================== Antwortvorlagen */
+interface AdminTemplate { id: string; title: string; body: string; active: boolean; sort_order: number }
+function ReplyTemplatesAdmin() {
+  const list = useApi(() => api.get<{ items: AdminTemplate[] }>('/api/admin/reply-templates'), []);
+  const [edit, setEdit] = useState<(Omit<AdminTemplate, 'id'> & { id?: string }) | null>(null);
+  const [del, setDel] = useState<AdminTemplate | null>(null);
+  const s = useSaver();
+  return (
+    <div className="stack">
+      <div className="row between wrap">
+        <h2 className="headline-s">Antwortvorlagen</h2>
+        <button className="btn filled" onClick={() => { s.setError(null); setEdit({ title: '', body: 'Hallo {Name},\n\n\n\nViele Grüße\n{Bearbeiter}', active: true, sort_order: 0 }); }}><Icon name="add" /> Neu</button>
+      </div>
+      <p className="body-m muted">Der Support fügt Vorlagen im Ticket über „Antwortvorlage einfügen …“ in das Nachrichtenfeld ein und passt sie vor dem Senden an. Platzhalter: {PLACEHOLDER_HELP}. Standardlösungen unterstützen dieselben Platzhalter.</p>
+      <ErrorBanner error={list.error} />
+      {list.loading ? <ListSkeleton /> : list.data?.items.length ? (
+        <div className="grid cols-2">{list.data.items.map((x) => (
+          <div key={x.id} className="card stack">
+            <span className="row between"><span className="title-m">{x.title}</span>
+              <span className="row nowrap">
+                <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => { s.setError(null); setEdit(x); }}><Icon name="edit" /></button>
+                <button className="icon-btn danger-text" aria-label={`${x.title} löschen`} onClick={() => setDel(x)}><Icon name="delete" /></button>
+              </span></span>
+            {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}
+            <p className="body-m muted pre">{x.body}</p>
+          </div>
+        ))}</div>
+      ) : <EmptyState title="Noch keine Antwortvorlagen" />}
+      <Dialog open={!!edit} title={edit?.id ? 'Vorlage bearbeiten' : 'Neue Vorlage'} onClose={() => setEdit(null)}
+        actions={<><button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy || !edit?.title.trim() || !edit?.body.trim()} onClick={() => edit && void s.save(() => {
+            const body = { title: edit.title.trim(), body: edit.body, active: edit.active, sortOrder: edit.sort_order };
+            return edit.id ? api.put(`/api/admin/reply-templates/${edit.id}`, body) : api.post('/api/admin/reply-templates', body);
+          }, 'Vorlage gespeichert', () => { setEdit(null); list.reload(); })}>Speichern</button></>}>
+        {edit ? (
+          <>
+            <ErrorBanner error={s.error} />
+            <div className="field"><label htmlFor="rt-t">Titel</label><input id="rt-t" className="input" maxLength={120} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rt-b">Text</label><textarea id="rt-b" className="textarea" rows={8} maxLength={5000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
+              <span className="supporting">Platzhalter: {PLACEHOLDER_HELP}</span></div>
+            <div className="field"><label htmlFor="rt-o">Reihenfolge</label><input id="rt-o" type="number" className="input" value={edit.sort_order} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) || 0 })} /></div>
+            <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
+          </>
+        ) : null}
+      </Dialog>
+      <Dialog open={!!del} title="Vorlage löschen?" onClose={() => setDel(null)}
+        actions={<><button className="btn text" onClick={() => setDel(null)}>Abbrechen</button>
+          <button className="btn filled danger" disabled={s.busy} onClick={() => del && void s.save(() => api.post(`/api/admin/reply-templates/${del.id}/delete`), 'Vorlage gelöscht', () => { setDel(null); list.reload(); })}>Löschen</button></>}>
+        <p className="body-m">„{del?.title}“ wird gelöscht.</p>
+      </Dialog>
+    </div>
+  );
+}
+
 /* =============================================================== Feldbausteine */
 type Block = { label: string; icon: string; fields: (names: (base: string) => string) => FieldDef[] };
 const PN_FIELD = { pattern: '^[169][0-9]{7}$', maxLength: 8, help: '8 Ziffern, beginnt mit 1, 6 oder 9' };
@@ -1330,7 +1462,7 @@ export default function Admin() {
         <Route path="katalog" element={<CatalogAdmin />} />
         <Route path="workflow" element={<WorkflowAdmin />} />
         <Route path="sla" element={<SlaAdmin />} />
-        <Route path="loesungen" element={<SolutionsAdmin />} />
+        <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
         <Route path="rollen" element={<UsersAdmin />} />
         <Route path="zertifikat" element={<CertificateAdmin />} />
         <Route path="sicherheit" element={<SecurityAdmin />} />

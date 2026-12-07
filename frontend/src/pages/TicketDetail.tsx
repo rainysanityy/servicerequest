@@ -4,6 +4,8 @@ import { api, ApiError } from '../api/client';
 import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { DuplicatesPanel } from '../components/Duplicates';
+import { FeedbackCard, fmtSnooze, SnoozeControl, useReplyTemplates } from '../components/TicketExtras';
+import { fillPlaceholders } from '../util/placeholders';
 import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { useNotifications } from '../components/Notifications';
@@ -26,6 +28,7 @@ const EVENT_TEXT: Record<string, (e: { from_value: string | null; to_value: stri
   approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
   beneficiary: (e) => `Gruppenantrag: ${e.to_value ?? ''} umgesetzt`,
   merged: (e) => (e.from_value ? `Duplikat ${e.from_value} hierher zusammengeführt` : `Zusammengeführt mit ${e.to_value ?? ''}`),
+  snoozed: (e) => (e.to_value ? `Wiedervorlage bis ${fmtSnooze(e.to_value)}` : e.from_value === 'due' ? 'Wiedervorlage fällig – zurück in der Queue' : 'Wiedervorlage aufgehoben'),
 };
 
 export function renderValue(f: FieldDef, v: unknown): string {
@@ -57,6 +60,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const [pending, setPending] = useState<{ code: string; label: string } | null>(null);
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
+  const templates = useReplyTemplates(isSupport);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
   // etwas Neues hinzu (z. B. Antwort des Supports), wird das Ticket neu geladen.
@@ -154,6 +158,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
       {t.status === 'resolved' && isRequester ? (
         <div className="banner tone-success" role="status"><Icon name="check" /><div><strong>Ihr Anliegen wurde gelöst.</strong> Bitte bestätigen Sie die Lösung oder öffnen Sie das Ticket erneut.</div></div>
       ) : null}
+      {(t.status === 'resolved' || t.status === 'closed') && !t.merged_into && (isRequester || showSupportPanel) ? <FeedbackCard ticketId={t.id} status={t.status} /> : null}
       <ErrorBanner error={actionError} />
 
       {isBeneficiaryView ? (
@@ -218,6 +223,25 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             </div>
             {canComment ? (
               <form onSubmit={sendComment} className="stack">
+                {canInternalComment && (templates.data?.items.length ?? 0) > 0 ? (
+                  <div className="row wrap">
+                    <select className="select" aria-label="Antwortvorlage einfügen" value=""
+                      onChange={(e) => {
+                        const tpl = templates.data?.items.find((x) => x.id === e.target.value);
+                        if (!tpl) return;
+                        const filled = fillPlaceholders(tpl.body, {
+                          name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label,
+                          agent: me.name, item: t.item_name,
+                        });
+                        setComment((c) => (c.trim() ? `${c.trimEnd()}\n\n${filled}` : filled));
+                        setInternal(false);
+                      }}>
+                      <option value="">Antwortvorlage einfügen …</option>
+                      {templates.data!.items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+                    </select>
+                    <span className="body-s muted">Platzhalter werden ausgefüllt – vor dem Senden anpassen.</span>
+                  </div>
+                ) : null}
                 <div className="field">
                   <label htmlFor="comment">{isRequester && t.status === 'waiting_for_user' ? 'Ihre Antwort' : 'Nachricht'}</label>
                   <textarea id="comment" className="textarea" maxLength={5000} value={comment} onChange={(e) => setComment(e.target.value)}
@@ -285,6 +309,9 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                     </button>
                   </div>
                 </div>
+              ) : null}
+              {!t.is_final && t.status !== 'resolved' ? (
+                <SnoozeControl ticketId={t.id} version={t.version} snoozedUntil={t.snoozed_until} note={t.snooze_note} onDone={detail.reload} />
               ) : null}
             </section>
           ) : null}

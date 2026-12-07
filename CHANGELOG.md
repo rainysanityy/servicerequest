@@ -13,6 +13,12 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- **Zufriedenheit nach Abschluss** (1–5 Sterne, Kommentar optional, einmal je Ticket; Statistik ab 3 Bewertungen, Kommentare nur Admin; Kommentar wird bei Anonymisierung gelöscht)
+- **Freigaben:** Erinnerung an Freigabeperson/Vertretung nach `APPROVAL_REMIND_HOURS` (48), Hinweis an zugewiesene Person bzw. UHD nach `APPROVAL_ESCALATE_HOURS` (120); **Vertretung bei Abwesenheit** mit Zeitraum, Entscheidung „in Vertretung für …“
+- **Wiedervorlage** im Ticket (Schnellwahl, eigener Zeitpunkt, Grund); in der Queue ausgeblendet mit Filter „Zurückgestellt“, Benachrichtigung bei Fälligkeit, Antwort der Person holt das Ticket zurück
+- **Sammelaktionen** in der Queue (zuweisen, Priorität, zurückstellen, mit Standardlösung lösen) und **Antwortvorlagen** mit Platzhaltern ({Name}, {Ticketnummer}, {Titel}, {Antrag}, {Status}, {Zieltermin}, {Bearbeiter}); Standardlösungen füllen dieselben Platzhalter
+- **Wartung planen:** Ankündigung als Banner, automatische Zugangssperre zu Beginn und Freigabe zum Ende
+- Hintergrundjob alle 5 Minuten (`backend/src/scheduler.ts`); Migration `014_qol_feedback_delegation_snooze.sql`
 - Administration: **Kategorien und Katalogeinträge endgültig löschen** (Rückfrage mit Namenseingabe; gesperrt, solange Tickets darauf verweisen; `general` geschützt; Migration `013_catalog_delete.sql`)
 - Startseite: dezente Fußzeile mit **Version, Code-Stand und Laufzeit** (`/api/system/info`; `prod-setup.sh`/`update.sh` übergeben `PORTAL_COMMIT`/`PORTAL_COMMIT_DATE`)
 - **Hilfe-Assistent ohne KI** (Schaltfläche „Hilfe-Assistent“ mit Roboter-Symbol, ausdrücklich kein Support-Chat): sucht Selbsthilfe-Artikel und Katalogeinträge (Umlaute, Wortendungen, Synonyme, Tippfehler – `backend/src/search.ts`), öffnet den passenden Antrag vorausgefüllt (`/anfrage/:id?text=`), Ticketstatus per Nummer, Hinweis auf Störung/Servicezeiten; Eingaben werden nicht gespeichert (`/api/assistant`)

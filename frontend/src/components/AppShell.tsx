@@ -134,6 +134,9 @@ function UserMenu() {
           </div>
           <hr />
           <WhatsNew variant="menu" />
+          <Link className="menu-item" role="menuitem" to="/freigaben" onClick={() => setOpen(false)}>
+            <Icon name="verified" /> Freigaben &amp; Vertretung
+          </Link>
           <a className="menu-item" role="menuitem" href={accountUrl()} rel="noopener noreferrer">
             <Icon name="person" /> Konto & Sicherheit (Keycloak)
           </a>

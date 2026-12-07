@@ -88,6 +88,10 @@ Nennen Mitarbeitende Ihre E-Mail-Adresse als Freigabe, erscheint im Menü der Pu
 
 Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse. Ohne Konto holt der Service Desk die Freigabe auf anderem Weg ein.
 
+**Erinnerung:** Bleibt eine Freigabe liegen, erinnert Sie das Portal nach zwei Tagen per Benachrichtigung; nach fünf Tagen erfährt es der Service Desk und fasst nach.
+
+**Vertretung bei Abwesenheit:** Unter **Freigaben** (oder im Kontomenü oben rechts → *Freigaben & Vertretung*) tragen Sie unter *Vertretung bei Abwesenheit* die dienstliche E-Mail-Adresse Ihrer Vertretung und optional einen Zeitraum ein. In dieser Zeit sieht die Vertretung Ihre offenen und neuen Freigaben (gekennzeichnet „in Vertretung für …“) und kann entscheiden; Sie selbst können weiterhin entscheiden. Nach dem Ende-Datum wird die Vertretung automatisch entfernt, **Vertretung beenden** beendet sie sofort. Im Ticket steht bei der Entscheidung „in Vertretung für …“.
+
 ## Abmelden und Konto verwalten
 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
@@ -304,6 +308,10 @@ Für alles, was in keine Kategorie passt – Fragen, Störungen, Wünsche – nu
 Bei „viele betroffen“ oder „Ich kann nicht weiterarbeiten“ setzt das Portal automatisch die Priorität **Hoch**. Bei echten Betriebsunterbrechungen rufen Sie zusätzlich den Service Desk an (Telefonnummer auf der Startseite).
 
 # Tickets verfolgen
+
+## Bewertung nach der Lösung
+
+Ist Ihr Anliegen gelöst, fragt das Ticket: **Wie zufrieden sind Sie mit der Erledigung?** Ein bis fünf Sterne genügen, ein Kommentar ist freiwillig. Jedes Ticket kann einmal bewertet werden. Ausgewertet wird nur zusammengefasst – nicht je bearbeitender Person.
 
 ## Ticketliste „Meine Tickets“
 

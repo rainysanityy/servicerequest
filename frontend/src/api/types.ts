@@ -80,6 +80,8 @@ export interface TicketListItem {
   overdue: boolean;
   beneficiary_mode: BeneficiaryMode;
   beneficiary_count: number;
+  snoozed_until?: string | null;
+  snooze_note?: string | null;
 }
 
 export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }

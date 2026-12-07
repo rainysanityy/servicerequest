@@ -173,6 +173,8 @@ export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; t
           {showRequester ? <span>{t.assignee_name ? `→ ${t.assignee_name}` : 'nicht zugewiesen'}</span> : null}
           {t.beneficiary_mode === 'department' ? <span className="row gap-sm"><Icon name="group" size={16} />Abteilung</span>
             : t.beneficiary_mode === 'persons' ? <span className="row gap-sm"><Icon name="group" size={16} />{t.beneficiary_count} {t.beneficiary_count === 1 ? 'Person' : 'Personen'}</span> : null}
+          {showRequester && t.snoozed_until && new Date(t.snoozed_until).getTime() > Date.now()
+            ? <span className="sla-chip snooze-chip" title={t.snooze_note ?? undefined}><Icon name="history" size={14} />zurückgestellt bis {new Date(t.snoozed_until).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> : null}
           {showRequester ? <SlaChip t={t} risk={risk} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
       </span>

@@ -24,6 +24,7 @@ interface Stats {
     aging: Row[]; categoryVolume: Row[];
     slaByPriority: { code: string; resolved: number; sla_pct: number | null; median_first_response_h: number | null }[];
     unassigned: number; overdue: number; waitingForUser: number;
+    feedback?: { n: number; avg: number | null; dist: number[] | null; responseRate: number | null };
   };
   admin?: {
     topItems: Row[];
@@ -32,6 +33,7 @@ interface Stats {
     users: { total: number; active_30d: number; admins: number; uhd: number; users: number };
     deniedFlow: Row[];
     topActions: Row[];
+    feedbackComments?: { number: string; rating: number; comment: string; created_at: string }[];
   };
 }
 
@@ -109,6 +111,9 @@ export default function Statistics() {
                 <StatTile label="Nicht zugewiesen" value={fmtNum(s.unassigned)} hint="offene Tickets" />
                 <StatTile label="SLA überschritten" value={fmtNum(s.overdue)} hint="offen, Lösungsfrist abgelaufen" />
                 <StatTile label="Warten auf Rückmeldung" value={fmtNum(s.waitingForUser)} hint="Status Rückfrage" />
+                <StatTile label="Zufriedenheit" value={s.feedback?.avg != null ? `${fmtNum(s.feedback.avg)} / 5` : '–'}
+                  hint={s.feedback?.avg != null ? `${s.feedback.n} Bewertungen${s.feedback.responseRate != null ? ` · ${s.feedback.responseRate} % beteiligt` : ''}` : `noch zu wenige Bewertungen (${s.feedback?.n ?? 0})`}
+                  status={s.feedback?.avg == null ? undefined : s.feedback.avg >= 4 ? 'good' : s.feedback.avg >= 3 ? 'warning' : 'critical'} />
               </div>
               <div className="viz-grid">
                 <ChartCard title="Eingang und Erledigung" subtitle={`${rangeLabel} · ${Number(days) <= 90 ? 'pro Tag' : 'pro Woche'}`} wide
@@ -116,6 +121,12 @@ export default function Statistics() {
                   <LineChart label="Eingang und Erledigung" labels={s.flow.map((f) => f.label)}
                     series={[{ name: 'Neu eingegangen', values: s.flow.map((f) => f.created), color: 'c1' }, { name: 'Gelöst', values: s.flow.map((f) => f.resolved), color: 'c2' }]} />
                 </ChartCard>
+                {s.feedback?.dist ? (
+                  <ChartCard title="Zufriedenheit" subtitle={`${rangeLabel} · Sterne nach Abschluss`}
+                    table={{ columns: ['Sterne', 'Anzahl'], rows: s.feedback.dist.map((v, i) => [`${i + 1} ★`, v]) }}>
+                    <BarChart data={s.feedback.dist.map((v, i) => ({ label: `${i + 1} ★`, value: v }))} label="Verteilung der Bewertungen" />
+                  </ChartCard>
+                ) : null}
                 <ChartCard title="Offene Tickets nach Status" table={{ columns: ['Status', 'Anzahl'], rows: s.openByStatus.map((m) => [m.label, m.value]) }}>
                   <SegmentedBar label="Offene Tickets nach Status" parts={s.openByStatus.map((m) => ({ label: m.label, value: m.value, color: STATUS_SLOT[m.code] ?? 'c1' }))} />
                 </ChartCard>
@@ -166,6 +177,14 @@ export default function Statistics() {
                 <ChartCard title="Verweigerte Zugriffe" subtitle={`${rangeLabel} · Audit-Ergebnis „verweigert“`} table={tbl(a.deniedFlow, 'Zeitraum')}>
                   <BarChart data={a.deniedFlow} label="Verweigerte Zugriffe" />
                 </ChartCard>
+                {a.feedbackComments?.length ? (
+                  <ChartCard title="Kommentare zur Zufriedenheit" subtitle={`${rangeLabel} · neueste 10`} wide
+                    table={{ columns: ['Ticket', 'Sterne', 'Kommentar'], rows: a.feedbackComments.map((c) => [c.number, c.rating, c.comment]) }}>
+                    <ul className="plain-list">
+                      {a.feedbackComments.map((c) => <li key={c.number} className="body-m"><span className="mono muted">{c.number}</span> {'★'.repeat(c.rating)}{'☆'.repeat(5 - c.rating)} „{c.comment}“</li>)}
+                    </ul>
+                  </ChartCard>
+                ) : null}
                 <ChartCard title="Häufigste Audit-Aktionen" subtitle={rangeLabel} table={tbl(a.topActions, 'Aktion')}>
                   <HBarChart data={a.topActions} label="Häufigste Audit-Aktionen" />
                 </ChartCard>

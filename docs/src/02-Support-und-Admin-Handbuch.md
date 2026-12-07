@@ -100,6 +100,8 @@ Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding,
 
 * **Vorgesetzte/r hat ein Portal-Konto** (gleiche E-Mail-Adresse): Die Anfrage erscheint dort im Menü **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status **Neu** und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket.
 * **Kein Konto bzw. Freigabe auf anderem Weg:** Freigabe wie bisher einholen (Telefon, E-Mail mit Ticketnummer), als **interne Notiz** dokumentieren und den Status auf **In Bearbeitung** bzw. **Abgelehnt** setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“.
+* **Erinnerung und Hinweis:** Offene Freigaben erinnert das Portal nach 48 Stunden bei der Freigabeperson (und ihrer Vertretung); nach 120 Stunden erhält die zugewiesene Person – sonst alle UHD-Konten – die Benachrichtigung „Freigabe … seit über 5 Tagen offen – bitte nachfassen“ (einmalig je Ticket, Audit `system.approval.reminder`/`.escalate`). Die Zeiten stellt der Betrieb über `APPROVAL_REMIND_HOURS`/`APPROVAL_ESCALATE_HOURS` in `.env` ein (0 = aus).
+* **Vertretung:** Vorgesetzte können eine Vertretung mit Zeitraum eintragen (Seite *Freigaben*). Die Vertretung sieht und entscheidet die Freigaben; Kommentar und Zeitleiste vermerken „in Vertretung für …“.
 * Im Ticket zeigt ein Kasten den Stand der Freigabe. Bei Entscheidungen im Portal sehen Sie das entscheidende Konto; wurde es **erst kurz vor der Freigabe erstmals angemeldet**, weist ein gelber Hinweis darauf hin – dann im Zweifel per Rückruf bestätigen lassen (E-Mail-Adressen werden bei der Registrierung nicht per Mail bestätigt).
 * Eigene Anfragen kann niemand selbst freigeben; die Freigabe-Adresse muss eine dienstliche Domain haben.
 
@@ -136,6 +138,20 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 ### Benachrichtigungen für den Support
 
 Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, Bestätigung, erneutes Öffnen oder Zurückziehen durch die anfragende Person sowie geänderte Prioritäten. Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Nicht zugewiesene neue Tickets erscheinen wie bisher in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
+
+### Wiedervorlage
+
+Wartet ein Ticket auf etwas (Lieferung, Termin), stellen Sie es in der Karte *Bearbeitung* unter **Wiedervorlage** zurück: *Morgen 8 Uhr*, *In 3 Tagen*, *Nächster Montag* oder ein eigener Zeitpunkt, optional mit Grund. Zurückgestellte Tickets sind in der Ansicht *Offen* ausgeblendet (Schnellfilter **Zurückgestellt (n)** zeigt sie) und tragen in Listen den Hinweis „zurückgestellt bis …“. Zum Zeitpunkt erscheint das Ticket wieder, die zugewiesene Person erhält „Wiedervorlage fällig“. Schreibt die anfragende Person vorher eine Nachricht, ist das Ticket sofort zurück. SLA-Fristen laufen weiter.
+
+### Sammelaktionen und Antwortvorlagen
+
+**Mehrere auswählen** (oben in der Queue) blendet Häkchen ein. Für die ausgewählten Tickets: *Mir zuweisen*, *Zuweisen an …*, *Priorität …*, *Zurückstellen …* oder *Mit Standardlösung lösen …* (Rückfrage; jede Person erhält den Text). Tickets, bei denen die Aktion nicht möglich ist, werden mit Grund gemeldet; jede Änderung steht einzeln im Audit-Log.
+
+Im Ticket fügt **Antwortvorlage einfügen …** eine Vorlage in das Nachrichtenfeld ein. Platzhalter werden ausgefüllt: {Name}, {Ticketnummer}, {Titel}, {Antrag}, {Status}, {Zieltermin}, {Bearbeiter}. Der Text lässt sich vor dem Senden anpassen. Standardlösungen verstehen dieselben Platzhalter. Vorlagen pflegt die Administration unter *Lösungen & Selbsthilfe* → *Antwortvorlagen* (vier Beispiele sind ausgeliefert).
+
+### Zufriedenheit
+
+Nach Lösung bzw. Abschluss kann die anfragende Person einmal 1–5 Sterne vergeben (Kommentar optional). Der Support sieht die Bewertung im Ticket; die Statistik zeigt Durchschnitt, Verteilung und Beteiligung erst ab 3 Bewertungen, Kommentare nur der Administration. Keine Auswertung je bearbeitender Person; der Kommentar wird mit der Anonymisierung des Tickets gelöscht.
 
 ### Duplikate zusammenführen
 
@@ -236,6 +252,8 @@ Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträ
 **Zugang für Mitarbeitende:** Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
 
 **Portal-Updates:** Der stündliche Server-Timer (`install-security-report.sh`) prüft, ob auf GitHub ein neuerer Stand liegt, und zeigt hier „aktuell“ oder „N Änderungen verfügbar“ mit der Liste der Änderungen. Eingespielt wird nichts automatisch – die Karte nennt die Befehle (`cd /srv/srp/app && git pull && ./scripts/prod-setup.sh` als `srp`; sind Server-Skripte dabei, zusätzlich `sudo …/install-security-report.sh`). Ist GitHub nicht erreichbar, erscheint die Fehlermeldung des Abrufs.
+
+**Wartung planen:** *+ Wartungsfenster* mit Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Standard 3 Tage) und Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
 
 **Hinweisbanner:** Text (bis 500 Zeichen), Art *Information*, *Warnung* oder *Störung* und optional ein Zeitpunkt, ab dem das Banner automatisch verschwindet. Das Banner erscheint für alle angemeldeten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
 

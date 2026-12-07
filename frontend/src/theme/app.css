@@ -702,3 +702,16 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .assist-facts dd { margin: 0; }
 .chip-btn.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: transparent; justify-self: start; }
 .assist-ticket .chip-btn { justify-self: start; }
+/* Zufriedenheit */
+.stars { display: inline-flex; gap: 2px; font-size: 18px; line-height: 1; color: var(--md-sys-color-outline-variant); }
+.stars .on { color: #f2b200; }
+.star-input { display: flex; align-items: center; gap: 4px; }
+.star-input button { border: 0; background: none; cursor: pointer; font-size: 32px; line-height: 1; padding: 2px; color: var(--md-sys-color-outline-variant); border-radius: 8px; }
+.star-input button.on { color: #f2b200; }
+.star-input button:focus-visible { outline: 3px solid var(--md-sys-color-primary); }
+.snooze-chip { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+.bulk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; margin: 8px 0; }
+.select-row { display: flex; align-items: center; gap: 8px; }
+.select-row > input { width: 20px; height: 20px; flex: none; margin-left: 8px; }
+.select-row > .list-item { flex: 1; min-width: 0; }
+.select-row.selected { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); border-radius: var(--md-sys-shape-corner-large); }

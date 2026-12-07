@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { Agent, Category, Paged, TicketListItem } from '../api/types';
+import type { Agent, Category, Paged, Solution, TicketListItem } from '../api/types';
+import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, Skeleton, TicketRow, useApi, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 
-interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string }
+interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string; snoozed?: string }
 
 type View = 'open' | 'all' | 'final';
 
@@ -16,7 +17,10 @@ const QUICK = [
   { key: 'overdue', label: 'SLA überschritten', icon: 'schedule', patch: { overdue: 'true', assignee: null } },
 ] as const;
 
+type BulkAction = 'me' | 'assign' | 'priority' | 'solution' | 'snooze';
+
 export default function SupportQueue() {
+  const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
   const view = (['open', 'all', 'final'].includes(get('view')) ? get('view') : 'open') as View;
@@ -43,7 +47,34 @@ export default function SupportQueue() {
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),
     category: get('category'), assignee: get('assignee'), overdue: get('overdue'), sort: get('sort') || 'priority',
+    snoozed: get('snoozed') || undefined,
   }), [params.toString()]);
+  const solutions = useApi(() => api.get<Solution[]>('/api/support/solutions').catch(() => [] as Solution[]), []);
+
+  // Sammelaktionen
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<{ ok: number; failed: { number?: string; error?: string }[] } | null>(null);
+  const [bulkError, setBulkError] = useState<unknown>(null);
+  const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  useEffect(() => { setSelected(new Set()); setBulkMsg(null); }, [params.toString()]);
+  const runBulk = async (action: BulkAction, value?: string) => {
+    if (!selected.size || !value && action !== 'me') return;
+    setBulkBusy(true); setBulkError(null); setBulkMsg(null);
+    try {
+      const at8 = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(8, 0, 0, 0); return d.toISOString(); };
+      const body = action === 'me' ? { action: 'assign', assigneeSub: me.sub }
+        : action === 'assign' ? { action: 'assign', assigneeSub: value === '-' ? null : value }
+          : action === 'priority' ? { action: 'priority', priority: value }
+            : action === 'solution' ? { action: 'solution', solutionId: value }
+              : { action: 'snooze', until: at8(Number(value)) };
+      const r = await api.post<{ ok: number; results: { ok: boolean; number?: string; error?: string }[] }>('/api/support/tickets/bulk', { ids: [...selected], ...body });
+      setBulkMsg({ ok: r.ok, failed: r.results.filter((x) => !x.ok) });
+      setSelected(new Set());
+      stats.reload(); list.reload();
+    } catch (e) { setBulkError(e); } finally { setBulkBusy(false); }
+  };
 
   const kpis: { label: string; value?: string; tone: string }[] = [
     { label: 'Neu', value: stats.data?.new, tone: 'tone-primary' },
@@ -53,6 +84,7 @@ export default function SupportQueue() {
     { label: 'Kritisch offen', value: stats.data?.critical, tone: 'tone-warning' },
     { label: 'Gelöst (7 Tage)', value: stats.data?.resolved_7d, tone: 'tone-success' },
   ];
+  const snoozedOnly = get('snoozed') === 'only';
 
   return (
     <>
@@ -83,7 +115,50 @@ export default function SupportQueue() {
             </button>
           );
         })}
+        <button className="chip filter" aria-pressed={snoozedOnly} title="Tickets mit Wiedervorlage (in „Offen“ sonst ausgeblendet)"
+          onClick={() => update({ snoozed: snoozedOnly ? null : 'only' })}>
+          <Icon name={snoozedOnly ? 'check' : 'history'} size={18} /> Zurückgestellt{stats.data?.snoozed && stats.data.snoozed !== '0' ? ` (${stats.data.snoozed})` : ''}
+        </button>
+        <span className="grow" />
+        <button className="chip filter" aria-pressed={selecting} onClick={() => { setSelecting((x) => !x); setSelected(new Set()); }}>
+          <Icon name={selecting ? 'close' : 'done_all'} size={18} /> {selecting ? 'Auswahl beenden' : 'Mehrere auswählen'}
+        </button>
       </div>
+
+      {selecting ? (
+        <div className="bulk-bar card filled" role="region" aria-label="Sammelaktionen">
+          <label className="checkbox">
+            <input type="checkbox" checked={!!list.data?.items.length && list.data.items.every((t) => selected.has(t.id))}
+              onChange={(e) => setSelected(e.target.checked ? new Set(list.data?.items.map((t) => t.id)) : new Set())} />
+            {selected.size ? `${selected.size} ausgewählt` : 'Alle auf dieser Seite'}
+          </label>
+          <button className="btn tonal small" disabled={!selected.size || bulkBusy} onClick={() => void runBulk('me')}><Icon name="person" size={16} /> Mir zuweisen</button>
+          <select className="select" aria-label="Zuweisen an" disabled={!selected.size || bulkBusy} value="" onChange={(e) => void runBulk('assign', e.target.value)}>
+            <option value="">Zuweisen an …</option>
+            <option value="-">– niemand –</option>
+            {agents.data?.map((a) => <option key={a.sub} value={a.sub}>{a.display_name}</option>)}
+          </select>
+          <select className="select" aria-label="Priorität setzen" disabled={!selected.size || bulkBusy} value="" onChange={(e) => void runBulk('priority', e.target.value)}>
+            <option value="">Priorität …</option>
+            {(['critical', 'high', 'medium', 'low'] as const).map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+          </select>
+          <select className="select" aria-label="Zurückstellen" disabled={!selected.size || bulkBusy} value="" onChange={(e) => void runBulk('snooze', e.target.value)}>
+            <option value="">Zurückstellen …</option>
+            <option value="1">bis morgen 8 Uhr</option>
+            <option value="3">3 Tage</option>
+            <option value="7">1 Woche</option>
+          </select>
+          <select className="select" aria-label="Mit Standardlösung lösen" disabled={!selected.size || bulkBusy || !solutions.data?.length} value=""
+            onChange={(e) => { if (e.target.value && window.confirm(`${selected.size} Ticket(s) mit dieser Standardlösung lösen? Die Personen erhalten den Text als Nachricht.`)) void runBulk('solution', e.target.value); }}>
+            <option value="">Mit Standardlösung lösen …</option>
+            {solutions.data?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>
+          {bulkMsg ? (
+            <span className="body-s">{bulkMsg.ok} erledigt{bulkMsg.failed.length ? ` · ${bulkMsg.failed.length} nicht möglich (${bulkMsg.failed.map((f) => `${f.number ?? '?'}: ${f.error}`).join('; ')})` : ''}</span>
+          ) : null}
+          <ErrorBanner error={bulkError} />
+        </div>
+      ) : null}
 
       <div className="toolbar">
         <Segmented<View> label="Ansicht" value={view} onChange={(v) => update({ view: v })}
@@ -123,7 +198,12 @@ export default function SupportQueue() {
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
         <div className="stack">
-          <div className="list">{list.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</div>
+          <div className="list">{list.data.items.map((t) => selecting ? (
+            <div key={t.id} className={`select-row${selected.has(t.id) ? ' selected' : ''}`}>
+              <input type="checkbox" aria-label={`${t.number} auswählen`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} />
+              <TicketRow t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />
+            </div>
+          ) : <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</div>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : <EmptyState icon="check" title="Keine Tickets für diese Filter" />}

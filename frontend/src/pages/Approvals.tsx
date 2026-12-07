@@ -12,10 +12,83 @@ interface Pending {
   form_data: Record<string, unknown>; form_schema: FormSchema | null;
   item_name: string | null; category_name: string; requester_name: string; requester_email: string | null;
   beneficiary_mode: 'self' | 'persons' | 'department';
+  on_behalf_of?: string | null;
   beneficiaries: { kind: 'person' | 'department'; name: string; personnel_no: string | null; email: string | null;
     member_count: number | null; include_future: boolean; note: string | null }[];
 }
-interface Decided { id: string; number: string; title: string; state: 'approved' | 'rejected'; decided_at: string; comment: string | null; requester_name: string }
+interface Decided { id: string; number: string; title: string; state: 'approved' | 'rejected'; decided_at: string; comment: string | null; requester_name: string; decided_for?: string | null }
+interface DelegationInfo {
+  mine: { delegate_email: string; from_date: string; until_date: string | null; active: boolean; delegate_name: string | null } | null;
+  forOthers: { approver_email: string; from_date: string; until_date: string | null; active: boolean; approver_name: string | null }[];
+}
+const fmtD = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de-DE');
+
+/** Vertretung bei Abwesenheit: Freigaben gehen im Zeitraum (auch) an die Vertretung. */
+function DelegationCard() {
+  const info = useApi(() => api.get<DelegationInfo>('/api/approvals/delegation'), []);
+  const [edit, setEdit] = useState(false);
+  const [email, setEmail] = useState('');
+  const [from, setFrom] = useState('');
+  const [until, setUntil] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const snack = useSnackbar();
+  const mine = info.data?.mine;
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      await api.put('/api/approvals/delegation', { delegateEmail: email.trim(), ...(from ? { fromDate: from } : {}), untilDate: until || null });
+      snack('Vertretung eingetragen'); setEdit(false); info.reload();
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  const clear = async () => {
+    setBusy(true); setError(null);
+    try { await api.post('/api/approvals/delegation/delete'); snack('Vertretung beendet'); info.reload(); } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card stack" aria-labelledby="dlg-title">
+      <h2 id="dlg-title" className="title-m row"><Icon name="group" /> Vertretung bei Abwesenheit</h2>
+      {info.data?.forOthers.length ? (
+        <div className="banner tone-info"><Icon name="info" />
+          <div>Sie vertreten {info.data.forOthers.map((o) => `${o.approver_name ?? o.approver_email} (${o.active ? 'aktiv' : `ab ${fmtD(o.from_date)}`}${o.until_date ? ` bis ${fmtD(o.until_date)}` : ''})`).join(', ')} – deren Freigaben erscheinen unten mit Hinweis.</div>
+        </div>
+      ) : null}
+      {mine && !edit ? (
+        <div className="row between wrap">
+          <span className="body-m">Ihre Freigaben übernimmt <strong>{mine.delegate_name ?? mine.delegate_email}</strong>
+            {mine.active ? '' : ` ab ${fmtD(mine.from_date)}`}{mine.until_date ? ` bis einschließlich ${fmtD(mine.until_date)}` : ' bis auf Weiteres'}.
+            {mine.active ? <span className="chip chip-inline tone-success">aktiv</span> : <span className="chip chip-inline tone-neutral">geplant</span>}</span>
+          <span className="row">
+            <button className="btn text small" onClick={() => { setEmail(mine.delegate_email); setFrom(mine.from_date); setUntil(mine.until_date ?? ''); setEdit(true); }}>Ändern</button>
+            <button className="btn outlined small" disabled={busy} onClick={() => void clear()}>Vertretung beenden</button>
+          </span>
+        </div>
+      ) : !edit ? (
+        <div className="row between wrap">
+          <span className="body-m muted">Sind Sie im Urlaub oder abwesend, kann eine Vertretung Ihre Freigaben übernehmen. Sie können in der Zeit weiterhin selbst entscheiden.</span>
+          <button className="btn tonal small" onClick={() => { setEmail(''); setFrom(''); setUntil(''); setEdit(true); }}><Icon name="add" size={16} /> Vertretung eintragen</button>
+        </div>
+      ) : (
+        <div className="stack">
+          <div className="form-grid">
+            <div className="field span-all"><label htmlFor="dl-mail">Dienstliche E-Mail der Vertretung</label>
+              <input id="dl-mail" className="input" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+            <div className="field"><label htmlFor="dl-from">Ab (leer = heute)</label>
+              <input id="dl-from" className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div className="field"><label htmlFor="dl-until">Bis einschließlich (leer = bis auf Weiteres)</label>
+              <input id="dl-until" className="input" type="date" value={until} min={from || undefined} onChange={(e) => setUntil(e.target.value)} /></div>
+          </div>
+          <span className="body-s muted">Bereits offene Freigaben werden der Vertretung sofort angezeigt. Nach dem Ende-Datum wird die Vertretung automatisch entfernt.</span>
+          <div className="row">
+            <button className="btn text" onClick={() => setEdit(false)}>Abbrechen</button>
+            <button className="btn filled" disabled={busy || !email.trim()} onClick={() => void save()}>Speichern</button>
+          </div>
+        </div>
+      )}
+      <ErrorBanner error={error ?? info.error} />
+    </section>
+  );
+}
 
 /** Freigaben: Anfragen von Mitarbeitenden, die auf die Zustimmung der/des Vorgesetzten warten. */
 export default function Approvals() {
@@ -48,6 +121,7 @@ export default function Approvals() {
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
       <ErrorBanner error={list.error} />
+      <DelegationCard />
 
       {list.loading ? <ListSkeleton /> : pending.length === 0 ? (
         <EmptyState icon="verified" title="Keine offenen Freigaben" />
@@ -60,7 +134,8 @@ export default function Approvals() {
               <section key={t.id} className="card stack" aria-labelledby={`ap-${t.id}`}>
                 <div className="row between">
                   <div className="stack gap-sm">
-                    <span className="row"><span className="mono muted">{t.number}</span><span className="chip tone-neutral">{PRIORITY_LABEL[t.priority] ?? t.priority}</span></span>
+                    <span className="row"><span className="mono muted">{t.number}</span><span className="chip tone-neutral">{PRIORITY_LABEL[t.priority] ?? t.priority}</span>
+                      {t.on_behalf_of ? <span className="chip tone-tertiary">in Vertretung für {t.on_behalf_of}</span> : null}</span>
                     <h2 id={`ap-${t.id}`} className="title-l">{t.title}</h2>
                     <span className="muted body-m">{t.item_name ?? t.category_name} · von <strong>{t.requester_name}</strong>{t.requester_email ? ` (${t.requester_email})` : ''} · {fmtDateTime(t.created_at)}</span>
                   </div>
@@ -112,7 +187,7 @@ export default function Approvals() {
               <tr key={d.id}>
                 <td><span className="mono">{d.number}</span> {d.title}</td>
                 <td>{d.requester_name}</td>
-                <td>{d.state === 'approved' ? <span className="chip tone-success">genehmigt</span> : <span className="chip tone-error">abgelehnt</span>}{d.comment ? <div className="body-s muted">„{d.comment}“</div> : null}</td>
+                <td>{d.state === 'approved' ? <span className="chip tone-success">genehmigt</span> : <span className="chip tone-error">abgelehnt</span>}{d.decided_for ? <div className="body-s muted">in Vertretung für {d.decided_for}</div> : null}{d.comment ? <div className="body-s muted">„{d.comment}“</div> : null}</td>
                 <td>{fmtDateTime(d.decided_at)}</td>
               </tr>
             ))}</tbody>
