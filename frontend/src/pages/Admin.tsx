@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
-import { fmtDateTime, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
+import { fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { AccessDialog } from '../components/AccessDialog';
@@ -537,8 +537,12 @@ interface KcUserRow {
   enabled: boolean; createdAt: string | null; role: PortalRole;
   /** Zwei-Faktor eingerichtet? null = nicht geprüft (Mitarbeitende) */
   otp: boolean | null;
+  /** Einrichtung des zweiten Faktors beim nächsten Login angefordert */
+  otpPending?: boolean;
   /** wegen Inaktivität vom täglichen Job gesperrt (sonst null) */
   lockedInactiveAt?: string | null;
+  /** letzte Anmeldung/Aktivität im Portal; null = noch nie angemeldet */
+  lastLoginAt?: string | null;
 }
 interface MissingOtp { id: string; username: string; name: string; role: PortalRole; enabled: boolean; setupPending: boolean }
 const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
@@ -657,19 +661,24 @@ function UsersAdmin() {
           {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
             <>
               <div className="table-wrap"><table className="data">
-                <thead><tr><th>Person</th><th>Benutzername</th><th>Status</th><th>Rolle im Portal</th><th /></tr></thead>
+                <thead><tr><th>Person</th><th>Benutzername</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle im Portal</th><th /></tr></thead>
                 <tbody>{list.data.items.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
                       <span className="body-s muted">{u.email ?? '–'}{u.createdAt && Date.now() - new Date(u.createdAt).getTime() < 7 * 86_400_000 ? ' · neu registriert' : ''}</span></td>
                     <td className="mono">{u.username}</td>
+                    <td>{u.lastLoginAt
+                      ? <span title={fmtDateTime(u.lastLoginAt)}>{fmtDateTime(u.lastLoginAt)}<br /><span className="body-s muted">{fmtRelative(u.lastLoginAt)}</span></span>
+                      : <span className="muted">noch nie</span>}</td>
                     <td>
                       <span className="row otp-chips">
                         {u.enabled ? <span className="chip tone-success">aktiv</span>
                           : u.lockedInactiveAt ? <span className="chip tone-warning" title={`Am ${new Date(u.lockedInactiveAt).toLocaleDateString('de-DE')} wegen Inaktivität gesperrt${list.data?.inactivity?.deleteAfterDays ? ' – wird ohne Entsperren automatisch gelöscht' : ''}`}>inaktiv gesperrt</span>
                           : <span className="chip tone-error">gesperrt</span>}
-                        {u.otp === false ? <span className="chip tone-error" title="UHD/Admin ohne zweiten Faktor"><Icon name="warning" size={16} />2FA fehlt</span> : null}
-                        {u.otp === true ? <span className="chip tone-neutral" title="Zwei-Faktor eingerichtet">2FA aktiv</span> : null}
+                        {u.otp === true ? <span className="chip tone-neutral" title="Zwei-Faktor eingerichtet">2FA aktiv</span>
+                          : u.otpPending ? <span className="chip tone-secondary" title="Einrichtung beim nächsten Login angefordert">2FA angefordert</span>
+                          : u.otp === false && u.role !== 'user' ? <span className="chip tone-error" title="UHD/Admin ohne zweiten Faktor"><Icon name="warning" size={16} />2FA fehlt</span>
+                          : u.otp === false ? <span className="chip tone-neutral" title="Kein zweiter Faktor eingerichtet">ohne 2FA</span> : null}
                       </span>
                     </td>
                     <td>
@@ -686,8 +695,19 @@ function UsersAdmin() {
                       <div className="row">
                         <button className="btn small tonal" disabled={s.busy || u.id === me.sub} onClick={() => setAccess(u)}
                           title={u.id === me.sub ? 'Eigenes Passwort über Ihr Konto ändern' : undefined}>
-                          <Icon name="key" size={16} />Zugang
+                          <Icon name="key" size={16} />Passwort &amp; 2FA
                         </button>
+                        {u.otp === false && !u.otpPending ? (
+                          <button className="btn small tonal" disabled={s.busy || !u.enabled}
+                            title="Person wird abgemeldet und muss beim nächsten Login eine Zwei-Faktor-App einrichten"
+                            onClick={() => void s.save(
+                              () => api.post(`/api/admin/users/${u.id}/require-otp`, { reason: 'Zwei-Faktor durch Administration erzwungen' }),
+                              `2FA für ${u.name} angefordert – Einrichtung beim nächsten Login`,
+                              () => { list.reload(); info.reload(); },
+                            )}>
+                            <Icon name="verified" size={16} />2FA erzwingen
+                          </button>
+                        ) : null}
                         <button className={`btn small ${u.enabled ? 'outlined' : 'tonal'}`} disabled={s.busy || u.id === me.sub}
                           onClick={() => { setReason(''); setPending({ user: u, enable: !u.enabled }); }}>
                           <Icon name={u.enabled ? 'lock' : 'check'} size={16} />{u.enabled ? 'Sperren' : 'Entsperren'}

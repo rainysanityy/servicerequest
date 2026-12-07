@@ -41,7 +41,7 @@ export function AccessDialog({ user, onClose }: { user: AccessUser; onClose: () 
   };
 
   return (
-    <Dialog open title={`Zugang: ${user.name}`} onClose={onClose}
+    <Dialog open title={`Passwort & Zwei-Faktor: ${user.name}`} onClose={onClose}
       actions={confirm ? <>
         <button className="btn text" onClick={() => setConfirm(null)}>Zurück</button>
         <button className="btn danger" disabled={s.busy || !reasonOk} onClick={run}>

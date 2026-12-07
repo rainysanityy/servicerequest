@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Benutzerverwaltung: Spalte **Letzte Anmeldung** (letzte Aktivität im Portal bzw. „noch nie“) und Schaltfläche **2FA erzwingen** für jedes Konto ohne zweiten Faktor (auch Mitarbeitende), Status „2FA aktiv / angefordert / ohne 2FA“
 - **Inaktive Konten:** täglicher Lauf sperrt Konten ohne Anmeldung im Portal nach 90 Tagen und löscht sie nach 180 Tagen (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus). Admins ausgenommen, gelöscht werden nur vom Lauf gesperrte Konten, Entsperren startet die Frist neu, Schonfrist ab Einführung, höchstens 200 Konten je Lauf; Status „inaktiv gesperrt“ in der Benutzerverwaltung, Audit-Einträge (Migration `008_account_lifecycle.sql`)
 - Formular-Editor: Felder per Klick **entfernen** (inkl. Verweise in `when`, `requiredIfAny`, `requireOneOf`) und **Rückgängig**
 - **Feldbausteine im Formular-Editor:** häufige Felder (Personalnummer, E-Mail, Name, Abteilung, Telefon, Kostenstelle, Datum, Begründung, Häkchen, Auswahlliste, Bestätigung, Hardware + Begründung) per Klick einfügen
@@ -33,6 +34,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
 ### Geändert
+- Schaltfläche „Zugang“ heißt jetzt **„Passwort & 2FA“** (Benutzerverwaltung und Menü *Konten*)
 - Abhängigkeiten: nginx-unprivileged 1.31 (Proxy, Frontend), jose 6.2.19, @material/material-color-utilities 0.4.0
 - Startseite ohne Bereich *Schnellzugriff*; „Meine offenen Tickets“ nutzt die volle Breite, der Hinweis zur Störungs-Hotline steht darunter
 - **Dokumentation 1.2 (Dezember 2026):** Benutzerhandbuch (Personalnummer, 2FA mit KeePass/Aegis, Benachrichtigungen löschen), Support- & Admin-Handbuch (2FA-Warnung, „2FA anfordern“, `when` anyOf/allOf, `requiredIfAny`, `prefill: personnelNo`, Live-Vorschau), Infosicherheits-, Datenschutz- und Betriebskonzept, Installationsanleitung, README; PDFs neu gebaut

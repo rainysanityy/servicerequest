@@ -70,7 +70,7 @@ export default function SupportUsers() {
                   <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
                   <td>
                     <button className="btn small tonal" disabled={!!why} title={why ?? undefined} onClick={() => setAccess(u)}>
-                      <Icon name="key" size={16} />Zugang
+                      <Icon name="key" size={16} />Passwort &amp; 2FA
                     </button>
                   </td>
                 </tr>

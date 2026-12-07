@@ -75,6 +75,18 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     ]);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
     const life = await lifecycleInfo(pool, users.map((u) => u.id));
+    // Zwei-Faktor je angezeigtem Konto (Seite mit max. 50 Einträgen): eingerichtet / angefordert
+    const otpPage = new Map<string, { otp: boolean; pending: boolean }>();
+    await Promise.all(users.map(async (u) => {
+      try {
+        const otp = otpById.has(u.id) ? otpById.get(u.id)! : (await k.credentials(u.id)).some((c) => c.type === 'otp');
+        const pending = otp ? false : ((await k.getUser(u.id)).requiredActions ?? []).includes('CONFIGURE_TOTP');
+        otpPage.set(u.id, { otp, pending });
+      } catch { /* Konto evtl. gerade gelöscht */ }
+    }));
+    // Letzte Anmeldung = letzte Aktivität im Portal (user_profiles.last_seen, höchstens alle 5 min aktualisiert)
+    const lastSeen = new Map((await pool.query<{ sub: string; last_seen: Date }>(
+      'SELECT sub, last_seen FROM user_profiles WHERE sub = ANY($1)', [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.last_seen.toISOString()]));
     return {
       missingOtp,
       inactivity: { lockAfterDays: lifecycle.lockDays, deleteAfterDays: lifecycle.deleteDays },
@@ -87,8 +99,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         enabled: u.enabled,
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
-        otp: otpById.has(u.id) ? otpById.get(u.id)! : null,
+        otp: otpPage.get(u.id)?.otp ?? null,
+        otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: !u.enabled ? life.get(u.id)?.lockedInactiveAt ?? null : null,
+        lastLoginAt: lastSeen.get(u.id) ?? null,
       })),
       total,
       page: q.page,
