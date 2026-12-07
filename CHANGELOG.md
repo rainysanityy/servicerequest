@@ -24,6 +24,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Behoben
+- Anmeldeseite: Sprachauswahl als kompakter Textknopf mit Globus rechts neben der Überschrift, Menü im Material-Stil (vorher großer umrandeter Knopf)
 - Schalter „Desktop-Hinweise“ in der Glocke wurde durch die Häkchen-Regel auf 20 × 20 px gestaucht und sah kaputt aus
 - Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
