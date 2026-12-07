@@ -45,7 +45,7 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 
 | Dienst | Image / Technologie | Port (intern) | Benutzer | Persistenz |
 |---|---|---|---|---|
-| `proxy` | nginx-unprivileged 1.27 (eigenes Image) | 8443 / 8080 (publiziert) | 101 | – (Zertifikate read-only gemountet) |
+| `proxy` | nginx-unprivileged 1.31 (eigenes Image) | 8443 / 8080 (publiziert) | 101 | – (Zertifikate read-only gemountet) |
 | `frontend` | React-SPA, nginx-unprivileged | 8080 | 101 | – |
 | `backend` | Node.js 22, Fastify 5, distroless | 3000 | 65532 | – |
 | `migrate` | wie Backend, einmaliger Job | – | 65532 | – |

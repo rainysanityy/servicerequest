@@ -558,7 +558,7 @@ jobs:
         run: |
           rm -rf backend/node_modules backend/dist frontend/node_modules frontend/dist
           docker pull -q docker.io/library/node:22-alpine
-          docker pull -q docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+          docker pull -q docker.io/nginxinc/nginx-unprivileged:1.31-alpine
           docker pull -q gcr.io/distroless/nodejs22-debian12:nonroot
           docker build --network none -t srp/backend:prebuilt ./backend
           docker build --network none -t srp/frontend:prebuilt ./frontend

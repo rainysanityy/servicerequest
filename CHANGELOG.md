@@ -32,6 +32,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
 ### Geändert
+- Abhängigkeiten: nginx-unprivileged 1.31 (Proxy, Frontend), jose 6.2.19, @material/material-color-utilities 0.4.0
 - Startseite ohne Bereich *Schnellzugriff*; „Meine offenen Tickets“ nutzt die volle Breite, der Hinweis zur Störungs-Hotline steht darunter
 - **Dokumentation 1.2 (Dezember 2026):** Benutzerhandbuch (Personalnummer, 2FA mit KeePass/Aegis, Benachrichtigungen löschen), Support- & Admin-Handbuch (2FA-Warnung, „2FA anfordern“, `when` anyOf/allOf, `requiredIfAny`, `prefill: personnelNo`, Live-Vorschau), Infosicherheits-, Datenschutz- und Betriebskonzept, Installationsanleitung, README; PDFs neu gebaut
 - Registrierung und Anmeldung: Anmeldename ist die **Personalnummer** (Beschriftung, Hinweis); für bestehende Installationen `./scripts/keycloak-setup.sh` erneut ausführen
