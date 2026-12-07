@@ -104,7 +104,7 @@ Das Portal folgt der Designsprache **Material 3 Expressive**: klare Karten, krä
 | **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*. Mitarbeitende des Supports bzw. der Administration sehen zusätzlich *Support* bzw. *Admin*. |
 | **„+“-Schaltfläche** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), Umschalter für den Farbmodus, Benutzermenü. |
-| **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Schnellzugriff auf häufige Anfragen, Hinweise auf Rückfragen. |
+| **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
 
 ## Startseite
 
@@ -113,7 +113,6 @@ Die Startseite zeigt Ihnen auf einen Blick:
 * **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten oder eine Lösung bestätigt werden soll,
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
-* **Schnellzugriff** auf häufig genutzte Anfragen,
 * die **Telefonnummer des Service Desks** für dringende Störungen.
 
 ## Heller und dunkler Modus

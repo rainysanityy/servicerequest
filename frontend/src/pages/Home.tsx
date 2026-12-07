@@ -28,7 +28,6 @@ export default function Home() {
   );
   const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 5 }), []);
 
-  const popular = catalog.data?.categories.flatMap((c) => c.items.filter((i) => i.popular).map((i) => ({ ...i, icon: c.icon }))).slice(0, 6) ?? [];
   const firstName = me.name.split(' ')[0];
 
   return (
@@ -87,38 +86,24 @@ export default function Home() {
             ))}
       </div>
 
-      <div className="split">
-        <section aria-labelledby="recent-title">
-          <div className="section-title">
-            <h2 id="recent-title" className="headline-s">Meine offenen Tickets</h2>
-            {summary.data ? <span className="chip tone-secondary">{summary.data.open} offen</span> : null}
-          </div>
-          <ErrorBanner error={recent.error} />
-          {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
-            <div className="list">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
-          ) : (
-            <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
-              <p className="muted">Alles erledigt. Neue Anfragen erstellen Sie über den Katalog.</p>
-            </EmptyState></div>
-          )}
-        </section>
+      <section aria-labelledby="recent-title">
+        <div className="section-title">
+          <h2 id="recent-title" className="headline-s">Meine offenen Tickets</h2>
+          {summary.data ? <span className="chip tone-secondary">{summary.data.open} offen</span> : null}
+        </div>
+        <ErrorBanner error={recent.error} />
+        {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
+          <div className="list">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
+        ) : (
+          <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
+            <p className="muted">Alles erledigt. Neue Anfragen erstellen Sie über den Katalog.</p>
+          </EmptyState></div>
+        )}
+      </section>
 
-        <aside aria-labelledby="quick-title">
-          <div className="section-title"><h2 id="quick-title" className="headline-s">Schnellzugriff</h2></div>
-          <div className="card stack">
-            {catalog.loading ? <ListSkeleton rows={3} /> : popular.map((i) => (
-              <Link key={i.id} to={`/anfrage/${i.id}`} className="row between list-link">
-                <span className="row"><span className="avatar tone-primary"><Icon name={i.icon} size={20} /></span>
-                  <span><span className="title-s">{i.name}</span><br /><span className="body-s muted">{i.description}</span></span></span>
-                <Icon name="chevron" />
-              </Link>
-            ))}
-          </div>
-          <div className="card filled stack quick-help">
-            <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>
-            <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong> ({cfg?.supportHours ?? 'Servicezeiten'}).</span>
-          </div>
-        </aside>
+      <div className="card filled stack quick-help">
+        <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>
+        <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong> ({cfg?.supportHours ?? 'Servicezeiten'}).</span>
       </div>
     </>
   );
