@@ -38,7 +38,7 @@ export default function SupportQueue() {
   const stats = useApi(() => api.get<Stats>('/api/support/stats'), [params.toString()]);
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);
   // Prognose „Frist gefährdet“ – optional, Fehler blenden nur den Hinweis aus
-  const risks = useApi(() => api.get<{ items: Record<string, SlaRisk> }>('/api/support/sla-risk').catch(() => ({ items: {} })), [params.toString()]);
+  const risks = useApi(() => api.get<{ items: Record<string, SlaRisk> }>('/api/support/sla-risk').catch(() => ({ items: {} as Record<string, SlaRisk> })), [params.toString()]);
   const catalog = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),

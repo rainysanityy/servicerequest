@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { BarChart, ChartCard, fmtNum, Heatmap, HBarChart, StatTile } from '../components/charts';
+import { BarChart, ChartCard, fmtNum, Heatmap, HBarChart, StatTile, type BarDatum } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, Skeleton, useApi } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
@@ -54,7 +54,7 @@ export function ForecastSection() {
     return { wd, total, peakH, peak, staff: peak > 0 ? Math.ceil(peak / cap) : 0 };
   });
   const today = f.daily[0];
-  const bars = [
+  const bars: BarDatum[] = [
     ...f.history.filter((h) => h.actual !== null).slice(-14).map((h) => ({ label: dayLabel(h.date), value: h.actual ?? 0 })),
     ...f.daily.map((d) => ({ label: dayLabel(d.date), value: d.expected, lo: d.lo, hi: d.hi, forecast: true, note: d.closed ? 'Feier-/Schließtag' : undefined })),
   ];
@@ -83,7 +83,7 @@ export function ForecastSection() {
       <div className="viz-grid">
         {f.enough ? (
           <ChartCard title="Ticketaufkommen: Ist und Prognose" subtitle="letzte 14 Tage und nächste 14 Tage · Strich = 80-%-Spanne" wide
-            table={{ columns: ['Tag', 'Tickets', 'Spanne'], rows: bars.map((b) => [b.label + (b.forecast ? ' (Prognose)' : ''), fmtNum(b.value), 'lo' in b ? `${b.lo}–${b.hi}` : '']) }}>
+            table={{ columns: ['Tag', 'Tickets', 'Spanne'], rows: bars.map((b) => [b.label + (b.forecast ? ' (Prognose)' : ''), fmtNum(b.value), b.forecast ? `${b.lo ?? 0}–${b.hi ?? 0}` : '']) }}>
             <BarChart data={bars} label="Ticketaufkommen Ist und Prognose" />
           </ChartCard>
         ) : null}

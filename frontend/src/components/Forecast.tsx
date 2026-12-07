@@ -46,10 +46,11 @@ function fmtEta(d: Date): string {
   return d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' });
 }
 
+const NONE: DurationProfile = { n: 0 };
 function useDuration(itemId: string | null | undefined) {
-  return useApi(() => (itemId
-    ? api.get<DurationProfile>(`/api/catalog/items/${encodeURIComponent(itemId)}/duration`).catch(() => ({ n: 0 }))
-    : Promise.resolve({ n: 0 } as DurationProfile)), [itemId ?? '']);
+  return useApi<DurationProfile>(() => (itemId
+    ? api.get<DurationProfile>(`/api/catalog/items/${encodeURIComponent(itemId)}/duration`).catch(() => NONE)
+    : Promise.resolve(NONE)), [itemId ?? '']);
 }
 
 /** Im Antragsformular: „Anfragen dieser Art sind meist nach … erledigt“. */
