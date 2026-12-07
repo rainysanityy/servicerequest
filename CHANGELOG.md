@@ -28,6 +28,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Behoben
+- Druckansicht (Sicherheits-Audit): ohne Schaltfläche „Neue Anfrage“ und Navigation, kein abgeschnittener Text mehr an Seitenumbrüchen (Firefox), Statusfarben bleiben erhalten
 - Sicherheits-Audit: Prüfungen heißen neutral („Sicherheitsupdates“, „Letzte AIDE-Integritätsprüfung“ …) und nennen das Ergebnis im Text („5 offen – installieren mit …“), statt einen Soll-Zustand als Titel zu zeigen, der dem Ergebnis widersprach
 - `prod-preflight.sh`: Dienste im Zustand „starting“ werden bis zu 90 s abgewartet statt als Fehler gemeldet (sporadischer Abbruch direkt nach Proxy-Reload)
 - **Anmeldung nur mit der Personalnummer** (nicht mehr mit der E-Mail-Adresse); Konten lassen sich ausschließlich mit Personalnummer als Anmeldename anlegen. `keycloak-setup.sh` stellt bestehende Installationen um (`PERSONNEL_NO_PATTERN=off` schaltet beides zurück)
