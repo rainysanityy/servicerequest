@@ -181,6 +181,9 @@ if reach https://dl-cdn.alpinelinux.org/alpine/; then set_env APK_HTTP 0; else s
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull
 docker compose up -d
+# nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
+# IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.
+docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || docker compose restart proxy
 echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
 port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
