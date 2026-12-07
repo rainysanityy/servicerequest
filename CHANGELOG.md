@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Zugang für Mitarbeitende sperren/freigeben** (Administration → Übersicht): Konten ohne UHD-/Admin-Rolle erhalten sofort HTTP 423 mit Hinweistext und eine Sperrseite; UHD/Admin sehen einen Hinweis; Inaktivitäts-Lauf pausiert, Frist beginnt nach Freigabe neu; Audit (`/api/admin/access-lock`, Einstellung `access.lock` in `portal_settings`)
 - **Prognosen** aus den eigenen Tickets (`backend/src/forecast.ts`, keine externen Dienste, nur Aggregate): Statistik für UHD/Admin mit Ist + 14-Tage-Prognose (Wochentagsmuster, gedämpfter Trend, 80-%-Spanne, Feiertage), Rückblick-Genauigkeit, Erwartung je Kategorie, Spitzenzeiten-Heatmap, Besetzungsvorschlag und Liste gefährdeter Fristen (`/api/forecast`); in der Support-Queue „Frist gefährdet (x %)“ aus vergleichbaren erledigten Tickets (`/api/support/sla-risk`); im Antrag Erfahrungswert zur Dauer und im Ticket „Voraussichtlich erledigt“ (`/api/catalog/items/:id/duration`, ab 8 Vergleichstickets)
 - **SLA-Ampel mit Restzeit** in der Support-Queue und im Ticket: „Reaktion/Lösung noch 1 h 20 min“ bzw. „überfällig seit …“, grün/gelb (ab 50 %)/rot (ab 80 %), minütlich aktualisiert
 - **Hinweisbanner** für alle (Administration → Übersicht): Information/Warnung/Störung, optionales Ablaufdatum, ausblendbar außer bei Störung (`/api/announcement`, Einstellung in `portal_settings`)

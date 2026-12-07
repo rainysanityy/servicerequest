@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import type pg from 'pg';
 import { cleanLine, forbidden, HttpError } from './util.js';
+import { DEFAULT_LOCK_MESSAGE, getAccessLock } from './accessLock.js';
 import { writeAudit } from './audit.js';
 
 export const ROLES = ['user', 'first-level', 'admin'] as const;
@@ -126,6 +127,11 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
         details: { reason: 'email_domain' },
       });
       throw new HttpError(403, 'Zugriff nur mit geschäftlicher E-Mail-Adresse', 'email_domain');
+    }
+    // Zugangssperre für Mitarbeitende: UHD und Admin arbeiten weiter
+    if (!req.user.roles.some((r) => r === 'first-level' || r === 'admin')) {
+      const lock = await getAccessLock(pool);
+      if (lock.enabled) throw new HttpError(423, lock.message || DEFAULT_LOCK_MESSAGE, 'portal_locked');
     }
     await syncProfile(pool, req.user);
   });

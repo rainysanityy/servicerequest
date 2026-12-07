@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { requireRole } from '../auth.js';
+import { DEFAULT_LOCK_MESSAGE, getAccessLock, saveAccessLock } from '../accessLock.js';
+import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { text } from '../util.js';
@@ -31,9 +32,40 @@ export function isActive(a: Announcement | null, now = new Date()): a is Announc
   return !!a && !!a.text && (!a.until || new Date(a.until).getTime() > now.getTime());
 }
 
+const LockBody = z.object({ enabled: z.boolean(), message: text(0, 500).default('') }).strict();
+
 export async function announcementRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const admin = requireRole(pool, 'admin');
+  const support = requireRole(pool, 'first-level', 'admin');
+
+  /* ------------------------------------------------ Zugangssperre für Mitarbeitende */
+  app.get('/api/support/access-lock', { preHandler: support }, async () => {
+    const l = await getAccessLock(pool, true);
+    return { ...l, defaultMessage: DEFAULT_LOCK_MESSAGE };
+  });
+
+  app.put('/api/admin/access-lock', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const body = LockBody.parse(req.body);
+    const user = mustUser(req);
+    const before = await getAccessLock(pool, true);
+    const next = body.enabled
+      ? { enabled: true, message: body.message.trim(), since: before.enabled ? before.since : new Date().toISOString(), byName: before.enabled ? before.byName : user.name || user.username }
+      : { enabled: false, message: body.message.trim(), since: null, byName: null };
+    await withTx(pool, async (c) => {
+      await saveAccessLock(c, next);
+      // Während der Sperre konnte sich niemand anmelden – Inaktivitätsfrist beginnt nach Freigabe neu
+      if (before.enabled && !next.enabled) await c.query('UPDATE account_lifecycle SET tracked_since = now() WHERE locked_at IS NULL');
+      if (before.enabled !== next.enabled || before.message !== next.message) {
+        await writeAudit(c, req, {
+          action: next.enabled ? (before.enabled ? 'admin.access_lock.update' : 'admin.access_lock.enable') : 'admin.access_lock.disable',
+          entityType: 'settings', entityId: 'access.lock',
+          details: next.enabled ? { message: next.message || '(Standardtext)' } : { lockedSince: before.since },
+        });
+      }
+    });
+    return { ...(await getAccessLock(pool, true)), defaultMessage: DEFAULT_LOCK_MESSAGE };
+  });
 
   app.get('/api/announcement', { preHandler: anyRole }, async () => {
     const a = await read(pool);

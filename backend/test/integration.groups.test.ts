@@ -33,7 +33,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   let noGroupItem: string;
   let ticketId = '';
 
-  const call = async (u: U, method: 'GET' | 'POST', url: string, body?: unknown) => {
+  const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
     const res = await app.inject({
       method, url, payload: body as object | undefined,
       headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN },
@@ -199,5 +199,22 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect(f.body['history']).toHaveLength(28);
     expect((f.body['heatmap'] as { cells: number[][] }).cells).toHaveLength(7);
     expect(Array.isArray(f.body['atRisk'])).toBe(true);
+  });
+
+  it('sperrt das Portal für Mitarbeitende und gibt es wieder frei', async () => {
+    const admin: U = mk('ada', ['admin']);
+    expect((await call(udo, 'PUT', '/api/admin/access-lock', { enabled: true })).status).toBe(403);
+    const on = await call(admin, 'PUT', '/api/admin/access-lock', { enabled: true, message: 'Wartung bis 18 Uhr' });
+    expect([on.status, on.body['enabled'], on.body['byName']]).toEqual([200, true, 'ada']);
+    const blocked = await call(anna, 'GET', '/api/me');
+    expect([blocked.status, blocked.body['error'], blocked.body['message']]).toEqual([423, 'portal_locked', 'Wartung bis 18 Uhr']);
+    expect((await call(udo, 'GET', '/api/support/tickets')).status).toBe(200);
+    expect((await call(udo, 'GET', '/api/support/access-lock')).body['enabled']).toBe(true);
+    const off = await call(admin, 'PUT', '/api/admin/access-lock', { enabled: false });
+    expect([off.status, off.body['enabled']]).toEqual([200, false]);
+    expect((await call(anna, 'GET', '/api/me')).status).toBe(200);
+    const audit = await pool.query<{ action: string }>(
+      `SELECT action FROM audit_log WHERE action LIKE 'admin.access_lock.%' AND actor_name = 'ada' ORDER BY id`);
+    expect(audit.rows.map((r) => r.action).slice(-2)).toEqual(['admin.access_lock.enable', 'admin.access_lock.disable']);
   });
 });

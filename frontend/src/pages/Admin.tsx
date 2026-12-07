@@ -11,7 +11,7 @@ import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
 import { RequestFormBody } from './RequestForm';
 import { AccessDialog } from '../components/AccessDialog';
-import { AnnouncementView, LEVEL_LABEL, type Announcement } from '../components/Announcement';
+import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } from '../components/Announcement';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
 /* =============================================================== Hilfen */
@@ -68,10 +68,78 @@ function Overview() {
           <p className="body-s muted">Konfiguration über Umgebungsvariablen RETENTION_* (siehe Betriebs- und Datenschutzkonzept).</p>
         </section>
       </div>
+      <AccessLockAdmin />
       <UpdateCard />
       <AnnouncementAdmin />
       <Link className="btn tonal" to="/support?view=all"><Icon name="list" /> Übergreifende Ticketverwaltung öffnen</Link>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Zugangssperre für Mitarbeitende */
+function AccessLockAdmin() {
+  const cur = useApi(() => api.get<AccessLock>('/api/support/access-lock'), []);
+  const [message, setMessage] = useState('');
+  const [confirm, setConfirm] = useState<'lock' | 'unlock' | null>(null);
+  const s = useSaver();
+  const l = cur.data;
+  useEffect(() => { if (cur.data) setMessage(cur.data.message); }, [cur.data]);
+  useEffect(() => {
+    if (window.location.hash === '#zugang') document.getElementById('zugang')?.scrollIntoView({ block: 'start' });
+  }, [cur.data]);
+  const apply = (enabled: boolean) => s.save(async () => {
+    const r = await api.put<AccessLock>('/api/admin/access-lock', { enabled, message: message.trim() });
+    window.dispatchEvent(new CustomEvent('srp:access-lock', { detail: r }));
+    setConfirm(null);
+  }, enabled ? (l?.enabled ? 'Hinweistext gespeichert' : 'Portal für Mitarbeitende gesperrt') : 'Portal für Mitarbeitende freigegeben', cur.reload);
+  return (
+    <section id="zugang" className={`card stack ${l?.enabled ? 'outlined-error' : ''}`} aria-labelledby="lock-title">
+      <div className="row between wrap">
+        <h2 id="lock-title" className="title-l row"><Icon name="lock" /> Zugang für Mitarbeitende</h2>
+        {l ? <span className={`chip ${l.enabled ? 'tone-error' : 'tone-success'}`}>{l.enabled ? 'gesperrt' : 'freigegeben'}</span> : null}
+      </div>
+      <p className="body-m muted">Sperrt das Portal für alle Konten mit der Rolle <em>Mitarbeitende</em> – z. B. vor dem Go-live, bei Wartung oder einem Sicherheitsvorfall.
+        UHD und Administration arbeiten normal weiter. Gesperrte Personen sehen beim Aufruf den Hinweistext; bestehende Tickets und Konten bleiben unverändert.
+        Während der Sperre werden keine Konten wegen Inaktivität gesperrt; nach der Freigabe beginnt die Inaktivitätsfrist neu.</p>
+      <ErrorBanner error={cur.error ?? s.error} />
+      {l?.enabled ? (
+        <div className="banner tone-error"><Icon name="lock" />
+          <div>Gesperrt{l.since ? ` seit ${fmtDateTime(l.since)}` : ''}{l.byName ? ` durch ${l.byName}` : ''}.</div>
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor="lock-msg">Hinweis für Mitarbeitende (optional)</label>
+        <textarea id="lock-msg" className="textarea" rows={2} maxLength={500} value={message} placeholder={l?.defaultMessage}
+          onChange={(e) => setMessage(e.target.value)} />
+        <span className="supporting">Leer = Standardtext. {message.length}/500</span>
+      </div>
+      <div className="row between wrap">
+        {l?.enabled ? (
+          <>
+            <button className="btn text" disabled={s.busy || message.trim() === (l.message ?? '')} onClick={() => void apply(true)}>Hinweistext speichern</button>
+            <button className="btn filled" disabled={s.busy} onClick={() => setConfirm('unlock')}><Icon name="check" size={18} /> Zugang freigeben</button>
+          </>
+        ) : (
+          <>
+            <span />
+            <button className="btn filled danger" disabled={s.busy || !l} onClick={() => setConfirm('lock')}><Icon name="lock" size={18} /> Zugang sperren</button>
+          </>
+        )}
+      </div>
+      <Dialog open={!!confirm} title={confirm === 'lock' ? 'Portal für Mitarbeitende sperren?' : 'Zugang wieder freigeben?'} onClose={() => setConfirm(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setConfirm(null)}>Abbrechen</button>
+          <button className={`btn filled ${confirm === 'lock' ? 'danger' : ''}`} disabled={s.busy} onClick={() => void apply(confirm === 'lock')}>
+            {confirm === 'lock' ? 'Jetzt sperren' : 'Freigeben'}
+          </button>
+        </>}>
+        <ErrorBanner error={s.error} />
+        {confirm === 'lock' ? (
+          <p className="body-m">Alle Mitarbeitenden verlieren sofort den Zugriff (auch wer gerade angemeldet ist) und sehen:<br />
+            <em>„{message.trim() || l?.defaultMessage}“</em><br />UHD und Administration sind nicht betroffen.</p>
+        ) : <p className="body-m">Alle Mitarbeitenden können das Portal sofort wieder nutzen.</p>}
+      </Dialog>
+    </section>
   );
 }
 

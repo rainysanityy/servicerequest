@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Zugang für Mitarbeitende mit einem Klick sperren und freigeben (z. B. Wartung oder vor dem Go-live) – unter Administration → Übersicht.', for: 'admin' },
       { text: 'Im Antrag und im offenen Ticket sehen Sie, wie lange vergleichbare Anfragen meist dauern.' },
       { text: 'Prognosen unter Statistik: erwartetes Aufkommen, Spitzenzeiten, Besetzungsvorschlag und gefährdete Fristen; in der Queue der Hinweis „Frist gefährdet“.', for: 'support' },
       { text: 'Wichtige Hinweise des Service Desks (z. B. Wartungsarbeiten) erscheinen als Banner oben auf jeder Seite.' },

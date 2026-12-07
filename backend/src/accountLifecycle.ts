@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { getAccessLock } from './accessLock.js';
 import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from './keycloakAdmin.js';
 
 /**
@@ -12,13 +13,15 @@ import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from './keycloakAdmin.
  * Tickets und Audit-Log bleiben beim Löschen erhalten.
  */
 export interface LifecycleOptions { lockDays: number; deleteDays: number; maxPerRun?: number }
-export interface LifecycleResult { checked: number; locked: string[]; deleted: string[]; skipped: number; capped: boolean }
+export interface LifecycleResult { checked: number; locked: string[]; deleted: string[]; skipped: number; capped: boolean; paused?: boolean }
 
 const DAY = 86_400_000;
 
 export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts: LifecycleOptions, now = new Date()): Promise<LifecycleResult> {
   const res: LifecycleResult = { checked: 0, locked: [], deleted: [], skipped: 0, capped: false };
   if (opts.lockDays <= 0) return res;
+  // Zugangssperre für Mitarbeitende: niemand kann sich anmelden – keine Inaktivitätssperren
+  if ((await getAccessLock(pool, true)).enabled) return { ...res, paused: true };
   const maxPerRun = opts.maxPerRun ?? 200;
 
   // Alle Konten seitenweise laden

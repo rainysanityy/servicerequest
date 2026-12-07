@@ -44,6 +44,10 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string; issues?: { path: string; message: string }[] };
+    if (data.error === 'portal_locked') {
+      // Zugangssperre während der Sitzung: AuthProvider zeigt den Sperrbildschirm
+      window.dispatchEvent(new CustomEvent('srp:portal-locked', { detail: data.message ?? '' }));
+    }
     throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, data.issues ?? [], data.error ?? null);
   }
   if (res.status === 204) return undefined as T;

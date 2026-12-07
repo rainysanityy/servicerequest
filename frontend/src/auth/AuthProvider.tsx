@@ -37,7 +37,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(e instanceof Error ? e.message : 'Anmeldung fehlgeschlagen');
       setCode(e instanceof ApiError ? e.code : null);
     });
+    const onLocked = (e: Event) => {
+      setError((e as CustomEvent<string>).detail || 'Das Portal ist vorübergehend gesperrt.');
+      setCode('portal_locked');
+    };
+    window.addEventListener('srp:portal-locked', onLocked);
+    return () => window.removeEventListener('srp:portal-locked', onLocked);
   }, []);
+
+  if (error && code === 'portal_locked') {
+    return (
+      <main className="loader-wavy">
+        <div className="card stack" role="alert">
+          <h1 className="headline-s">Portal vorübergehend gesperrt</h1>
+          <p className="body-l locked-message">{error}</p>
+          <p className="body-s muted">Dringende Störungen melden Sie bitte telefonisch beim Service Desk.</p>
+          <div className="row">
+            <button className="btn filled" onClick={() => window.location.reload()}>Erneut versuchen</button>
+            <button className="btn outlined" onClick={() => { try { logout(); } catch { window.location.assign('/'); } }}>Abmelden</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (error) {
     return (
