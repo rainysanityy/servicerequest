@@ -56,7 +56,8 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   const isSupport = hasRole(user, 'first-level', 'admin');
   const { rows } = await db.query(
     `SELECT ${TICKET_LIST_COLUMNS}, t.description, t.form_data, t.anonymized,
-            ci.form_schema, rp.email AS requester_email
+            ci.form_schema, rp.email AS requester_email, t.merged_into,
+            (SELECT m.number FROM tickets m WHERE m.id = t.merged_into) AS merged_into_number
        ${TICKET_LIST_JOINS}
       WHERE t.id = $1`,
     [id],

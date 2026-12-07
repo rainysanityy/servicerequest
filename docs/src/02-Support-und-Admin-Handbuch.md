@@ -137,6 +137,16 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 
 Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, Bestätigung, erneutes Öffnen oder Zurückziehen durch die anfragende Person sowie geänderte Prioritäten. Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Nicht zugewiesene neue Tickets erscheinen wie bisher in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
 
+### Duplikate zusammenführen
+
+Im offenen Ticket zeigt die Karte **Mögliche Duplikate** bis zu fünf offene Tickets der letzten 60 Tage mit ähnlichem Titel bzw. ähnlicher Beschreibung (Prozentwert; gleiche Person und gleicher Antrag erhöhen ihn). **Hierhin zusammenführen** bzw. eine Ticketnummer eingeben und **Zusammenführen …** schließt das aktuelle Ticket nach Rückfrage als Duplikat:
+
+* Die anfragende Person erhält eine Nachricht, dass ihr Anliegen unter der anderen Ticketnummer bearbeitet wird.
+* Das Ziel-Ticket bekommt eine **interne Notiz** mit Titel und Beschreibung des Duplikats.
+* Beide Zeitleisten zeigen die Zusammenführung, das Duplikat einen Hinweis mit Verweis; Audit `ticket.merge`.
+
+Mitarbeitende sehen schon beim Antrag einen Hinweis, wenn sie zum selben Eintrag oder mit ähnlichem Text bereits eine offene Anfrage haben – sie können trotzdem absenden.
+
 ### 5. Kommunikation und interne Notizen
 
 * **Öffentliche Nachricht:** sichtbar für die anfragende Person.
@@ -379,9 +389,15 @@ Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen
 
 **SLA-Fristen** je Priorität: Bezeichnung, Reaktionszeit, Lösungszeit (Minuten) und *Nur Geschäftszeiten*. Die Lösungszeit muss mindestens der Reaktionszeit entsprechen. Änderungen gelten für neue bzw. neu priorisierte Tickets. Abstimmung mit dem Service-Level-Management ist vor Änderungen erforderlich.
 
-## Standardlösungen
+## Lösungen & Selbsthilfe
 
 Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
+
+**Selbsthilfe:** Mit dem Häkchen *Selbsthilfe* schlägt der **Assistent** den Text auch Mitarbeitenden vor – formulieren Sie solche Artikel als Anleitung zum Selbermachen. *Suchbegriffe* sind Wörter, mit denen Mitarbeitende das Problem beschreiben würden (z. B. „toner papierstau scanner“). Ausgeliefert sind neun allgemeine Artikel (Gerät reagiert nicht, Netzwerk, Drucker, Laufwerk fehlt, VPN, E-Mail, Ton/Headset, Bildschirm, Passwort) – **bitte vor dem Go-live an die eigene Umgebung anpassen** (Programmnamen, Telefonnummern, Abläufe). Der Filter oben zeigt nur Selbsthilfe-Artikel oder nur Support-Bausteine. Auch Katalogeinträge haben ein Feld *Suchbegriffe für den Assistenten*. Änderungen wirken im Assistenten nach spätestens einer Minute.
+
+## Assistent
+
+Unten rechts (mobil über der Schaltfläche „Neue Anfrage“) öffnet **Hilfe** den Assistenten. Er arbeitet **ohne KI-Modell**: Er vergleicht die Eingabe mit Selbsthilfe-Artikeln und Katalogeinträgen – Groß-/Kleinschreibung, Umlaute, Wortendungen, gängige Synonyme (z. B. Kennwort/Passwort, Laptop/Notebook, Kopfhörer/Headset) und Tippfehler werden berücksichtigt. Er zeigt die passende Anleitung („Hat das geholfen?“), bietet den passenden Antrag an (die Eingabe wird als Kurzbeschreibung übernommen), nennt bei „dringend“ oder „alle Kollegen“ die Telefonnummer des Service Desks bzw. die Servicezeiten, beantwortet Ticketnummern (nur eigene Tickets, für den Support alle) und „Status meiner Anfragen“ und weist auf eigene offene Anfragen zum selben Thema hin. Findet er nichts, bietet er die allgemeine Anfrage an. Eingaben werden weder gespeichert noch protokolliert.
 
 ## Benutzer & Rollen
 

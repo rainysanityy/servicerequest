@@ -253,12 +253,13 @@ function AnnouncementAdmin() {
 interface AdminItem {
   id: string; category_id: string; name: string; description: string; form_schema: FormSchema;
   default_priority: Priority; requires_approval: boolean; allow_group: boolean; popular: boolean; sort_order: number; active: boolean;
+  keywords: string;
 }
 interface AdminCategory { id: string; name: string; description: string; icon: string; sort_order: number; active: boolean }
 
 const EMPTY_ITEM: Omit<AdminItem, 'id'> = {
   category_id: 'general', name: '', description: '', form_schema: { fields: [] }, default_priority: 'medium',
-  requires_approval: false, allow_group: false, popular: false, sort_order: 0, active: true,
+  requires_approval: false, allow_group: false, popular: false, sort_order: 0, active: true, keywords: '',
 };
 
 function CatalogAdmin() {
@@ -297,7 +298,7 @@ function CatalogAdmin() {
     const body = {
       categoryId: edit.category_id, name: edit.name, description: edit.description, formSchema: schema,
       defaultPriority: edit.default_priority, requiresApproval: edit.requires_approval, allowGroup: edit.allow_group, popular: edit.popular,
-      sortOrder: edit.sort_order, active: edit.active,
+      sortOrder: edit.sort_order, active: edit.active, keywords: edit.keywords ?? '',
     };
     await s.save(() => (edit.id ? api.put(`/api/admin/catalog-items/${edit.id}`, body) : api.post('/api/admin/catalog-items', body)),
       'Katalogeintrag gespeichert', () => { setEdit(null); items.reload(); });
@@ -364,6 +365,10 @@ function CatalogAdmin() {
             {!edit.id && edit.name.startsWith('Kopie von ') ? <div className="banner tone-info"><Icon name="info" /><div>Kopie – wird erst mit „Speichern“ als neuer, inaktiver Eintrag angelegt. Namen anpassen und bei Bedarf aktivieren.</div></div> : null}
             <div className="field"><label htmlFor="i-name">Name</label><input id="i-name" className="input" maxLength={120} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
             <div className="field"><label htmlFor="i-desc">Beschreibung</label><input id="i-desc" className="input" maxLength={1000} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
+            <div className="field"><label htmlFor="i-kw">Suchbegriffe für den Assistenten (optional)</label>
+              <input id="i-kw" className="input" maxLength={500} value={edit.keywords ?? ''} placeholder="z. B. maus tastatur headset dockingstation"
+                onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
+              <span className="supporting">Wörter, mit denen Mitarbeitende das Anliegen beschreiben würden – durch Leerzeichen getrennt.</span></div>
             <div className="form-grid">
               <div className="field"><label htmlFor="i-cat">Kategorie</label>
                 <select id="i-cat" className="select" value={edit.category_id} onChange={(e) => setEdit({ ...edit, category_id: e.target.value })}>
@@ -379,7 +384,13 @@ function CatalogAdmin() {
               <label className="checkbox"><input type="checkbox" checked={edit.requires_approval} onChange={(e) => setEdit({ ...edit, requires_approval: e.target.checked })} /> Freigabe erforderlich</label>
               <label className="checkbox" title="Antrag für mehrere Personen oder eine ganze Abteilung"><input type="checkbox" checked={edit.allow_group} onChange={(e) => setEdit({ ...edit, allow_group: e.target.checked })} /> Gruppenantrag möglich</label>
               <label className="checkbox"><input type="checkbox" checked={edit.popular} onChange={(e) => setEdit({ ...edit, popular: e.target.checked })} /> Schnellzugriff</label>
-              <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
+              <label className="checkbox"><input type="checkbox" checked={edit.self_service} onChange={(e) => setEdit({ ...edit, self_service: e.target.checked })} /> Selbsthilfe – der Assistent schlägt den Text Mitarbeitenden vor</label>
+            {edit.self_service ? (
+              <div className="field"><label htmlFor="so-k">Suchbegriffe (optional)</label>
+                <input id="so-k" className="input" maxLength={500} value={edit.keywords} placeholder="z. B. drucker toner papierstau scanner" onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
+                <span className="supporting">Wörter, mit denen Mitarbeitende das Problem beschreiben würden.</span></div>
+            ) : null}
+            <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
             </div>
             <div className="field">
               <label htmlFor="i-schema">Formulardefinition (JSON)</label>
@@ -685,21 +696,31 @@ function ServiceHoursAdmin() {
 function SolutionsAdmin() {
   const sol = useApi(() => api.get<Solution[]>('/api/admin/solutions'), []);
   const cats = useApi(() => api.get<AdminCategory[]>('/api/admin/categories'), []);
-  const [edit, setEdit] = useState<(Solution & { active: boolean }) | null>(null);
+  const [edit, setEdit] = useState<(Solution & { active: boolean; self_service: boolean; keywords: string }) | null>(null);
+  const [filter, setFilter] = useState<'all' | 'self' | 'support'>('all');
   const s = useSaver();
+  const shown = (sol.data ?? []).filter((x) => filter === 'all' || (filter === 'self') === !!x.self_service);
   return (
     <div className="stack">
-      <div className="row between">
-        <h2 className="headline-s">Standardlösungen / Textbausteine</h2>
-        <button className="btn filled" onClick={() => setEdit({ id: '', category_id: null, title: '', body: '', active: true })}><Icon name="add" /> Neu</button>
+      <div className="row between wrap">
+        <h2 className="headline-s">Standardlösungen &amp; Selbsthilfe</h2>
+        <div className="row wrap">
+          <select className="select" aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <option value="all">Alle</option><option value="self">Selbsthilfe-Artikel</option><option value="support">Nur Support-Textbausteine</option>
+          </select>
+          <button className="btn filled" onClick={() => setEdit({ id: '', category_id: null, title: '', body: '', active: true, self_service: false, keywords: '' })}><Icon name="add" /> Neu</button>
+        </div>
       </div>
+      <p className="body-m muted">Textbausteine nutzt der Support beim Lösen von Tickets. Als <strong>Selbsthilfe</strong> freigegebene Artikel schlägt zusätzlich der Assistent den Mitarbeitenden vor – formulieren Sie diese als Anleitung zum Selbermachen. Änderungen wirken im Assistenten nach spätestens einer Minute.</p>
       <ErrorBanner error={sol.error} />
-      {sol.loading ? <ListSkeleton /> : sol.data?.length ? (
-        <div className="grid cols-2">{sol.data.map((x) => (
+      {sol.loading ? <ListSkeleton /> : shown.length ? (
+        <div className="grid cols-2">{shown.map((x) => (
           <div key={x.id} className="card stack">
             <span className="row between"><span className="title-m">{x.title}</span>
-              <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => setEdit({ ...x, active: x.active ?? true })}><Icon name="edit" /></button></span>
-            <span className="row"><span className="chip tone-secondary">{x.category_id ?? 'alle Kategorien'}</span>{x.active ? null : <span className="chip tone-neutral">inaktiv</span>}</span>
+              <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => setEdit({ ...x, active: x.active ?? true, self_service: !!x.self_service, keywords: x.keywords ?? '' })}><Icon name="edit" /></button></span>
+            <span className="row wrap"><span className="chip tone-secondary">{x.category_id ?? 'alle Kategorien'}</span>
+              {x.self_service ? <span className="chip tone-tertiary">Selbsthilfe</span> : null}
+              {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}</span>
             <p className="body-m muted pre">{x.body}</p>
           </div>
         ))}</div>
@@ -707,7 +728,7 @@ function SolutionsAdmin() {
       <Dialog open={!!edit} title={edit?.id ? 'Lösung bearbeiten' : 'Neue Lösung'} onClose={() => setEdit(null)}
         actions={<><button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button>
           <button className="btn filled" disabled={s.busy} onClick={() => edit && void s.save(() => {
-            const body = { categoryId: edit.category_id, title: edit.title, body: edit.body, active: edit.active };
+            const body = { categoryId: edit.category_id, title: edit.title, body: edit.body, active: edit.active, selfService: edit.self_service, keywords: edit.keywords };
             return edit.id ? api.put(`/api/admin/solutions/${edit.id}`, body) : api.post('/api/admin/solutions', body);
           }, 'Lösung gespeichert', () => { setEdit(null); sol.reload(); })}>Speichern</button></>}>
         {edit ? (
@@ -719,7 +740,13 @@ function SolutionsAdmin() {
                 <option value="">Alle Kategorien</option>
                 {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></div>
-            <div className="field"><label htmlFor="so-b">Text an die anfragende Person</label><textarea id="so-b" className="textarea" maxLength={5000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></div>
+            <div className="field"><label htmlFor="so-b">{edit.self_service ? 'Anleitung (Text an die anfragende Person)' : 'Text an die anfragende Person'}</label><textarea id="so-b" className="textarea" maxLength={5000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></div>
+            <label className="checkbox"><input type="checkbox" checked={edit.self_service} onChange={(e) => setEdit({ ...edit, self_service: e.target.checked })} /> Selbsthilfe – der Assistent schlägt den Text Mitarbeitenden vor</label>
+            {edit.self_service ? (
+              <div className="field"><label htmlFor="so-k">Suchbegriffe (optional)</label>
+                <input id="so-k" className="input" maxLength={500} value={edit.keywords} placeholder="z. B. drucker toner papierstau scanner" onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
+                <span className="supporting">Wörter, mit denen Mitarbeitende das Problem beschreiben würden.</span></div>
+            ) : null}
             <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
           </>
         ) : null}
@@ -1225,7 +1252,7 @@ const TABS = [
   { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category' },
   { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history' },
   { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule' },
-  { to: '/admin/loesungen', label: 'Standardlösungen', icon: 'lightbulb' },
+  { to: '/admin/loesungen', label: 'Lösungen & Selbsthilfe', icon: 'lightbulb' },
   { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group' },
   { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock' },
   { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified' },

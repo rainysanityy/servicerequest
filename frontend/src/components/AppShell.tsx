@@ -8,6 +8,7 @@ import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
+import { Assistant } from './Assistant';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -191,6 +192,7 @@ function Shell({ children }: { children: ReactNode }) {
       <nav className="nav-bar" aria-label="Hauptnavigation (mobil)">
         <NavItems items={items} />
       </nav>
+      <Assistant />
     </div>
   );
 }

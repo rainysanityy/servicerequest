@@ -108,6 +108,8 @@ export interface TicketDetail {
     first_response_at: string | null;
     anonymized: boolean;
     requester_email?: string | null;
+    merged_into?: string | null;
+    merged_into_number?: string | null;
   };
   viewer: 'requester' | 'support' | 'beneficiary';
   beneficiaries: Beneficiary[];
@@ -120,7 +122,7 @@ export interface TicketDetail {
 }
 
 export interface Agent { sub: string; display_name: string; email: string | null }
-export interface Solution { id: string; category_id: string | null; title: string; body: string; active?: boolean }
+export interface Solution { id: string; category_id: string | null; title: string; body: string; active?: boolean; self_service?: boolean; keywords?: string }
 
 export interface Approval {
   approver_email: string;

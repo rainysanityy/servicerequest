@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
 import { DynamicForm, toPayload, validateAll, type FormValues } from '../components/DynamicForm';
@@ -12,21 +12,49 @@ import { useAuth } from '../auth/AuthProvider';
 
 export default function RequestForm() {
   const { itemId = '' } = useParams();
+  const [params] = useSearchParams();
+  const initialText = params.get('text') ?? '';
   const { data: item, error, loading } = useApi(() => api.get<CatalogItemDetail>(`/api/catalog/items/${encodeURIComponent(itemId)}`), [itemId]);
   if (loading) return <PageLoader />;
   if (error || !item) return <ErrorBanner error={error ?? new ApiError(404, 'Katalogeintrag nicht gefunden')} />;
-  return <RequestFormBody item={item} />;
+  return <RequestFormBody item={item} initialText={initialText} />;
+}
+
+interface SimilarOwn { id: string; number: string; title: string; status_label: string; item_name: string | null; sameItem: boolean }
+
+/** Hinweis auf eigene offene Anfragen zum gleichen Eintrag bzw. mit ähnlichem Text (nicht blockierend). */
+function OwnSimilarHint({ itemId, text }: { itemId: string; text: string }) {
+  const [q, setQ] = useState(text);
+  useEffect(() => { const h = window.setTimeout(() => setQ(text), 600); return () => window.clearTimeout(h); }, [text]);
+  const { data } = useApi(() => api.get<{ items: SimilarOwn[] }>('/api/tickets/similar', { itemId, text: q.slice(0, 2000) })
+    .catch(() => ({ items: [] as SimilarOwn[] })), [itemId, q]);
+  const items = data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <div className="banner tone-info" role="status"><Icon name="info" />
+      <div className="stack gap-sm">
+        <span><strong>Sie haben bereits {items.length === 1 ? 'eine offene Anfrage' : 'offene Anfragen'}, die passen {items.length === 1 ? 'könnte' : 'könnten'}:</strong></span>
+        <ul className="plain-list">
+          {items.map((t) => (
+            <li key={t.id}><Link to={`/tickets/${t.id}`}><span className="mono">{t.number}</span> {t.title}</Link> <span className="body-s muted">· {t.status_label}{t.sameItem ? ' · gleicher Antrag' : ''}</span></li>
+          ))}
+        </ul>
+        <span className="body-s">Geht es um dasselbe Anliegen, schreiben Sie besser eine Nachricht im bestehenden Ticket. Sonst stellen Sie die neue Anfrage einfach ab.</span>
+      </div>
+    </div>
+  );
 }
 
 /**
  * Antragsformular. Mit `preview` (Administration → Katalog → Vorschau) wird nur geprüft, nichts gesendet.
  */
-export function RequestFormBody({ item, preview, onClose }: { item: CatalogItemDetail; preview?: boolean; onClose?: () => void }) {
+export function RequestFormBody({ item, preview, onClose, initialText = '' }: { item: CatalogItemDetail; preview?: boolean; onClose?: () => void; initialText?: string }) {
   const navigate = useNavigate();
   const snack = useSnackbar();
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  // Vorbelegung aus dem Assistenten (?text=…): erste Zeile als Kurzbeschreibung, alles als Beschreibung
+  const [title, setTitle] = useState(() => initialText.split('\n')[0]!.trim().slice(0, 160));
+  const [description, setDescription] = useState(() => initialText.trim().slice(0, 4000));
   const [approver, setApprover] = useState('');
   const [values, setValues] = useState<FormValues>({});
   const [group, setGroup] = useState<GroupState>(emptyGroup);
@@ -121,6 +149,7 @@ export function RequestFormBody({ item, preview, onClose }: { item: CatalogItemD
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
           {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : <h1 id="form-title" className="headline-l">{item.name}</h1>}
           <p className="muted">{item.description}</p>
+          {!preview ? <OwnSimilarHint itemId={item.id} text={`${title} ${description}`} /> : null}
           <ErrorBanner error={submitError} />
 
           <div className="form-grid">

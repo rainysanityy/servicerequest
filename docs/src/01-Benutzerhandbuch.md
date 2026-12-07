@@ -136,6 +136,19 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 * Bildschirmleser erhalten Beschriftungen für alle Symbole und Rückmeldungen (z. B. „Anfrage wurde erstellt“).
 * Animationen werden reduziert, wenn Ihr System „Bewegung reduzieren“ aktiviert hat.
 
+# Hilfe-Assistent
+
+Über **Hilfe** unten rechts (auf dem Smartphone über „Neue Anfrage“) öffnen Sie den Assistenten. Beschreiben Sie Ihr Anliegen in eigenen Worten, z. B. *„Drucker im 2. OG druckt nicht“*, *„brauche eine neue Maus“* oder *„Status SR-001234“*:
+
+* Gibt es eine **Anleitung zum Selbermachen**, zeigt er sie an. Hat sie nicht geholfen, klicken Sie „Nein“ – der Assistent bietet dann eine Anfrage an.
+* Passt ein **Antrag**, öffnet ein Klick das Formular; Ihre Beschreibung ist schon eingetragen.
+* Mit einer **Ticketnummer** oder „Status meiner Anfragen“ sehen Sie den aktuellen Stand Ihrer Anfragen.
+* Ist es dringend oder betrifft es mehrere Personen, nennt er die Servicezeiten des Service Desks – rufen Sie dann bitte an.
+
+Der Assistent arbeitet ohne künstliche Intelligenz mit den Anleitungen und dem Katalog des Portals. Ihre Eingaben werden nicht gespeichert.
+
+Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf hin. Geht es um dasselbe, schreiben Sie besser im bestehenden Ticket eine Nachricht. Führt der Service Desk zwei Anfragen zusammen, erhalten Sie eine Nachricht mit der Nummer, unter der es weitergeht.
+
 # Eine Anfrage erstellen
 
 ## Allgemeiner Ablauf

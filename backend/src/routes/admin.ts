@@ -29,6 +29,7 @@ const ItemBody = z.object({
   popular: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   active: z.boolean().default(true),
+  keywords: text(0, 500).default(''),
 }).strict();
 
 const SlaBody = z.object({
@@ -57,6 +58,8 @@ const SolutionBody = z.object({
   title: line(1, 120),
   body: text(1, 5000),
   active: z.boolean().default(true),
+  selfService: z.boolean().default(false),
+  keywords: text(0, 500).default(''),
 }).strict();
 
 const AuditQuery = pagination.extend({
@@ -94,7 +97,7 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   // ------------------------------------------------------------------ Katalog
   app.get('/api/admin/catalog-items', opts, async () =>
     (await pool.query(
-      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, allow_group, popular, sort_order, active, updated_at
+      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, allow_group, popular, sort_order, active, keywords, updated_at
          FROM catalog_items ORDER BY category_id, sort_order, name`,
     )).rows);
 
@@ -102,9 +105,9 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     const b = ItemBody.parse(req.body);
     const row = await withTx(pool, async (c) => {
       const { rows } = await c.query<{ id: string }>(
-        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, allow_group)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup],
+        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, allow_group, keywords)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords],
       );
       await writeAudit(c, req, { action: 'admin.catalog.create', entityType: 'catalog_item', entityId: rows[0]!.id, details: { name: b.name } });
       return rows[0];
@@ -119,8 +122,8 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return withTx(pool, async (c) => {
       const { rowCount } = await c.query(
         `UPDATE catalog_items SET category_id=$2, name=$3, description=$4, form_schema=$5, default_priority=$6,
-                requires_approval=$7, popular=$8, sort_order=$9, active=$10, allow_group=$11, updated_at=now() WHERE id=$1`,
-        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup],
+                requires_approval=$7, popular=$8, sort_order=$9, active=$10, allow_group=$11, keywords=$12, updated_at=now() WHERE id=$1`,
+        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords],
       );
       if (!rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.catalog.update', entityType: 'catalog_item', entityId: id, details: { name: b.name, active: b.active, fields: b.formSchema.fields.length } });
@@ -201,14 +204,14 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
 
   // -------------------------------------------------------- Standardlösungen
   app.get('/api/admin/solutions', opts, async () =>
-    (await pool.query('SELECT id, category_id, title, body, active, updated_at FROM standard_solutions ORDER BY title')).rows);
+    (await pool.query('SELECT id, category_id, title, body, active, self_service, keywords, updated_at FROM standard_solutions ORDER BY title')).rows);
 
   app.post('/api/admin/solutions', opts, async (req, reply) => {
     const b = SolutionBody.parse(req.body);
     const row = await withTx(pool, async (c) => {
       const { rows } = await c.query<{ id: string }>(
-        'INSERT INTO standard_solutions (category_id, title, body, active) VALUES ($1,$2,$3,$4) RETURNING id',
-        [b.categoryId, b.title, b.body, b.active],
+        'INSERT INTO standard_solutions (category_id, title, body, active, self_service, keywords) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+        [b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords],
       );
       await writeAudit(c, req, { action: 'admin.solution.create', entityType: 'solution', entityId: rows[0]!.id, details: { title: b.title } });
       return rows[0];
@@ -222,11 +225,11 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     const b = SolutionBody.parse(req.body);
     return withTx(pool, async (c) => {
       const { rowCount } = await c.query(
-        'UPDATE standard_solutions SET category_id=$2, title=$3, body=$4, active=$5, updated_at=now() WHERE id=$1',
-        [id, b.categoryId, b.title, b.body, b.active],
+        'UPDATE standard_solutions SET category_id=$2, title=$3, body=$4, active=$5, self_service=$6, keywords=$7, updated_at=now() WHERE id=$1',
+        [id, b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords],
       );
       if (!rowCount) throw notFound();
-      await writeAudit(c, req, { action: 'admin.solution.update', entityType: 'solution', entityId: id, details: { title: b.title, active: b.active } });
+      await writeAudit(c, req, { action: 'admin.solution.update', entityType: 'solution', entityId: id, details: { title: b.title, active: b.active, selfService: b.selfService } });
       return { ok: true };
     });
   });

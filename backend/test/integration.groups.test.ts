@@ -217,4 +217,44 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
       `SELECT action FROM audit_log WHERE action LIKE 'admin.access_lock.%' AND actor_name = 'ada' ORDER BY id`);
     expect(audit.rows.map((r) => r.action).slice(-2)).toEqual(['admin.access_lock.enable', 'admin.access_lock.disable']);
   });
+
+  it('Assistent: Anleitungen, Anträge und Ticketstatus', async () => {
+    const a = await call(anna, 'GET', '/api/assistant?q=' + encodeURIComponent('Mein Drucker druckt nicht mehr'));
+    expect(a.status).toBe(200);
+    expect(a.body['articles'][0]?.title).toBe('Drucker druckt nicht');
+    const b = await call(anna, 'GET', '/api/assistant?q=' + encodeURIComponent('Ich brauche eine neue Maus'));
+    expect((b.body['items'] as { name: string }[]).map((i) => i.name)).toContain('Hardware beantragen');
+    const num = (await detail(anna))['ticket']['number'] as string;
+    const own = await call(anna, 'GET', '/api/assistant?q=' + encodeURIComponent(`Was ist mit ${num}?`));
+    expect(own.body['ticket']?.number).toBe(num);
+    const other = await call(dave, 'GET', '/api/assistant?q=' + encodeURIComponent(num));
+    expect([other.body['ticket'], other.body['ticketNotFound']]).toEqual([null, true]);
+    expect((await call(anna, 'GET', '/api/assistant/articles')).body['items'].length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('erkennt ähnliche Tickets und führt Duplikate zusammen', async () => {
+    const first = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, title: 'Drucker im 2. OG druckt nicht', formData: {} });
+    const dup = await call(ben, 'POST', '/api/tickets', { catalogItemId: noGroupItem, title: 'Drucker 2.OG kein Ausdruck möglich', formData: {} });
+    expect([first.status, dup.status]).toEqual([201, 201]);
+    const own = await call(anna, 'GET', `/api/tickets/similar?itemId=${noGroupItem}&text=${encodeURIComponent('Drucker druckt nicht')}`);
+    expect((own.body['items'] as { id: string }[]).map((i) => i.id)).toContain(first.body['id']);
+
+    expect((await call(anna, 'GET', `/api/support/tickets/${dup.body['id']}/similar`)).status).toBe(403);
+    const sim = await call(udo, 'GET', `/api/support/tickets/${dup.body['id']}/similar`);
+    expect((sim.body['items'] as { id: string }[]).map((i) => i.id)).toContain(first.body['id']);
+
+    const d = (await call(ben, 'GET', `/api/tickets/${dup.body['id']}`)).body['ticket'];
+    const m = await call(udo, 'POST', `/api/support/tickets/${dup.body['id']}/merge`, { targetId: first.body['id'], version: d['version'] });
+    expect([m.status, m.body['into']]).toEqual([200, (await call(anna, 'GET', `/api/tickets/${first.body['id']}`)).body['ticket']['number']]);
+    const after = (await call(ben, 'GET', `/api/tickets/${dup.body['id']}`)).body;
+    expect([after['ticket']['status'], after['ticket']['merged_into']]).toEqual(['closed', first.body['id']]);
+    expect((after['comments'] as { body: string }[]).some((c) => c.body.includes('bereits unter'))).toBe(true);
+    // interne Notiz nur für den Support sichtbar
+    const tgtSupport = (await call(udo, 'GET', `/api/tickets/${first.body['id']}`)).body['comments'] as { body: string; internal: boolean }[];
+    expect(tgtSupport.some((c) => c.internal && c.body.startsWith('Duplikat'))).toBe(true);
+    const tgtUser = (await call(anna, 'GET', `/api/tickets/${first.body['id']}`)).body['comments'] as { internal: boolean }[];
+    expect(tgtUser.some((c) => c.internal)).toBe(false);
+    const again = await call(udo, 'POST', `/api/support/tickets/${dup.body['id']}/merge`, { targetId: first.body['id'], version: after['ticket']['version'] });
+    expect([again.status, again.body['error']]).toEqual([422, 'ticket_final']);
+  });
 });

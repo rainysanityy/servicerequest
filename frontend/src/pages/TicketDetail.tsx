@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
+import { DuplicatesPanel } from '../components/Duplicates';
 import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { useNotifications } from '../components/Notifications';
@@ -24,6 +25,7 @@ const EVENT_TEXT: Record<string, (e: { from_value: string | null; to_value: stri
   solution: (e) => `Standardlösung angewendet: ${e.to_value ?? ''}`,
   approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
   beneficiary: (e) => `Gruppenantrag: ${e.to_value ?? ''} umgesetzt`,
+  merged: (e) => (e.from_value ? `Duplikat ${e.from_value} hierher zusammengeführt` : `Zusammengeführt mit ${e.to_value ?? ''}`),
 };
 
 export function renderValue(f: FieldDef, v: unknown): string {
@@ -141,6 +143,11 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
         </div>
       </header>
 
+      {t.merged_into_number ? (
+        <div className="banner tone-info" role="status"><Icon name="info" />
+          <div>Dieses Ticket wurde mit <strong>{showSupportPanel && t.merged_into ? <Link to={`/support/tickets/${t.merged_into}`}>{t.merged_into_number}</Link> : t.merged_into_number}</strong> zusammengeführt und wird dort weiterbearbeitet.</div>
+        </div>
+      ) : null}
       {t.status === 'waiting_for_user' && isRequester ? (
         <div className="banner tone-warning" role="status"><Icon name="chat" /><div><strong>Der Support hat eine Rückfrage.</strong> Bitte antworten Sie unten – das Ticket geht danach automatisch zurück in die Bearbeitung.</div></div>
       ) : null}
@@ -281,6 +288,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
               ) : null}
             </section>
           ) : null}
+          {showSupportPanel && !t.is_final ? <DuplicatesPanel ticketId={t.id} version={t.version} onMerged={detail.reload} /> : null}
 
           <section className="card outlined stack" aria-labelledby="info-title">
             <h2 id="info-title" className="title-m">Übersicht</h2>
