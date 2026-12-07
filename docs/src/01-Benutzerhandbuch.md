@@ -144,7 +144,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 
 * Gibt es eine **Anleitung zum Selbermachen**, zeigt er sie an. Hat sie nicht geholfen, klicken Sie „Nein“ – der Assistent bietet dann eine Anfrage an.
 * Passt ein **Antrag**, öffnet ein Klick das Formular; Ihre Beschreibung ist schon eingetragen.
-* Mit einer **Ticketnummer** oder „Status meiner Anfragen“ sehen Sie den aktuellen Stand Ihrer Anfragen.
+* Mit einer **Ticketnummer** oder „Status meiner Anfragen“ sehen Sie je Anfrage, was gerade passiert und ob Sie etwas tun müssen (z. B. „Rückfrage – bitte antworten“), wer sie bearbeitet, die letzte Nachricht des Service Desks, die voraussichtliche Erledigung und den Zieltermin.
 * Ist es dringend oder betrifft es mehrere Personen, nennt er die Servicezeiten des Service Desks – rufen Sie dann bitte an.
 
 Der Assistent arbeitet ohne künstliche Intelligenz mit den Anleitungen und dem Katalog des Portals. Ihre Eingaben werden nicht gespeichert.

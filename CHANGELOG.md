@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Hilfe-Assistent: Ticketstatus ausführlich – was gerade passiert und was zu tun ist, Bearbeiter/in, letzte Nachricht des Service Desks, voraussichtliche Erledigung, Zieltermin; bei Statusfragen keine Antragsvorschläge mehr
 - „2FA erzwingen“ nur noch für UHD- und Admin-Konten (auch serverseitig)
 - Hilfe-Assistent heißt „Hilfe-Assistent“ (Roboter-Symbol) und weist darauf hin, dass er kein Chat mit dem Service Desk ist
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner

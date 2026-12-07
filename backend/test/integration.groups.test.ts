@@ -230,6 +230,11 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const other = await call(dave, 'GET', '/api/assistant?q=' + encodeURIComponent(num));
     expect([other.body['ticket'], other.body['ticketNotFound']]).toEqual([null, true]);
     expect((await call(anna, 'GET', '/api/assistant/articles')).body['items'].length).toBeGreaterThanOrEqual(9);
+    // Statusfrage: Stand der eigenen Tickets, keine Antragsvorschläge
+    const st = await call(anna, 'GET', '/api/assistant?q=' + encodeURIComponent('Status meiner Anfragen'));
+    expect([st.body['statusIntent'], st.body['items'], st.body['articles']]).toEqual([true, [], []]);
+    const first = (st.body['mine'] as Record<string, unknown>[])[0]!;
+    expect(Object.keys(first)).toEqual(expect.arrayContaining(['status', 'status_label', 'assignee_name', 'due_at', 'lastMessage', 'eta', 'approver']));
   });
 
   it('erkennt ähnliche Tickets und führt Duplikate zusammen', async () => {

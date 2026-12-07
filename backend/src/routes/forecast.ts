@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireRole } from '../auth.js';
 import { dayKey } from '../holidays.js';
 import {
-  backtest, BASIS_LABEL, comparable, forecastDaily, hourlyProfile, MIN_SAMPLE, peakSlots, profile, slaRisk,
+  backtest, BASIS_LABEL, comparable, conditionalEta, forecastDaily, hourlyProfile, MIN_SAMPLE, peakSlots, profile, slaRisk,
   type Basis, type DoneTicket,
 } from '../forecast.js';
 import { loadServiceCalendar } from '../workflow.js';
@@ -33,6 +33,18 @@ async function loadDone(pool: pg.Pool): Promise<DoneTicket[]> {
   }));
   doneCache = { at: Date.now(), v };
   return v;
+}
+
+/** Voraussichtliche Erledigung eines offenen Tickets (nur Vergleich mit gleichem Eintrag bzw. Kategorie). */
+export async function etaFor(pool: pg.Pool, t: { itemId: string | null; categoryId: string; createdAt: Date }): Promise<{ at: string; p80At: string; n: number } | null> {
+  const done = (await loadDone(pool)).filter((d) => d.categoryId === t.categoryId);
+  const cmp = comparable(done, { itemId: t.itemId, categoryId: t.categoryId, priority: '' }, 'resolution');
+  if (!cmp || (cmp.basis !== 'item' && cmp.basis !== 'category')) return null;
+  const ageH = (Date.now() - t.createdAt.getTime()) / H;
+  const eta = conditionalEta(profile(cmp.hours), ageH);
+  if (!eta) return null;
+  const at = (h: number) => new Date(t.createdAt.getTime() + h * H).toISOString();
+  return { at: at(eta.medianH), p80At: at(eta.p80H), n: cmp.hours.length };
 }
 
 export interface RiskInfo { risk: number; phase: 'response' | 'resolution'; basis: Basis; n: number }

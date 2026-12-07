@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { fmtRelative } from '../util/format';
 import { Icon } from './Icon';
 
 /**
@@ -9,11 +10,18 @@ import { Icon } from './Icon';
  * dieser Seite, bis sie neu geladen wird).
  */
 interface Article { id: string; title: string; body: string; category_name: string | null }
+interface TicketStatus {
+  id: string; number: string; title: string; status: string; status_label: string; is_final: boolean;
+  assignee_name: string | null; created_at: string; updated_at: string; due_at: string | null; overdue: boolean;
+  approver: string | null;
+  lastMessage: { body: string; author: string | null; at: string } | null;
+  eta: { at: string; p80At: string; n: number } | null;
+}
 interface Answer {
-  ticket: { id: string; number: string; title: string; status_label: string; is_final: boolean; assignee_name: string | null; updated_at: string } | null;
+  ticket: TicketStatus | null;
   ticketNotFound: boolean;
   statusIntent: boolean;
-  mine: { id: string; number: string; title: string; status_label: string; updated_at: string }[];
+  mine: TicketStatus[];
   articles: (Article & { score: number })[];
   items: { id: string; name: string; description: string; category_name: string; score: number }[];
   similar: { id: string; number: string; title: string; status_label: string }[];
@@ -172,18 +180,7 @@ function AnswerView({ q, r, hours, afterArticle, onRequest, onGo, onHelpful }: {
   const [more, setMore] = useState<string | null>(null);
   const parts: ReactNode[] = [];
 
-  if (r.ticket) {
-    const t = r.ticket;
-    parts.push(
-      <div key="t" className="stack gap-xs">
-        <span><strong>{t.number}</strong> „{t.title}“</span>
-        <span>Status: <strong>{t.status_label}</strong>{t.assignee_name ? ` · bearbeitet von ${t.assignee_name}` : t.is_final ? '' : ' · noch nicht zugewiesen'}</span>
-        <span className="body-s muted">zuletzt aktualisiert {new Date(t.updated_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
-        <button className="chip-btn" onClick={() => onGo(`/tickets/${t.id}`)}>Ticket öffnen</button>
-      </div>,
-    );
-    return <div className="stack gap-sm">{parts}</div>;
-  }
+  if (r.ticket) return <TicketStatusCard t={r.ticket} onGo={onGo} />;
   if (r.ticketNotFound) {
     return (
       <div className="stack gap-xs">
@@ -194,12 +191,22 @@ function AnswerView({ q, r, hours, afterArticle, onRequest, onGo, onHelpful }: {
   }
 
   if (r.statusIntent) {
+    const action = r.mine.filter((t) => t.status === 'waiting_for_user' || t.status === 'resolved').length;
     parts.push(r.mine.length ? (
-      <div key="mine" className="stack gap-xs">
-        <span>Ihre offenen Anfragen:</span>
-        {r.mine.map((t) => <button key={t.id} className="assist-link" onClick={() => onGo(`/tickets/${t.id}`)}><span className="mono">{t.number}</span> {t.title} – <strong>{t.status_label}</strong></button>)}
+      <div key="mine" className="stack gap-sm">
+        <span>
+          {r.mine.length === 1 ? 'Sie haben eine offene Anfrage' : `Sie haben ${r.mine.length} offene Anfragen`}
+          {action ? <> – <strong>{action === 1 ? 'eine wartet' : `${action} warten`} auf Sie</strong></> : ''}:
+        </span>
+        {r.mine.map((t) => <TicketStatusCard key={t.id} t={t} onGo={onGo} />)}
+        <button className="chip-btn" onClick={() => onGo('/tickets')}>Alle meine Tickets</button>
       </div>
-    ) : <span key="mine">Sie haben derzeit keine offenen Anfragen.</span>);
+    ) : (
+      <div key="mine" className="stack gap-xs">
+        <span>Sie haben derzeit keine offenen Anfragen.</span>
+        <button className="chip-btn" onClick={() => onGo('/tickets')}>Abgeschlossene Tickets ansehen</button>
+      </div>
+    ));
   }
   if (r.urgent || r.many) {
     parts.push(
@@ -262,4 +269,56 @@ function AnswerView({ q, r, hours, afterArticle, onRequest, onGo, onHelpful }: {
     );
   }
   return <div className="stack gap-sm">{parts}</div>;
+}
+
+const fmtWhen = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return `heute ${time} Uhr`;
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (d.toDateString() === tomorrow.toDateString()) return `morgen ${time} Uhr`;
+  return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}, ${time} Uhr`;
+};
+
+/** Was ist gerade los? – ein Satz je Status, dazu was die Person tun kann. */
+function nextStep(t: TicketStatus): { text: string; tone: 'info' | 'action' | 'done' } {
+  switch (t.status) {
+    case 'new': return { text: 'Eingegangen – der Service Desk sichtet Ihre Anfrage.', tone: 'info' };
+    case 'in_progress': return { text: t.assignee_name ? `${t.assignee_name} bearbeitet Ihre Anfrage.` : 'Ihre Anfrage wird bearbeitet.', tone: 'info' };
+    case 'waiting_for_user': return { text: 'Der Service Desk hat eine Rückfrage – bitte im Ticket antworten. Danach geht es weiter.', tone: 'action' };
+    case 'waiting_for_approval': return { text: `Wartet auf die Freigabe${t.approver ? ` durch ${t.approver}` : ''}. Erst danach beginnt die Bearbeitung.`, tone: 'info' };
+    case 'resolved': return { text: 'Gelöst – bitte prüfen und im Ticket bestätigen oder erneut öffnen.', tone: 'action' };
+    default: return { text: `Abgeschlossen (${t.status_label}).`, tone: 'done' };
+  }
+}
+
+function TicketStatusCard({ t, onGo }: { t: TicketStatus; onGo: (to: string) => void }) {
+  const step = nextStep(t);
+  return (
+    <div className={`assist-ticket ${step.tone}`}>
+      <div className="row between wrap gap-sm">
+        <span className="mono body-s">{t.number}</span>
+        <span className={`assist-status ${step.tone}`}>{t.status_label}</span>
+      </div>
+      <strong className="assist-ticket-title">{t.title}</strong>
+      <span className="body-m">{step.text}</span>
+      {t.lastMessage ? (
+        <div className="assist-quote">
+          <span className="body-s muted">Letzte Nachricht{t.lastMessage.author ? ` von ${t.lastMessage.author}` : ''} · {fmtRelative(t.lastMessage.at)}</span>
+          <span className="body-s">„{t.lastMessage.body}“</span>
+        </div>
+      ) : null}
+      <dl className="assist-facts body-s">
+        {!t.is_final && t.status !== 'waiting_for_approval' && t.status !== 'resolved' && !t.assignee_name ? <><dt>Bearbeitung</dt><dd>noch nicht zugewiesen</dd></> : null}
+        {t.eta ? <><dt>Voraussichtlich erledigt</dt><dd title={`Schätzung aus ${t.eta.n} vergleichbaren erledigten Tickets – keine Zusage`}>{fmtWhen(t.eta.at)}</dd></> : null}
+        {t.due_at ? <><dt>Zieltermin</dt><dd className={t.overdue ? 'text-error' : undefined}>{fmtWhen(t.due_at)}{t.overdue ? ' – überschritten' : ''}</dd></> : null}
+        <dt>Letzte Änderung</dt><dd>{fmtRelative(t.updated_at)}</dd>
+        <dt>Erstellt</dt><dd>{new Date(t.created_at).toLocaleDateString('de-DE')}</dd>
+      </dl>
+      <button className={step.tone === 'action' ? 'chip-btn primary' : 'chip-btn'} onClick={() => onGo(`/tickets/${t.id}`)}>
+        {t.status === 'waiting_for_user' ? 'Jetzt antworten' : t.status === 'resolved' ? 'Lösung prüfen' : 'Ticket öffnen'}
+      </button>
+    </div>
+  );
 }

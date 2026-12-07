@@ -8,6 +8,7 @@ import { search, similarity, ticketNumber, tokens, urgency, type SearchDoc } fro
 import { addEvent, primaryRole } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 import { statusTimestampsSql } from '../workflow.js';
+import { etaFor } from './forecast.js';
 
 /**
  * Assistent ohne KI-Modell und Duplikaterkennung (siehe search.ts).
@@ -54,6 +55,50 @@ async function ownSimilar(pool: pg.Pool, sub: string, text: string, itemId: stri
   }).filter((r) => r.sameItem || r.score >= 0.45).sort((a, b) => Number(b.sameItem) - Number(a.sameItem) || b.score - a.score).slice(0, limit);
 }
 
+const STATUS_INTENT = /\b(status|stand|meine (anfrage|anfragen|tickets?)|offene (anfragen|tickets)|wann (ist|wird|kommt)|wie weit|was ist mit|bearbeitungsstand)\b/i;
+
+export interface TicketStatus {
+  id: string; number: string; title: string; status: string; status_label: string; is_final: boolean;
+  assignee_name: string | null; created_at: string; updated_at: string; due_at: string | null; overdue: boolean;
+  approver: string | null;
+  lastMessage: { body: string; author: string | null; at: string } | null;
+  eta: { at: string; p80At: string; n: number } | null;
+}
+
+/** Stand eines Tickets für den Assistenten: Status, Bearbeitung, letzte Nachricht des Service Desks, Zieltermin. */
+async function ticketStatus(pool: pg.Pool, where: string, params: unknown[], limit: number): Promise<TicketStatus[]> {
+  const { rows } = await pool.query<{
+    id: string; number: string; title: string; status: string; status_label: string; is_final: boolean; assignee_name: string | null;
+    created_at: Date; updated_at: Date; due_at: Date | null; catalog_item_id: string | null; category_id: string;
+    approver: string | null; msg_body: string | null; msg_author: string | null; msg_at: Date | null;
+  }>(
+    `SELECT t.id, t.number, t.title, t.status, s.label AS status_label, s.is_final, ap.display_name AS assignee_name,
+            t.created_at, t.updated_at, t.due_at, t.catalog_item_id, t.category_id,
+            (SELECT a.approver_email FROM ticket_approvals a WHERE a.ticket_id = t.id AND a.state = 'pending') AS approver,
+            m.body AS msg_body, mp.display_name AS msg_author, m.created_at AS msg_at
+       FROM tickets t JOIN ticket_statuses s ON s.code = t.status
+       LEFT JOIN user_profiles ap ON ap.sub = t.assignee_sub
+       LEFT JOIN LATERAL (
+         SELECT c.body, c.author_sub, c.created_at FROM ticket_comments c
+          WHERE c.ticket_id = t.id AND NOT c.internal AND c.author_sub <> t.requester_sub
+          ORDER BY c.created_at DESC LIMIT 1) m ON TRUE
+       LEFT JOIN user_profiles mp ON mp.sub = m.author_sub
+      WHERE NOT t.anonymized AND ${where}
+      ORDER BY t.updated_at DESC LIMIT ${limit}`, params);
+  return Promise.all(rows.map(async (r) => {
+    const open = !r.is_final && r.status !== 'resolved';
+    return {
+      id: r.id, number: r.number, title: r.title, status: r.status, status_label: r.status_label, is_final: r.is_final,
+      assignee_name: r.assignee_name, created_at: r.created_at.toISOString(), updated_at: r.updated_at.toISOString(),
+      due_at: open && r.due_at ? r.due_at.toISOString() : null,
+      overdue: open && !!r.due_at && r.due_at.getTime() < Date.now(),
+      approver: r.status === 'waiting_for_approval' ? r.approver : null,
+      lastMessage: r.msg_body && r.msg_at ? { body: r.msg_body.length > 220 ? `${r.msg_body.slice(0, 217)}…` : r.msg_body, author: r.msg_author, at: r.msg_at.toISOString() } : null,
+      eta: open ? await etaFor(pool, { itemId: r.catalog_item_id, categoryId: r.category_id, createdAt: r.created_at }).catch(() => null) : null,
+    };
+  }));
+}
+
 const Ask = z.object({ q: line(1, 500) }).strict();
 const Similar = z.object({ itemId: uuid.optional(), text: z.string().max(4000).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
@@ -75,32 +120,25 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
 
     // Ticketnummer → Status (nur eigene bzw. für den Support alle; sonst so tun, als gäbe es sie nicht)
     const num = ticketNumber(q);
-    let ticket = null;
+    const isSupport = hasRole(user, 'first-level', 'admin');
+    let ticket: TicketStatus | null = null;
     if (num) {
-      const r = (await pool.query<{ id: string; number: string; title: string; status_label: string; is_final: boolean; assignee_name: string | null; updated_at: Date; requester_sub: string; catalog_item_id: string | null; created_at: Date }>(
-        `SELECT t.id, t.number, t.title, s.label AS status_label, s.is_final, ap.display_name AS assignee_name, t.updated_at, t.requester_sub, t.catalog_item_id, t.created_at
-           FROM tickets t JOIN ticket_statuses s ON s.code = t.status LEFT JOIN user_profiles ap ON ap.sub = t.assignee_sub
-          WHERE t.number = $1 AND NOT t.anonymized`, [num])).rows[0];
-      if (r && (r.requester_sub === user.sub || hasRole(user, 'first-level', 'admin'))) {
-        ticket = { id: r.id, number: r.number, title: r.title, status_label: r.status_label, is_final: r.is_final,
-          assignee_name: r.assignee_name, updated_at: r.updated_at, catalog_item_id: r.catalog_item_id, created_at: r.created_at };
-      }
+      const [r] = await ticketStatus(pool, 't.number = $1 AND ($2::boolean OR t.requester_sub = $3)', [num, isSupport, user.sub], 1);
+      ticket = r ?? null;
     }
-    const statusIntent = !num && /\b(status|stand|meine (anfrage|anfragen|tickets?)|wann (ist|wird)|wie weit)\b/i.test(q);
+    const statusIntent = !num && STATUS_INTENT.test(q);
     const mine = statusIntent
-      ? (await pool.query(
-        `SELECT t.id, t.number, t.title, s.label AS status_label, t.updated_at
-           FROM tickets t JOIN ticket_statuses s ON s.code = t.status
-          WHERE t.requester_sub = $1 AND NOT s.is_final ORDER BY t.updated_at DESC LIMIT 5`, [user.sub])).rows
+      ? await ticketStatus(pool, 't.requester_sub = $1 AND NOT s.is_final', [user.sub], 5)
       : [];
-    const sol = num ? [] : search(q, articleDocs(articles), 3);
-    const its = num ? [] : search(q, itemDocs(items), 3);
+    // Statusfragen („Status meiner Anfragen“) sind keine Problembeschreibung – keine Artikel/Anträge vorschlagen
+    const sol = num || statusIntent ? [] : search(q, articleDocs(articles), 3);
+    const its = num || statusIntent ? [] : search(q, itemDocs(items), 3);
     return {
       understood: tokens(q),
       ticket, ticketNotFound: !!num && !ticket, mine, statusIntent,
       articles: sol.map((h) => ({ id: h.ref.id, title: h.ref.title, body: h.ref.body, category_name: h.ref.category_name, score: h.score })),
       items: its.map((h) => ({ id: h.ref.id, name: h.ref.name, description: h.ref.description, category_name: h.ref.category_name, score: h.score })),
-      similar: num ? [] : await ownSimilar(pool, user.sub, q, null),
+      similar: num || statusIntent ? [] : await ownSimilar(pool, user.sub, q, null),
       generalItemId: generalId,
       ...urgency(q),
     };
