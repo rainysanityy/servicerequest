@@ -384,13 +384,7 @@ function CatalogAdmin() {
               <label className="checkbox"><input type="checkbox" checked={edit.requires_approval} onChange={(e) => setEdit({ ...edit, requires_approval: e.target.checked })} /> Freigabe erforderlich</label>
               <label className="checkbox" title="Antrag für mehrere Personen oder eine ganze Abteilung"><input type="checkbox" checked={edit.allow_group} onChange={(e) => setEdit({ ...edit, allow_group: e.target.checked })} /> Gruppenantrag möglich</label>
               <label className="checkbox"><input type="checkbox" checked={edit.popular} onChange={(e) => setEdit({ ...edit, popular: e.target.checked })} /> Schnellzugriff</label>
-              <label className="checkbox"><input type="checkbox" checked={edit.self_service} onChange={(e) => setEdit({ ...edit, self_service: e.target.checked })} /> Selbsthilfe – der Assistent schlägt den Text Mitarbeitenden vor</label>
-            {edit.self_service ? (
-              <div className="field"><label htmlFor="so-k">Suchbegriffe (optional)</label>
-                <input id="so-k" className="input" maxLength={500} value={edit.keywords} placeholder="z. B. drucker toner papierstau scanner" onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
-                <span className="supporting">Wörter, mit denen Mitarbeitende das Problem beschreiben würden.</span></div>
-            ) : null}
-            <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
+              <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
             </div>
             <div className="field">
               <label htmlFor="i-schema">Formulardefinition (JSON)</label>
