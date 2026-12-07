@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
-import { fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
+import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { AccessDialog } from '../components/AccessDialog';
@@ -539,6 +539,10 @@ interface KcUserRow {
   otp: boolean | null;
   /** Einrichtung des zweiten Faktors beim nächsten Login angefordert */
   otpPending?: boolean;
+  lifecycle?: {
+    lockedAt: string | null; lockedBy: 'inactivity' | 'admin' | null; lockedByName: string | null; lockReason: string | null;
+    lockDueAt: string | null; deleteDueAt: string | null; exempt: boolean;
+  } | null;
   /** wegen Inaktivität vom täglichen Job gesperrt (sonst null) */
   lockedInactiveAt?: string | null;
   /** letzte Anmeldung/Aktivität im Portal; null = noch nie angemeldet */
@@ -680,6 +684,7 @@ function UsersAdmin() {
                           : u.otp === false && u.role !== 'user' ? <span className="chip tone-error" title="UHD/Admin ohne zweiten Faktor"><Icon name="warning" size={16} />2FA fehlt</span>
                           : u.otp === false ? <span className="chip tone-neutral" title="Kein zweiter Faktor eingerichtet">ohne 2FA</span> : null}
                       </span>
+                      <LifecycleNote u={u} />
                     </td>
                     <td>
                       <div className="segmented segmented-sm" role="group" aria-label={`Rolle für ${u.name}`}>
@@ -885,4 +890,26 @@ export default function Admin() {
       </Routes>
     </>
   );
+}
+
+/** Sperre (wann, warum, durch wen) und geplante automatische Sperre/Löschung eines Kontos. */
+function LifecycleNote({ u }: { u: KcUserRow }) {
+  const l = u.lifecycle;
+  if (!l) return null;
+  const soon = (iso: string | null) => !!iso && new Date(iso).getTime() - Date.now() < 14 * 86_400_000;
+  if (!u.enabled) {
+    return (
+      <div className="body-s lifecycle-note">
+        <div>Gesperrt{l.lockedAt ? ` am ${fmtDateTime(l.lockedAt)}` : ''}{l.lockedBy === 'inactivity' ? ' (automatisch)' : l.lockedByName ? ` durch ${l.lockedByName}` : ''}</div>
+        {l.lockReason ? <div className="muted">Grund: {l.lockReason}</div> : l.lockedBy === 'admin' ? <div className="muted">Grund: nicht erfasst</div> : null}
+        {l.deleteDueAt
+          ? <div className={soon(l.deleteDueAt) ? 'text-error' : 'muted'}>Löschung am {fmtDate(l.deleteDueAt)}</div>
+          : l.lockedBy === 'admin' ? <div className="muted">keine automatische Löschung</div> : null}
+      </div>
+    );
+  }
+  if (l.exempt) return u.role === 'admin' ? <div className="body-s muted lifecycle-note">keine automatische Sperre (Admin)</div> : null;
+  return l.lockDueAt
+    ? <div className={`body-s lifecycle-note ${soon(l.lockDueAt) ? 'text-warning' : 'muted'}`}>Sperre bei Inaktivität ab {fmtDate(l.lockDueAt)}</div>
+    : null;
 }

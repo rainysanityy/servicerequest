@@ -87,12 +87,62 @@ export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts
   return res;
 }
 
-/** Status für die Benutzerliste: wann wird gesperrt/gelöscht, wurde inaktiv gesperrt. */
-export async function lifecycleInfo(pool: pg.Pool, subs: string[]): Promise<Map<string, { lockedInactiveAt: string | null }>> {
-  const m = new Map<string, { lockedInactiveAt: string | null }>();
-  if (!subs.length) return m;
-  const { rows } = await pool.query<{ sub: string; locked_at: Date | null }>(
-    'SELECT sub, locked_at FROM account_lifecycle WHERE sub = ANY($1)', [subs]);
-  for (const r of rows) m.set(r.sub, { lockedInactiveAt: r.locked_at ? r.locked_at.toISOString() : null });
+/** Status für die Benutzerliste: Sperre (wann, warum, durch wen) und geplante Sperre/Löschung. */
+export interface LifecycleView {
+  lockedAt: string | null;
+  lockedBy: 'inactivity' | 'admin' | null;
+  lockedByName: string | null;
+  lockReason: string | null;
+  /** geplante automatische Sperre (aktive Konten) */
+  lockDueAt: string | null;
+  /** geplante automatische Löschung (nur wegen Inaktivität gesperrte Konten) */
+  deleteDueAt: string | null;
+  /** keine automatische Sperre/Löschung (Admin, Funktion aus) */
+  exempt: boolean;
+}
+
+export async function lifecycleInfo(
+  pool: pg.Pool,
+  users: Pick<KcUser, 'id' | 'username' | 'enabled' | 'createdTimestamp'>[],
+  opts: { lockDays: number; deleteDays: number; adminIds: Set<string> },
+): Promise<Map<string, LifecycleView>> {
+  const m = new Map<string, LifecycleView>();
+  if (!users.length) return m;
+  const subs = users.map((u) => u.id);
+  const life = new Map((await pool.query<{ sub: string; tracked_since: Date; locked_at: Date | null; unlocked_at: Date | null }>(
+    'SELECT sub, tracked_since, locked_at, unlocked_at FROM account_lifecycle WHERE sub = ANY($1)', [subs])).rows.map((r) => [r.sub, r]));
+  const seen = new Map((await pool.query<{ sub: string; last_seen: Date }>(
+    'SELECT sub, last_seen FROM user_profiles WHERE sub = ANY($1)', [subs])).rows.map((r) => [r.sub, r.last_seen.getTime()]));
+  // Letzte manuelle Sperre je Konto aus dem Audit-Log (wer, wann, Begründung)
+  const disabledNames = users.filter((u) => !u.enabled).map((u) => u.username);
+  const manual = new Map<string, { ts: Date; actor: string | null; reason: string | null }>();
+  if (disabledNames.length) {
+    for (const r of (await pool.query<{ entity_id: string; ts: Date; actor_name: string | null; reason: string | null }>(
+      `SELECT DISTINCT ON (entity_id) entity_id, ts, actor_name, details->>'reason' AS reason
+         FROM audit_log WHERE entity_type = 'user' AND action = 'admin.user.disable' AND entity_id = ANY($1)
+        ORDER BY entity_id, ts DESC`, [disabledNames])).rows) {
+      manual.set(r.entity_id, { ts: r.ts, actor: r.actor_name, reason: r.reason });
+    }
+  }
+  const iso = (t: number) => new Date(t).toISOString();
+  for (const u of users) {
+    const l = life.get(u.id);
+    const exempt = opts.lockDays <= 0 || opts.adminIds.has(u.id) || u.username.startsWith('service-account-');
+    const last = Math.max(seen.get(u.id) ?? 0, u.createdTimestamp ?? 0, l?.tracked_since.getTime() ?? Date.now(), l?.unlocked_at?.getTime() ?? 0);
+    const v: LifecycleView = { lockedAt: null, lockedBy: null, lockedByName: null, lockReason: null, lockDueAt: null, deleteDueAt: null, exempt };
+    if (!u.enabled) {
+      if (l?.locked_at) {
+        Object.assign(v, { lockedAt: l.locked_at.toISOString(), lockedBy: 'inactivity', lockedByName: 'automatisch',
+          lockReason: `Keine Anmeldung seit ${opts.lockDays} Tagen` });
+        if (!exempt && opts.deleteDays > 0) v.deleteDueAt = iso(last + opts.deleteDays * DAY);
+      } else {
+        const mm = manual.get(u.username);
+        Object.assign(v, { lockedAt: mm?.ts.toISOString() ?? null, lockedBy: 'admin', lockedByName: mm?.actor ?? null, lockReason: mm?.reason || null });
+      }
+    } else if (!exempt) {
+      v.lockDueAt = iso(last + opts.lockDays * DAY);
+    }
+    m.set(u.id, v);
+  }
   return m;
 }

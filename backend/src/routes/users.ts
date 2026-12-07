@@ -74,7 +74,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       k.groupMemberIds(PORTAL_GROUPS['first-level']),
     ]);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
-    const life = await lifecycleInfo(pool, users.map((u) => u.id));
+    const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: admins });
     // Zwei-Faktor je angezeigtem Konto (Seite mit max. 50 Einträgen): eingerichtet / angefordert
     const otpPage = new Map<string, { otp: boolean; pending: boolean }>();
     await Promise.all(users.map(async (u) => {
@@ -101,7 +101,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         role: roleFromGroups(u.id, admins, uhd),
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
-        lockedInactiveAt: !u.enabled ? life.get(u.id)?.lockedInactiveAt ?? null : null,
+        lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
+        lifecycle: life.get(u.id) ?? null,
         lastLoginAt: lastSeen.get(u.id) ?? null,
       })),
       total,

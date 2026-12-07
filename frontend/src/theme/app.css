@@ -553,3 +553,8 @@ dialog.dialog:has(.schema-editor) { max-width: min(1200px, 96vw); }
 .field-palette .chip:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
 .field-remove:hover { border-color: var(--md-sys-color-error); color: var(--md-sys-color-error); }
 .field-remove .mono { font-weight: 400; }
+
+/* Benutzerverwaltung: Sperr-/Löschhinweise unter dem Status */
+.lifecycle-note { margin-top: 4px; line-height: 1.35; }
+.text-error { color: var(--md-sys-color-error); }
+.text-warning { color: var(--md-sys-color-tertiary); }
