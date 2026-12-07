@@ -113,7 +113,8 @@ Die Startseite zeigt Ihnen auf einen Blick:
 * **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten oder eine Lösung bestätigt werden soll,
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
-* die **Telefonnummer des Service Desks** für dringende Störungen.
+* die **Telefonnummer des Service Desks** für dringende Störungen,
+* ganz unten **„Neuigkeiten“**: was sich im Portal geändert hat (ein roter Punkt zeigt Neues seit dem letzten Öffnen).
 
 ## Heller und dunkler Modus
 

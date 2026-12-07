@@ -4,6 +4,7 @@ import type { Category, Paged, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
+import { WhatsNew } from '../components/WhatsNew';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
 
@@ -105,6 +106,8 @@ export default function Home() {
         <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>
         <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong> ({cfg?.supportHours ?? 'Servicezeiten'}).</span>
       </div>
+
+      <WhatsNew />
     </>
   );
 }
