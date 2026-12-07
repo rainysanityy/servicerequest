@@ -7,6 +7,7 @@ import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, 
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
+import { SecurityAdmin } from './AdminSecurity';
 import { AccessDialog } from '../components/AccessDialog';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
@@ -863,6 +864,7 @@ const TABS = [
   { to: '/admin/loesungen', label: 'Standardlösungen', icon: 'lightbulb' },
   { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group' },
   { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock' },
+  { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified' },
   { to: '/admin/audit', label: 'Audit-Log', icon: 'verified' },
 ];
 
@@ -886,6 +888,7 @@ export default function Admin() {
         <Route path="loesungen" element={<SolutionsAdmin />} />
         <Route path="rollen" element={<UsersAdmin />} />
         <Route path="zertifikat" element={<CertificateAdmin />} />
+        <Route path="sicherheit" element={<SecurityAdmin />} />
         <Route path="audit" element={<AuditAdmin />} />
       </Routes>
     </>

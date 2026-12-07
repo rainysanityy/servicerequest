@@ -558,3 +558,14 @@ dialog.dialog:has(.schema-editor) { max-width: min(1200px, 96vw); }
 .lifecycle-note { margin-top: 4px; line-height: 1.35; }
 .text-error { color: var(--md-sys-color-error); }
 .text-warning { color: var(--md-sys-color-tertiary); }
+
+/* Sicherheits-Audit */
+.audit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.audit-item { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 10px 4px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.audit-item:first-child { border-top: 0; }
+.audit-item .chip { padding: 4px 6px; }
+@media print {
+  .no-print, .nav-rail, .nav-bar, .top-bar, .tabs, header.app-header { display: none !important; }
+  .security-audit .card { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; }
+}
+.row.wrap { flex-wrap: wrap; }

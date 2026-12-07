@@ -178,6 +178,10 @@ if [[ "$(grep -E '^USE_PREBUILT=' .env | cut -d= -f2)" == 1 ]]; then ./scripts/f
 else ./scripts/fetch-prebuilt.sh --clean; fi
 if reach https://dl-cdn.alpinelinux.org/alpine/; then set_env APK_HTTP 0; else set_env APK_HTTP 1; fi
 ./scripts/build-ca.sh
+# Server-Prüfung (Administration -> Sicherheit): Bericht des root-Timers einbinden, sonst leerer Platzhalter
+if [[ -d /var/lib/srp-security ]]; then set_env SECURITY_REPORT_DIR /var/lib/srp-security
+else set_env SECURITY_REPORT_DIR ./security-report
+  echo "  • Server-Prüfung nicht eingerichtet – optional: sudo fedora-hardening/scripts/install-security-report.sh"; fi
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
 docker compose build --pull
 docker compose up -d

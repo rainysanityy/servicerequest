@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Sicherheits-Audit** unter *Administration → Sicherheit*: Live-Prüfungen von TLS/Headern, Keycloak, Konten, Datenbank (Audit-Hash-Kette inkl. Inhalt) und Konfiguration sowie stündlicher **Server-Bericht** (SELinux, Firewall, SSH, Kernel, Updates, AIDE, Platten, Uhrzeit, Container) über einen root-eigenen Timer (`install-security-report.sh`, nur lesend eingebunden); Drucken/PDF als Nachweis. Dienst-Client erhält dafür die Leserechte `view-realm`/`view-events`
 - Benutzerverwaltung: je Konto **Sperrdatum, Sperrgrund und wer gesperrt hat**, geplantes **Lösch-** bzw. **Sperrdatum** bei Inaktivität
 - Benutzerverwaltung: Spalte **Letzte Anmeldung** (letzte Aktivität im Portal bzw. „noch nie“) und Schaltfläche **2FA erzwingen** für jedes Konto ohne zweiten Faktor (auch Mitarbeitende), Status „2FA aktiv / angefordert / ohne 2FA“
 - **Inaktive Konten:** täglicher Lauf sperrt Konten ohne Anmeldung im Portal nach 90 Tagen und löscht sie nach 180 Tagen (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus). Admins ausgenommen, gelöscht werden nur vom Lauf gesperrte Konten, Entsperren startet die Frist neu, Schonfrist ab Einführung, höchstens 200 Konten je Lauf; Status „inaktiv gesperrt“ in der Benutzerverwaltung, Audit-Einträge (Migration `008_account_lifecycle.sql`)

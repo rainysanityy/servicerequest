@@ -256,6 +256,13 @@ jobs:
           H="Authorization: Bearer $TOKEN"; A="$KC/admin/realms/itportal"
           curl -sf -H "$H" "$A/users?max=5&briefRepresentation=true" >/dev/null
           curl -sf -H "$H" "$A/users/count" >/dev/null
+          # Sicherheits-Audit: Realm, Benutzerprofil und Anmeldeereignisse lesbar (view-realm/view-events)
+          curl -sf -H "$H" "$A" | jq -e 'has("bruteForceProtected")' >/dev/null
+          curl -sf -H "$H" "$A/users/profile" | jq -e '.attributes | length > 0' >/dev/null
+          curl -sf -H "$H" "$A/events?type=LOGIN_ERROR&max=5" >/dev/null
+          # … aber keine Änderung an den Realm-Einstellungen (nur lesend)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$H" -H 'Content-Type: application/json' -X PUT "$A" -d '{"bruteForceProtected":false}')
+          test "$code" = 403 || { echo "Dienst-Client darf Realm ändern: HTTP $code"; exit 1; }
           UHD=$(curl -sf -H "$H" "$A/group-by-path/IT-UHD" | jq -r .id)
           # Benutzer anlegen, Standardgruppe prüfen, Rolle UHD vergeben/entziehen, sperren
           curl -sf -H "$H" -H 'Content-Type: application/json' -X POST "$A/users" \

@@ -9,6 +9,8 @@ import { HttpError } from './util.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { ticketRoutes } from './routes/tickets.js';
 import { approvalRoutes } from './routes/approvals.js';
+import { securityRoutes } from './routes/security.js';
+import type { AuditOptions } from './securityAudit.js';
 import { supportRoutes } from './routes/support.js';
 import { adminRoutes } from './routes/admin.js';
 import { userRoutes } from './routes/users.js';
@@ -27,6 +29,8 @@ export interface BuildOptions {
   tls?: { dir: string; proxyAddr: string };
   /** Inaktive Konten: Sperre/Löschung nach n Tagen (0 = aus) – nur zur Anzeige in der Verwaltung */
   lifecycle?: { lockDays: number; deleteDays: number };
+  /** Sicherheits-Audit (Administration → Sicherheit) */
+  securityAudit?: AuditOptions;
 }
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -135,6 +139,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(adminRoutes, { pool: opts.pool });
   await app.register(statsRoutes, { pool: opts.pool });
   await app.register(notificationRoutes, { pool: opts.pool });
+  if (opts.securityAudit) await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
   await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }

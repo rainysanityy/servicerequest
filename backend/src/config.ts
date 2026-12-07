@@ -37,6 +37,8 @@ const EnvSchema = z.object({
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
   // TLS-Zertifikat per Admin-Oberfläche (Volume "tls", vom Proxy gelesen)
   TLS_DIR: z.string().min(1).default('/tls'),
+  // Bericht der Server-Prüfung (vom Host stündlich erzeugt, nur lesend eingebunden)
+  SECURITY_REPORT_FILE: z.string().min(1).default('/host-report/report.json'),
   PROXY_TLS_ADDR: z.string().regex(/^[a-z0-9.-]+:\d{2,5}$/).default('proxy:8443'),
   // Kommagetrennte E-Mail-Domains für Mitarbeitende (Selbstregistrierung). Leer = keine Einschränkung.
   ALLOWED_EMAIL_DOMAINS: z.string().default('').transform((v) =>

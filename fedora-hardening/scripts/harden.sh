@@ -403,6 +403,8 @@ systemctl daemon-reload && systemctl enable srp-backup.timer >/dev/null && ok "B
 
 # -----------------------------------------------------------------------------
 step "15. Abschluss"
+# Stündliche Server-Prüfung für Administration -> Sicherheit (root-eigene Kopie der Prüfskripte)
+"${HERE}/install-security-report.sh" || echo "WARN: Server-Prüfung konnte nicht eingerichtet werden"
 "${HERE}/verify.sh" || true
 echo
 echo "Härtung abgeschlossen. Empfohlen: Neustart (Audit-Regeln immutable, tmp.mount, Kernelparameter)."

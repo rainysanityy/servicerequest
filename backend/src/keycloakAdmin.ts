@@ -164,6 +164,21 @@ export class KeycloakAdmin {
     return true;
   }
 
+  /** Realm-Einstellungen (nur lesend, Rolle view-realm) – für den Sicherheits-Audit */
+  async realm(): Promise<Record<string, unknown>> {
+    return this.call('GET', '');
+  }
+
+  async userProfileConfig(): Promise<{ attributes: { name: string; validations?: Record<string, unknown> }[] }> {
+    return this.call('GET', '/users/profile');
+  }
+
+  /** Anmeldeereignisse (Rolle view-events), z. B. LOGIN_ERROR seit einem Datum */
+  async events(type: string, dateFrom: string, max = 1000): Promise<{ time: number; ipAddress?: string; details?: Record<string, string> }[]> {
+    const q = new URLSearchParams({ type, dateFrom, max: String(max) });
+    return this.call('GET', `/events?${q}`);
+  }
+
   /** Löscht das Konto endgültig (Keycloak). Portal-Daten (Tickets, Audit) bleiben erhalten. */
   async deleteUser(userId: string): Promise<void> {
     await this.call('DELETE', `/users/${encodeURIComponent(userId)}`);

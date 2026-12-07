@@ -258,7 +258,9 @@
           "query-users",
           "view-users",
           "query-groups",
-          "manage-users"
+          "manage-users",
+          "view-realm",
+          "view-events"
         ]
       }
     }
@@ -272,7 +274,9 @@
           "query-users",
           "view-users",
           "query-groups",
-          "manage-users"
+          "manage-users",
+          "view-realm",
+          "view-events"
         ]
       }
     ]

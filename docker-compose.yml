@@ -165,6 +165,8 @@ services:
     volumes:
       # Ablage für per Admin-Oberfläche hochgeladene TLS-Zertifikate (.p12)
       - tls:/tls
+      # Bericht der Server-Prüfung (root-Timer auf dem Host, fedora-hardening/scripts/security-report.sh)
+      - ${SECURITY_REPORT_DIR:-./security-report}:/host-report:ro
     networks:
       - app
       - data

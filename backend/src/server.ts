@@ -23,6 +23,17 @@ const app = await buildApp({
   rateLimitMax: env.RATE_LIMIT_MAX,
   tls: { dir: env.TLS_DIR, proxyAddr: env.PROXY_TLS_ADDR },
   lifecycle: { lockDays: env.ACCOUNT_LOCK_AFTER_DAYS, deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS },
+  securityAudit: {
+    publicOrigin: env.PUBLIC_ORIGIN!,
+    proxyAddr: env.PROXY_TLS_ADDR,
+    hostReportFile: env.SECURITY_REPORT_FILE,
+    allowedEmailDomains: env.ALLOWED_EMAIL_DOMAINS,
+    lockDays: env.ACCOUNT_LOCK_AFTER_DAYS,
+    deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS,
+    rateLimitMax: env.RATE_LIMIT_MAX,
+    retentionTicketDays: env.RETENTION_TICKET_DAYS,
+    retentionAuditDays: env.RETENTION_AUDIT_DAYS,
+  },
   auth: {
     issuer: env.OIDC_ISSUER!,
     audience: env.OIDC_AUDIENCE,

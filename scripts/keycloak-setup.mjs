@@ -163,6 +163,26 @@ async function setupMfa(realmName, role, what) {
   }
 }
 
+// ------------------------------------------------------- 0c. Rechte für den Sicherheits-Audit
+// Das Backend liest für Administration → Sicherheit die Realm-Einstellungen und Anmeldefehler:
+// nur lesende Rollen view-realm und view-events für den Dienst-Client portal-admin-api.
+{
+  const [svc] = await api('GET', '/clients?clientId=portal-admin-api');
+  const [rm] = await api('GET', '/clients?clientId=realm-management');
+  if (svc && rm) {
+    const want = [];
+    for (const name of ['view-realm', 'view-events']) want.push(await api('GET', `/clients/${rm.id}/roles/${name}`));
+    const saUser = await api('GET', `/clients/${svc.id}/service-account-user`);
+    const have = new Set((await api('GET', `/users/${saUser.id}/role-mappings/clients/${rm.id}`)).map((r) => r.name));
+    const missing = want.filter((r) => !have.has(r.name));
+    if (missing.length) await api('POST', `/users/${saUser.id}/role-mappings/clients/${rm.id}`, missing.map(({ id, name }) => ({ id, name })));
+    const scoped = new Set((await api('GET', `/clients/${svc.id}/scope-mappings/clients/${rm.id}`)).map((r) => r.name));
+    const missingScope = want.filter((r) => !scoped.has(r.name));
+    if (missingScope.length) await api('POST', `/clients/${svc.id}/scope-mappings/clients/${rm.id}`, missingScope.map(({ id, name }) => ({ id, name })));
+    log(missing.length || missingScope.length ? '✓ Sicherheits-Audit: Leserechte view-realm/view-events ergänzt' : '✓ Sicherheits-Audit: Leserechte vorhanden');
+  }
+}
+
 // ------------------------------------------------------- 0a. OTP-Verfahren
 // Google/Microsoft Authenticator ignorieren den Algorithmus aus dem QR-Code und rechnen immer mit SHA-1.
 // Mit HmacSHA256 wären alle Codes "ungültig". TOTP-SHA1 (RFC 6238) ist als zweiter Faktor weiterhin sicher.

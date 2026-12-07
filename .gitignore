@@ -11,3 +11,5 @@ __pycache__/
 backend/prebuilt.tar.gz
 frontend/prebuilt.tar.gz
 .build-ca.pem
+security-report/report.json
+security-report/report.json.tmp
