@@ -84,7 +84,7 @@ if command -v jq >/dev/null; then
   SUPPORT_PHONE="${SUPPORT_PHONE:-}"; SUPPORT_HOURS="${SUPPORT_HOURS:-}"
   if [[ "${NONINTERACTIVE:-0}" != 1 ]]; then
     [[ -n "$SUPPORT_PHONE" ]] || read -r -p "Telefonnummer des Service-Desks [$(jq -r .supportPhone "$cfg")]: " SUPPORT_PHONE
-    [[ -n "$SUPPORT_HOURS" ]] || read -r -p "Servicezeiten [$(jq -r .supportHours "$cfg")]: " SUPPORT_HOURS
+    [[ -n "$SUPPORT_HOURS" ]] || read -r -p "Servicezeiten-Ersatztext (die Zeiten je Tag pflegen Sie in Administration → SLA & Servicezeiten) [$(jq -r .supportHours "$cfg")]: " SUPPORT_HOURS
   fi
   [[ -z "$SUPPORT_PHONE" || "$SUPPORT_PHONE" =~ ^[0-9+\ /()-]{3,40}$ ]] || die "Telefonnummer enthält ungültige Zeichen"
   [[ ${#SUPPORT_HOURS} -le 80 ]] || die "Servicezeiten zu lang"

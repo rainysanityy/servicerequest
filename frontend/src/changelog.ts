@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Die Startseite zeigt die Servicezeiten des Service Desks je Wochentag und ob er gerade erreichbar ist.' },
+      { text: 'Servicezeiten je Wochentag unter Administration → SLA & Servicezeiten pflegen; sie gelten auch für die SLA-Fristen.', for: 'admin' },
       { text: 'Anmeldung nur noch mit der Personalnummer; die Anmeldeseite ist nur auf Deutsch.' },
       { text: 'Startseite aufgeräumt: Ihre offenen Tickets stehen jetzt in voller Breite.' },
       { text: 'Konten, die 90 Tage nicht im Portal angemeldet waren, werden gesperrt und nach 180 Tagen gelöscht. Ihre Tickets bleiben erhalten.' },

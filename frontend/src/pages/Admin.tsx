@@ -299,7 +299,9 @@ function SlaAdmin() {
   return (
     <div className="stack">
       <ErrorBanner error={sla.error ?? s.error} />
-      <p className="body-m muted">Zeiten in Minuten. „Nur Geschäftszeiten“ zählt Mo–Fr 08:00–17:00. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</p>
+      <ServiceHoursAdmin />
+      <h2 className="headline-s">SLA-Fristen</h2>
+      <p className="body-m muted">Zeiten in Minuten. „Nur Geschäftszeiten“ zählt nur die oben eingetragenen Servicezeiten. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</p>
       <div className="table-wrap"><table className="data">
         <thead><tr><th>Priorität</th><th>Bezeichnung</th><th>Reaktion (min)</th><th>Lösung (min)</th><th>Nur Geschäftszeiten</th><th /></tr></thead>
         <tbody>{rows.map((r) => (
@@ -316,6 +318,67 @@ function SlaAdmin() {
         ))}</tbody>
       </table></div>
     </div>
+  );
+}
+
+/* =============================================================== Servicezeiten */
+interface HoursDay { weekday: number; open: string | null; close: string | null }
+interface Hours { days: HoursDay[]; note: string; summary: string; openNow: boolean }
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+function ServiceHoursAdmin() {
+  const hours = useApi(() => api.get<Hours>('/api/service-hours'), []);
+  const [days, setDays] = useState<HoursDay[]>([]);
+  const [note, setNote] = useState('');
+  const s = useSaver();
+  useEffect(() => { if (hours.data) { setDays(hours.data.days); setNote(hours.data.note); } }, [hours.data]);
+  const upd = (w: number, patch: Partial<HoursDay>) => setDays((d) => d.map((x) => (x.weekday === w ? { ...x, ...patch } : x)));
+  const invalid = days.some((d) => (d.open === null) !== (d.close === null) || (!!d.open && !!d.close && d.open >= d.close));
+  const copyMonday = () => { const mo = days.find((d) => d.weekday === 1); if (mo) setDays((d) => d.map((x) => (x.weekday <= 5 ? { ...x, open: mo.open, close: mo.close } : x))); };
+
+  return (
+    <section className="card stack" aria-labelledby="hours-title">
+      <div className="row between wrap">
+        <h2 id="hours-title" className="headline-s">Servicezeiten</h2>
+        {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : 'jetzt geschlossen'}</span> : null}
+      </div>
+      <p className="body-m muted">Erscheinen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</p>
+      <ErrorBanner error={hours.error ?? s.error} />
+      {hours.loading ? <ListSkeleton rows={3} /> : (
+        <>
+          <div className="table-wrap"><table className="data hours-table">
+            <thead><tr><th>Tag</th><th>Geöffnet</th><th>von</th><th>bis</th></tr></thead>
+            <tbody>{days.map((d) => {
+              const open = d.open !== null;
+              const bad = open && !!d.close && !!d.open && d.open >= d.close;
+              return (
+                <tr key={d.weekday}>
+                  <td><strong>{WEEKDAYS[d.weekday - 1]}</strong></td>
+                  <td><input type="checkbox" className="switch" aria-label={`${WEEKDAYS[d.weekday - 1]} geöffnet`} checked={open}
+                    onChange={(e) => upd(d.weekday, e.target.checked ? { open: '08:00', close: '16:00' } : { open: null, close: null })} /></td>
+                  <td>{open ? <input type="time" className="input" aria-label={`${WEEKDAYS[d.weekday - 1]} von`} value={d.open ?? ''} step={300}
+                    onChange={(e) => upd(d.weekday, { open: e.target.value || null })} /> : <span className="muted">geschlossen</span>}</td>
+                  <td>{open ? <input type="time" className={`input ${bad ? 'invalid' : ''}`} aria-label={`${WEEKDAYS[d.weekday - 1]} bis`} value={d.close ?? ''} step={300}
+                    aria-invalid={bad || undefined} onChange={(e) => upd(d.weekday, { close: e.target.value || null })} /> : null}
+                    {bad ? <div className="body-s text-error">Ende muss nach dem Beginn liegen</div> : null}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          <div className="field">
+            <label htmlFor="hours-note">Hinweis (optional, z. B. Feiertage)</label>
+            <input id="hours-note" className="input" maxLength={300} value={note} placeholder="z. B. an Feiertagen und zwischen den Jahren geschlossen"
+              onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <div className="row between wrap">
+            <button className="btn text small" onClick={copyMonday}><Icon name="history" size={16} />Montag auf Di–Fr übernehmen</button>
+            <button className="btn filled" disabled={s.busy || invalid} onClick={() => void s.save(
+              () => api.put('/api/admin/service-hours', { days, note }), 'Servicezeiten gespeichert', hours.reload)}>Speichern</button>
+          </div>
+          {hours.data ? <p className="body-s muted">Anzeige auf der Startseite: {hours.data.summary}{hours.data.note ? ` – ${hours.data.note}` : ''}</p> : null}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -860,7 +923,7 @@ const TABS = [
   { to: '/admin', label: 'Übersicht', icon: 'dns', end: true },
   { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category' },
   { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history' },
-  { to: '/admin/sla', label: 'SLA', icon: 'schedule' },
+  { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule' },
   { to: '/admin/loesungen', label: 'Standardlösungen', icon: 'lightbulb' },
   { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group' },
   { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock' },

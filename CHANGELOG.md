@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Servicezeiten je Wochentag** in *Administration → SLA & Servicezeiten* (geöffnet/geschlossen, von/bis, Hinweis); Anzeige auf der Startseite mit „jetzt erreichbar/derzeit geschlossen“, Grundlage der SLA-Fristen „Nur Geschäftszeiten“ statt fest Mo–Fr 08–17 Uhr (Migration `009_service_hours.sql`)
 - Startseite: kleiner Knopf **„Neuigkeiten“** mit kurzen, rollenbezogenen Änderungen; roter Punkt bei Neuem seit dem letzten Öffnen (`frontend/src/changelog.ts`)
 - **Sicherheits-Audit** unter *Administration → Sicherheit*: Live-Prüfungen von TLS/Headern, Keycloak, Konten, Datenbank (Audit-Hash-Kette inkl. Inhalt) und Konfiguration sowie stündlicher **Server-Bericht** (SELinux, Firewall, SSH, Kernel, Updates, AIDE, Platten, Uhrzeit, Container) über einen root-eigenen Timer (`install-security-report.sh`, nur lesend eingebunden); Drucken/PDF als Nachweis. Dienst-Client erhält dafür die Leserechte `view-realm`/`view-events`
 - Benutzerverwaltung: je Konto **Sperrdatum, Sperrgrund und wer gesperrt hat**, geplantes **Lösch-** bzw. **Sperrdatum** bei Inaktivität

@@ -27,6 +27,7 @@ export default function Home() {
     () => (isAdmin ? api.get<{ enabled: boolean; items: { id: string }[] }>('/api/admin/users/otp-missing') : Promise.resolve(null)),
     [isAdmin],
   );
+  const hours = useApi(() => api.get<{ summary: string; note: string; openNow: boolean }>('/api/service-hours'), []);
   const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 5 }), []);
 
   const firstName = me.name.split(' ')[0];
@@ -104,7 +105,10 @@ export default function Home() {
 
       <div className="card filled stack quick-help">
         <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>
-        <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong> ({cfg?.supportHours ?? 'Servicezeiten'}).</span>
+        <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong>
+          {' '}({hours.data?.summary ?? cfg?.supportHours ?? 'Servicezeiten'}).
+          {hours.data ? <span className={`chip chip-inline ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt erreichbar' : 'derzeit geschlossen'}</span> : null}</span>
+        {hours.data?.note ? <span className="body-s muted">{hours.data.note}</span> : null}
       </div>
 
       <WhatsNew />

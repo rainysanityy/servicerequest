@@ -41,36 +41,49 @@ export interface SlaTimes {
   dueAt: Date;
 }
 
+/** Servicezeiten: Index = JS-Wochentag (0 = So … 6 = Sa); null = geschlossen. Minuten seit Mitternacht. */
+export type Schedule = ({ open: number; close: number } | null)[];
+export const DEFAULT_SCHEDULE: Schedule = [null, ...Array.from({ length: 5 }, () => ({ open: 8 * 60, close: 17 * 60 })), null];
+
 /**
- * Berechnet SLA-Fälligkeiten. Für "business_hours_only" werden nur
- * Mo–Fr 08:00–17:00 (Serverzeit Europe/Berlin) gezählt.
+ * Berechnet SLA-Fälligkeiten. Für "business_hours_only" zählen nur die Servicezeiten
+ * (Administration → SLA & Servicezeiten; Serverzeit Europe/Berlin).
  */
-export function computeDue(start: Date, minutes: number, businessHoursOnly: boolean): Date {
-  if (!businessHoursOnly) return new Date(start.getTime() + minutes * 60_000);
+export function computeDue(start: Date, minutes: number, businessHoursOnly: boolean, schedule: Schedule = DEFAULT_SCHEDULE): Date {
+  if (!businessHoursOnly || !schedule.some(Boolean)) return new Date(start.getTime() + minutes * 60_000);
   const d = new Date(start.getTime());
   let remaining = minutes;
-  const OPEN = 8, CLOSE = 17;
-  // Iteriert in Minuten-Blöcken pro Tag (max. ~1 Jahr Schutzgrenze)
+  const at = (x: Date, min: number) => { x.setHours(Math.floor(min / 60), min % 60, 0, 0); };
+  const nextDay = () => { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); };
+  // Tag für Tag (Schutzgrenze ~1 Jahr)
   for (let guard = 0; remaining > 0 && guard < 400; guard++) {
-    const day = d.getDay();
-    if (day === 0 || day === 6) {
-      d.setDate(d.getDate() + 1);
-      d.setHours(OPEN, 0, 0, 0);
-      continue;
-    }
-    if (d.getHours() < OPEN) d.setHours(OPEN, 0, 0, 0);
-    const close = new Date(d);
-    close.setHours(CLOSE, 0, 0, 0);
+    const h = schedule[d.getDay()];
+    if (!h) { nextDay(); continue; }
+    const nowMin = d.getHours() * 60 + d.getMinutes();
+    if (nowMin >= h.close) { nextDay(); continue; }
+    if (nowMin < h.open) at(d, h.open);
+    const close = new Date(d); at(close, h.close);
     const available = Math.max(0, Math.floor((close.getTime() - d.getTime()) / 60_000));
-    if (available >= remaining) {
-      return new Date(d.getTime() + remaining * 60_000);
-    }
+    if (available >= remaining) return new Date(d.getTime() + remaining * 60_000);
     remaining -= available;
-    d.setDate(d.getDate() + 1);
-    d.setHours(OPEN, 0, 0, 0);
+    nextDay();
   }
   return d;
 }
+
+let cache: { at: number; schedule: Schedule } | null = null;
+/** Servicezeiten aus der Datenbank (60 s zwischengespeichert). */
+export async function loadSchedule(db: DbClient): Promise<Schedule> {
+  if (cache && Date.now() - cache.at < 60_000) return cache.schedule;
+  const { rows } = await db.query<{ weekday: number; open_time: string | null; close_time: string | null }>(
+    'SELECT weekday, open_time::text, close_time::text FROM service_hours');
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const schedule: Schedule = Array(7).fill(null);
+  for (const r of rows) schedule[r.weekday % 7] = r.open_time && r.close_time ? { open: toMin(r.open_time), close: toMin(r.close_time) } : null;
+  cache = { at: Date.now(), schedule: rows.length ? schedule : DEFAULT_SCHEDULE };
+  return cache.schedule;
+}
+export function invalidateSchedule(): void { cache = null; }
 
 export async function slaFor(db: DbClient, prio: Priority, start: Date): Promise<SlaTimes> {
   const { rows } = await db.query<{ response_minutes: number; resolution_minutes: number; business_hours_only: boolean }>(
@@ -78,9 +91,10 @@ export async function slaFor(db: DbClient, prio: Priority, start: Date): Promise
     [prio],
   );
   const p = rows[0] ?? { response_minutes: 240, resolution_minutes: 2400, business_hours_only: true };
+  const schedule = p.business_hours_only ? await loadSchedule(db) : DEFAULT_SCHEDULE;
   return {
-    responseDueAt: computeDue(start, p.response_minutes, p.business_hours_only),
-    dueAt: computeDue(start, p.resolution_minutes, p.business_hours_only),
+    responseDueAt: computeDue(start, p.response_minutes, p.business_hours_only, schedule),
+    dueAt: computeDue(start, p.resolution_minutes, p.business_hours_only, schedule),
   };
 }
 

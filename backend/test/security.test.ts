@@ -124,6 +124,19 @@ describe('Workflow', () => {
     expect(due.getDay()).toBe(1); // Mo
     expect(due.getHours()).toBe(9);
   });
+  it('SLA mit tagesspezifischen Servicezeiten', () => {
+    // Mo–Do 07:30–16:00, Fr 07:30–12:00, Sa 09:00–11:00, So geschlossen
+    const day = { open: 450, close: 960 };
+    const schedule = [null, day, day, day, day, { open: 450, close: 720 }, { open: 540, close: 660 }];
+    const fri = new Date(2026, 10, 27, 11, 0, 0);          // Fr 11:00 -> 60 min bis 12:00
+    const due = computeDue(fri, 150, true, schedule);       // 60 min Fr + 90 min Sa ab 09:00 -> Sa 10:30
+    expect([due.getDay(), due.getHours(), due.getMinutes()]).toEqual([6, 10, 30]);
+    const due2 = computeDue(fri, 240, true, schedule);      // 60 Fr + 120 Sa + 60 Mo ab 07:30
+    expect([due2.getDay(), due2.getHours(), due2.getMinutes()]).toEqual([1, 8, 30]);
+    const late = computeDue(new Date(2026, 10, 30, 17, 0, 0), 30, true, schedule); // Mo nach Schluss
+    expect([late.getDay(), late.getHours(), late.getMinutes()]).toEqual([2, 8, 0]);
+    expect(computeDue(fri, 30, true, Array(7).fill(null)).getTime()).toBe(fri.getTime() + 30 * 60_000); // nie geöffnet -> Kalenderzeit
+  });
 });
 
 describe('Bereinigung', () => {
