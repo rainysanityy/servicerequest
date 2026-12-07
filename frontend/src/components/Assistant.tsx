@@ -105,14 +105,18 @@ export function Assistant() {
   return (
     <>
       <button type="button" className={`assist-launcher no-print${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)}
-        aria-expanded={open} aria-controls="assistant" title="Assistent: Hilfe finden">
-        <Icon name={open ? 'close' : 'chat'} /><span className="assist-launcher-label">Hilfe</span>
+        aria-expanded={open} aria-controls="assistant" aria-label="Hilfe-Assistent öffnen"
+        title="Hilfe-Assistent: automatische Anleitungen und passende Anträge – kein Chat mit dem Service Desk">
+        <Icon name={open ? 'close' : 'assistant'} /><span className="assist-launcher-label">Hilfe-Assistent</span>
       </button>
       {open ? (
-        <section id="assistant" className="assist-panel no-print" role="dialog" aria-label="Assistent">
+        <section id="assistant" className="assist-panel no-print" role="dialog" aria-label="Hilfe-Assistent">
           <header className="assist-head">
-            <span className="title-m row gap-sm"><Icon name="chat" /> Assistent</span>
-            <button className="icon-btn" aria-label="Assistent schließen" onClick={() => setOpen(false)}><Icon name="close" /></button>
+            <span className="stack gap-xs">
+              <span className="title-m row gap-sm"><Icon name="assistant" /> Hilfe-Assistent</span>
+              <span className="body-s muted">Automatische Antworten – kein Chat mit dem Service Desk</span>
+            </span>
+            <button className="icon-btn" aria-label="Hilfe-Assistent schließen" onClick={() => setOpen(false)}><Icon name="close" /></button>
           </header>
           <div className="assist-list" ref={listRef} aria-live="polite">
             {msgs.map((m) => <div key={m.id} className={`assist-msg ${m.from}`}>{m.body}</div>)}
@@ -123,7 +127,7 @@ export function Assistant() {
               placeholder="Ihr Anliegen in eigenen Worten …" aria-label="Ihr Anliegen" />
             <button className="icon-btn" type="submit" aria-label="Senden" disabled={!input.trim() || busy}><Icon name="send" /></button>
           </form>
-          <span className="assist-foot body-s muted">Automatische Vorschläge ohne KI – Ihre Eingaben werden nicht gespeichert.</span>
+          <span className="assist-foot body-s muted">Automatische Vorschläge ohne KI – Ihre Eingaben werden nicht gespeichert. Den Service Desk erreichen Sie über eine Anfrage.</span>
         </section>
       ) : null}
     </>
@@ -133,7 +137,7 @@ export function Assistant() {
 function Greeting({ onPick }: { onPick: (c: 'broken' | 'need' | 'status' | 'help') => void }) {
   return (
     <div className="stack gap-sm">
-      <span>Hallo! Beschreiben Sie Ihr Anliegen in eigenen Worten – ich suche passende Anleitungen und den richtigen Antrag. Sie können auch eine Ticketnummer eingeben.</span>
+      <span>Hallo, ich bin der Hilfe-Assistent des Portals. Ich bin kein Mensch, sondern suche automatisch passende Anleitungen und den richtigen Antrag. Beschreiben Sie Ihr Anliegen in eigenen Worten oder geben Sie eine Ticketnummer ein.</span>
       <div className="assist-chips">
         <button className="chip-btn" onClick={() => onPick('broken')}>Etwas funktioniert nicht</button>
         <button className="chip-btn" onClick={() => onPick('need')}>Ich brauche etwas</button>

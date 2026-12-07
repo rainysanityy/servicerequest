@@ -5,7 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
-- **Hilfe-Assistent ohne KI** (Schaltfläche „Hilfe“): sucht Selbsthilfe-Artikel und Katalogeinträge (Umlaute, Wortendungen, Synonyme, Tippfehler – `backend/src/search.ts`), öffnet den passenden Antrag vorausgefüllt (`/anfrage/:id?text=`), Ticketstatus per Nummer, Hinweis auf Störung/Servicezeiten; Eingaben werden nicht gespeichert (`/api/assistant`)
+- **Hilfe-Assistent ohne KI** (Schaltfläche „Hilfe-Assistent“ mit Roboter-Symbol, ausdrücklich kein Support-Chat): sucht Selbsthilfe-Artikel und Katalogeinträge (Umlaute, Wortendungen, Synonyme, Tippfehler – `backend/src/search.ts`), öffnet den passenden Antrag vorausgefüllt (`/anfrage/:id?text=`), Ticketstatus per Nummer, Hinweis auf Störung/Servicezeiten; Eingaben werden nicht gespeichert (`/api/assistant`)
 - Standardlösungen als **Selbsthilfe-Artikel** freigeben, **Suchbegriffe** für Lösungen und Katalogeinträge, neun allgemeine Artikel ausgeliefert (Migration `012_assistant_duplicates.sql`)
 - **Ähnliche Tickets:** Hinweis beim Antrag auf eigene offene Anfragen (`/api/tickets/similar`); im Support Karte *Mögliche Duplikate* und **Zusammenführen** (Duplikat wird geschlossen, Nachricht an die Person, interne Notiz im Ziel, `merged_into`, Audit `ticket.merge`)
 - **Zugang für Mitarbeitende sperren/freigeben** (Administration → Übersicht): Konten ohne UHD-/Admin-Rolle erhalten sofort HTTP 423 mit Hinweistext und eine Sperrseite; UHD/Admin sehen einen Hinweis; Inaktivitäts-Lauf pausiert, Frist beginnt nach Freigabe neu; Audit (`/api/admin/access-lock`, Einstellung `access.lock` in `portal_settings`)

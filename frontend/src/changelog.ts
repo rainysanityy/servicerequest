@@ -10,7 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
-      { text: 'Neu: der Hilfe-Assistent unten rechts – Anliegen in eigenen Worten beschreiben, passende Anleitung oder den richtigen Antrag finden, Ticketstatus abfragen.' },
+      { text: 'Neu: der Hilfe-Assistent (Roboter-Symbol unten rechts) – automatische Antworten, kein Chat mit dem Service Desk. Anliegen in eigenen Worten beschreiben, passende Anleitung oder den richtigen Antrag finden, Ticketstatus abfragen.' },
       { text: 'Beim Antrag sehen Sie, ob Sie zum selben Thema schon eine offene Anfrage haben.' },
       { text: 'Mögliche Duplikate im Ticket und Zusammenführen mit einem Klick.', for: 'support' },
       { text: 'Standardlösungen als Selbsthilfe-Artikel freigeben und Suchbegriffe pflegen (Lösungen & Selbsthilfe, Katalog).', for: 'admin' },

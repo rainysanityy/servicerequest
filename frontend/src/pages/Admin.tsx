@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
@@ -71,7 +71,6 @@ function Overview() {
       <AccessLockAdmin />
       <UpdateCard />
       <AnnouncementAdmin />
-      <Link className="btn tonal" to="/support?view=all"><Icon name="list" /> Übergreifende Ticketverwaltung öffnen</Link>
     </div>
   );
 }

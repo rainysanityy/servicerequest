@@ -138,7 +138,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 
 # Hilfe-Assistent
 
-Über **Hilfe** unten rechts (auf dem Smartphone über „Neue Anfrage“) öffnen Sie den Assistenten. Beschreiben Sie Ihr Anliegen in eigenen Worten, z. B. *„Drucker im 2. OG druckt nicht“*, *„brauche eine neue Maus“* oder *„Status SR-001234“*:
+Über **Hilfe-Assistent** (Roboter-Symbol) unten rechts – auf dem Smartphone über „Neue Anfrage“ – öffnen Sie den Assistenten. Er antwortet automatisch; es ist **kein Chat mit dem Service Desk**. Für Rückfragen an den Service Desk stellen Sie eine Anfrage. Beschreiben Sie Ihr Anliegen in eigenen Worten, z. B. *„Drucker im 2. OG druckt nicht“*, *„brauche eine neue Maus“* oder *„Status SR-001234“*:
 
 * Gibt es eine **Anleitung zum Selbermachen**, zeigt er sie an. Hat sie nicht geholfen, klicken Sie „Nein“ – der Assistent bietet dann eine Anfrage an.
 * Passt ein **Antrag**, öffnet ein Klick das Formular; Ihre Beschreibung ist schon eingetragen.
