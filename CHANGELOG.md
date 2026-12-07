@@ -25,6 +25,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Behoben
+- `prod-preflight.sh`: Dienste im Zustand „starting“ werden bis zu 90 s abgewartet statt als Fehler gemeldet (sporadischer Abbruch direkt nach Proxy-Reload)
 - **Anmeldung nur mit der Personalnummer** (nicht mehr mit der E-Mail-Adresse); Konten lassen sich ausschließlich mit Personalnummer als Anmeldename anlegen. `keycloak-setup.sh` stellt bestehende Installationen um (`PERSONNEL_NO_PATTERN=off` schaltet beides zurück)
 - Anmeldeseite nur noch auf **Deutsch**, die Sprachauswahl ist komplett entfernt (Realm unterstützt nur `de`, englische Texte aus dem Theme entfernt, Auswahl per CSS dauerhaft ausgeblendet; `keycloak-setup.sh` stellt bestehende Installationen um)
 - Nach Updates antwortete das Portal mit **502**, wenn nur Frontend/Backend neu erstellt wurden: der weiterlaufende Proxy hielt die alten Container-Adressen. `prod-setup.sh`/`update.sh` laden den Proxy jetzt nach dem Start neu

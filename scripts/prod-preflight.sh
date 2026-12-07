@@ -101,6 +101,11 @@ elif systemctl is-enabled srp-backup.timer >/dev/null 2>&1; then ok "Backup-Time
 if ! $STATIC; then
   section "Laufender Betrieb"
   if docker compose ps --format '{{.Service}} {{.Health}}' 2>/dev/null | grep -q .; then
+    # Dienste im Zustand "starting" (z. B. Proxy direkt nach Reload/Neustart) bis zu 90 s abwarten
+    for _ in $(seq 1 30); do
+      docker compose ps --format '{{.Health}}' | grep -qx starting || break
+      sleep 3
+    done
     bad=$(docker compose ps --format '{{.Service}} {{.State}} {{.Health}}' | awk '$1!="migrate" && ($2!="running" || ($3!="" && $3!="healthy"))')
     [[ -z "$bad" ]] && ok "alle Dienste laufen und sind healthy" || err "Dienste nicht gesund: $(echo "$bad" | tr '\n' ';')"
     pw="$(cat secrets/postgres_superuser_password 2>/dev/null)"; dbn="$(getenv PORTAL_DB_NAME)"
