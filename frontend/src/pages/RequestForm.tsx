@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
 import { DynamicForm, toPayload, validateAll, type FormValues } from '../components/DynamicForm';
+import { RequestDurationHint } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { emptyGroup, GroupRecipients, groupPayload, validateGroup, type GroupState } from '../components/GroupRecipients';
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
@@ -187,6 +188,7 @@ export function RequestFormBody({ item, preview, onClose }: { item: CatalogItemD
             {item.requires_approval ? <span className="chip tone-warning"><Icon name="verified" size={16} /> Freigabe erforderlich</span> : null}
             {item.allow_group ? <span className="chip tone-secondary"><Icon name="group" size={16} /> Gruppenantrag möglich</span> : null}
           </div>
+          {item.id !== 'vorschau' ? <RequestDurationHint itemId={item.id} /> : null}
         </aside>
       </div>
     </>

@@ -68,15 +68,31 @@ export function slaState(t: Pick<TicketListItem, 'is_final' | 'status' | 'create
   return { level: used >= 0.8 ? 'late' : used >= 0.5 ? 'warn' : 'ok', text: `${kind} noch ${fmtDuration(left)}`, title: `${kind} fällig ${dueText} (${Math.round(used * 100)} % der Zeit verbraucht)` };
 }
 
-export function SlaChip({ t }: { t: Parameters<typeof slaState>[0] }) {
+/** Prognose aus /api/support/sla-risk: Wahrscheinlichkeit, die laufende Frist zu reißen. */
+export interface SlaRisk { risk: number; phase: 'response' | 'resolution'; basis: string; n: number }
+const BASIS_TEXT: Record<string, string> = {
+  item: 'gleicher Katalogeintrag', category: 'gleiche Kategorie', priority: 'gleiche Priorität', all: 'alle Tickets',
+};
+/** Ab diesem Risiko erscheint der Hinweis „Frist gefährdet“. */
+export const RISK_THRESHOLD = 0.6;
+
+export function SlaChip({ t, risk }: { t: Parameters<typeof slaState>[0]; risk?: SlaRisk }) {
   const now = useMinuteTick();
   const s = slaState(t, now);
   if (!s) return null;
   const icon = s.level === 'late' ? 'warning' : s.level === 'warn' ? 'schedule' : 'check';
+  const pct = risk ? Math.round(risk.risk * 100) : 0;
   return (
-    <span className={`sla-chip sla-${s.level}`} title={s.title}>
-      <Icon name={icon} size={14} />{s.text}
-    </span>
+    <>
+      <span className={`sla-chip sla-${s.level}`} title={s.title}>
+        <Icon name={icon} size={14} />{s.text}
+      </span>
+      {risk && risk.risk >= RISK_THRESHOLD && s.level !== 'late' ? (
+        <span className="sla-chip sla-risk" title={`Prognose: Von ${risk.n} vergleichbaren erledigten Tickets (${BASIS_TEXT[risk.basis] ?? risk.basis}) hätten in dieser Lage etwa ${pct} % die ${risk.phase === 'response' ? 'Reaktionsfrist' : 'Lösungsfrist'} gerissen.`}>
+          <Icon name="trending" size={14} />Frist gefährdet ({pct} %)
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -141,7 +157,7 @@ export function ErrorBanner({ error }: { error: unknown }) {
 }
 
 /* ---------------------------------------------------------------- Ticketzeile */
-export function TicketRow({ t, to, showRequester }: { t: TicketListItem; to: string; showRequester?: boolean }) {
+export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; to: string; showRequester?: boolean; risk?: SlaRisk }) {
   return (
     <Link className="list-item" to={to}>
       <span className={`avatar ${t.overdue ? 'tone-error' : 'tone-secondary'}`} aria-hidden="true">
@@ -157,7 +173,7 @@ export function TicketRow({ t, to, showRequester }: { t: TicketListItem; to: str
           {showRequester ? <span>{t.assignee_name ? `→ ${t.assignee_name}` : 'nicht zugewiesen'}</span> : null}
           {t.beneficiary_mode === 'department' ? <span className="row gap-sm"><Icon name="group" size={16} />Abteilung</span>
             : t.beneficiary_mode === 'persons' ? <span className="row gap-sm"><Icon name="group" size={16} />{t.beneficiary_count} {t.beneficiary_count === 1 ? 'Person' : 'Personen'}</span> : null}
-          {showRequester ? <SlaChip t={t} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
+          {showRequester ? <SlaChip t={t} risk={risk} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
       </span>
       <span className="row">

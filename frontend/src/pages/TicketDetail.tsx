@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
+import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { useNotifications } from '../components/Notifications';
 import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, useApi, useSnackbar } from '../components/ui';
@@ -290,6 +291,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
               <div className="kv-row"><dt>Bearbeitung</dt><dd>{t.assignee_name ?? 'Noch nicht zugewiesen'}</dd></div>
               <div className="kv-row"><dt>Reaktion bis</dt><dd>{fmtDateTime(t.response_due_at)}{t.first_response_at ? ' ✓' : ''}</dd></div>
               <div className="kv-row"><dt>Lösung bis</dt><dd className={t.overdue ? 'overdue' : ''}>{fmtDateTime(t.due_at)}</dd></div>
+              {!t.is_final && t.status !== 'resolved' ? <TicketEta itemId={t.catalog_item_id} createdAt={t.created_at} /> : null}
               {t.resolved_at ? <div className="kv-row"><dt>Gelöst am</dt><dd>{fmtDateTime(t.resolved_at)}</dd></div> : null}
               {t.closed_at ? <div className="kv-row"><dt>Abgeschlossen</dt><dd>{fmtDateTime(t.closed_at)}</dd></div> : null}
             </dl>

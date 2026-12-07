@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Agent, Category, Paged, TicketListItem } from '../api/types';
 import { Icon } from '../components/Icon';
-import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, Skeleton, TicketRow, useApi } from '../components/ui';
+import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, Skeleton, TicketRow, useApi, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 
 interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string }
@@ -37,6 +37,8 @@ export default function SupportQueue() {
 
   const stats = useApi(() => api.get<Stats>('/api/support/stats'), [params.toString()]);
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);
+  // Prognose „Frist gefährdet“ – optional, Fehler blenden nur den Hinweis aus
+  const risks = useApi(() => api.get<{ items: Record<string, SlaRisk> }>('/api/support/sla-risk').catch(() => ({ items: {} })), [params.toString()]);
   const catalog = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),
@@ -59,7 +61,7 @@ export default function SupportQueue() {
           <h1 className="display-s">Support-Arbeitsbereich</h1>
           <p className="muted body-l">First-Level-Support: sichten, priorisieren, zuweisen und lösen.</p>
         </div>
-        <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); }}><Icon name="refresh" /> Aktualisieren</button>
+        <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" /> Aktualisieren</button>
       </div>
 
       <div className="kpi-row" aria-label="Kennzahlen">
@@ -121,7 +123,7 @@ export default function SupportQueue() {
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
         <div className="stack">
-          <div className="list">{list.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester />)}</div>
+          <div className="list">{list.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</div>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : <EmptyState icon="check" title="Keine Tickets für diese Filter" />}

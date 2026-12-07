@@ -4,7 +4,7 @@
  * 2px-Linien, 2px Flächen-Abstand, dezentes Raster, Hover-Tooltip, Legende ab 2 Serien,
  * Tabellenansicht für jede Grafik. Farben über CSS-Variablen (--series-*, --ord-*).
  */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -85,15 +85,17 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 }
 
 /* ------------------------------------------------------------------ Säulen */
+export type BarDatum = { label: string; value: number; forecast?: boolean; lo?: number; hi?: number; note?: string };
 export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, label }: {
-  data: { label: string; value: number }[]; color?: string; format?: (v: number) => string; height?: number; label: string;
+  data: BarDatum[]; color?: string; format?: (v: number) => string; height?: number; label: string;
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const L = 36, R = 8, T = 12, B = 26;
   const pw = w - L - R, ph = height - T - B;
-  const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
+  const max = niceMax(Math.max(0, ...data.map((d) => Math.max(d.value, d.hi ?? 0))));
   const band = pw / Math.max(1, data.length);
+  const firstForecast = data.findIndex((d) => d.forecast);
   const bw = Math.min(24, band * 0.62);
   const every = Math.max(1, Math.ceil((data.length * 44) / pw));
   const y = (v: number) => T + ph - (v / max) * ph;
@@ -101,7 +103,7 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
   const hv = hover !== null ? data[hover] : undefined;
   return (
     <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}`}>
+      <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}`).join(', ')}`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-base' : 'viz-gridline'} />
@@ -115,8 +117,20 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
             <g key={d.label + i}>
               {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} className="viz-hoverband" /> : null}
               {d.value > 0 ? (
-                <path className={`viz-fill ${color}`}
+                <path className={`viz-fill ${color}${d.forecast ? ' viz-forecast' : ''}`}
                   d={`M${x},${T + ph} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${T + ph} Z`} />
+              ) : null}
+              {d.forecast && d.hi !== undefined && d.hi > (d.lo ?? 0) ? (
+                <g className="viz-whisker">
+                  <line x1={x + bw / 2} x2={x + bw / 2} y1={y(d.lo ?? 0)} y2={y(d.hi)} />
+                  <line x1={x + bw / 2 - 3} x2={x + bw / 2 + 3} y1={y(d.hi)} y2={y(d.hi)} />
+                </g>
+              ) : null}
+              {i === firstForecast && i > 0 ? (
+                <g>
+                  <line x1={L + i * band} x2={L + i * band} y1={T} y2={T + ph} className="viz-cross" />
+                  <text x={L + i * band + 4} y={T + 10} className="viz-tick">Prognose →</text>
+                </g>
               ) : null}
               {i % every === 0 ? <text x={x + bw / 2} y={height - 8} className="viz-tick" textAnchor="middle">{d.label}</text> : null}
               <rect x={L + i * band} y={T} width={band} height={ph + B} fill="transparent"
@@ -126,7 +140,11 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
         })}
       </svg>
       {hv && hover !== null ? (
-        <Tip x={L + hover * band + band / 2} y={y(hv.value) - 8}><strong>{hv.label}</strong><br />{format(hv.value)}</Tip>
+        <Tip x={L + hover * band + band / 2} y={y(Math.max(hv.value, hv.hi ?? 0)) - 8}>
+          <strong>{hv.label}</strong><br />
+          {hv.forecast ? <>erwartet {format(hv.value)}{hv.hi !== undefined ? ` (${format(hv.lo ?? 0)}–${format(hv.hi)})` : ''}</> : format(hv.value)}
+          {hv.note ? <><br />{hv.note}</> : null}
+        </Tip>
       ) : null}
     </div>
   );
@@ -258,6 +276,34 @@ export function StatTile({ label, value, hint, status }: {
           {status === 'good' ? 'im Ziel' : status === 'warning' ? 'knapp unter Ziel' : 'unter Ziel'}
         </span>
       ) : hint ? <span className="body-s muted">{hint}</span> : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Heatmap (Wochentag × Stunde) */
+export function Heatmap({ rows, cols, cells, format = fmtNum, label, cellLabel }: {
+  rows: string[]; cols: string[]; cells: number[][]; format?: (v: number) => string; label: string;
+  cellLabel?: (r: number, c: number, v: number) => string;
+}) {
+  const max = Math.max(0, ...cells.flat());
+  return (
+    <div className="viz-heat" role="img" aria-label={label}
+      ref={(el) => { if (el) el.style.gridTemplateColumns = `auto repeat(${cols.length}, minmax(0, 1fr))`; }}>
+      <span />
+      {cols.map((c, i) => <span key={c} className="viz-heat-col">{i % 2 === 0 ? c : ''}</span>)}
+      {rows.map((r, ri) => (
+        <Fragment key={r}>
+          <span className="viz-heat-row">{r}</span>
+          {cols.map((c, ci) => {
+            const v = cells[ri]?.[ci] ?? 0;
+            const t = max > 0 ? v / max : 0;
+            return (
+              <span key={c} className="viz-heat-cell" title={cellLabel ? cellLabel(ri, ci, v) : `${r} ${c}: ${format(v)}`}
+                ref={(el) => { if (el) el.style.background = v > 0 ? `color-mix(in oklab, var(--c1) ${Math.round(12 + t * 88)}%, var(--md-sys-color-surface-container-low))` : ''; }} />
+            );
+          })}
+        </Fragment>
+      ))}
     </div>
   );
 }

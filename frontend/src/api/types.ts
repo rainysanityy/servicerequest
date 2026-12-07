@@ -63,6 +63,7 @@ export interface TicketListItem {
   priority: Priority;
   category_id: string;
   category_name: string;
+  catalog_item_id?: string | null;
   item_name: string | null;
   requester_sub: string;
   requester_name: string;

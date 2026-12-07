@@ -20,7 +20,7 @@ export interface TicketRow {
 
 export const TICKET_LIST_COLUMNS = `
   t.id, t.number, t.title, t.status, s.label AS status_label, s.color_role AS status_color, s.is_final,
-  t.priority, t.category_id, c.name AS category_name, ci.name AS item_name,
+  t.priority, t.category_id, t.catalog_item_id, c.name AS category_name, ci.name AS item_name,
   t.requester_sub, rp.display_name AS requester_name,
   t.assignee_sub, ap.display_name AS assignee_name,
   t.response_due_at, t.due_at, t.first_response_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,

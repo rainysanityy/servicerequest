@@ -5,6 +5,7 @@ import { BarChart, ChartCard, fmtHours, fmtNum, HBarChart, LineChart, SegmentedB
 import { Icon } from '../components/Icon';
 import { ErrorBanner, Segmented, Skeleton, useApi } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
+import { ForecastSection } from './StatisticsForecast';
 
 type Row = { label: string; value: number };
 interface Stats {
@@ -133,6 +134,7 @@ export default function Statistics() {
                     data={s.slaByPriority.map((p) => ({ label: PRIORITY_LABEL[p.code] ?? p.code, value: p.sla_pct ?? 0, hint: `${p.resolved} gelöst · Erstreaktion ${fmtHours(p.median_first_response_h)}` }))} />
                 </ChartCard>
               </div>
+              <ForecastSection />
             </>
           ) : null}
 
