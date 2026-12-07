@@ -17,7 +17,7 @@ COPY src ./src
 RUN if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && test -f dist/index.html && cp public/config.json dist/config.json; else npm run build; fi
 
 # -------- Stage 2: Runtime (nginx unprivileged, UID 101) ------------------
-FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine
 LABEL org.opencontainers.image.title="srp-frontend" org.opencontainers.image.version="1.1.0"
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
