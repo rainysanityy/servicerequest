@@ -26,7 +26,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ### Behoben
 - **Anmeldung nur mit der Personalnummer** (nicht mehr mit der E-Mail-Adresse); Konten lassen sich ausschließlich mit Personalnummer als Anmeldename anlegen. `keycloak-setup.sh` stellt bestehende Installationen um (`PERSONNEL_NO_PATTERN=off` schaltet beides zurück)
-- Anmeldeseite nur noch auf **Deutsch**, die Sprachauswahl entfällt (Realm unterstützt nur `de`; `keycloak-setup.sh` stellt bestehende Installationen um). Falls weitere Sprachen ergänzt werden, erscheint die Auswahl als kompakter Textknopf mit Globus
+- Anmeldeseite nur noch auf **Deutsch**, die Sprachauswahl ist komplett entfernt (Realm unterstützt nur `de`, englische Texte aus dem Theme entfernt, Auswahl per CSS dauerhaft ausgeblendet; `keycloak-setup.sh` stellt bestehende Installationen um)
 - Schalter „Desktop-Hinweise“ in der Glocke wurde durch die Häkchen-Regel auf 20 × 20 px gestaucht und sah kaputt aus
 - Fehlerantworten der API im einheitlichen Format (`error`, `message`, `issues`): Der Error-Handler wurde erst nach den Routen registriert und griff deshalb nicht – Eingabefehler kamen als HTTP 500 statt 400 mit Feldhinweisen an, Fehlercodes (z. B. `approver_self`, `email_domain`) erreichten das Frontend nicht
 
