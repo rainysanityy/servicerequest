@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Servicezeiten: **mehrere Zeitfenster je Tag** (z. B. Mittagspause), gilt für Startseite, „jetzt erreichbar“ und SLA-Fristen (Migration `010_service_hour_ranges.sql`, bestehende Zeiten werden übernommen)
 - `scripts/factory-reset.sh`: **Werkszustand** vor dem Go-live – Tickets, Profile, Audit-Log, Benachrichtigungen und alle Portal-Konten (Keycloak) löschen, Konfiguration und Katalog behalten, danach erstes Admin-Konto mit Personalnummer anlegen
 - Konten-Übersichten (Administration und *Konten*): **Filter nach Rolle und Status**
 - Knopf **„Neuigkeiten“** unten in der Seitenleiste (mobil im Kontomenü) statt auf der Startseite

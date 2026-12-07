@@ -593,3 +593,10 @@ dialog.dialog:has(.schema-editor) { max-width: min(1200px, 96vw); }
 @media (min-width: 841px) { .menu-only-mobile { display: none !important; } }
 .new-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-sys-color-error); margin-left: 2px; }
 .changelog ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Servicezeiten */
+.hours-grid { display: grid; gap: 4px; }
+.hours-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.hours-row:first-child { border-top: 0; }
+.hours-range .input { width: 120px; }
+@media (max-width: 600px) { .hours-row { grid-template-columns: 1fr; } }

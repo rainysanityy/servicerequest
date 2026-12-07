@@ -41,32 +41,33 @@ export interface SlaTimes {
   dueAt: Date;
 }
 
-/** Servicezeiten: Index = JS-Wochentag (0 = So … 6 = Sa); null = geschlossen. Minuten seit Mitternacht. */
-export type Schedule = ({ open: number; close: number } | null)[];
-export const DEFAULT_SCHEDULE: Schedule = [null, ...Array.from({ length: 5 }, () => ({ open: 8 * 60, close: 17 * 60 })), null];
+/** Servicezeiten: Index = JS-Wochentag (0 = So … 6 = Sa); je Tag sortierte Zeitfenster (Minuten seit Mitternacht), leer = geschlossen. */
+export type Schedule = { open: number; close: number }[][];
+export const DEFAULT_SCHEDULE: Schedule = [[], ...Array.from({ length: 5 }, () => [{ open: 8 * 60, close: 17 * 60 }]), []];
 
 /**
  * Berechnet SLA-Fälligkeiten. Für "business_hours_only" zählen nur die Servicezeiten
- * (Administration → SLA & Servicezeiten; Serverzeit Europe/Berlin).
+ * (Administration → SLA & Servicezeiten, auch mehrere Zeitfenster je Tag; Serverzeit Europe/Berlin).
  */
 export function computeDue(start: Date, minutes: number, businessHoursOnly: boolean, schedule: Schedule = DEFAULT_SCHEDULE): Date {
-  if (!businessHoursOnly || !schedule.some(Boolean)) return new Date(start.getTime() + minutes * 60_000);
+  if (!businessHoursOnly || !schedule.some((d) => d.length > 0)) return new Date(start.getTime() + minutes * 60_000);
   const d = new Date(start.getTime());
   let remaining = minutes;
   const at = (x: Date, min: number) => { x.setHours(Math.floor(min / 60), min % 60, 0, 0); };
-  const nextDay = () => { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); };
-  // Tag für Tag (Schutzgrenze ~1 Jahr)
+  // Fenster für Fenster, Tag für Tag (Schutzgrenze ~1 Jahr)
   for (let guard = 0; remaining > 0 && guard < 400; guard++) {
-    const h = schedule[d.getDay()];
-    if (!h) { nextDay(); continue; }
-    const nowMin = d.getHours() * 60 + d.getMinutes();
-    if (nowMin >= h.close) { nextDay(); continue; }
-    if (nowMin < h.open) at(d, h.open);
-    const close = new Date(d); at(close, h.close);
-    const available = Math.max(0, Math.floor((close.getTime() - d.getTime()) / 60_000));
-    if (available >= remaining) return new Date(d.getTime() + remaining * 60_000);
-    remaining -= available;
-    nextDay();
+    for (const w of schedule[d.getDay()] ?? []) {
+      const nowMin = d.getHours() * 60 + d.getMinutes();
+      if (nowMin >= w.close) continue;
+      if (nowMin < w.open) at(d, w.open);
+      const close = new Date(d); at(close, w.close);
+      const available = Math.max(0, Math.floor((close.getTime() - d.getTime()) / 60_000));
+      if (available >= remaining) return new Date(d.getTime() + remaining * 60_000);
+      remaining -= available;
+      d.setTime(close.getTime());
+    }
+    d.setDate(d.getDate() + 1);
+    d.setHours(0, 0, 0, 0);
   }
   return d;
 }
@@ -75,13 +76,13 @@ let cache: { at: number; schedule: Schedule } | null = null;
 /** Servicezeiten aus der Datenbank (60 s zwischengespeichert). */
 export async function loadSchedule(db: DbClient): Promise<Schedule> {
   if (cache && Date.now() - cache.at < 60_000) return cache.schedule;
-  const { rows } = await db.query<{ weekday: number; open_time: string | null; close_time: string | null }>(
-    'SELECT weekday, open_time::text, close_time::text FROM service_hours');
+  const { rows } = await db.query<{ weekday: number; open_time: string; close_time: string }>(
+    'SELECT weekday, open_time::text, close_time::text FROM service_hour_ranges ORDER BY weekday, open_time');
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  const schedule: Schedule = Array(7).fill(null);
-  for (const r of rows) schedule[r.weekday % 7] = r.open_time && r.close_time ? { open: toMin(r.open_time), close: toMin(r.close_time) } : null;
-  cache = { at: Date.now(), schedule: rows.length ? schedule : DEFAULT_SCHEDULE };
-  return cache.schedule;
+  const schedule: Schedule = Array.from({ length: 7 }, () => []);
+  for (const r of rows) schedule[r.weekday % 7]!.push({ open: toMin(r.open_time), close: toMin(r.close_time) });
+  cache = { at: Date.now(), schedule };
+  return schedule;
 }
 export function invalidateSchedule(): void { cache = null; }
 
