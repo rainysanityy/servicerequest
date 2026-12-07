@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 import { createPool } from './db.js';
 import { KeycloakAdmin } from './keycloakAdmin.js';
 import { pruneNotifications } from './routes/notifications.js';
+import { runAccountLifecycle } from './accountLifecycle.js';
 
 const cfg = loadConfig();
 const { env } = cfg;
@@ -21,6 +22,7 @@ const app = await buildApp({
   logLevel: env.LOG_LEVEL,
   rateLimitMax: env.RATE_LIMIT_MAX,
   tls: { dir: env.TLS_DIR, proxyAddr: env.PROXY_TLS_ADDR },
+  lifecycle: { lockDays: env.ACCOUNT_LOCK_AFTER_DAYS, deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS },
   auth: {
     issuer: env.OIDC_ISSUER!,
     audience: env.OIDC_AUDIENCE,
@@ -46,6 +48,15 @@ async function runRetention(): Promise<void> {
     );
   } catch (err) {
     app.log.error({ err }, 'retention job failed');
+  }
+  // Inaktive Konten sperren/löschen (braucht den Keycloak-Admin-Zugang)
+  if (kc && env.ACCOUNT_LOCK_AFTER_DAYS > 0) {
+    try {
+      const r = await runAccountLifecycle(pool, kc, { lockDays: env.ACCOUNT_LOCK_AFTER_DAYS, deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS });
+      app.log.info({ accounts: { checked: r.checked, locked: r.locked.length, deleted: r.deleted.length, capped: r.capped } }, 'account lifecycle finished');
+    } catch (err) {
+      app.log.error({ err }, 'account lifecycle failed');
+    }
   }
 }
 const retentionTimer = setInterval(runRetention, 24 * 60 * 60 * 1000);

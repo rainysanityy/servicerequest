@@ -181,7 +181,7 @@ jobs:
           PGPASSWORD: apppw
         run: |
           npm ci --ignore-scripts
-          npx vitest run test/integration.groups.test.ts
+          npx vitest run test/integration.groups.test.ts test/integration.lifecycle.test.ts
 
 
   keycloak:

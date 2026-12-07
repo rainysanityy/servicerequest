@@ -537,6 +537,8 @@ interface KcUserRow {
   enabled: boolean; createdAt: string | null; role: PortalRole;
   /** Zwei-Faktor eingerichtet? null = nicht geprüft (Mitarbeitende) */
   otp: boolean | null;
+  /** wegen Inaktivität vom täglichen Job gesperrt (sonst null) */
+  lockedInactiveAt?: string | null;
 }
 interface MissingOtp { id: string; username: string; name: string; role: PortalRole; enabled: boolean; setupPending: boolean }
 const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
@@ -555,7 +557,7 @@ function UsersAdmin() {
   const [page, setPage] = useState(1);
   const enabled = status.data?.enabled === true;
   const list = useApi(
-    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[] }>('/api/admin/users', { q: applied, page, pageSize: 20 }) : Promise.resolve(null)),
+    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20 }) : Promise.resolve(null)),
     [applied, page, enabled],
   );
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
@@ -615,6 +617,13 @@ function UsersAdmin() {
             <button className="icon-btn" aria-label="Aktualisieren" onClick={list.reload}><Icon name="refresh" /></button>
           </div>
           <ErrorBanner error={list.error ?? s.error} />
+          {list.data?.inactivity && list.data.inactivity.lockAfterDays > 0 ? (
+            <p className="body-s muted"><Icon name="schedule" size={16} />{' '}
+              Konten ohne Anmeldung werden nach {list.data.inactivity.lockAfterDays} Tagen gesperrt
+              {list.data.inactivity.deleteAfterDays > 0 ? ` und nach ${list.data.inactivity.deleteAfterDays} Tagen gelöscht` : ''}
+              {' '}(Admins ausgenommen; Entsperren startet die Frist neu, Tickets bleiben erhalten).
+            </p>
+          ) : null}
           {list.data?.missingOtp && list.data.missingOtp.length > 0 ? (
             <div className="banner tone-error" role="alert"><Icon name="warning" />
               <div className="stack gap-xs">
@@ -656,7 +665,9 @@ function UsersAdmin() {
                     <td className="mono">{u.username}</td>
                     <td>
                       <span className="row otp-chips">
-                        {u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}
+                        {u.enabled ? <span className="chip tone-success">aktiv</span>
+                          : u.lockedInactiveAt ? <span className="chip tone-warning" title={`Am ${new Date(u.lockedInactiveAt).toLocaleDateString('de-DE')} wegen Inaktivität gesperrt${list.data?.inactivity?.deleteAfterDays ? ' – wird ohne Entsperren automatisch gelöscht' : ''}`}>inaktiv gesperrt</span>
+                          : <span className="chip tone-error">gesperrt</span>}
                         {u.otp === false ? <span className="chip tone-error" title="UHD/Admin ohne zweiten Faktor"><Icon name="warning" size={16} />2FA fehlt</span> : null}
                         {u.otp === true ? <span className="chip tone-neutral" title="Zwei-Faktor eingerichtet">2FA aktiv</span> : null}
                       </span>

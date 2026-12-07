@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Inaktive Konten:** täglicher Lauf sperrt Konten ohne Anmeldung im Portal nach 90 Tagen und löscht sie nach 180 Tagen (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus). Admins ausgenommen, gelöscht werden nur vom Lauf gesperrte Konten, Entsperren startet die Frist neu, Schonfrist ab Einführung, höchstens 200 Konten je Lauf; Status „inaktiv gesperrt“ in der Benutzerverwaltung, Audit-Einträge (Migration `008_account_lifecycle.sql`)
 - Formular-Editor: Felder per Klick **entfernen** (inkl. Verweise in `when`, `requiredIfAny`, `requireOneOf`) und **Rückgängig**
 - **Feldbausteine im Formular-Editor:** häufige Felder (Personalnummer, E-Mail, Name, Abteilung, Telefon, Kostenstelle, Datum, Begründung, Häkchen, Auswahlliste, Bestätigung, Hardware + Begründung) per Klick einfügen
 - **Personalnummer-Format** 8 Ziffern, beginnt mit 1, 6 oder 9: Registrierung/neue Konten in Keycloak (`keycloak-setup.sh`, `PERSONNEL_NO_PATTERN`), Formularfelder `personnelNo` (Migration `007_personnel_no.sql`, inkl. Vorbelegung bei Antragsteller-Feldern), Personenlisten in Gruppenanträgen
