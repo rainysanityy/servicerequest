@@ -144,6 +144,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Benutzerprofile (Name, E-Mail, Benutzername) | 3 Jahre nach letzter Anmeldung, sofern keine offenen Tickets | Pseudonymisierung („Ehemalige Person“) im selben Lauf |
 | Audit-Log-Einträge | **365 Tage** (`RETENTION_AUDIT_DAYS`) | Löschung im täglichen Lauf (einzige zulässige Löschung) |
 | IP-Adressen im Audit-Log | **90 Tage** (`RETENTION_IP_DAYS`) | Feld wird geleert |
+| Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung im Portal (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend; gelöscht werden nur vom Lauf selbst gesperrte Konten, Tickets bleiben (Profil wird mit den Ticketfristen pseudonymisiert) |
 | Keycloak-Anmeldeereignisse | 90 Tage | Realm-Einstellung `eventsExpiration` |
 | Gesperrte, unplausible Registrierungen | 30 Tage nach Sperrung | Löschung in Keycloak im Rahmen der monatlichen Admin-Checkliste |
 | System-/Containerprotokolle (journald) | 180 Tage | `MaxRetentionSec=180day` |

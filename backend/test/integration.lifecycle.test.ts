@@ -1,0 +1,86 @@
+/**
+ * Inaktive Konten (CI-Job "Datenbank", INTEGRATION_PG=1): Sperren, Schonfrist, Entsperren, Löschen.
+ * Keycloak wird durch eine kleine In-Memory-Attrappe ersetzt; die Datenbank ist echt (portal_app).
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { runAccountLifecycle } from '../src/accountLifecycle.js';
+import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from '../src/keycloakAdmin.js';
+
+const enabled = process.env['INTEGRATION_PG'] === '1';
+const DAY = 86_400_000;
+const run = randomUUID().slice(0, 8);
+
+class FakeKc {
+  users = new Map<string, KcUser>();
+  admins = new Set<string>();
+  async searchUsers(_q: string, first: number, max: number) {
+    const all = [...this.users.values()];
+    return { users: all.slice(first, first + max), total: all.length };
+  }
+  async groupMemberIds(path: string) { return path === PORTAL_GROUPS.admin ? this.admins : new Set<string>(); }
+  async setEnabled(id: string, enabled: boolean) { this.users.get(id)!.enabled = enabled; }
+  async logout() { /* nichts */ }
+  async deleteUser(id: string) { this.users.delete(id); }
+}
+
+describe.skipIf(!enabled)('Inaktive Konten sperren und löschen', () => {
+  let pool: pg.Pool;
+  const kc = new FakeKc();
+  const t0 = Date.now();
+  const add = (name: string, createdDaysAgo: number) => {
+    const u: KcUser = { id: `${name}-${run}`, username: `${name}-${run}`, enabled: true, createdTimestamp: t0 - createdDaysAgo * DAY };
+    kc.users.set(u.id, u);
+    return u;
+  };
+  const old = add('alt', 400);          // nie im Portal angemeldet
+  const active = add('aktiv', 400);      // vor 10 Tagen im Portal
+  const admin = add('admin', 400);       // Admin -> ausgenommen
+  const fresh = add('neu', 5);           // gerade registriert
+  kc.admins.add(admin.id);
+  const opts = { lockDays: 90, deleteDays: 180 };
+  const at = (days: number) => new Date(t0 + days * DAY);
+  const lc = (sub: string) => kc.users.get(sub) ? kc.users.get(sub)!.enabled : 'gelöscht';
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ max: 2 });
+    await pool.query(
+      `INSERT INTO user_profiles (sub, username, display_name, email, last_seen) VALUES ($1,$1,'Aktiv','aktiv@firma.de', now() - interval '10 days')`,
+      [active.id],
+    );
+  });
+  afterAll(async () => { await pool?.end(); });
+
+  it('Einführung: Schonfrist – niemand wird sofort gesperrt', async () => {
+    const r = await runAccountLifecycle(pool, kc as unknown as KeycloakAdmin, opts, at(0));
+    expect(r.locked.filter((n) => n.endsWith(run))).toEqual([]);
+    expect([lc(old.id), lc(active.id), lc(admin.id), lc(fresh.id)]).toEqual([true, true, true, true]);
+  });
+
+  it('nach 90 Tagen ohne Anmeldung gesperrt, Admin ausgenommen', async () => {
+    await pool.query("UPDATE user_profiles SET last_seen = now() + interval '60 days' WHERE sub = $1", [active.id]); // aktiv geblieben
+    const r = await runAccountLifecycle(pool, kc as unknown as KeycloakAdmin, opts, at(91));
+    expect(r.locked).toEqual(expect.arrayContaining([old.username, fresh.username]));
+    expect([lc(old.id), lc(active.id), lc(admin.id)]).toEqual([false, true, true]);
+    const audit = await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'system.account.lock_inactive' AND entity_id = $1", [old.username]);
+    expect(audit.rows[0].n).toBe(1);
+  });
+
+  it('entsperrt -> Frist beginnt neu; inaktiv gesperrt -> nach 180 Tagen gelöscht', async () => {
+    kc.users.get(fresh.id)!.enabled = true;                       // Admin entsperrt "neu"
+    await runAccountLifecycle(pool, kc as unknown as KeycloakAdmin, opts, at(100));
+    const r = await runAccountLifecycle(pool, kc as unknown as KeycloakAdmin, opts, at(181));
+    expect(r.deleted).toContain(old.username);
+    expect(lc(old.id)).toBe('gelöscht');
+    expect(lc(fresh.id)).toBe(true);                              // seit Entsperren erst 81 Tage
+    expect(lc(admin.id)).toBe(true);
+  });
+
+  it('manuell gesperrte Konten werden nie gelöscht', async () => {
+    const manual = add('manuell', 400);
+    manual.enabled = false;                                       // von der Administration gesperrt
+    await runAccountLifecycle(pool, kc as unknown as KeycloakAdmin, opts, at(500));
+    expect(lc(manual.id)).toBe(false);
+  });
+});

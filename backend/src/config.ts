@@ -24,6 +24,9 @@ const EnvSchema = z.object({
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(15),
   RATE_LIMIT_MAX: z.coerce.number().int().min(10).max(10000).default(300),
   RETENTION_TICKET_DAYS: z.coerce.number().int().min(30).default(1095),
+  // Inaktive Konten (ohne Anmeldung im Portal): sperren bzw. löschen nach n Tagen; 0 = aus
+  ACCOUNT_LOCK_AFTER_DAYS: z.coerce.number().int().min(0).max(3650).default(90),
+  ACCOUNT_DELETE_AFTER_DAYS: z.coerce.number().int().min(0).max(3650).default(180),
   RETENTION_AUDIT_DAYS: z.coerce.number().int().min(30).default(365),
   RETENTION_IP_DAYS: z.coerce.number().int().min(7).default(90),
   MIGRATIONS_DIR: z.string().default('/app/migrations'),
@@ -62,6 +65,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env, requireOidc 
     throw new Error(`Ungültige Konfiguration: ${issues}`);
   }
   const env = parsed.data;
+  if (env.ACCOUNT_LOCK_AFTER_DAYS > 0 && env.ACCOUNT_DELETE_AFTER_DAYS > 0 && env.ACCOUNT_DELETE_AFTER_DAYS <= env.ACCOUNT_LOCK_AFTER_DAYS) {
+    throw new Error('Ungültige Konfiguration: ACCOUNT_DELETE_AFTER_DAYS muss größer als ACCOUNT_LOCK_AFTER_DAYS sein');
+  }
   if (requireOidc && (!env.OIDC_ISSUER || !env.OIDC_JWKS_URL || !env.PUBLIC_ORIGIN)) {
     throw new Error('OIDC_ISSUER, OIDC_JWKS_URL und PUBLIC_ORIGIN sind Pflichtwerte');
   }

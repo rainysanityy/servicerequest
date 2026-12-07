@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type PortalRole } from '../keycloakAdmin.js';
 import { HttpError, text, uuid } from '../util.js';
+import { lifecycleInfo } from '../accountLifecycle.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -55,7 +56,7 @@ async function otpStatus(k: KeycloakAdmin, admins: Set<string>, uhd: Set<string>
  * Benutzer- und Rollenverwaltung für Administratoren.
  * Rollen werden ausschließlich über die drei Portal-Gruppen in Keycloak abgebildet.
  */
-export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.Pool; kc: KeycloakAdmin | null }) {
+export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = { lockDays: 0, deleteDays: 0 } }: { pool: pg.Pool; kc: KeycloakAdmin | null; lifecycle?: { lockDays: number; deleteDays: number } }) {
   const admin = requireRole(pool, 'admin');
   const need = () => {
     if (!kc) throw new HttpError(503, 'Benutzerverwaltung ist nicht konfiguriert (KEYCLOAK_ADMIN_CLIENT_SECRET fehlt)', 'not_configured');
@@ -73,8 +74,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       k.groupMemberIds(PORTAL_GROUPS['first-level']),
     ]);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
+    const life = await lifecycleInfo(pool, users.map((u) => u.id));
     return {
       missingOtp,
+      inactivity: { lockAfterDays: lifecycle.lockDays, deleteAfterDays: lifecycle.deleteDays },
       items: users.map((u) => ({
         id: u.id,
         username: u.username,
@@ -85,6 +88,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
         otp: otpById.has(u.id) ? otpById.get(u.id)! : null,
+        lockedInactiveAt: !u.enabled ? life.get(u.id)?.lockedInactiveAt ?? null : null,
       })),
       total,
       page: q.page,
