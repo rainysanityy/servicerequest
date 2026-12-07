@@ -7,7 +7,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ### Geändert
 - „2FA erzwingen“ nur noch für UHD- und Admin-Konten (auch serverseitig)
 - Hilfe-Assistent heißt „Hilfe-Assistent“ (Roboter-Symbol) und weist darauf hin, dass er kein Chat mit dem Service Desk ist
-- Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“
+- Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
 - Administration: **Kategorien und Katalogeinträge endgültig löschen** (Rückfrage mit Namenseingabe; gesperrt, solange Tickets darauf verweisen; `general` geschützt; Migration `013_catalog_delete.sql`)

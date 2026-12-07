@@ -29,7 +29,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
     <>
       {variant === 'rail' ? (
         <button type="button" className="nav-item whats-new-rail no-print" onClick={show} aria-haspopup="dialog" title="Neuigkeiten im Portal">
-          <span className="indicator"><Icon name="history" />{hasNew ? <span className="new-dot rail" aria-label="neu" /> : null}</span>
+          <span className="indicator"><Icon name="history" size={18} />{hasNew ? <span className="new-dot rail" aria-label="neu" /> : null}</span>
           <span>Neuigkeiten</span>
         </button>
       ) : (
