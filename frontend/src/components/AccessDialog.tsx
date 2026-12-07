@@ -83,7 +83,7 @@ export function AccessDialog({ user, onClose }: { user: AccessUser; onClose: () 
             <>
               <div className="row between">
                 <span className="row"><Icon name="key" />Passwort {creds.data.password ? <span className="chip tone-success">gesetzt</span> : <span className="chip tone-warning">keins</span>}</span>
-                <button className="btn tonal small" onClick={() => { setReason(''); setConfirm('password'); }}><Icon name="refresh" size={16} />Temporäres Passwort</button>
+                <button className="btn tonal small" onClick={() => { setReason(''); setConfirm('password'); }}><Icon name="refresh" size={16} />Passwort zurücksetzen</button>
               </div>
               <div className="row between">
                 <span className="row"><Icon name="verified" />Zwei-Faktor-App {creds.data.otp ? <span className="chip tone-success">eingerichtet</span> : <span className="chip tone-neutral">nicht eingerichtet</span>}</span>
