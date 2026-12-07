@@ -1,6 +1,7 @@
 import type { DbClient } from './db.js';
 import type { AuthUser, Role } from './auth.js';
 import type { Priority } from './util.js';
+import { dayKey, germanHolidays } from './holidays.js';
 
 export interface Transition {
   from_status: string;
@@ -49,14 +50,15 @@ export const DEFAULT_SCHEDULE: Schedule = [[], ...Array.from({ length: 5 }, () =
  * Berechnet SLA-Fälligkeiten. Für "business_hours_only" zählen nur die Servicezeiten
  * (Administration → SLA & Servicezeiten, auch mehrere Zeitfenster je Tag; Serverzeit Europe/Berlin).
  */
-export function computeDue(start: Date, minutes: number, businessHoursOnly: boolean, schedule: Schedule = DEFAULT_SCHEDULE): Date {
+export function computeDue(start: Date, minutes: number, businessHoursOnly: boolean, schedule: Schedule = DEFAULT_SCHEDULE,
+  closedDays: ReadonlySet<string> = new Set()): Date {
   if (!businessHoursOnly || !schedule.some((d) => d.length > 0)) return new Date(start.getTime() + minutes * 60_000);
   const d = new Date(start.getTime());
   let remaining = minutes;
   const at = (x: Date, min: number) => { x.setHours(Math.floor(min / 60), min % 60, 0, 0); };
   // Fenster für Fenster, Tag für Tag (Schutzgrenze ~1 Jahr)
   for (let guard = 0; remaining > 0 && guard < 400; guard++) {
-    for (const w of schedule[d.getDay()] ?? []) {
+    for (const w of closedDays.has(dayKey(d)) ? [] : schedule[d.getDay()] ?? []) {
       const nowMin = d.getHours() * 60 + d.getMinutes();
       if (nowMin >= w.close) continue;
       if (nowMin < w.open) at(d, w.open);
@@ -72,18 +74,30 @@ export function computeDue(start: Date, minutes: number, businessHoursOnly: bool
   return d;
 }
 
-let cache: { at: number; schedule: Schedule } | null = null;
-/** Servicezeiten aus der Datenbank (60 s zwischengespeichert). */
-export async function loadSchedule(db: DbClient): Promise<Schedule> {
-  if (cache && Date.now() - cache.at < 60_000) return cache.schedule;
+export interface ServiceCalendar { schedule: Schedule; closed: Map<string, string>; holidays: boolean }
+let cache: { at: number; cal: ServiceCalendar } | null = null;
+/** Servicezeiten, Feiertage und Schließtage aus der Datenbank (60 s zwischengespeichert). */
+export async function loadServiceCalendar(db: DbClient): Promise<ServiceCalendar> {
+  if (cache && Date.now() - cache.at < 60_000) return cache.cal;
   const { rows } = await db.query<{ weekday: number; open_time: string; close_time: string }>(
     'SELECT weekday, open_time::text, close_time::text FROM service_hour_ranges ORDER BY weekday, open_time');
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const schedule: Schedule = Array.from({ length: 7 }, () => []);
   for (const r of rows) schedule[r.weekday % 7]!.push({ open: toMin(r.open_time), close: toMin(r.close_time) });
-  cache = { at: Date.now(), schedule };
-  return schedule;
+  const holidays = (await db.query<{ value: string }>(`SELECT value FROM portal_settings WHERE key = 'service_hours.holidays'`)).rows[0]?.value !== 'off';
+  const closed = new Map<string, string>();
+  if (holidays) {
+    const y = new Date().getFullYear();
+    for (const year of [y - 1, y, y + 1, y + 2]) for (const h of germanHolidays(year)) closed.set(h.date, h.label);
+  }
+  const custom = await db.query<{ day: string; label: string }>(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS day, label FROM service_closures WHERE day >= CURRENT_DATE - 400 ORDER BY day`);
+  for (const c of custom.rows) closed.set(c.day, c.label);
+  const cal = { schedule, closed, holidays };
+  cache = { at: Date.now(), cal };
+  return cal;
 }
+export async function loadSchedule(db: DbClient): Promise<Schedule> { return (await loadServiceCalendar(db)).schedule; }
 export function invalidateSchedule(): void { cache = null; }
 
 export async function slaFor(db: DbClient, prio: Priority, start: Date): Promise<SlaTimes> {
@@ -92,10 +106,12 @@ export async function slaFor(db: DbClient, prio: Priority, start: Date): Promise
     [prio],
   );
   const p = rows[0] ?? { response_minutes: 240, resolution_minutes: 2400, business_hours_only: true };
-  const schedule = p.business_hours_only ? await loadSchedule(db) : DEFAULT_SCHEDULE;
+  const cal = p.business_hours_only ? await loadServiceCalendar(db) : null;
+  const schedule = cal?.schedule ?? DEFAULT_SCHEDULE;
+  const closed = new Set(cal?.closed.keys() ?? []);
   return {
-    responseDueAt: computeDue(start, p.response_minutes, p.business_hours_only, schedule),
-    dueAt: computeDue(start, p.resolution_minutes, p.business_hours_only, schedule),
+    responseDueAt: computeDue(start, p.response_minutes, p.business_hours_only, schedule, closed),
+    dueAt: computeDue(start, p.resolution_minutes, p.business_hours_only, schedule, closed),
   };
 }
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { CHANGELOG, LATEST_CHANGE, type Audience } from '../changelog';
+import { CHANGELOG, LATEST_CHANGE, stampOf, type Audience } from '../changelog';
 import { fmtDate } from '../util/format';
 import { Icon } from './Icon';
 import { Dialog } from './ui';
@@ -17,10 +17,10 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
   const [open, setOpen] = useState(false);
   const visible = (a?: Audience) => !a || a === 'all' || (a === 'support' && hasRole('first-level', 'admin')) || (a === 'admin' && hasRole('admin'));
   const entries = useMemo(
-    () => CHANGELOG.map((e) => ({ ...e, items: e.items.filter((i) => visible(i.for)) })).filter((e) => e.items.length > 0),
+    () => CHANGELOG.map((e) => ({ ...e, stamp: stampOf(e), items: e.items.filter((i) => visible(i.for)) })).filter((e) => e.items.length > 0),
     [],
   );
-  const hasNew = !!entries[0] && entries[0].date > seen;
+  const hasNew = !!entries[0] && entries[0].stamp > seen;
 
   const show = () => { setOpen(true); };
   const close = () => { setOpen(false); write(LATEST_CHANGE); setSeen(LATEST_CHANGE); };
@@ -41,7 +41,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
         actions={<button className="btn filled" onClick={close}>Schließen</button>}>
         <div className="stack changelog">
           {entries.map((e) => {
-            const isNew = e.date > seen;
+            const isNew = e.stamp > seen;
             return (
               <section key={e.date} className="stack gap-sm">
                 <h3 className="title-m row">{fmtDate(e.date)}{isNew ? <span className="chip tone-tertiary chip-inline">neu</span> : null}</h3>

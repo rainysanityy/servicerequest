@@ -7,6 +7,7 @@ import { SEEDS, useTheme, type SchemeVariant, type ThemeMode } from '../theme/Th
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { WhatsNew } from './WhatsNew';
+import { AnnouncementBanner } from './Announcement';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -180,6 +181,7 @@ function Shell({ children }: { children: ReactNode }) {
           <UserMenu />
         </header>
         <main id="main" ref={mainRef} tabIndex={-1} className="content">
+          <AnnouncementBanner />
           {children}
         </main>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
+import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
@@ -9,7 +9,9 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
+import { RequestFormBody } from './RequestForm';
 import { AccessDialog } from '../components/AccessDialog';
+import { AnnouncementView, LEVEL_LABEL, type Announcement } from '../components/Announcement';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
 /* =============================================================== Hilfen */
@@ -66,8 +68,116 @@ function Overview() {
           <p className="body-s muted">Konfiguration über Umgebungsvariablen RETENTION_* (siehe Betriebs- und Datenschutzkonzept).</p>
         </section>
       </div>
+      <UpdateCard />
+      <AnnouncementAdmin />
       <Link className="btn tonal" to="/support?view=all"><Icon name="list" /> Übergreifende Ticketverwaltung öffnen</Link>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Update-Hinweis */
+interface UpdateInfo {
+  checkedAt: string; branch: string; current: string; currentDate: string; remote: string; behind: number;
+  hostScripts: boolean; fetchError: string; commits: { hash: string; date: string; subject: string }[];
+}
+function UpdateCard() {
+  const st = useApi(() => api.get<{ available: boolean; update: UpdateInfo | null }>('/api/admin/update-status').catch(() => ({ available: false, update: null })), []);
+  const u = st.data?.update;
+  if (st.loading) return null;
+  if (!u) {
+    return (
+      <section className="card stack" aria-labelledby="upd-title">
+        <h2 id="upd-title" className="title-l row"><Icon name="refresh" /> Portal-Updates</h2>
+        <p className="body-m muted">Noch keine Update-Prüfung vom Server. Einmalig als Admin-Benutzer einrichten bzw. nach einem Update erneuern:
+          <code className="block">sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh</code></p>
+      </section>
+    );
+  }
+  const checked = u.checkedAt ? fmtDateTime(u.checkedAt) : '—';
+  return (
+    <section className="card stack" aria-labelledby="upd-title">
+      <div className="row between wrap">
+        <h2 id="upd-title" className="title-l row"><Icon name="refresh" /> Portal-Updates</h2>
+        {u.behind > 0 ? <span className="chip tone-warning">{u.behind} {u.behind === 1 ? 'Änderung' : 'Änderungen'} verfügbar</span>
+          : u.remote ? <span className="chip tone-success">aktuell</span> : <span className="chip tone-neutral">unbekannt</span>}
+      </div>
+      {u.fetchError ? <div className="banner tone-warning"><Icon name="warning" /><div>GitHub war bei der letzten Prüfung nicht erreichbar: <span className="mono">{u.fetchError}</span>{u.remote ? ' – Angaben beziehen sich auf den zuletzt abgerufenen Stand.' : ''}</div></div> : null}
+      <p className="body-s muted">Stand auf dem Server: <span className="mono">{u.current || '—'}</span>{u.currentDate ? ` vom ${fmtDateTime(u.currentDate)}` : ''} · GitHub ({u.branch}): <span className="mono">{u.remote || '—'}</span> · geprüft {checked} (stündlich)</p>
+      {u.behind > 0 ? (
+        <>
+          <ul className="update-list">
+            {u.commits.map((c) => <li key={c.hash}><span className="mono muted">{c.hash}</span> {c.subject}{c.date ? <span className="body-s muted"> · {fmtDate(c.date)}</span> : null}</li>)}
+            {u.behind > u.commits.length ? <li className="muted">… und {u.behind - u.commits.length} weitere</li> : null}
+          </ul>
+          <div className="stack gap-sm">
+            <span className="body-m"><strong>Einspielen</strong> (auf dem Server als Dienstkonto <span className="mono">srp</span>; das Portal ist dabei kurz nicht erreichbar):</span>
+            <code className="block">cd /srv/srp/app && git pull && ./scripts/prod-setup.sh</code>
+            {u.hostScripts ? (
+              <>
+                <span className="body-m">Diesmal sind auch Server-Skripte dabei – danach einmalig als Admin-Benutzer:</span>
+                <code className="block">sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh</code>
+              </>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Hinweisbanner */
+type BannerLevel = Announcement['level'];
+function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function AnnouncementAdmin() {
+  const cur = useApi(() => api.get<{ announcement: Announcement | null; active: boolean }>('/api/admin/announcement'), []);
+  const [text, setText] = useState('');
+  const [level, setLevel] = useState<BannerLevel>('info');
+  const [until, setUntil] = useState('');
+  const s = useSaver();
+  useEffect(() => {
+    const a = cur.data?.announcement;
+    setText(a?.text ?? ''); setLevel(a?.level ?? 'info'); setUntil(toLocalInput(a?.until ?? null));
+  }, [cur.data]);
+  const untilIso = until ? new Date(until).toISOString() : null;
+  const pastUntil = !!untilIso && new Date(untilIso).getTime() <= Date.now();
+  const save = (clear = false) => s.save(
+    () => api.put('/api/admin/announcement', clear ? { text: '', level: 'info', until: null } : { text: text.trim(), level, until: untilIso }),
+    clear ? 'Hinweisbanner entfernt' : 'Hinweisbanner veröffentlicht', cur.reload);
+  return (
+    <section className="card stack" aria-labelledby="ann-title">
+      <div className="row between wrap">
+        <h2 id="ann-title" className="title-l row"><Icon name="notifications" /> Hinweisbanner</h2>
+        {cur.data ? <span className={`chip ${cur.data.active ? 'tone-success' : 'tone-neutral'}`}>{cur.data.active ? 'wird angezeigt' : 'aus'}</span> : null}
+      </div>
+      <p className="body-m muted">Erscheint für alle angemeldeten Personen über jeder Seite – z. B. Wartungsfenster oder bekannte Störungen. „Information“ und „Warnung“ können ausgeblendet werden (bis der Text geändert wird), „Störung“ nicht.</p>
+      <ErrorBanner error={cur.error ?? s.error} />
+      <div className="field">
+        <label htmlFor="ann-text">Text</label>
+        <textarea id="ann-text" className="textarea" maxLength={500} rows={2} value={text}
+          placeholder="z. B. Am Freitag ab 16:00 Uhr Wartungsarbeiten – das Portal ist ca. 30 Minuten nicht erreichbar."
+          onChange={(e) => setText(e.target.value)} />
+        <span className="supporting">{text.length}/500</span>
+      </div>
+      <div className="form-grid">
+        <div className="field"><label htmlFor="ann-level">Art</label>
+          <select id="ann-level" className="select" value={level} onChange={(e) => setLevel(e.target.value as BannerLevel)}>
+            {(Object.keys(LEVEL_LABEL) as BannerLevel[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+          </select></div>
+        <div className={`field ${pastUntil ? 'invalid' : ''}`}><label htmlFor="ann-until">Automatisch ausblenden ab (optional)</label>
+          <input id="ann-until" type="datetime-local" className="input" value={until} onChange={(e) => setUntil(e.target.value)} />
+          {pastUntil ? <span className="supporting">Zeitpunkt liegt in der Vergangenheit – das Banner wäre sofort aus.</span> : null}</div>
+      </div>
+      {text.trim() ? <AnnouncementView a={{ text: text.trim(), level, until: untilIso }} /> : null}
+      <div className="row between wrap">
+        <button className="btn text" disabled={s.busy || !cur.data?.announcement} onClick={() => void save(true)}><Icon name="delete" size={18} /> Entfernen</button>
+        <button className="btn filled" disabled={s.busy || !text.trim() || pastUntil} onClick={() => void save()}><Icon name="send" size={18} /> Veröffentlichen</button>
+      </div>
+    </section>
   );
 }
 
@@ -89,9 +199,28 @@ function CatalogAdmin() {
   const [edit, setEdit] = useState<(Omit<AdminItem, 'id'> & { id?: string }) | null>(null);
   const [schemaText, setSchemaText] = useState('');
   const [catEdit, setCatEdit] = useState<AdminCategory | null>(null);
+  const [preview, setPreview] = useState<CatalogItemDetail | null>(null);
   const s = useSaver();
 
   const open = (it: (Omit<AdminItem, 'id'> & { id?: string })) => { setEdit(it); setSchemaText(JSON.stringify(it.form_schema, null, 2)); s.setError(null); };
+  /** Kopie als neuer, zunächst inaktiver Eintrag – erst „Speichern“ legt ihn an. */
+  const duplicate = (it: Omit<AdminItem, 'id'> & { id?: string }, schema = it.form_schema) => {
+    const rest: Omit<AdminItem, 'id'> & { id?: string } = { ...it };
+    delete rest.id;
+    open({ ...rest, form_schema: schema, name: `Kopie von ${it.name}`.slice(0, 120), active: false, popular: false });
+  };
+  const showPreview = (it: Omit<AdminItem, 'id'> & { id?: string }, text?: string) => {
+    let schema = it.form_schema;
+    if (text !== undefined) {
+      try { schema = JSON.parse(text) as FormSchema; } catch { s.setError(new Error('Formulardefinition ist kein gültiges JSON')); return; }
+    }
+    if (!schema || !Array.isArray(schema.fields)) { s.setError(new Error('Formulardefinition: es fehlt die Liste "fields".')); return; }
+    setPreview({
+      id: it.id ?? 'vorschau', category_id: it.category_id, category_name: cats.data?.find((c) => c.id === it.category_id)?.name ?? it.category_id,
+      name: it.name || '(ohne Namen)', description: it.description, requires_approval: it.requires_approval, allow_group: it.allow_group,
+      popular: it.popular, form_schema: schema, default_priority: it.default_priority,
+    });
+  };
 
   const saveItem = async () => {
     if (!edit) return;
@@ -141,17 +270,30 @@ function CatalogAdmin() {
               <td>{i.category_id}</td><td>{i.form_schema.fields.length}</td><td>{PRIORITY_LABEL[i.default_priority]}</td>
               <td>{i.requires_approval ? 'Ja' : 'Nein'}{i.allow_group ? ' · Gruppe' : ''}</td>
               <td>{i.active ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-neutral">inaktiv</span>}</td>
-              <td><button className="icon-btn" aria-label={`${i.name} bearbeiten`} onClick={() => open(i)}><Icon name="edit" /></button></td>
+              <td><span className="row nowrap">
+                <button className="icon-btn" aria-label={`${i.name} in der Vorschau ansehen`} title="Vorschau wie Mitarbeitende" onClick={() => showPreview(i)}><Icon name="search" /></button>
+                <button className="icon-btn" aria-label={`${i.name} duplizieren`} title="Duplizieren" onClick={() => duplicate(i)}><Icon name="add" /></button>
+                <button className="icon-btn" aria-label={`${i.name} bearbeiten`} title="Bearbeiten" onClick={() => open(i)}><Icon name="edit" /></button>
+              </span></td>
             </tr>
           ))}</tbody>
         </table></div>
       )}
 
       <Dialog open={!!edit} title={edit?.id ? 'Katalogeintrag bearbeiten' : 'Neuer Katalogeintrag'} onClose={() => setEdit(null)}
-        actions={<><button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button><button className="btn filled" disabled={s.busy} onClick={() => void saveItem()}>Speichern</button></>}>
+        actions={<>
+          {edit ? <button className="btn text" onClick={() => showPreview(edit, schemaText)}><Icon name="search" size={18} /> Vorschau wie Mitarbeitende</button> : null}
+          {edit?.id ? <button className="btn text" title="Neuen Eintrag mit diesen Angaben anlegen" onClick={() => {
+            let schema: FormSchema;
+            try { schema = JSON.parse(schemaText) as FormSchema; } catch { s.setError(new Error('Formulardefinition ist kein gültiges JSON')); return; }
+            duplicate(edit, schema);
+          }}><Icon name="add" size={18} /> Duplizieren</button> : null}
+          <span className="grow" />
+          <button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button><button className="btn filled" disabled={s.busy} onClick={() => void saveItem()}>Speichern</button></>}>
         {edit ? (
           <>
             <ErrorBanner error={s.error} />
+            {!edit.id && edit.name.startsWith('Kopie von ') ? <div className="banner tone-info"><Icon name="info" /><div>Kopie – wird erst mit „Speichern“ als neuer, inaktiver Eintrag angelegt. Namen anpassen und bei Bedarf aktivieren.</div></div> : null}
             <div className="field"><label htmlFor="i-name">Name</label><input id="i-name" className="input" maxLength={120} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
             <div className="field"><label htmlFor="i-desc">Beschreibung</label><input id="i-desc" className="input" maxLength={1000} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
             <div className="form-grid">
@@ -182,6 +324,11 @@ function CatalogAdmin() {
             </div>
           </>
         ) : null}
+      </Dialog>
+
+      <Dialog open={!!preview} title="Vorschau: Antrag aus Sicht der Mitarbeitenden" onClose={() => setPreview(null)}
+        actions={<button className="btn filled" onClick={() => setPreview(null)}>Schließen</button>}>
+        {preview ? <RequestFormBody key={JSON.stringify(preview)} item={preview} preview onClose={() => setPreview(null)} /> : null}
       </Dialog>
 
       <Dialog open={!!catEdit} title="Kategorie" onClose={() => setCatEdit(null)}
@@ -325,7 +472,12 @@ function SlaAdmin() {
 /* =============================================================== Servicezeiten */
 interface HoursRange { open: string; close: string }
 interface HoursDay { weekday: number; ranges: HoursRange[] }
-interface Hours { days: HoursDay[]; note: string; summary: string; openNow: boolean }
+interface Closure { date: string; label: string; kind?: 'holiday' | 'custom' }
+interface Hours {
+  days: HoursDay[]; note: string; summary: string; openNow: boolean;
+  holidays: boolean; closures: Closure[]; upcoming: Closure[]; closedToday: string | null;
+}
+const fmtDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 /** Fehlertext für einen Tag: Ende vor Beginn oder überschneidende Zeitfenster */
@@ -345,8 +497,22 @@ function ServiceHoursAdmin() {
   const hours = useApi(() => api.get<Hours>('/api/service-hours'), []);
   const [days, setDays] = useState<HoursDay[]>([]);
   const [note, setNote] = useState('');
+  const [holidays, setHolidays] = useState(true);
+  const [closures, setClosures] = useState<Closure[]>([]);
+  const [newDate, setNewDate] = useState('');
+  const [newLabel, setNewLabel] = useState('');
   const s = useSaver();
-  useEffect(() => { if (hours.data) { setDays(hours.data.days); setNote(hours.data.note); } }, [hours.data]);
+  useEffect(() => {
+    if (hours.data) {
+      setDays(hours.data.days); setNote(hours.data.note);
+      setHolidays(hours.data.holidays ?? true); setClosures(hours.data.closures ?? []);
+    }
+  }, [hours.data]);
+  const addClosure = () => {
+    if (!newDate || !newLabel.trim()) return;
+    setClosures((c) => [...c.filter((x) => x.date !== newDate), { date: newDate, label: newLabel.trim() }].sort((a, b) => a.date.localeCompare(b.date)));
+    setNewDate(''); setNewLabel('');
+  };
   const setRanges = (w: number, ranges: HoursRange[]) => setDays((d) => d.map((x) => (x.weekday === w ? { ...x, ranges } : x)));
   const invalid = days.some((d) => rangeError(d.ranges) !== null);
   const copyMonday = () => {
@@ -359,7 +525,7 @@ function ServiceHoursAdmin() {
     <section className="card stack" aria-labelledby="hours-title">
       <div className="row between wrap">
         <h2 id="hours-title" className="headline-s">Servicezeiten</h2>
-        {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : 'jetzt geschlossen'}</span> : null}
+        {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : hours.data.closedToday ? `heute geschlossen (${hours.data.closedToday})` : 'jetzt geschlossen'}</span> : null}
       </div>
       <p className="body-m muted">Je Tag ein oder mehrere Zeitfenster – z. B. 07:30–12:00 und 13:00–16:00 für eine Mittagspause. Die Zeiten erscheinen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</p>
       <ErrorBanner error={hours.error ?? s.error} />
@@ -404,15 +570,41 @@ function ServiceHoursAdmin() {
               );
             })}
           </div>
+          <div className="stack gap-sm">
+            <h3 className="title-m">Feiertage &amp; Schließtage</h3>
+            <label className="checkbox"><input type="checkbox" checked={holidays} onChange={(e) => setHolidays(e.target.checked)} />
+              Bundesweite gesetzliche Feiertage als geschlossen behandeln (Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, 1./2. Weihnachtstag)</label>
+            <p className="body-s muted">Zusätzliche Schließtage – z. B. Landesfeiertage, Brückentage, Heiligabend/Silvester oder Betriebsruhe. An diesen Tagen laufen keine SLA-Fristen (bei „Nur Geschäftszeiten“) und die Startseite zeigt „geschlossen“.</p>
+            {closures.length ? (
+              <ul className="closure-list">
+                {closures.map((c) => (
+                  <li key={c.date}>
+                    <span className="mono">{fmtDay(c.date)}</span><span>{c.label}</span>
+                    <button type="button" className="icon-btn" aria-label={`Schließtag ${c.label} am ${fmtDay(c.date)} entfernen`} title="Entfernen"
+                      onClick={() => setClosures((x) => x.filter((y) => y.date !== c.date))}><Icon name="close" size={18} /></button>
+                  </li>
+                ))}
+              </ul>
+            ) : <span className="body-s muted">Keine zusätzlichen Schließtage eingetragen.</span>}
+            <div className="row wrap">
+              <input type="date" className="input" aria-label="Datum des Schließtags" value={newDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setNewDate(e.target.value)} />
+              <input className="input" aria-label="Bezeichnung des Schließtags" maxLength={100} placeholder="z. B. Brückentag" value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addClosure(); } }} />
+              <button type="button" className="btn tonal small" disabled={!newDate || !newLabel.trim()} onClick={addClosure}><Icon name="add" size={16} />Schließtag</button>
+            </div>
+            {hours.data?.upcoming?.length ? (
+              <p className="body-s muted">Nächste geschlossene Tage (gespeicherter Stand): {hours.data.upcoming.map((c) => `${fmtDay(c.date)} ${c.label}`).join(' · ')}</p>
+            ) : null}
+          </div>
           <div className="field">
-            <label htmlFor="hours-note">Hinweis (optional, z. B. Feiertage)</label>
-            <input id="hours-note" className="input" maxLength={300} value={note} placeholder="z. B. an Feiertagen und zwischen den Jahren geschlossen"
+            <label htmlFor="hours-note">Hinweis (optional)</label>
+            <input id="hours-note" className="input" maxLength={300} value={note} placeholder="z. B. Außerhalb der Servicezeiten: Bereitschaft über die Wache"
               onChange={(e) => setNote(e.target.value)} />
           </div>
           <div className="row between wrap">
             <button className="btn text small" onClick={copyMonday}><Icon name="history" size={16} />Montag auf Di–Fr übernehmen</button>
             <button className="btn filled" disabled={s.busy || invalid} onClick={() => void s.save(
-              () => api.put('/api/admin/service-hours', { days: sortedForSave(), note }), 'Servicezeiten gespeichert', hours.reload)}>Speichern</button>
+              () => api.put('/api/admin/service-hours', { days: sortedForSave(), note, holidays, closures: closures.map(({ date, label }) => ({ date, label })) }), 'Servicezeiten gespeichert', hours.reload)}>Speichern</button>
           </div>
           {hours.data ? <p className="body-s muted">Anzeige auf der Startseite: {hours.data.summary}{hours.data.note ? ` – ${hours.data.note}` : ''}</p> : null}
         </>

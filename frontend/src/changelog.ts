@@ -10,6 +10,12 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-07',
     items: [
+      { text: 'Wichtige Hinweise des Service Desks (z. B. Wartungsarbeiten) erscheinen als Banner oben auf jeder Seite.' },
+      { text: 'Die Startseite zeigt Feiertage und Schließtage des Service Desks.' },
+      { text: 'SLA-Ampel in der Queue: Restzeit bis zur Reaktion bzw. Lösung, gelb ab 50 %, rot ab 80 % oder überfällig.', for: 'support' },
+      { text: 'Hinweisbanner und Update-Hinweis mit Änderungsliste unter Administration → Übersicht.', for: 'admin' },
+      { text: 'Feiertage und eigene Schließtage unter SLA & Servicezeiten – SLA-Fristen pausieren an diesen Tagen.', for: 'admin' },
+      { text: 'Katalogeinträge duplizieren und als Vorschau aus Sicht der Mitarbeitenden ansehen.', for: 'admin' },
       { text: 'Die Startseite zeigt die Servicezeiten des Service Desks je Wochentag und ob er gerade erreichbar ist.' },
       { text: 'Servicezeiten je Wochentag – auch mit mehreren Zeitfenstern, z. B. Mittagspause – unter Administration → SLA & Servicezeiten; sie gelten auch für die SLA-Fristen.', for: 'admin' },
       { text: 'Anmeldung nur noch mit der Personalnummer; die Anmeldeseite ist nur auf Deutsch.' },
@@ -43,4 +49,6 @@ export const CHANGELOG: ChangeEntry[] = [
   },
 ];
 
-export const LATEST_CHANGE = CHANGELOG[0]?.date ?? '';
+/** Stand eines Eintrags: Datum + Anzahl Punkte – so gilt auch ein am selben Tag ergänzter Eintrag als neu. */
+export const stampOf = (e: ChangeEntry) => `${e.date}.${String(e.items.length).padStart(2, '0')}`;
+export const LATEST_CHANGE = CHANGELOG[0] ? stampOf(CHANGELOG[0]) : '';

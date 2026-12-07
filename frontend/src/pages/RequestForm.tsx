@@ -11,9 +11,18 @@ import { useAuth } from '../auth/AuthProvider';
 
 export default function RequestForm() {
   const { itemId = '' } = useParams();
+  const { data: item, error, loading } = useApi(() => api.get<CatalogItemDetail>(`/api/catalog/items/${encodeURIComponent(itemId)}`), [itemId]);
+  if (loading) return <PageLoader />;
+  if (error || !item) return <ErrorBanner error={error ?? new ApiError(404, 'Katalogeintrag nicht gefunden')} />;
+  return <RequestFormBody item={item} />;
+}
+
+/**
+ * Antragsformular. Mit `preview` (Administration → Katalog → Vorschau) wird nur geprüft, nichts gesendet.
+ */
+export function RequestFormBody({ item, preview, onClose }: { item: CatalogItemDetail; preview?: boolean; onClose?: () => void }) {
   const navigate = useNavigate();
   const snack = useSnackbar();
-  const { data: item, error, loading } = useApi(() => api.get<CatalogItemDetail>(`/api/catalog/items/${encodeURIComponent(itemId)}`), [itemId]);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -38,9 +47,6 @@ export default function RequestForm() {
     if (Object.keys(pre).length > 0) setValues((cur) => ({ ...pre, ...cur }));
   }, [item, me.email, me.name, me.username]);
 
-  if (loading) return <PageLoader />;
-  if (error || !item) return <ErrorBanner error={error ?? new ApiError(404, 'Katalogeintrag nicht gefunden')} />;
-
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const errs = validateAll(item.form_schema, values);
@@ -57,6 +63,7 @@ export default function RequestForm() {
       document.getElementById(target)?.focus();
       return;
     }
+    if (preview) { snack('Vorschau: alle Angaben sind gültig – es wurde nichts gesendet.'); return; }
     // Leere Zeilen entfernen, damit Fehlermeldungen des Servers (Index) zur Anzeige passen
     if (group.mode === 'persons') {
       const compact = group.persons.filter((p) => p.name.trim() || p.personnelNo.trim() || p.email.trim());
@@ -98,14 +105,20 @@ export default function RequestForm() {
 
   return (
     <>
-      <nav className="breadcrumb" aria-label="Brotkrumen">
-        <Link to="/katalog">Katalog</Link><Icon name="chevron" size={18} />
-        <Link to={`/katalog/${item.category_id}`}>{item.category_name}</Link><Icon name="chevron" size={18} />
-        <span aria-current="page">{item.name}</span>
-      </nav>
-      <div className="split">
+      {preview ? (
+        <div className="banner tone-info"><Icon name="info" />
+          <div>So sehen Mitarbeitende diesen Antrag (mit Ihren Profildaten vorbelegt). „Prüfen“ testet die Pflichtfelder – es wird kein Ticket erstellt.</div>
+        </div>
+      ) : (
+        <nav className="breadcrumb" aria-label="Brotkrumen">
+          <Link to="/katalog">Katalog</Link><Icon name="chevron" size={18} />
+          <Link to={`/katalog/${item.category_id}`}>{item.category_name}</Link><Icon name="chevron" size={18} />
+          <span aria-current="page">{item.name}</span>
+        </nav>
+      )}
+      <div className={`split${preview ? ' request-preview' : ''}`}>
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
-          <h1 id="form-title" className="headline-l">{item.name}</h1>
+          {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : <h1 id="form-title" className="headline-l">{item.name}</h1>}
           <p className="muted">{item.description}</p>
           <ErrorBanner error={submitError} />
 
@@ -151,9 +164,9 @@ export default function RequestForm() {
           </div>
 
           <div className="row between">
-            <Link to="/katalog" className="btn text">Abbrechen</Link>
+            {preview ? <button type="button" className="btn text" onClick={onClose}>Vorschau schließen</button> : <Link to="/katalog" className="btn text">Abbrechen</Link>}
             <button type="submit" className="btn filled large" disabled={busy}>
-              <Icon name="send" /> {busy ? 'Wird gesendet …' : 'Anfrage absenden'}
+              <Icon name={preview ? 'check' : 'send'} /> {preview ? 'Prüfen (wird nicht gesendet)' : busy ? 'Wird gesendet …' : 'Anfrage absenden'}
             </button>
           </div>
         </form>

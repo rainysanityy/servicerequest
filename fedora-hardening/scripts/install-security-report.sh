@@ -6,12 +6,15 @@
 #  - kopiert verify.sh und security-report.sh nach /usr/local/libexec/srp (root-eigen, 0755)
 #  - Bericht nach /var/lib/srp-security/report.json (root-eigen, für das Backend nur lesend eingebunden)
 #  - systemd-Timer srp-security-report.timer (stündlich), erster Bericht sofort
+#  - prüft dabei auch, ob auf GitHub ein neuerer Portal-Stand liegt (Hinweis in Administration → Übersicht;
+#    eingespielt wird nichts automatisch)
 # =============================================================================
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo ausführen."; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LIBEXEC=/usr/local/libexec/srp
 OUT_DIR=/var/lib/srp-security
+APP_DIR="$(cd "$HERE/../.." && pwd)"     # Portal-Ordner (für den Update-Hinweis in der Administration)
 
 install -d -m 0755 -o root -g root "$LIBEXEC" "$OUT_DIR"
 install -m 0755 -o root -g root "$HERE/verify.sh" "$LIBEXEC/verify.sh"
@@ -25,6 +28,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 Environment=OUT_DIR=$OUT_DIR
+Environment=APP_DIR=$APP_DIR
 ExecStart=$LIBEXEC/security-report.sh
 Nice=10
 IOSchedulingClass=idle

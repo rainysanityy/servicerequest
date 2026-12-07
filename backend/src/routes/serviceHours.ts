@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
-import { text } from '../util.js';
+import { line, text } from '../util.js';
+import { dayKey, germanHolidays, type Closure } from '../holidays.js';
 import { invalidateSchedule } from '../workflow.js';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -16,8 +17,19 @@ const Body = z.object({
     ranges: z.array(Range).max(4),           // z. B. vormittags und nachmittags (Mittagspause)
   }).strict()).length(7),
   note: text(0, 300).default(''),
+  holidays: z.boolean().default(true),
+  closures: z.array(z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT'),
+    label: line(1, 100),
+  }).strict()).max(200).default([]),
 }).strict().superRefine((b, ctx) => {
   if (new Set(b.days.map((d) => d.weekday)).size !== 7) ctx.addIssue({ code: 'custom', path: ['days'], message: 'Jeder Wochentag genau einmal' });
+  const seen = new Set<string>();
+  b.closures.forEach((c, i) => {
+    if (Number.isNaN(new Date(`${c.date}T00:00:00`).getTime())) ctx.addIssue({ code: 'custom', path: ['closures', i], message: `Ungültiges Datum: ${c.date}` });
+    if (seen.has(c.date)) ctx.addIssue({ code: 'custom', path: ['closures', i], message: `Schließtag doppelt: ${c.date}` });
+    seen.add(c.date);
+  });
   b.days.forEach((d, i) => {
     const sorted = [...d.ranges].sort((x, y) => x.open.localeCompare(y.open));
     sorted.forEach((r, j) => {
@@ -46,22 +58,39 @@ export function summarize(days: Day[]): string {
   return parts.length ? parts.join(' · ') : 'derzeit keine Servicezeiten';
 }
 
-async function load(db: pg.Pool | pg.PoolClient) {
+async function load(db: pg.Pool | pg.PoolClient, now = new Date()) {
   const { rows } = await db.query<{ weekday: number; open: string; close: string }>(
     `SELECT weekday, to_char(open_time, 'HH24:MI') AS open, to_char(close_time, 'HH24:MI') AS close
        FROM service_hour_ranges ORDER BY weekday, open_time`);
   const days: Day[] = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
     weekday, ranges: rows.filter((r) => r.weekday === weekday).map(({ open, close }) => ({ open, close })),
   }));
-  const note = (await db.query<{ value: string }>(`SELECT value FROM portal_settings WHERE key = 'service_hours.note'`)).rows[0]?.value ?? '';
-  return { days, note, summary: summarize(days) };
+  const settings = new Map((await db.query<{ key: string; value: string }>(
+    `SELECT key, value FROM portal_settings WHERE key IN ('service_hours.note', 'service_hours.holidays')`)).rows.map((r) => [r.key, r.value]));
+  const holidays = settings.get('service_hours.holidays') !== 'off';
+  const today = dayKey(now);
+  const closures = (await db.query<{ date: string; label: string }>(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS date, label FROM service_closures WHERE day >= $1::date ORDER BY day`, [today])).rows;
+  return { days, note: settings.get('service_hours.note') ?? '', summary: summarize(days), holidays, closures, ...upcoming(days, holidays, closures, now) };
 }
 
-/** Jetzt geöffnet? (Serverzeit, wie die SLA-Berechnung) */
-export function openNow(days: Day[], now = new Date()): boolean {
-  const d = days.find((x) => x.weekday === ((now.getDay() + 6) % 7) + 1);
-  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  return !!d?.ranges.some((r) => hm >= r.open && hm < r.close);
+/**
+ * Anstehende Feier-/Schließtage (nächste 60 Tage, max. 8) und ob heute geschlossen ist.
+ * Wochentage ohne Servicezeiten werden nicht extra aufgeführt.
+ */
+export function upcoming(days: Day[], holidays: boolean, closures: { date: string; label: string }[], now = new Date()) {
+  const today = dayKey(now);
+  const limit = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60));
+  const all = new Map<string, Closure>();
+  if (holidays) for (const y of [now.getFullYear(), now.getFullYear() + 1]) for (const h of germanHolidays(y)) all.set(h.date, h);
+  for (const c of closures) all.set(c.date, { ...c, kind: 'custom' });
+  const openWeekday = (date: string) => {
+    const wd = ((new Date(`${date}T12:00:00`).getDay() + 6) % 7) + 1;
+    return (days.find((d) => d.weekday === wd)?.ranges.length ?? 0) > 0;
+  };
+  const list = [...all.values()].filter((c) => c.date >= today && c.date <= limit && openWeekday(c.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return { upcoming: list.slice(0, 8), closedToday: all.get(today)?.label ?? null };
 }
 
 export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
@@ -70,7 +99,7 @@ export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool:
 
   app.get('/api/service-hours', { preHandler: anyRole }, async () => {
     const r = await load(pool);
-    return { ...r, openNow: openNow(r.days) };
+    return { ...r, openNow: !r.closedToday && openNow(r.days) };
   });
 
   app.put('/api/admin/service-hours', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
@@ -85,11 +114,19 @@ export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool:
       await c.query(
         `INSERT INTO portal_settings (key, value) VALUES ('service_hours.note', $1)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [body.note]);
+      await c.query(
+        `INSERT INTO portal_settings (key, value) VALUES ('service_hours.holidays', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [body.holidays ? 'on' : 'off']);
+      await c.query('DELETE FROM service_closures');
+      for (const cl of body.closures) await c.query('INSERT INTO service_closures (day, label) VALUES ($1, $2)', [cl.date, cl.label]);
       const r = await load(c);
-      await writeAudit(c, req, { action: 'admin.service_hours.update', entityType: 'settings', entityId: 'service_hours', details: { summary: r.summary, note: body.note } });
+      await writeAudit(c, req, {
+        action: 'admin.service_hours.update', entityType: 'settings', entityId: 'service_hours',
+        details: { summary: r.summary, note: body.note, holidays: body.holidays, closures: body.closures.length },
+      });
       return r;
     });
     invalidateSchedule();
-    return { ...result, openNow: openNow(result.days) };
+    return { ...result, openNow: !result.closedToday && openNow(result.days) };
   });
 }

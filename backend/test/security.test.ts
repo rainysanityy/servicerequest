@@ -138,6 +138,10 @@ describe('Workflow', () => {
     const late = computeDue(new Date(2026, 10, 30, 17, 0, 0), 30, true, schedule); // Mo nach Schluss
     expect([late.getDay(), late.getHours(), late.getMinutes()]).toEqual([2, 8, 0]);
     expect(computeDue(fri, 30, true, Array.from({ length: 7 }, () => [])).getTime()).toBe(fri.getTime() + 30 * 60_000);
+    // Schließtage Do 24.12. und Fr 25.12.: Mi 16:00 + 120 min = 60 min Mi + 60 min Mo 28.12. -> 09:00
+    const wed = new Date(2026, 11, 23, 16, 0, 0);
+    const closed = new Set(['2026-12-24', '2026-12-25']);
+    expect(computeDue(wed, 120, true, undefined, closed).getTime()).toBe(new Date(2026, 11, 28, 9, 0, 0).getTime());
   });
 });
 

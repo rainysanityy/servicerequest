@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **SLA-Ampel mit Restzeit** in der Support-Queue und im Ticket: „Reaktion/Lösung noch 1 h 20 min“ bzw. „überfällig seit …“, grün/gelb (ab 50 %)/rot (ab 80 %), minütlich aktualisiert
+- **Hinweisbanner** für alle (Administration → Übersicht): Information/Warnung/Störung, optionales Ablaufdatum, ausblendbar außer bei Störung (`/api/announcement`, Einstellung in `portal_settings`)
+- **Feiertage & Schließtage** in *SLA & Servicezeiten*: bundesweite Feiertage (schaltbar, Ostern-basiert berechnet) und eigene Schließtage; SLA-Fristen pausieren, Startseite zeigt „heute geschlossen“ und anstehende Schließtage (Migration `011_service_closures.sql`)
+- Katalog: Eintrag **duplizieren** und **Vorschau wie Mitarbeitende** (komplettes Antragsformular ohne Absenden, auch für ungespeicherte Änderungen)
+- **Update-Hinweis** in *Administration → Übersicht*: Der Server-Timer vergleicht stündlich mit GitHub (`git fetch` als Eigentümer des Portal-Ordners, nur lesend) und listet ausstehende Änderungen samt Befehlen zum Einspielen (`/api/admin/update-status`)
 - Servicezeiten: **mehrere Zeitfenster je Tag** (z. B. Mittagspause), gilt für Startseite, „jetzt erreichbar“ und SLA-Fristen (Migration `010_service_hour_ranges.sql`, bestehende Zeiten werden übernommen)
 - `scripts/factory-reset.sh`: **Werkszustand** vor dem Go-live – Tickets, Profile, Audit-Log, Benachrichtigungen und alle Portal-Konten (Keycloak) löschen, Konfiguration und Katalog behalten, danach erstes Admin-Konto mit Personalnummer anlegen
 - Konten-Übersichten (Administration und *Konten*): **Filter nach Rolle und Status**

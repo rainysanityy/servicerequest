@@ -23,7 +23,7 @@ export const TICKET_LIST_COLUMNS = `
   t.priority, t.category_id, c.name AS category_name, ci.name AS item_name,
   t.requester_sub, rp.display_name AS requester_name,
   t.assignee_sub, ap.display_name AS assignee_name,
-  t.response_due_at, t.due_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,
+  t.response_due_at, t.due_at, t.first_response_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,
   t.beneficiary_mode,
   (SELECT count(*)::int FROM ticket_beneficiaries b WHERE b.ticket_id = t.id) AS beneficiary_count,
   (NOT s.is_final AND t.status <> 'resolved' AND t.due_at IS NOT NULL AND t.due_at < now()) AS overdue`;
@@ -55,7 +55,7 @@ export async function lockTicketForUser(db: DbClient, id: string, user: AuthUser
 export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) {
   const isSupport = hasRole(user, 'first-level', 'admin');
   const { rows } = await db.query(
-    `SELECT ${TICKET_LIST_COLUMNS}, t.description, t.form_data, t.first_response_at, t.anonymized,
+    `SELECT ${TICKET_LIST_COLUMNS}, t.description, t.form_data, t.anonymized,
             ci.form_schema, rp.email AS requester_email
        ${TICKET_LIST_JOINS}
       WHERE t.id = $1`,

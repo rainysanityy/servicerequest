@@ -22,6 +22,64 @@ export function PriorityLabel({ priority }: { priority: string }) {
   );
 }
 
+/* ---------------------------------------------------------------- SLA-Ampel */
+function fmtDuration(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} T ${h % 24} h` : `${d} T`;
+}
+
+/** Minütlicher Takt, damit Restzeiten ohne Neuladen aktuell bleiben. */
+const minuteListeners = new Set<(n: number) => void>();
+let minuteTimer: number | undefined;
+function useMinuteTick(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    minuteListeners.add(setNow);
+    if (minuteTimer === undefined) {
+      minuteTimer = window.setInterval(() => { const n = Date.now(); minuteListeners.forEach((l) => l(n)); }, 60_000);
+    }
+    return () => {
+      minuteListeners.delete(setNow);
+      if (!minuteListeners.size && minuteTimer !== undefined) { window.clearInterval(minuteTimer); minuteTimer = undefined; }
+    };
+  }, []);
+  return now;
+}
+
+export type SlaState = { level: 'ok' | 'warn' | 'late'; text: string; title: string } | null;
+
+/** Ampel: rot ab 80 % verbrauchter Zeit oder überfällig, gelb ab 50 %, sonst grün. */
+export function slaState(t: Pick<TicketListItem, 'is_final' | 'status' | 'created_at' | 'response_due_at' | 'due_at' | 'first_response_at'>, now: number): SlaState {
+  if (t.is_final || t.status === 'resolved') return null;
+  const reaction = !t.first_response_at && t.response_due_at;
+  const target = reaction ? t.response_due_at : t.due_at;
+  if (!target) return null;
+  const kind = reaction ? 'Reaktion' : 'Lösung';
+  const due = new Date(target).getTime();
+  const start = new Date(t.created_at).getTime();
+  const left = due - now;
+  const dueText = new Date(target).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  if (left <= 0) return { level: 'late', text: `${kind} überfällig seit ${fmtDuration(-left)}`, title: `${kind} fällig war ${dueText}` };
+  const used = due > start ? (now - start) / (due - start) : 1;
+  return { level: used >= 0.8 ? 'late' : used >= 0.5 ? 'warn' : 'ok', text: `${kind} noch ${fmtDuration(left)}`, title: `${kind} fällig ${dueText} (${Math.round(used * 100)} % der Zeit verbraucht)` };
+}
+
+export function SlaChip({ t }: { t: Parameters<typeof slaState>[0] }) {
+  const now = useMinuteTick();
+  const s = slaState(t, now);
+  if (!s) return null;
+  const icon = s.level === 'late' ? 'warning' : s.level === 'warn' ? 'schedule' : 'check';
+  return (
+    <span className={`sla-chip sla-${s.level}`} title={s.title}>
+      <Icon name={icon} size={14} />{s.text}
+    </span>
+  );
+}
+
 /* ---------------------------------------------------------------- Skeleton */
 export function Skeleton({ height = 20, width = '100%', radius }: { height?: number; width?: number | string; radius?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -99,7 +157,7 @@ export function TicketRow({ t, to, showRequester }: { t: TicketListItem; to: str
           {showRequester ? <span>{t.assignee_name ? `→ ${t.assignee_name}` : 'nicht zugewiesen'}</span> : null}
           {t.beneficiary_mode === 'department' ? <span className="row gap-sm"><Icon name="group" size={16} />Abteilung</span>
             : t.beneficiary_mode === 'persons' ? <span className="row gap-sm"><Icon name="group" size={16} />{t.beneficiary_count} {t.beneficiary_count === 1 ? 'Person' : 'Personen'}</span> : null}
-          {t.overdue ? <span className="overdue">SLA überschritten</span> : null}
+          {showRequester ? <SlaChip t={t} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
       </span>
       <span className="row">

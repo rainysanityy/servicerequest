@@ -11,7 +11,7 @@ grep -qiE 'microsoft|wsl' /proc/sys/kernel/osrelease 2>/dev/null && IS_WSL=yes
 # (security-report.sh baut daraus den Bericht für Administration → Sicherheit)
 SECTION="Allgemein"
 sec()  { SECTION="$1"; echo "--- $1"; }
-jesc() { local v="${1//\\/\\\\}"; v="${v//\"/\\\"}"; printf '%s' "$v"; }
+jesc() { local v="${1//\\/\\\\}"; v="${v//\"/\\\"}"; v="${v//[$'\t\r\n']/ }"; printf '%s' "$v" | tr -d '\000-\037'; }
 rec()  { [[ -n "${VERIFY_JSON:-}" ]] && printf '{"section":"%s","title":"%s","status":"%s","detail":"%s"}\n' \
            "$(jesc "$SECTION")" "$(jesc "$1")" "$2" "$(jesc "${3:-}")" >> "$VERIFY_JSON"; return 0; }
 pass() { printf '  \033[32mPASS\033[0m  %s\n' "$1"; rec "$1" pass; }

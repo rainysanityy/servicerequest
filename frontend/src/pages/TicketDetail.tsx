@@ -5,7 +5,7 @@ import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as 
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
 import { useNotifications } from '../components/Notifications';
-import { Dialog, ErrorBanner, PageLoader, PriorityLabel, StatusChip, useApi, useSnackbar } from '../components/ui';
+import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, useApi, useSnackbar } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 
 const USER_ACTION_LABEL: Record<string, { label: string; icon: string; style: string }> = {
@@ -133,7 +133,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             <span className="mono muted">{t.number}</span>
             <StatusChip label={t.status_label} color={t.status_color} />
             <PriorityLabel priority={t.priority} />
-            {t.overdue ? <span className="chip tone-error"><Icon name="schedule" size={16} /> SLA überschritten</span> : null}
+            {supportView ? <SlaChip t={t} /> : t.overdue ? <span className="chip tone-error"><Icon name="schedule" size={16} /> SLA überschritten</span> : null}
           </span>
           <h1 className="headline-l">{t.title}</h1>
           <span className="muted body-m">{t.category_name}{t.item_name ? ` · ${t.item_name}` : ''} · erstellt {fmtDateTime(t.created_at)}</span>

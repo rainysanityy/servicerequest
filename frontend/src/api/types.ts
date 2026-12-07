@@ -70,6 +70,7 @@ export interface TicketListItem {
   assignee_name: string | null;
   response_due_at: string | null;
   due_at: string | null;
+  first_response_at?: string | null;
   created_at: string;
   updated_at: string;
   resolved_at: string | null;
