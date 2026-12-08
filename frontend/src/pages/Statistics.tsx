@@ -55,7 +55,7 @@ function slaStatus(p: number | null): 'good' | 'warning' | 'critical' | undefine
 const tbl = (rows: Row[], col: string, fmt: (v: number) => string = fmtNum) => ({ columns: [col, 'Wert'], rows: rows.map((r) => [r.label, fmt(r.value)]) });
 
 /** Anonymisierter XML-Export (UHD/Admin), z. B. zur Auswertung in KI-Werkzeugen. */
-function ExportButton({ days }: { days: number }) {
+function ExportButton({ days }: { days: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   return (
