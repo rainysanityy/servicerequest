@@ -12,6 +12,7 @@ export const CHANGELOG: ChangeEntry[] = [
     items: [
       { text: 'Grafana: ausführliches Dashboard „Servicerequest – Auswertung“ mit allen Kennzahlen, Freigaben, Zufriedenheit und anonymisierter Ticketliste. Zugang nur für UHD und Administration.', for: 'support' },
       { text: 'Kennzahlen jetzt auch in Grafana: „In Grafana öffnen“ auf der Statistikseite, Anmeldung mit dem Portal-Konto, nur anonymisierte Daten.', for: 'support' },
+      { text: 'Die Anmeldeseite erscheint im selben Stil wie das Portal – mit „Omarchy“ also auch dunkel und eckig.' },
       { text: 'Neuer Stil „Omarchy“ im Benutzermenü: dunkel, eckig, Schreibmaschinenschrift – mit sechs Farbthemen. „Standard“ bringt das gewohnte Aussehen zurück.' },
       { text: 'Übernahme und Statuswechsel zählen als erste Reaktion – die Reaktionsfrist ist damit erfüllt.', for: 'support' },
       { text: 'Go-live-Checkliste unter Administration → Go-live.', for: 'admin' },

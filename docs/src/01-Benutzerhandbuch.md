@@ -138,7 +138,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 
 Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen) und **Omarchy**. Omarchy ist ein dunkler Stil mit eckigen Kacheln, dünnen Rahmen und Schreibmaschinenschrift, angelehnt an die gleichnamige Linux-Oberfläche. Darunter wählen Sie eines von sechs Farbthemen: *Tokyo Night*, *Catppuccin*, *Gruvbox*, *Nord*, *Everforest* und *Rosé Pine*.
 
-Im Stil Omarchy entfällt der Hell/Dunkel-Umschalter in der Kopfzeile, weil alle Omarchy-Themen dunkel sind. Mit **Standard** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in beiden Stilen gleich.
+Im Stil Omarchy entfällt der Hell/Dunkel-Umschalter in der Kopfzeile, weil alle Omarchy-Themen dunkel sind. Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Standard** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in beiden Stilen gleich.
 
 ## Barrierefreiheit
 
