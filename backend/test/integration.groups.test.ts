@@ -429,7 +429,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const admin: U = mk('ada', ['admin']);
     expect((await call(udo, 'GET', '/api/admin/golive')).status).toBe(403);
     const g = await call(admin, 'GET', '/api/admin/golive');
-    expect(g.status).toBe(200);
+    expect(g.status, JSON.stringify(g.body)).toBe(200);
     const ids = (g.body['checks'] as { id: string }[]).map((c) => c.id);
     expect(ids).toEqual(expect.arrayContaining(['reset', 'articles', 'templates', 'hours', 'audit', 'lock']));
     expect((g.body['checks'] as { id: string; status: string }[]).find((c) => c.id === 'articles')?.status).toBe('warn');

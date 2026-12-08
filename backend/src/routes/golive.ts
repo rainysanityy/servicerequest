@@ -83,14 +83,17 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
   }
 
   // ---- Inhalte: ausgelieferte Texte angepasst?
-  const unchanged = async (table: 'standard_solutions' | 'reply_templates', migration: string, extra: string) => q<{ title: string }>(
-    `SELECT x.title FROM ${table} x, schema_migrations m
-      WHERE m.name = $1 AND x.active ${extra} AND x.updated_at <= m.applied_at + interval '5 minutes' ORDER BY x.title`, [migration]);
-  const arts = await unchanged('standard_solutions', '012_assistant_duplicates.sql', 'AND x.self_service');
+  // „unverändert ausgeliefert“ = nie in der Administration gespeichert (kein Audit-Eintrag zur ID)
+  const unchanged = async (table: 'standard_solutions' | 'reply_templates', actions: string[], extra: string) => q<{ title: string }>(
+    `SELECT x.title FROM ${table} x
+      WHERE x.active ${extra}
+        AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.action = ANY($1::text[]) AND a.entity_id = x.id::text)
+      ORDER BY x.title`, [actions]);
+  const arts = await unchanged('standard_solutions', ['admin.solution.create', 'admin.solution.update'], 'AND x.self_service');
   add({ id: 'articles', title: 'Selbsthilfe-Artikel an die eigene Umgebung angepasst', status: arts.length ? 'warn' : 'ok', link: '/admin/loesungen',
     detail: arts.length ? `${arts.length} unverändert ausgeliefert: ${arts.map((a) => a.title).join(', ')}` : 'alle aktiven Artikel bearbeitet',
     hint: arts.length ? 'Programmnamen, Abläufe und Telefonnummern prüfen – oder nicht passende Artikel deaktivieren' : undefined });
-  const tpls = await unchanged('reply_templates', '014_qol_feedback_delegation_snooze.sql', '');
+  const tpls = await unchanged('reply_templates', ['admin.reply_template.create', 'admin.reply_template.update'], '');
   add({ id: 'templates', title: 'Antwortvorlagen geprüft', status: tpls.length ? 'warn' : 'ok', link: '/admin/loesungen',
     detail: tpls.length ? `${tpls.length} unverändert ausgeliefert: ${tpls.map((a) => a.title).join(', ')}` : 'alle aktiven Vorlagen bearbeitet',
     hint: tpls.length ? 'Einmal öffnen und speichern genügt, wenn der Text passt' : undefined });
