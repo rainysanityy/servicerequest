@@ -34,10 +34,12 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   let noGroupItem: string;
   let ticketId = '';
 
+  let callNo = 1;
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
     const res = await app.inject({
       method, url, payload: body as object | undefined,
-      headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN },
+      // eigene Absenderadresse je Aufruf: die Ratenbegrenzung (je IP) ist hier nicht Gegenstand des Tests
+      headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN, 'x-forwarded-for': `10.${(callNo >> 16) & 255}.${(callNo >> 8) & 255}.${callNo++ & 255}` },
     });
     return { status: res.statusCode, body: res.json() as Record<string, any> };
   };
