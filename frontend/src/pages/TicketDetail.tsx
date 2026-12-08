@@ -112,7 +112,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
     if (!comment.trim()) return;
     void run(async () => {
       await api.post(`/api/tickets/${t.id}/comments`, { body: comment.trim(), internal });
-      setComment('');
+      setComment(''); lastTemplate.current = null;
       setInternal(false);
     }, internal ? 'Interne Notiz gespeichert' : 'Nachricht gesendet');
   };
@@ -235,7 +235,11 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                           name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label,
                           agent: me.name, item: t.item_name,
                         });
-                        setComment((c) => (!c.trim() || c === lastTemplate.current ? filled : `${c.trimEnd()}\n\n${filled}`));
+                        // Vergleich mit dem aktuellen Text VOR dem Merken der neuen Vorlage (kein State-Updater:
+                        // der liefe erst beim nächsten Rendern, wenn lastTemplate schon überschrieben ist)
+                        const prev = lastTemplate.current;
+                        const replace = !comment.trim() || (prev !== null && comment.trim() === prev.trim());
+                        setComment(replace ? filled : `${comment.trimEnd()}\n\n${filled}`);
                         lastTemplate.current = filled;
                         setInternal(false);
                       }}>
@@ -243,7 +247,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                       {templates.data!.items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                     </select>
                     <span className="body-s muted">Platzhalter werden ausgefüllt – vor dem Senden anpassen. Eine andere Vorlage ersetzt die unveränderte vorige.</span>
-                    {comment && comment === lastTemplate.current ? (
+                    {comment && lastTemplate.current !== null && comment.trim() === lastTemplate.current.trim() ? (
                       <button type="button" className="btn text small" onClick={() => { setComment(''); lastTemplate.current = null; }}>Vorlage entfernen</button>
                     ) : null}
                   </div>
