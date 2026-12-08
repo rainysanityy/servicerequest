@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
+import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
 import { PLACEHOLDER_HELP } from '../util/placeholders';
 import { AccessDialog } from '../components/AccessDialog';
@@ -69,6 +70,7 @@ function Overview() {
           <p className="body-s muted">Konfiguration über Umgebungsvariablen RETENTION_* (siehe Betriebs- und Datenschutzkonzept).</p>
         </section>
       </div>
+      <GoLiveHint />
       <AccessLockAdmin />
       <UpdateCard />
       <MaintenanceAdmin />
@@ -1435,6 +1437,7 @@ function AuditAdmin() {
 /* =============================================================== Rahmen */
 const TABS = [
   { to: '/admin', label: 'Übersicht', icon: 'dns', end: true },
+  { to: '/admin/golive', label: 'Go-live', icon: 'check' },
   { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category' },
   { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history' },
   { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule' },
@@ -1462,6 +1465,7 @@ export default function Admin() {
         <Route path="katalog" element={<CatalogAdmin />} />
         <Route path="workflow" element={<WorkflowAdmin />} />
         <Route path="sla" element={<SlaAdmin />} />
+        <Route path="golive" element={<GoLiveAdmin />} />
         <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
         <Route path="rollen" element={<UsersAdmin />} />
         <Route path="zertifikat" element={<CertificateAdmin />} />

@@ -24,6 +24,7 @@ const app = await buildApp({
   rateLimitMax: env.RATE_LIMIT_MAX,
   tls: { dir: env.TLS_DIR, proxyAddr: env.PROXY_TLS_ADDR },
   lifecycle: { lockDays: env.ACCOUNT_LOCK_AFTER_DAYS, deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS },
+  personnelNoPattern: env.PERSONNEL_NO_PATTERN,
   securityAudit: {
     publicOrigin: env.PUBLIC_ORIGIN!,
     proxyAddr: env.PROXY_TLS_ADDR,

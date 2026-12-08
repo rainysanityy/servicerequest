@@ -715,3 +715,10 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .select-row > input { width: 20px; height: 20px; flex: none; margin-left: 8px; }
 .select-row > .list-item { flex: 1; min-width: 0; }
 .select-row.selected { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); border-radius: var(--md-sys-shape-corner-large); }
+/* Go-live-Checkliste */
+.golive-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.golive-list li { display: flex; gap: 12px; align-items: flex-start; }
+.golive-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.golive-check { flex: none; width: 22px; height: 22px; margin: 3px; }
+.meter { height: 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
+.meter > span { display: block; height: 100%; width: var(--meter, 0%); background: var(--md-sys-color-primary); border-radius: 999px; }

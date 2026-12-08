@@ -65,6 +65,10 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     app = await buildApp({
       pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
       auth: { issuer: ISS, audience: AUD, allowedAzp: AZP, jwks: createLocalJWKSet({ keys: [jwk] }), allowedEmailDomains: ['firma.de'] },
+      securityAudit: {
+        publicOrigin: ORIGIN, proxyAddr: '127.0.0.1:9', hostReportFile: '/nonexistent/report.json', allowedEmailDomains: ['firma.de'],
+        lockDays: 90, deleteDays: 180, rateLimitMax: 10_000, retentionTicketDays: 365, retentionAuditDays: 730,
+      },
     });
     await app.ready();
 
@@ -404,4 +408,39 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const audit = await pool.query(`SELECT 1 FROM audit_log WHERE action = 'stats.export' ORDER BY id DESC LIMIT 1`);
     expect(audit.rowCount).toBe(1);
   });
+
+  it('Statuswechsel und Übernahme gelten als erste Reaktion', async () => {
+    const t1 = (await call(ben, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Reaktion 1' })).body['id'] as string;
+    const v1 = (await call(udo, 'GET', `/api/tickets/${t1}`)).body['ticket']['version'];
+    expect((await call(udo, 'POST', `/api/tickets/${t1}/transition`, { to: 'in_progress', version: v1 })).status).toBe(200);
+    const t2 = (await call(ben, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Reaktion 2' })).body['id'] as string;
+    const v2 = (await call(udo, 'GET', `/api/tickets/${t2}`)).body['ticket']['version'];
+    expect((await call(udo, 'POST', `/api/support/tickets/${t2}/assign`, { assigneeSub: udo.sub, version: v2 })).status).toBe(200);
+    const { rows } = await pool.query<{ id: string; first_response_at: Date | null }>('SELECT id, first_response_at FROM tickets WHERE id = ANY($1)', [[t1, t2]]);
+    expect(rows.every((r) => r.first_response_at !== null)).toBe(true);
+    // eigene Statusänderung der anfragenden Person (Zurückziehen) zählt nicht
+    const t3 = (await call(ben, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Reaktion 3' })).body['id'] as string;
+    const v3 = (await call(ben, 'GET', `/api/tickets/${t3}`)).body['ticket']['version'];
+    await call(ben, 'POST', `/api/tickets/${t3}/transition`, { to: 'withdrawn', version: v3 });
+    expect((await pool.query('SELECT first_response_at FROM tickets WHERE id = $1', [t3])).rows[0].first_response_at).toBeNull();
+  });
+
+  it('Go-live-Checkliste: Prüfungen und Punkte zum Abhaken', async () => {
+    const admin: U = mk('ada', ['admin']);
+    expect((await call(udo, 'GET', '/api/admin/golive')).status).toBe(403);
+    const g = await call(admin, 'GET', '/api/admin/golive');
+    expect(g.status).toBe(200);
+    const ids = (g.body['checks'] as { id: string }[]).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(['reset', 'articles', 'templates', 'hours', 'audit', 'lock']));
+    expect((g.body['checks'] as { id: string; status: string }[]).find((c) => c.id === 'articles')?.status).toBe('warn');
+    expect((g.body['manual'] as { id: string }[]).map((m) => m.id)).toContain('vm_backup');
+    expect((await call(admin, 'PUT', '/api/admin/golive/manual', { id: 'vm_backup', done: true })).status).toBe(200);
+    const g2 = await call(admin, 'GET', '/api/admin/golive');
+    expect((g2.body['manual'] as { id: string; done: boolean; by: string }[]).find((m) => m.id === 'vm_backup')).toMatchObject({ done: true, by: 'ada' });
+    expect(g2.body['open']).toBe(g.body['open'] - 1);
+    expect((await call(admin, 'POST', '/api/admin/golive/complete', { done: true })).status).toBe(200);
+    expect((await call(admin, 'GET', '/api/admin/golive/status')).body['done']?.by).toBe('ada');
+    await call(admin, 'POST', '/api/admin/golive/complete', { done: false });
+    expect((await call(admin, 'GET', '/api/admin/golive/status')).body['done']).toBeNull();
+  }, 20_000);
 });

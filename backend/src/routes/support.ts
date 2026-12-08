@@ -5,7 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import {
-  addEvent, lockTicketForUser, TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
+  addEvent, lockTicketForUser, markFirstResponse, TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
 } from '../ticketService.js';
 import { conflict, HttpError, likeEscape, notFound, pagination, priority, uuid } from '../util.js';
 import { slaFor } from '../workflow.js';
@@ -144,7 +144,10 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
         [id, body.assigneeSub, autoStart],
       );
       await addEvent(c, id, user.sub, 'assigned', t.assignee_sub, body.assigneeSub);
-      if (autoStart) await addEvent(c, id, user.sub, 'status', 'new', 'in_progress');
+      if (autoStart) {
+        await addEvent(c, id, user.sub, 'status', 'new', 'in_progress');
+        await markFirstResponse(c, t, user);           // Übernahme zählt als erste Reaktion
+      }
       await writeAudit(c, req, {
         action: 'ticket.assign', entityType: 'ticket', entityId: t.number,
         details: { from: t.assignee_sub, to: body.assigneeSub },

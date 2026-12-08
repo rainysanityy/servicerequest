@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Übernahme und Statuswechsel zählen als erste Reaktion – die Reaktionsfrist ist damit erfüllt.', for: 'support' },
+      { text: 'Go-live-Checkliste unter Administration → Go-live.', for: 'admin' },
       { text: 'Statistik als anonymisierter XML-Export (ohne Namen und Texte), z. B. zur weiteren Auswertung.', for: 'support' },
       { text: 'Antwortvorlagen: Eine andere Auswahl ersetzt die vorige Vorlage, statt sie anzuhängen.', for: 'support' },
       { text: 'Nach der Lösung können Sie Ihr Ticket mit 1–5 Sternen bewerten.' },

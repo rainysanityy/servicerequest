@@ -187,8 +187,9 @@ export async function changeStatus(
         'INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,false)',
         [id, user.sub, role, comment],
       );
-      await markFirstResponse(c, t, user);
     }
+    // Jede Statusänderung durch den Support (z. B. Übernahme „In Bearbeitung“) gilt als erste Reaktion
+    await markFirstResponse(c, t, user);
     await writeAudit(c, req, {
       action: 'ticket.status', entityType: 'ticket', entityId: t.number,
       details: { from: t.status, to, withComment: !!comment },
@@ -203,6 +204,7 @@ export function primaryRole(user: AuthUser): 'admin' | 'first-level' | 'user' {
   return 'user';
 }
 
+/** Erste Reaktion: Nachricht, Statuswechsel, Übernahme oder Lösung durch den Support (nicht die anfragende Person). */
 export async function markFirstResponse(c: DbClient, t: TicketRow, user: AuthUser): Promise<void> {
   if (!t.first_response_at && t.requester_sub !== user.sub && hasRole(user, 'first-level', 'admin')) {
     await c.query('UPDATE tickets SET first_response_at = now() WHERE id = $1 AND first_response_at IS NULL', [t.id]);

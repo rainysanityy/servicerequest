@@ -188,7 +188,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
               `UPDATE tickets SET assignee_sub = $2, status = CASE WHEN $3::boolean THEN 'in_progress' ELSE status END,
                       version = version + 1, updated_at = now() WHERE id = $1`, [id, b.assigneeSub ?? null, autoStart]);
             if (t.assignee_sub !== (b.assigneeSub ?? null)) await addEvent(c, id, user.sub, 'assigned', t.assignee_sub, b.assigneeSub ?? null);
-            if (autoStart) await addEvent(c, id, user.sub, 'status', 'new', 'in_progress');
+            if (autoStart) { await addEvent(c, id, user.sub, 'status', 'new', 'in_progress'); await markFirstResponse(c, t, user); }
             await writeAudit(c, req, { action: 'ticket.assign', entityType: 'ticket', entityId: t.number, details: { from: t.assignee_sub, to: b.assigneeSub ?? null, bulk: true } });
           } else if (b.action === 'priority') {
             const created = (await c.query<{ created_at: Date }>('SELECT created_at FROM tickets WHERE id = $1', [id])).rows[0]!.created_at;

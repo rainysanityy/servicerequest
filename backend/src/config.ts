@@ -41,6 +41,8 @@ const EnvSchema = z.object({
   SECURITY_REPORT_FILE: z.string().min(1).default('/host-report/report.json'),
   PROXY_TLS_ADDR: z.string().regex(/^[a-z0-9.-]+:\d{2,5}$/).default('proxy:8443'),
   // Offene Freigaben: Erinnerung an die Freigabeperson nach … Stunden, Hinweis an den UHD nach … Stunden (0 = aus)
+  // Format der Personalnummer (wie scripts/keycloak-setup.mjs) – für die Go-live-Prüfung der Admin-Konten
+  PERSONNEL_NO_PATTERN: z.string().default('^[169][0-9]{7}$'),
   APPROVAL_REMIND_HOURS: z.coerce.number().int().min(0).max(24 * 60).default(48),
   APPROVAL_ESCALATE_HOURS: z.coerce.number().int().min(0).max(24 * 90).default(120),
   // Kommagetrennte E-Mail-Domains für Mitarbeitende (Selbstregistrierung). Leer = keine Einschränkung.

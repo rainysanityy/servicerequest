@@ -10,6 +10,7 @@ import { catalogRoutes } from './routes/catalog.js';
 import { ticketRoutes } from './routes/tickets.js';
 import { approvalRoutes } from './routes/approvals.js';
 import { securityRoutes } from './routes/security.js';
+import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
@@ -36,6 +37,7 @@ export interface BuildOptions {
   lifecycle?: { lockDays: number; deleteDays: number };
   /** Sicherheits-Audit (Administration → Sicherheit) */
   securityAudit?: AuditOptions;
+  personnelNoPattern?: string;
 }
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -149,7 +151,10 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(qolRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
-  if (opts.securityAudit) await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
+  if (opts.securityAudit) {
+    await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
+    await app.register(goLiveRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit, pnPattern: opts.personnelNoPattern ?? '^[169][0-9]{7}$' });
+  }
   await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }
