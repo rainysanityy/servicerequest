@@ -337,11 +337,11 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   });
 
   it('Wiedervorlage, Sammelaktionen und Platzhalter', async () => {
-    const a = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage A' })).body['id'] as string;
-    const b = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage B' })).body['id'] as string;
+    const a = (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage A' })).body['id'] as string;
+    const b = (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage B' })).body['id'] as string;
     const bulk = await call(udo, 'POST', '/api/support/tickets/bulk', { ids: [a, b], action: 'assign', assigneeSub: udo.sub });
     expect([bulk.status, bulk.body['ok'], bulk.body['failed']], JSON.stringify(bulk.body)).toEqual([200, 2, 0]);
-    expect((await call(anna, 'POST', '/api/support/tickets/bulk', { ids: [a], action: 'priority', priority: 'high' })).status).toBe(403);
+    expect((await call(dave, 'POST', '/api/support/tickets/bulk', { ids: [a], action: 'priority', priority: 'high' })).status).toBe(403);
 
     const v = (await call(udo, 'GET', `/api/tickets/${a}`)).body['ticket']['version'];
     const until = new Date(Date.now() + 86_400_000).toISOString();
@@ -350,7 +350,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect(await ids('')).not.toContain(a);
     expect(await ids('&snoozed=only')).toContain(a);
     // Antwort der anfragenden Person holt das Ticket zurück
-    await call(anna, 'POST', `/api/tickets/${a}/comments`, { body: 'Noch eine Info' });
+    await call(dave, 'POST', `/api/tickets/${a}/comments`, { body: 'Noch eine Info' });
     expect(await ids('')).toContain(a);
     // fällige Wiedervorlage über den Job
     await pool.query(`UPDATE tickets SET snoozed_until = now() - interval '1 minute', snooze_note = 'Test' WHERE id = $1`, [b]);
@@ -362,8 +362,8 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const sol = await call(admin, 'POST', '/api/admin/solutions', { categoryId: null, title: `Platzhalter ${run}`, body: 'Hallo {Name}, {Ticketnummer} ist erledigt. {Bearbeiter}' });
     const res = await call(udo, 'POST', '/api/support/tickets/bulk', { ids: [a, b], action: 'solution', solutionId: sol.body['id'] });
     expect(res.body['ok']).toBe(2);
-    const det = (await call(anna, 'GET', `/api/tickets/${a}`)).body;
-    expect((det['comments'] as { body: string }[]).some((c) => c.body === `Hallo anna, ${det['ticket']['number']} ist erledigt. udo`)).toBe(true);
+    const det = (await call(dave, 'GET', `/api/tickets/${a}`)).body;
+    expect((det['comments'] as { body: string }[]).some((c) => c.body === `Hallo dave, ${det['ticket']['number']} ist erledigt. udo`)).toBe(true);
 
     const tpl = await call(udo, 'GET', '/api/support/reply-templates');
     expect((tpl.body['items'] as unknown[]).length).toBeGreaterThanOrEqual(4);
