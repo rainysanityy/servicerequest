@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- Omarchy-Stil mit **hellen Varianten** (Tokyo Night Day, Catppuccin Latte, Gruvbox Light, Nord Light, Everforest Light, Rosé Pine Dawn): Hell/Dunkel/System gilt jetzt für beide Stile, auch auf der Anmeldeseite; Paletten zentral in `frontend/src/theme/omarchy-palettes.json`, Login-Stylesheet daraus erzeugt (`scripts/gen-login-omarchy-css.py`, CI prüft den Stand)
 - Anmeldeseite (Keycloak-Theme) übernimmt den im Portal gewählten Stil: bei „Omarchy“ dieselbe Palette, eckige Karte mit Akzentrahmen, JetBrains Mono, Leiste oben (`js/look.js` liest `srp.theme.v1` aus dem localStorage derselben Adresse, `css/omarchy.css`)
 - Grafana-Dashboard **Servicerequest – Auswertung** (ersetzt die Übersicht, Startseite in Grafana): Überblick, Eingang/Bestand, offene Tickets nach Status/Alter/Priorität, SLA und Bearbeitungszeiten (Median, 90 %), Kategorien- und Antragstabellen, Wochentag × Uhrzeit, Freigaben, Qualität/Zufriedenheit, anonymisierte Ticketliste; Filter Kategorie, Antrag, Priorität
 - Grafana-Zugang auch in Keycloak gesperrt: eigener Anmelde-Flow `grafana-zugang` für den Client `grafana` weist Konten ohne `first-level` ab (zusätzlich zur Rollenprüfung in Grafana); CI-Test mit echten Anmeldungen (Mitarbeitende abgewiesen, UHD durchgelassen)

@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Omarchy gibt es jetzt auch hell: Hell, Dunkel und System im Benutzermenü wirken auf alle sechs Omarchy-Themen.' },
       { text: 'Grafana: ausführliches Dashboard „Servicerequest – Auswertung“ mit allen Kennzahlen, Freigaben, Zufriedenheit und anonymisierter Ticketliste. Zugang nur für UHD und Administration.', for: 'support' },
       { text: 'Kennzahlen jetzt auch in Grafana: „In Grafana öffnen“ auf der Statistikseite, Anmeldung mit dem Portal-Konto, nur anonymisierte Daten.', for: 'support' },
       { text: 'Die Anmeldeseite erscheint im selben Stil wie das Portal – mit „Omarchy“ also auch dunkel und eckig.' },

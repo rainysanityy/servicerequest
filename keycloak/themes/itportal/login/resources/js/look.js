@@ -8,6 +8,9 @@
       var ids = ['tokyo', 'catppuccin', 'gruvbox', 'nord', 'everforest', 'rosepine'];
       document.documentElement.setAttribute('data-look', 'omarchy');
       document.documentElement.setAttribute('data-palette', ids.indexOf(p.palette) >= 0 ? p.palette : 'tokyo');
+      // Hell/Dunkel wie im Portal: fest gewählt oder Systemeinstellung
+      var dark = p.mode === 'dark' || (p.mode !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light');
     }
   } catch (e) { /* kein Speicher: Standardstil */ }
 })();

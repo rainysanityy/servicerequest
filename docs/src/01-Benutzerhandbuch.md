@@ -136,9 +136,18 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 
 ### Stil „Omarchy“
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen) und **Omarchy**. Omarchy ist ein dunkler Stil mit eckigen Kacheln, dünnen Rahmen und Schreibmaschinenschrift, angelehnt an die gleichnamige Linux-Oberfläche. Darunter wählen Sie eines von sechs Farbthemen: *Tokyo Night*, *Catppuccin*, *Gruvbox*, *Nord*, *Everforest* und *Rosé Pine*.
+Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen) und **Omarchy**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
 
-Im Stil Omarchy entfällt der Hell/Dunkel-Umschalter in der Kopfzeile, weil alle Omarchy-Themen dunkel sind. Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Standard** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in beiden Stilen gleich.
+| Thema | Dunkel | Hell |
+|---|---|---|
+| Tokyo Night | Tokyo Night | Tokyo Night Day |
+| Catppuccin | Mocha | Latte |
+| Gruvbox | Gruvbox | Gruvbox Light |
+| Nord | Nord | Nord Light |
+| Everforest | Everforest | Everforest Light |
+| Rosé Pine | Rosé Pine | Rosé Pine Dawn |
+
+Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Standard** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in beiden Stilen gleich.
 
 ## Barrierefreiheit
 

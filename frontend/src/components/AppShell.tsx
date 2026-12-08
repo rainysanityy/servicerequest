@@ -72,8 +72,7 @@ const LOOKS: { value: Look; label: string }[] = [
 ];
 
 function ThemeToggle() {
-  const { mode, setMode, resolved, look } = useTheme();
-  if (look === 'omarchy') return null; // Omarchy-Paletten sind immer dunkel
+  const { mode, setMode, resolved } = useTheme();
   const next: ThemeMode = mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light';
   const current = MODES.find((m) => m.value === mode)!;
   return (
@@ -87,7 +86,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
-  const { mode, setMode, seed, setSeed, variant, setVariant, look, setLook, palette, setPalette } = useTheme();
+  const { mode, setMode, resolved, seed, setSeed, variant, setVariant, look, setLook, palette, setPalette } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -122,26 +121,29 @@ function UserMenu() {
                 <button key={l.value} type="button" aria-pressed={look === l.value} onClick={() => setLook(l.value)}>{l.label}</button>
               ))}
             </div>
+            <div className="label-m muted">Darstellung</div>
+            <div className="segmented" role="group" aria-label="Farbmodus">
+              {MODES.map((m) => (
+                <button key={m.value} type="button" aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
+                  <Icon name={m.icon} size={18} />{m.label}
+                </button>
+              ))}
+            </div>
             {look === 'omarchy' ? (
               <>
                 <div className="label-m muted">Omarchy-Theme</div>
                 <div className="row" role="group" aria-label="Omarchy-Theme">
-                  {OMARCHY_PALETTES.map((p) => (
-                    <button key={p.id} type="button" className={`swatch swatch-omarchy-${p.id}`} aria-pressed={palette === p.id}
-                      aria-label={p.label} title={p.label} onClick={() => setPalette(p.id)} />
-                  ))}
+                  {OMARCHY_PALETTES.map((p) => {
+                    const label = `${p.dark.label} / ${p.light.label}`;
+                    return (
+                      <button key={p.id} type="button" className={`swatch swatch-omarchy-${p.id}`} aria-pressed={palette === p.id}
+                        aria-label={resolved === 'dark' ? p.dark.label : p.light.label} title={label} onClick={() => setPalette(p.id)} />
+                    );
+                  })}
                 </div>
               </>
             ) : (
               <>
-                <div className="label-m muted">Darstellung</div>
-                <div className="segmented" role="group" aria-label="Farbmodus">
-                  {MODES.map((m) => (
-                    <button key={m.value} type="button" aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
-                      <Icon name={m.icon} size={18} />{m.label}
-                    </button>
-                  ))}
-                </div>
                 <div className="label-m muted">Farbpalette</div>
                 <div className="row" role="group" aria-label="Farbpalette">
                   {SEEDS.map((s) => (

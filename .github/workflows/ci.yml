@@ -364,6 +364,8 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
           shellcheck -S warning scripts/*.sh fedora-hardening/scripts/*.sh db/init/*.sh
           shellcheck -s sh -S warning proxy/entrypoint/*.sh
+      - name: Anmeldeseite – Omarchy-Paletten aktuell
+        run: python3 scripts/gen-login-omarchy-css.py --check
       - name: JSON prüfen
         run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json fedora-hardening/files/docker/daemon.json grafana/dashboards/*.json; do jq empty "$f"; done
 
@@ -465,7 +467,7 @@ jobs:
           js=$(echo "$lp" | grep -o '/auth/resources/[^"]*/js/look.js' | head -1); css=$(echo "$lp" | grep -o '/auth/resources/[^"]*/css/omarchy.css' | head -1)
           test -n "$js" && test -n "$css"
           "${C[@]}" "https://$H:$P$js" | grep -q 'srp.theme.v1'
-          "${C[@]}" "https://$H:$P$css" | grep -q "data-palette='tokyo'"
+          "${C[@]}" "https://$H:$P$css" | grep -q "data-mode='light'\]\[data-palette='tokyo'\]"
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-auswertung")" = 401
           # Zugang: echte Anmeldung über den Grafana-Flow – Mitarbeitende abgewiesen, UHD kommt durch
           KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)

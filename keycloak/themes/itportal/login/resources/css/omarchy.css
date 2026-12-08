@@ -1,12 +1,14 @@
 /* =============================================================================
    Stil „Omarchy“ für die Anmeldeseite – aktiv, wenn im Portal Stil = Omarchy gewählt ist
-   (js/look.js setzt <html data-look="omarchy" data-palette="…">). Gleiche Paletten wie im Portal,
+   (js/look.js setzt <html data-look="omarchy" data-mode="dark|light" data-palette="…">). Gleiche Paletten wie im Portal
+   (hell/dunkel nach dem Farbmodus des Portals),
    eckige Fenster, Akzentrahmen, JetBrains Mono (lokal, OFL), oben eine Leiste wie bei Waybar.
    ========================================================================== */
 @font-face { font-family: 'JetBrains Mono Portal'; src: url('../fonts/jetbrains-mono-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono Portal'; src: url('../fonts/jetbrains-mono-bold.woff') format('woff'); font-weight: 600 800; font-display: swap; }
 
-html[data-look='omarchy'][data-palette='tokyo'] {
+/* PALETTEN:START – erzeugt von scripts/gen-login-omarchy-css.py, nicht von Hand ändern */
+html[data-look='omarchy'][data-mode='dark'][data-palette='tokyo'] { /* Tokyo Night */
   --md-primary: #7aa2f7; --md-on-primary: #1a1b26; --md-primary-container: #313b58; --md-on-primary-container: #afc7fa;
   --md-secondary-container: #413958; --md-on-secondary-container: #d6c2fa; --md-tertiary-container: #32465a;
   --md-error: #f7768e; --md-error-container: #4f313f; --md-on-error-container: #faadbb;
@@ -14,9 +16,19 @@ html[data-look='omarchy'][data-palette='tokyo'] {
   --md-warning-container: #4a3f36; --md-on-warning-container: #eccfa4;
   --md-surface: #1a1b26; --md-on-surface: #c0caf5; --md-on-surface-variant: #a9b1d6;
   --md-surface-container-low: #1f2335; --md-surface-container: #24283b; --md-surface-container-high: #292e42;
-  --md-outline: #8189b5; --md-outline-variant: #3b4261; --omarchy-bar: #16161e;
+  --md-outline: #8189b5; --md-outline-variant: #3b4261; --omarchy-bar: #16161e; color-scheme: dark;
 }
-html[data-look='omarchy'][data-palette='catppuccin'] {
+html[data-look='omarchy'][data-mode='light'][data-palette='tokyo'] { /* Tokyo Night Day */
+  --md-primary: #2668cc; --md-on-primary: #ffffff; --md-primary-container: #bfcce2; --md-on-primary-container: #173e7a;
+  --md-secondary-container: #cec6df; --md-on-secondary-container: #482b71; --md-tertiary-container: #b8ced9;
+  --md-error: #c4224f; --md-error-container: #dcbfcc; --md-on-error-container: #76142f;
+  --md-success-container: #c8cec8; --md-on-success-container: #354622;
+  --md-warning-container: #d2cdc9; --md-on-warning-container: #544125;
+  --md-surface: #e1e2e7; --md-on-surface: #3760bf; --md-on-surface-variant: #4f5a85;
+  --md-surface-container-low: #d8d9e0; --md-surface-container: #d0d2da; --md-surface-container-high: #c4c8da;
+  --md-outline: #6172b0; --md-outline-variant: #a8aecb; --omarchy-bar: #eceef3; color-scheme: light;
+}
+html[data-look='omarchy'][data-mode='dark'][data-palette='catppuccin'] { /* Catppuccin Mocha */
   --md-primary: #cba6f7; --md-on-primary: #1e1e2e; --md-primary-container: #483f5e; --md-on-primary-container: #e0cafa;
   --md-secondary-container: #38425f; --md-on-secondary-container: #b8d2fc; --md-tertiary-container: #3a4d56;
   --md-error: #f38ba8; --md-error-container: #51384b; --md-on-error-container: #f8b9cb;
@@ -24,9 +36,19 @@ html[data-look='omarchy'][data-palette='catppuccin'] {
   --md-warning-container: #534d4d; --md-on-warning-container: #fbeecf;
   --md-surface: #1e1e2e; --md-on-surface: #cdd6f4; --md-on-surface-variant: #bac2de;
   --md-surface-container-low: #181825; --md-surface-container: #26263a; --md-surface-container-high: #313244;
-  --md-outline: #9399b2; --md-outline-variant: #45475a; --omarchy-bar: #11111b;
+  --md-outline: #9399b2; --md-outline-variant: #45475a; --omarchy-bar: #11111b; color-scheme: dark;
 }
-html[data-look='omarchy'][data-palette='gruvbox'] {
+html[data-look='omarchy'][data-mode='light'][data-palette='catppuccin'] { /* Catppuccin Latte */
+  --md-primary: #8839ef; --md-on-primary: #ffffff; --md-primary-container: #dcd0f4; --md-on-primary-container: #52228f;
+  --md-secondary-container: #c9d8f5; --md-on-secondary-container: #123d93; --md-tertiary-container: #c8e0e4;
+  --md-error: #d20f39; --md-error-container: #eac8d3; --md-on-error-container: #7e0922;
+  --md-success-container: #d0e2d1; --md-on-success-container: #26601a;
+  --md-warning-container: #ecdfce; --md-on-warning-container: #865511;
+  --md-surface: #eff1f5; --md-on-surface: #4c4f69; --md-on-surface-variant: #5c5f77;
+  --md-surface-container-low: #e6e9ef; --md-surface-container: #dce0e8; --md-surface-container-high: #ccd0da;
+  --md-outline: #7c7f93; --md-outline-variant: #bcc0cc; --omarchy-bar: #f8f9fb; color-scheme: light;
+}
+html[data-look='omarchy'][data-mode='dark'][data-palette='gruvbox'] { /* Gruvbox */
   --md-primary: #fabd2f; --md-on-primary: #282828; --md-primary-container: #5a4c2a; --md-on-primary-container: #fcd782;
   --md-secondary-container: #3e4643; --md-on-secondary-container: #b5c9c1; --md-tertiary-container: #404c3c;
   --md-error: #fb4934; --md-error-container: #5b302b; --md-on-error-container: #fd9285;
@@ -34,9 +56,19 @@ html[data-look='omarchy'][data-palette='gruvbox'] {
   --md-warning-container: #5b3d24; --md-on-warning-container: #feb375;
   --md-surface: #282828; --md-on-surface: #ebdbb2; --md-on-surface-variant: #d5c4a1;
   --md-surface-container-low: #32302f; --md-surface-container: #3c3836; --md-surface-container-high: #504945;
-  --md-outline: #a89984; --md-outline-variant: #504945; --omarchy-bar: #1d2021;
+  --md-outline: #a89984; --md-outline-variant: #504945; --omarchy-bar: #1d2021; color-scheme: dark;
 }
-html[data-look='omarchy'][data-palette='nord'] {
+html[data-look='omarchy'][data-mode='light'][data-palette='gruvbox'] { /* Gruvbox Light */
+  --md-primary: #b57614; --md-on-primary: #282828; --md-primary-container: #eedba7; --md-on-primary-container: #6d470c;
+  --md-secondary-container: #cfd8b9; --md-on-secondary-container: #043d48; --md-tertiary-container: #dadcb3;
+  --md-error: #9d0006; --md-error-container: #eac6a4; --md-on-error-container: #5e0004;
+  --md-success-container: #e4daa6; --md-on-success-container: #494608;
+  --md-warning-container: #edd0a4; --md-on-warning-container: #692302;
+  --md-surface: #fbf1c7; --md-on-surface: #3c3836; --md-on-surface-variant: #504945;
+  --md-surface-container-low: #f2e5bc; --md-surface-container: #ebdbb2; --md-surface-container-high: #d5c4a1;
+  --md-outline: #7c6f64; --md-outline-variant: #d5c4a1; --omarchy-bar: #f9f5d7; color-scheme: light;
+}
+html[data-look='omarchy'][data-mode='dark'][data-palette='nord'] { /* Nord */
   --md-primary: #88c0d0; --md-on-primary: #2e3440; --md-primary-container: #445663; --md-on-primary-container: #b8d9e3;
   --md-secondary-container: #4e4a5a; --md-on-secondary-container: #d2bbce; --md-tertiary-container: #45555e;
   --md-error: #bf616a; --md-error-container: #513f4a; --md-on-error-container: #d9a0a6;
@@ -44,9 +76,19 @@ html[data-look='omarchy'][data-palette='nord'] {
   --md-warning-container: #5b5852; --md-on-warning-container: #f3e0b9;
   --md-surface: #2e3440; --md-on-surface: #eceff4; --md-on-surface-variant: #d8dee9;
   --md-surface-container-low: #353b49; --md-surface-container: #3b4252; --md-surface-container-high: #434c5e;
-  --md-outline: #9aa3b5; --md-outline-variant: #4c566a; --omarchy-bar: #242933;
+  --md-outline: #9aa3b5; --md-outline-variant: #4c566a; --omarchy-bar: #242933; color-scheme: dark;
 }
-html[data-look='omarchy'][data-palette='everforest'] {
+html[data-look='omarchy'][data-mode='light'][data-palette='nord'] { /* Nord Light */
+  --md-primary: #5e81ac; --md-on-primary: #ffffff; --md-primary-container: #d2dbe7; --md-on-primary-container: #384d67;
+  --md-secondary-container: #dad7e0; --md-on-secondary-container: #534050; --md-tertiary-container: #cfdbe1;
+  --md-error: #bf616a; --md-error-container: #e4d5db; --md-on-error-container: #733a40;
+  --md-success-container: #d3dad5; --md-on-success-container: #39492b;
+  --md-warning-container: #dfd9cd; --md-on-warning-container: #614612;
+  --md-surface: #eceff4; --md-on-surface: #2e3440; --md-on-surface-variant: #3b4252;
+  --md-surface-container-low: #e5e9f0; --md-surface-container: #dde2ea; --md-surface-container-high: #d8dee9;
+  --md-outline: #6a7488; --md-outline-variant: #c9d0dc; --omarchy-bar: #f5f7fa; color-scheme: light;
+}
+html[data-look='omarchy'][data-mode='dark'][data-palette='everforest'] { /* Everforest */
   --md-primary: #a7c080; --md-on-primary: #2d353b; --md-primary-container: #4a564c; --md-on-primary-container: #cad9b3;
   --md-secondary-container: #415558; --md-on-secondary-container: #b2d6d1; --md-tertiary-container: #425650;
   --md-error: #e67e80; --md-error-container: #59474c; --md-on-error-container: #f0b2b3;
@@ -54,9 +96,19 @@ html[data-look='omarchy'][data-palette='everforest'] {
   --md-warning-container: #57554b; --md-on-warning-container: #e9d7b2;
   --md-surface: #2d353b; --md-on-surface: #d3c6aa; --md-on-surface-variant: #c5bca4;
   --md-surface-container-low: #343f44; --md-surface-container: #3a464c; --md-surface-container-high: #3d484d;
-  --md-outline: #9da9a0; --md-outline-variant: #475258; --omarchy-bar: #232a2e;
+  --md-outline: #9da9a0; --md-outline-variant: #475258; --omarchy-bar: #232a2e; color-scheme: dark;
 }
-html[data-look='omarchy'][data-palette='rosepine'] {
+html[data-look='omarchy'][data-mode='light'][data-palette='everforest'] { /* Everforest Light */
+  --md-primary: #8da101; --md-on-primary: #2d353b; --md-primary-container: #e9e7ba; --md-on-primary-container: #556101;
+  --md-secondary-container: #dae4de; --md-on-secondary-container: #235976; --md-tertiary-container: #d9e8d0;
+  --md-error: #d73a3a; --md-error-container: #f6d4c5; --md-on-error-container: #812323;
+  --md-success-container: #e3e0ba; --md-on-success-container: #414b00;
+  --md-warning-container: #f2e3ba; --md-on-warning-container: #735300;
+  --md-surface: #fdf6e3; --md-on-surface: #4b585f; --md-on-surface-variant: #626f77;
+  --md-surface-container-low: #f4f0d9; --md-surface-container: #efebd4; --md-surface-container-high: #e6e2cc;
+  --md-outline: #829181; --md-outline-variant: #e0dcc7; --omarchy-bar: #fffbef; color-scheme: light;
+}
+html[data-look='omarchy'][data-mode='dark'][data-palette='rosepine'] { /* Rosé Pine */
   --md-primary: #ebbcba; --md-on-primary: #191724; --md-primary-container: #4b3f48; --md-on-primary-container: #f3d7d6;
   --md-secondary-container: #423a53; --md-on-secondary-container: #dccaf1; --md-tertiary-container: #38434f;
   --md-error: #eb6f92; --md-error-container: #4b2c3e; --md-on-error-container: #f3a9be;
@@ -64,10 +116,21 @@ html[data-look='omarchy'][data-palette='rosepine'] {
   --md-warning-container: #4e4038; --md-on-warning-container: #fadaad;
   --md-surface: #191724; --md-on-surface: #e0def4; --md-on-surface-variant: #c8c5de;
   --md-surface-container-low: #1f1d2e; --md-surface-container: #26233a; --md-surface-container-high: #2a2740;
-  --md-outline: #908caa; --md-outline-variant: #403d52; --omarchy-bar: #121019;
+  --md-outline: #908caa; --md-outline-variant: #403d52; --omarchy-bar: #121019; color-scheme: dark;
 }
+html[data-look='omarchy'][data-mode='light'][data-palette='rosepine'] { /* Rosé Pine Dawn */
+  --md-primary: #286983; --md-on-primary: #ffffff; --md-primary-container: #d4dbda; --md-on-primary-container: #183f4f;
+  --md-secondary-container: #e7dee1; --md-on-secondary-container: #564965; --md-tertiary-container: #dce3df;
+  --md-error: #b4637a; --md-error-container: #eddad8; --md-on-error-container: #6c3b49;
+  --md-success-container: #dce3df; --md-on-success-container: #34595f;
+  --md-warning-container: #f7e4cc; --md-on-warning-container: #8c5e1f;
+  --md-surface: #faf4ed; --md-on-surface: #575279; --md-on-surface-variant: #797593;
+  --md-surface-container-low: #f4ede8; --md-surface-container: #f2e9e1; --md-surface-container-high: #dfdad9;
+  --md-outline: #9893a5; --md-outline-variant: #dfdad9; --omarchy-bar: #fffaf3; color-scheme: light;
+}
+/* PALETTEN:END */
 html[data-look='omarchy'] {
-  --md-shadow: none; --shape-xl: 0; --shape-xxl: 0; --shape-full: 0; --spring: ease-out; color-scheme: dark;
+  --md-shadow: none; --shape-xl: 0; --shape-xxl: 0; --shape-full: 0; --spring: ease-out;
 }
 html[data-look='omarchy'] *, html[data-look='omarchy'] *::before, html[data-look='omarchy'] *::after { border-radius: 0 !important; }
 html[data-look='omarchy'], html[data-look='omarchy'] body, html[data-look='omarchy'] .login-pf, html[data-look='omarchy'] .login-pf body {
