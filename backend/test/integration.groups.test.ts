@@ -340,7 +340,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const a = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage A' })).body['id'] as string;
     const b = (await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage B' })).body['id'] as string;
     const bulk = await call(udo, 'POST', '/api/support/tickets/bulk', { ids: [a, b], action: 'assign', assigneeSub: udo.sub });
-    expect([bulk.body['ok'], bulk.body['failed']]).toEqual([2, 0]);
+    expect([bulk.status, bulk.body['ok'], bulk.body['failed']], JSON.stringify(bulk.body)).toEqual([200, 2, 0]);
     expect((await call(anna, 'POST', '/api/support/tickets/bulk', { ids: [a], action: 'priority', priority: 'high' })).status).toBe(403);
 
     const v = (await call(udo, 'GET', `/api/tickets/${a}`)).body['ticket']['version'];

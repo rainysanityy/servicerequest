@@ -5,7 +5,7 @@ import { getAccessLock, saveAccessLock } from '../accessLock.js';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
-import { ACTIVE_DELEGATION } from '../delegation.js';
+import { ACTIVE_DELEGATION, todayBerlin } from '../delegation.js';
 import { fillPlaceholders } from '../placeholders.js';
 import { addEvent, lockTicketForUser, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, priority, text, uuid } from '../util.js';
@@ -112,7 +112,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     if (allowedEmailDomains.length && !allowedEmailDomains.some((d) => domain === d || domain.endsWith(`.${d}`))) {
       throw new HttpError(422, `Vertretung nur mit dienstlicher Adresse (${allowedEmailDomains.map((d) => `@${d}`).join(', ')})`, 'delegate_domain');
     }
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const today = todayBerlin();
     const from = b.fromDate ?? today;
     if (b.untilDate && b.untilDate < from) throw new HttpError(422, '„Bis“ liegt vor „Ab“', 'delegate_dates');
     if (b.untilDate && b.untilDate < today) throw new HttpError(422, '„Bis“ liegt in der Vergangenheit', 'delegate_dates');

@@ -2,8 +2,12 @@ import type pg from 'pg';
 
 type Db = pg.Pool | pg.PoolClient;
 
+/** „Heute“ in deutscher Zeit – die Datenbank läuft in UTC, Vertretungen gelten nach Kalendertag in Berlin. */
+export const TODAY_SQL = `(now() AT TIME ZONE 'Europe/Berlin')::date`;
+export const todayBerlin = (): string => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
 /** Vertretung gilt heute (Datumsgrenzen einschließlich). */
-export const ACTIVE_DELEGATION = `d.from_date <= CURRENT_DATE AND (d.until_date IS NULL OR d.until_date >= CURRENT_DATE)`;
+export const ACTIVE_DELEGATION = `d.from_date <= ${TODAY_SQL} AND (d.until_date IS NULL OR d.until_date >= ${TODAY_SQL})`;
 
 /** Adressen, für die diese Person heute freigeben darf: eigene + alle, die sie gerade vertritt. */
 export async function approverEmailsFor(db: Db, email: string | null | undefined): Promise<string[]> {

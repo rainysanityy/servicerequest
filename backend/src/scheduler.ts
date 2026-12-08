@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { getAccessLock, saveAccessLock } from './accessLock.js';
 import { withTx } from './db.js';
-import { ACTIVE_DELEGATION } from './delegation.js';
+import { ACTIVE_DELEGATION, TODAY_SQL } from './delegation.js';
 
 /**
  * Hintergrundaufgaben alle 5 Minuten (server.ts):
@@ -123,7 +123,7 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
   });
 
   // ------------------------------------------------ abgelaufene Vertretungen
-  const exp = await pool.query('DELETE FROM approval_delegations WHERE until_date < CURRENT_DATE');
+  const exp = await pool.query(`DELETE FROM approval_delegations WHERE until_date < ${TODAY_SQL}`);
   res.delegationsExpired = exp.rowCount ?? 0;
   return res;
 }
