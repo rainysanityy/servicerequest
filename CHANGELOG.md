@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Dialoge ohne eigenes Eingabefeld beginnen oben (bisher sprang z. B. „Neuigkeiten“ wegen des Fokus auf „Schließen“ ans Ende)
+- Administration darf sich selbst als Abteilungsleitung freischalten (Migration 017); für den UHD bleibt die Vier-Augen-Regel
 - Anfragende bestätigen die Lösung nicht mehr („Lösung bestätigen“ entfällt, Übergang *Gelöst → Geschlossen* nur noch für den Support); „Nicht gelöst – erneut öffnen“ bleibt bis zum automatischen Abschluss
 - **Erste Reaktion** zählt jetzt auch bei Statuswechsel und Übernahme durch den Support (bisher nur bei Nachricht oder Lösung) – genauere Reaktionszeiten in SLA-Ampel, Statistik, Prognosen und Export
 - Antwortvorlagen: Eine andere Vorlage ersetzt die unverändert eingefügte statt sie anzuhängen; „Vorlage entfernen“
@@ -16,6 +18,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- Neuigkeiten: Anzeigezeitraum unter *Administration → Übersicht → Neuigkeiten* (Standard 60 Tage, 0 = alle; `PUT /api/admin/changelog`, Wert in `GET /api/announcement`)
 - **Abteilungsleitung erst nach Freischaltung:** Freigaben (auch in Vertretung) entscheiden und Vertretungen eintragen nur noch Konten, die UHD oder Administration freigeschaltet haben (Migration 016, `approver_verifications`). Antrag unter *Freigaben*, Prüfung unter *Konten → Abteilungsleitung – Freischaltungen* (Zähler am Menüpunkt), niemand entscheidet über sich selbst, Entzug beendet Vertretungen; Antragsformular schlägt freigeschaltete Abteilungsleitungen vor; API `/api/approvers*`, `/api/support/approvers*`
 - Gelöste Tickets werden nach `AUTO_CLOSE_DAYS` (Standard 7) automatisch geschlossen
 - Omarchy-Stil mit **hellen Varianten** (Tokyo Night Day, Catppuccin Latte, Gruvbox Light, Nord Light, Everforest Light, Rosé Pine Dawn): Hell/Dunkel/System gilt jetzt für beide Stile, auch auf der Anmeldeseite; Paletten zentral in `frontend/src/theme/omarchy-palettes.json`, Login-Stylesheet daraus erzeugt (`scripts/gen-login-omarchy-css.py`, CI prüft den Stand)

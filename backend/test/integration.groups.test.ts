@@ -477,12 +477,30 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     // niemand schaltet sich selbst frei
     expect((await call(udo, 'POST', '/api/approvers/request', { department: 'IT' })).status).toBe(200);
     expect((await call(udo, 'POST', `/api/support/approvers/${udo.sub}/decision`, { decision: 'approve' })).body['error']).toBe('self_decision');
+    // die Administration darf sich selbst freischalten
+    const ada: U = mk('ada', ['admin']);
+    expect((await call(ada, 'GET', '/api/me')).status).toBe(200);
+    expect((await call(ada, 'POST', '/api/approvers/request', { department: 'IT-Leitung' })).status).toBe(200);
+    expect((await call(ada, 'POST', `/api/support/approvers/${ada.sub}/decision`, { decision: 'approve' })).status).toBe(200);
+    expect((await call(ada, 'GET', '/api/approvers/me')).body['verification']['state']).toBe('approved');
+    // und auch UHD-Anträge entscheiden
+    expect((await call(ada, 'POST', `/api/support/approvers/${udo.sub}/decision`, { decision: 'approve' })).status).toBe(200);
     // Entzug: Vertretungen enden, Freigaben wieder gesperrt
     expect((await call(ben, 'PUT', '/api/approvals/delegation', { delegateEmail: dave.email })).status).toBe(200);
     expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'revoke', comment: 'Abteilung gewechselt' })).status).toBe(200);
     expect((await call(ben, 'GET', '/api/approvals')).body['verified']).toBe(false);
     expect((await call(ben, 'GET', '/api/approvals/delegation')).body['mine']).toBeFalsy();
   }, 20_000);
+
+  it('Neuigkeiten: Anzeigezeitraum nur durch die Administration', async () => {
+    const ada: U = mk('ada', ['admin']);
+    expect((await call(anna, 'GET', '/api/announcement')).body['changelogDays']).toBe(60);
+    expect((await call(udo, 'PUT', '/api/admin/changelog', { days: 14 })).status).toBe(403);
+    expect((await call(ada, 'PUT', '/api/admin/changelog', { days: 4000 })).status).toBe(400);
+    expect((await call(ada, 'PUT', '/api/admin/changelog', { days: 14 })).status).toBe(200);
+    expect((await call(anna, 'GET', '/api/announcement')).body['changelogDays']).toBe(14);
+    await call(ada, 'PUT', '/api/admin/changelog', { days: 60 });
+  });
 
   it('Gelöste Tickets: keine Bestätigung durch Anfragende, automatischer Abschluss', async () => {
     const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {} });

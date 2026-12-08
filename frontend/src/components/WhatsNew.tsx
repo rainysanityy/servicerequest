@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
+import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { CHANGELOG, LATEST_CHANGE, stampOf, type Audience } from '../changelog';
 import { fmtDate } from '../util/format';
 import { Icon } from './Icon';
-import { Dialog } from './ui';
+import { Dialog, useApi } from './ui';
 
 const KEY = 'srp.changelog.seen';
 const read = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -16,10 +17,14 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
   const [seen, setSeen] = useState(read);
   const [open, setOpen] = useState(false);
   const visible = (a?: Audience) => !a || a === 'all' || (a === 'support' && hasRole('first-level', 'admin')) || (a === 'admin' && hasRole('admin'));
-  const entries = useMemo(
-    () => CHANGELOG.map((e) => ({ ...e, stamp: stampOf(e), items: e.items.filter((i) => visible(i.for)) })).filter((e) => e.items.length > 0),
-    [],
-  );
+  // Anzeigezeitraum stellt die Administration ein (Administration → Übersicht → Neuigkeiten), 0 = alle
+  const cfg = useApi(() => api.get<{ changelogDays?: number }>('/api/announcement'), []);
+  const days = cfg.data?.changelogDays ?? 60;
+  const entries = useMemo(() => {
+    const cutoff = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10) : '';
+    return CHANGELOG.filter((e) => e.date >= cutoff)
+      .map((e) => ({ ...e, stamp: stampOf(e), items: e.items.filter((i) => visible(i.for)) })).filter((e) => e.items.length > 0);
+  }, [days]);
   const hasNew = !!entries[0] && entries[0].stamp > seen;
 
   const show = () => { setOpen(true); };
@@ -40,6 +45,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
       <Dialog open={open} title="Neuigkeiten im Portal" onClose={close}
         actions={<button className="btn filled" onClick={close}>Schließen</button>}>
         <div className="stack changelog">
+          {entries.length === 0 ? <p className="body-m muted">Zurzeit keine Neuigkeiten.</p> : null}
           {entries.map((e) => {
             const isNew = e.stamp > seen;
             return (

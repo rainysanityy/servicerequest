@@ -11,7 +11,8 @@ type Db = pg.Pool | pg.PoolClient;
 /**
  * Abteilungsleitung (Freigabeberechtigung) erst nach Freischaltung.
  * Wer Anträge freigeben will – auch in Vertretung –, beantragt die Freischaltung mit Angabe der Abteilung;
- * UHD oder Administration prüfen (z. B. Organigramm, Rückruf) und schalten frei. Niemand entscheidet über sich selbst.
+ * UHD oder Administration prüfen (z. B. Organigramm, Rückruf) und schalten frei. Der UHD entscheidet nicht über sich selbst,
+ * die Administration darf alle freischalten – auch sich selbst (im Audit-Log als self vermerkt).
  * Bis dahin bleiben an die Person gerichtete Freigaben offen; der Support kann sie wie bisher stellvertretend entscheiden.
  */
 export async function isVerifiedApprover(db: Db, sub: string): Promise<boolean> {
@@ -97,7 +98,10 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
     const user = mustUser(req);
     const { sub } = SubParam.parse(req.params);
     const b = Decision.parse(req.body);
-    if (sub === user.sub) throw new HttpError(403, 'Über die eigene Freischaltung entscheidet eine andere Person aus UHD oder Administration', 'self_decision');
+    // Administration darf alle freischalten, auch sich selbst; der UHD nicht über sich selbst
+    if (sub === user.sub && !user.roles.includes('admin')) {
+      throw new HttpError(403, 'Über die eigene Freischaltung entscheidet eine andere Person aus UHD oder Administration', 'self_decision');
+    }
     if (b.decision !== 'approve' && b.comment.length < 3) throw new HttpError(422, 'Bitte begründen Sie die Entscheidung', 'comment_required');
     return withTx(pool, async (c) => {
       const v = (await c.query<{ state: string; email: string | null; username: string }>(
@@ -117,7 +121,7 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
       }
       await writeAudit(c, req, {
         action: `approver.${b.decision}`, entityType: 'user', entityId: v.username,
-        details: { withComment: !!b.comment, delegationsRemoved: delegations },
+        details: { withComment: !!b.comment, delegationsRemoved: delegations, self: sub === user.sub },
       });
       return { state };
     });

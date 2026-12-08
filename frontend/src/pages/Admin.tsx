@@ -75,6 +75,7 @@ function Overview() {
       <UpdateCard />
       <MaintenanceAdmin />
       <AnnouncementAdmin />
+      <ChangelogAdmin />
     </div>
   );
 }
@@ -280,6 +281,34 @@ function toLocalInput(iso: string | null): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+/** Wie lange Einträge unter „Neuigkeiten“ sichtbar bleiben. */
+function ChangelogAdmin() {
+  const cur = useApi(() => api.get<{ changelogDays?: number }>('/api/announcement'), []);
+  const [days, setDays] = useState('60');
+  const s = useSaver();
+  useEffect(() => { if (cur.data?.changelogDays !== undefined) setDays(String(cur.data.changelogDays)); }, [cur.data]);
+  const n = Number(days);
+  const valid = days.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 3650;
+  return (
+    <section className="card stack" aria-labelledby="cl-title">
+      <h2 id="cl-title" className="title-l row"><Icon name="history" /> Neuigkeiten</h2>
+      <p className="body-m muted">Ältere Einträge verschwinden aus „Neuigkeiten“, sobald sie älter als der eingestellte Zeitraum sind. 0 = alle Einträge anzeigen. Die vollständige Liste steht weiterhin in CHANGELOG.md.</p>
+      <ErrorBanner error={cur.error ?? s.error} />
+      <div className="row wrap">
+        <div className={`field ${valid ? '' : 'invalid'}`}><label htmlFor="cl-days">Neuigkeiten anzeigen für die letzten … Tage</label>
+          <input id="cl-days" className="input" type="number" min={0} max={3650} step={1} value={days} onChange={(e) => setDays(e.target.value)} /></div>
+        <span className="row">
+          {[14, 30, 60, 0].map((d) => <button key={d} type="button" className="btn text small" onClick={() => setDays(String(d))}>{d === 0 ? 'alle' : `${d} Tage`}</button>)}
+        </span>
+      </div>
+      <div className="row">
+        <button className="btn filled" disabled={s.busy || !valid || n === cur.data?.changelogDays}
+          onClick={() => void s.save(() => api.put('/api/admin/changelog', { days: n }), 'Zeitraum für Neuigkeiten gespeichert', cur.reload)}>Speichern</button>
+      </div>
+    </section>
+  );
+}
+
 function AnnouncementAdmin() {
   const cur = useApi(() => api.get<{ announcement: Announcement | null; active: boolean }>('/api/admin/announcement'), []);
   const [text, setText] = useState('');

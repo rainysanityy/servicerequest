@@ -27,6 +27,15 @@ async function read(db: pg.Pool | pg.PoolClient): Promise<Announcement | null> {
   } catch { return null; }
 }
 
+/** Neuigkeiten (Knopf „Neuigkeiten“): nur Einträge der letzten N Tage anzeigen, 0 = alle. */
+const CHANGELOG_DEFAULT_DAYS = 60;
+async function readChangelogDays(db: pg.Pool | pg.PoolClient): Promise<number> {
+  const { rows } = await db.query<{ value: string }>(`SELECT value FROM portal_settings WHERE key = 'changelog.days'`);
+  const n = Number(rows[0]?.value ?? CHANGELOG_DEFAULT_DAYS);
+  return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : CHANGELOG_DEFAULT_DAYS;
+}
+const ChangelogBody = z.object({ days: z.number().int().min(0).max(3650) }).strict();
+
 /** Sichtbar, solange Text gesetzt und das Ablaufdatum nicht erreicht ist. */
 export function isActive(a: Announcement | null, now = new Date()): a is Announcement {
   return !!a && !!a.text && (!a.until || new Date(a.until).getTime() > now.getTime());
@@ -78,6 +87,7 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
     return {
       announcement: isActive(a) ? a : null,
       maintenance: m ? { id: m.id, startsAt: m.starts_at.toISOString(), endsAt: m.ends_at.toISOString(), message: m.message, active: m.state === 'active', lockAccess: m.lock_access } : null,
+      changelogDays: await readChangelogDays(pool),
     };
   });
 
@@ -100,5 +110,16 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
       return read(c);
     });
     return { announcement: a, active: isActive(a) };
+  });
+
+  app.put('/api/admin/changelog', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const b = ChangelogBody.parse(req.body);
+    await withTx(pool, async (c) => {
+      await c.query(
+        `INSERT INTO portal_settings (key, value) VALUES ('changelog.days', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [String(b.days)]);
+      await writeAudit(c, req, { action: 'admin.changelog.days', entityType: 'settings', entityId: 'changelog.days', details: { days: b.days } });
+    });
+    return { changelogDays: b.days };
   });
 }

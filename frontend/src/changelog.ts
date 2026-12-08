@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: '„Neuigkeiten“ öffnet sich jetzt oben beim neuesten Eintrag.' },
+      { text: 'Unter Übersicht → Neuigkeiten einstellen, wie lange Einträge sichtbar bleiben. Abteilungsleitungen freischalten – auch sich selbst.', for: 'admin' },
       { text: 'Gelöste Tickets müssen Sie nicht mehr bestätigen – sie werden nach 7 Tagen automatisch geschlossen. Erneut öffnen geht bis dahin weiter.' },
       { text: 'Vorgesetzte: Freigaben entscheiden Sie nach einmaliger Freischaltung als Abteilungsleitung (unter „Freigaben“ beantragen).' },
       { text: 'Abteilungsleitungen freischalten, ablehnen oder entziehen unter Konten → Abteilungsleitung – Freischaltungen.', for: 'support' },

@@ -115,7 +115,8 @@ const FILTERS: { value: 'requested' | 'approved' | 'all'; label: string }[] = [
 
 /** UHD/Administration: Anträge auf Freischaltung prüfen, Freischaltungen entziehen. */
 export function ApproverVerifications() {
-  const { me } = useAuth();
+  const { me, hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
   const [filter, setFilter] = useState<'requested' | 'approved' | 'all'>('requested');
   const list = useApi(() => api.get<{ items: Row[] }>('/api/support/approvers', { state: filter }), [filter]);
   const [act, setAct] = useState<{ row: Row; decision: 'approve' | 'reject' | 'revoke' } | null>(null);
@@ -144,13 +145,14 @@ export function ApproverVerifications() {
           {FILTERS.map((f) => <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</button>)}
         </div>
       </div>
-      <p className="body-m muted">Nur freigeschaltete Abteilungsleitungen dürfen Anträge freigeben. Vor dem Freischalten prüfen, ob die Person die angegebene Abteilung wirklich leitet – z. B. Organigramm oder Rückruf über das Telefonverzeichnis. Über die eigene Freischaltung entscheidet eine andere Person.</p>
+      <p className="body-m muted">Nur freigeschaltete Abteilungsleitungen dürfen Anträge freigeben. Vor dem Freischalten prüfen, ob die Person die angegebene Abteilung wirklich leitet – z. B. Organigramm oder Rückruf über das Telefonverzeichnis. Über die eigene Freischaltung entscheidet beim UHD eine andere Person; die Administration kann alle freischalten, auch sich selbst.</p>
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
         <div className="table-wrap"><table className="data">
           <thead><tr><th>Person</th><th>Abteilung</th><th>Status</th><th>Offene Freigaben</th><th /></tr></thead>
           <tbody>{list.data.items.map((r) => {
-            const self = r.sub === me.sub;
+            // Administration darf alle freischalten, auch sich selbst; der UHD nicht über sich selbst
+            const self = r.sub === me.sub && !isAdmin;
             return (
               <tr key={r.sub}>
                 <td><strong>{r.name}</strong><br /><span className="body-s muted">{r.email ?? '–'} · <span className="mono">{r.username}</span></span></td>

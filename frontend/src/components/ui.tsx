@@ -225,11 +225,21 @@ export function Dialog({ open, title, children, onClose, actions }: {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Der Browser fokussiert das erste bedienbare Element – ohne eigenes Eingabefeld ist das oft ein Knopf
+      // ganz unten (z. B. „Schließen“), und lange Inhalte stehen dann am Ende. Dann oben beginnen.
+      const f = document.activeElement;
+      if (!f || f === d || f.closest('.dialog-actions')) {
+        d.focus();
+        d.scrollTop = 0;
+        d.querySelector<HTMLElement>('.dialog-body')?.scrollTo({ top: 0 });
+      }
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="dlg-title" onClose={onClose} onCancel={onClose}>
+    <dialog ref={ref} className="dialog" aria-labelledby="dlg-title" tabIndex={-1} onClose={onClose} onCancel={onClose}>
       <h2 id="dlg-title" className="headline-s">{title}</h2>
       <div className="stack">{children}</div>
       <div className="dialog-actions">{actions}</div>

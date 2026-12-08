@@ -122,7 +122,7 @@ Die Startseite zeigt Ihnen auf einen Blick:
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
 * die **Telefonnummer des Service Desks** für dringende Störungen,
-* ganz unten **„Neuigkeiten“**: was sich im Portal geändert hat (ein roter Punkt zeigt Neues seit dem letzten Öffnen).
+* ganz unten **„Neuigkeiten“**: was sich im Portal zuletzt geändert hat, neueste oben (ein roter Punkt zeigt Neues seit dem letzten Öffnen).
 
 ## Heller und dunkler Modus
 
