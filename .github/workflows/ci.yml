@@ -357,7 +357,7 @@ jobs:
       - name: Compose-Datei validieren
         run: |
           cp .env.example .env
-          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password; do echo x > secrets/$s; done
+          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do echo x > secrets/$s; done
           docker compose config -q
       - name: ShellCheck
         run: |
@@ -365,7 +365,7 @@ jobs:
           shellcheck -S warning scripts/*.sh fedora-hardening/scripts/*.sh db/init/*.sh
           shellcheck -s sh -S warning proxy/entrypoint/*.sh
       - name: JSON prüfen
-        run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json fedora-hardening/files/docker/daemon.json; do jq empty "$f"; done
+        run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json fedora-hardening/files/docker/daemon.json grafana/dashboards/*.json; do jq empty "$f"; done
 
   images:
     name: Container-Images bauen
@@ -448,6 +448,29 @@ jobs:
           ./scripts/prod-preflight.sh | grep -q 'selbstsigniert (vorläufig)'
           # Upload-Endpunkt existiert und ist geschützt
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "https://$H:$P/api/admin/tls")" = 401
+      - name: Grafana – Proxy, Keycloak-Anmeldung, Read-only-Rolle, Dashboard-Abfragen
+        run: |
+          C=(curl -sk --resolve "$H:$P:127.0.0.1")
+          for i in $(seq 1 60); do test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/health")" = 200 && break; sleep 5; done
+          test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/health")" = 200
+          # ohne Anmeldung: weiter zur Anmeldung über Keycloak (kein Grafana-Loginformular)
+          loc=$("${C[@]}" -o /dev/null -w '%{redirect_url}' "https://$H:$P/grafana/login/generic_oauth")
+          echo "$loc" | grep -q "^https://$H/auth/realms/itportal/protocol/openid-connect/auth?"
+          echo "$loc" | grep -q 'client_id=grafana'
+          echo "$loc" | grep -q 'code_challenge_method=S256'
+          # Keycloak kennt den Client und die Redirect-URI (sonst Fehlerseite 400)
+          test "$("${C[@]}" -o /dev/null -w '%{http_code}' "${loc/https:\/\/$H/https://$H:$P}")" = 200
+          test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-uebersicht")" = 401
+          # Datenbank: nur die Sichten stats_*, keine Tabellen, nur lesend
+          GPW=$(cat secrets/grafana_db_password)
+          g() { docker compose exec -T -e PGPASSWORD="$GPW" db psql -h 127.0.0.1 -U portal_grafana -d portal -v ON_ERROR_STOP=1 -qtA "$@"; }
+          test "$(g -c 'SELECT count(*) FROM stats_backlog_daily')" = 401
+          if g -c 'SELECT count(*) FROM tickets' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
+          if g -c 'SELECT count(*) FROM user_profiles' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
+          test "$(g -c 'SHOW transaction_read_only')" = on
+          python3 grafana/check-queries.py | g
+          # Provisionierung ohne Fehler (Datenquelle, Dashboard)
+          if docker compose logs grafana 2>&1 | grep -iE 'level=(error|crit).*(provision|datasource|dashboard)'; then exit 1; fi
       - name: Zertifikatstausch über das Volume (wie nach Upload in der Admin-Oberfläche)
         run: |
           fp() { echo | openssl s_client -connect 127.0.0.1:$P -servername $H 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2; }

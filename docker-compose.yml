@@ -6,6 +6,7 @@
 #    app       : Proxy <-> Frontend / Backend / Keycloak       (internal)
 #    data      : Backend/Migrator <-> PostgreSQL (Portal-DB)    (internal)
 #    iam-data  : Keycloak <-> PostgreSQL (Keycloak-DB)          (internal)
+#    Grafana   : app (Proxy, Keycloak) + data (nur Rolle portal_grafana, Lesen der Sichten stats_*)
 #  Alle Container: non-root, read-only rootfs, cap_drop ALL,
 #  no-new-privileges, Ressourcenlimits, Healthchecks.
 # =============================================================================
@@ -231,6 +232,7 @@ services:
       - postgres_superuser_password
       - portal_migrator_db_password
       - portal_app_db_password
+      - grafana_db_password
     volumes:
       - portal_db_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro,Z
@@ -339,6 +341,96 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 512M, pids: 256 }
 
+  # ---------------------------------------------------------------------------
+  # Grafana (Kennzahlen-Dashboards unter /grafana/, Anmeldung über Keycloak)
+  #   Lesezugriff nur auf anonymisierte Sichten (Rolle portal_grafana, Migration 015).
+  #   Rollen: Portal-Admins = Editor, UHD = Viewer, alle anderen kein Zugang.
+  # ---------------------------------------------------------------------------
+  grafana:
+    <<: *hardening
+    image: ${GRAFANA_IMAGE:-docker.io/grafana/grafana}:${GRAFANA_VERSION:-13.4.0}
+    user: "472:0"
+    environment:
+      TZ: Europe/Berlin
+      GF_SERVER_ROOT_URL: https://${PORTAL_HOSTNAME}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SERVER_ENFORCE_DOMAIN: "false"
+      GF_LOG_MODE: console
+      GF_LOG_LEVEL: warn
+      GF_SECURITY_ADMIN_USER: grafana-admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/grafana_secret_key
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: lax
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
+      GF_SECURITY_ALLOW_EMBEDDING: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_USERS_DEFAULT_LANGUAGE: de-DE
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Europe/Berlin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://${PORTAL_HOSTNAME}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2F${PORTAL_HOSTNAME}%2F
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Portal-Anmeldung
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE: /run/secrets/grafana_oidc_secret
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://${PORTAL_HOSTNAME}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/auth
+      # Token und Benutzerinfo direkt im internen Netz (Aussteller bleibt dank KC_HOSTNAME gleich)
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: http://keycloak:8080/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: http://keycloak:8080/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/userinfo
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(portal_roles[*], 'admin') && 'Editor' || contains(portal_roles[*], 'first-level') && 'Viewer'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "false"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC: "false"
+      # kein Internetzugang nötig: keine Update-/Plugin-Abfragen, keine vorinstallierten Plugins
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SNAPSHOTS_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_LIVE_MAX_CONNECTIONS: "0"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      PORTAL_DB_NAME: ${PORTAL_DB_NAME:-portal}
+    secrets:
+      - grafana_db_password
+      - grafana_oidc_secret
+      - grafana_admin_password
+      - grafana_secret_key
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro,Z
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - app
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || curl -fsS -o /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M, pids: 256 }
+
 networks:
   edge:
     driver: bridge
@@ -356,6 +448,7 @@ volumes:
   portal_db_data:
   keycloak_db_data:
   tls:
+  grafana_data:
 
 secrets:
   # Nur für den Build: Kopie des Host-Vertrauensspeichers (scripts/build-ca.sh), sonst leer
@@ -367,3 +460,11 @@ secrets:
     file: ./secrets/portal_migrator_db_password
   portal_app_db_password:
     file: ./secrets/portal_app_db_password
+  grafana_db_password:
+    file: ./secrets/grafana_db_password
+  grafana_oidc_secret:
+    file: ./secrets/grafana_oidc_secret
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password
+  grafana_secret_key:
+    file: ./secrets/grafana_secret_key

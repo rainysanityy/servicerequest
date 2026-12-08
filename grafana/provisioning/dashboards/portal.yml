@@ -1,0 +1,14 @@
+# Mitgelieferte Dashboards (Ordner "Servicerequest"). Änderungen in der Oberfläche werden nicht
+# gespeichert – eigene Varianten über "Speichern unter" in einem anderen Ordner anlegen.
+apiVersion: 1
+providers:
+  - name: servicerequest
+    orgId: 1
+    folder: Servicerequest
+    folderUid: srp
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana-dashboards

@@ -84,6 +84,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | First-Level-Support (`first-level`) | alle Tickets, interne Notizen, E-Mail der anfragenden Person |
 | Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
+| Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen | erhalten die für die Freigabe nötigen Angaben außerhalb des Portals (z. B. E-Mail mit Ticketnummer) |
 
 Eine Übermittlung an Dritte außerhalb des Unternehmens oder in Drittländer findet **nicht** statt. Das Portal lädt keine externen Ressourcen (Schriften, Skripte, CDNs, Analyse-Dienste).
@@ -131,6 +132,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Minimale Angaben für neue Konten | Für Kontoanträge werden nur Name, Eintritt, Organisation und Referenzperson erfasst – keine Privatanschrift, Geburtsdaten o. Ä. |
 | Statistiken nur aggregiert | Kennzahlen ausschließlich als Summen/Durchschnitte; keine Auswertung je bearbeitender Person; allgemeine Kennzahlen unterdrücken Gruppen mit weniger als 3 Tickets; Umfang je Rolle serverseitig begrenzt |
 | Assistent ohne Speicherung | Eingaben im Hilfe-Assistenten werden nur für die Suche verarbeitet, weder gespeichert noch protokolliert; keine KI, keine externen Dienste; Ticketstatus nur für eigene Tickets (Support: alle) |
+| Grafana-Dashboards | Lesezugriff ausschließlich auf anonymisierte Sichten (DB-Rolle ohne Tabellenrechte, nur lesend); Zugang nur für UHD/Administration über Keycloak mit Zwei-Faktor; keine externen Abrufe; keine Auswertung einzelner Bearbeitender |
 | Anonymisierter Statistik-Export | XML-Export (UHD/Admin) enthält nur Aggregate und strukturierte Ticketmerkmale (gerundete Zeitpunkte, laufende Nummer statt Ticketnummer); keine Personen, Adressen, Texte oder Bearbeitenden; jeder Export wird protokolliert; Weitergabe an externe Dienste nur nach Freigabe |
 | Prognosen ohne Personenbezug | Vorhersagen (Aufkommen, Fristrisiko, Dauer) nutzen nur Zeitpunkte, Kategorie, Katalogeintrag und Priorität von Tickets – keine Inhalte, keine bearbeitende Person; Dauer-Erfahrungswerte erst ab 8 Vergleichstickets und nur als Quantile; Berechnung im Portal, keine externen Dienste |
 | Anonymisierung statt Löschung | Abgeschlossene Tickets verlieren nach Fristablauf alle Inhalte und Personenbezüge; aggregierte Statistik bleibt möglich |

@@ -224,6 +224,19 @@ Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und
 
 **Nicht enthalten** sind Namen, E-Mail-Adressen, anfragende, bearbeitende und freigebende Personen, Titel, Beschreibungen, Formularangaben, Nachrichten und Bewertungskommentare. Jeder Export steht im Audit-Log (`stats.export`). Auch anonymisierte Daten können bei sehr kleinen Fallzahlen Rückschlüsse erlauben – vor der Weitergabe an externe Dienste die Vorgaben des Datenschutzkonzepts beachten.
 
+### Grafana-Dashboards
+
+**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt automatisch mit Ihrem Portal-Konto. UHD sieht die Dashboards, Administratoren können zusätzlich eigene Dashboards anlegen.
+
+Das mitgelieferte Dashboard **Servicerequest – Übersicht** zeigt für den oben rechts gewählten Zeitraum:
+
+* Kennzahlen: neue und aktuell offene Tickets, erste Reaktion und Lösungszeit (Median), SLA-Quote, Zufriedenheit,
+* Verlauf: Eingang und Erledigung pro Tag, offene Tickets je Tag, SLA-Quote und Bearbeitungszeiten pro Woche,
+* Verteilung: nach Kategorie, häufigste Anträge, Priorität, Uhrzeit und Wochentag,
+* Kategorien im Vergleich und Verteilung der Sternebewertungen.
+
+Mit **Kategorie** und **Priorität** oben links filtern Sie alle Panels. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
+
 ### Prognosen
 
 Darunter folgt der Bereich **Prognosen**. Er rechnet nur mit den eigenen Tickets, ohne externe Dienste und ohne Auswertung einzelner Personen. Es sind Schätzungen zur Planung, keine Zusagen.

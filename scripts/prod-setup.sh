@@ -201,6 +201,7 @@ for _ in $(seq 1 60); do
 done
 [[ "$code" == 200 ]] || { docker compose ps; die "Keycloak nicht erreichbar – Logs: docker compose logs keycloak"; }
 docker compose ps
+./scripts/grafana-db-role.sh
 
 # ------------------------------------------- 6. Keycloak: MFA + erster Admin
 say "6/7 Keycloak: Zwei-Faktor-Pflicht und erstes Portal-Admin-Konto"
@@ -230,6 +231,7 @@ cat <<EOF
 
 =====================================================================
  Portal läuft:  https://${PORTAL_HOSTNAME}
+ Kennzahlen:    https://${PORTAL_HOSTNAME}/grafana/  (Portal-Admins und UHD, Anmeldung mit dem Portal-Konto)
 
  ${CERT_NOTE}
 

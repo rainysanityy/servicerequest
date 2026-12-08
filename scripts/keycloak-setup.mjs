@@ -9,6 +9,8 @@
 //     Dasselbe im Realm master für Rolle "admin" (Keycloak-Admin-Konsole; abschaltbar mit MASTER_MFA=no).
 //  0. Adressen des SPA-Clients (portal-frontend) an PORTAL_HOSTNAME angleichen – der Realm-Import
 //     setzt sie nur beim ersten Start; so klappt der spätere Wechsel IP -> DNS-Name ohne Neuaufbau.
+//  0d. OIDC-Client "grafana" (Kennzahlen unter /grafana/) anlegen bzw. abgleichen – Secret aus
+//     GRAFANA_OIDC_SECRET (secrets/grafana_oidc_secret), Rollen im Claim "portal_roles".
 //  2. Optional: erstes Portal-Admin-Konto anlegen (Gruppe /IT-Portal-Admins,
 //     temporäres Passwort, TOTP-Einrichtung beim ersten Login).
 //
@@ -181,6 +183,41 @@ async function setupMfa(realmName, role, what) {
     if (missingScope.length) await api('POST', `/clients/${svc.id}/scope-mappings/clients/${rm.id}`, missingScope.map(({ id, name }) => ({ id, name })));
     log(missing.length || missingScope.length ? '✓ Sicherheits-Audit: Leserechte view-realm/view-events ergänzt' : '✓ Sicherheits-Audit: Leserechte vorhanden');
   }
+}
+
+// ------------------------------------------------------- 0d. Grafana-Client
+// Vertraulicher Client mit Code-Flow + PKCE. Grafana ordnet die Realm-Rollen zu (admin → Editor,
+// first-level → Viewer, sonst kein Zugang); dafür ein flacher Claim "portal_roles" in ID-Token und Userinfo.
+if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
+  const origin = `https://${env('PORTAL_HOSTNAME')}`;
+  const want = {
+    clientId: 'grafana', name: 'Kennzahlen (Grafana)', description: 'Grafana unter /grafana/, Anmeldung über das Portal-Konto',
+    enabled: true, protocol: 'openid-connect', publicClient: false, clientAuthenticatorType: 'client-secret',
+    secret: env('GRAFANA_OIDC_SECRET'), standardFlowEnabled: true, implicitFlowEnabled: false,
+    directAccessGrantsEnabled: false, serviceAccountsEnabled: false, frontchannelLogout: true, fullScopeAllowed: true,
+    rootUrl: `${origin}/grafana/`, baseUrl: `${origin}/grafana/`,
+    redirectUris: [`${origin}/grafana/login/generic_oauth`], webOrigins: [origin],
+    attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': `${origin}/*` },
+  };
+  let [gc] = await api('GET', '/clients?clientId=grafana');
+  if (!gc) {
+    await api('POST', '/clients', want);
+    [gc] = await api('GET', '/clients?clientId=grafana');
+    log('✓ Grafana: OIDC-Client "grafana" angelegt');
+  } else {
+    await api('PUT', `/clients/${gc.id}`, { ...gc, ...want, attributes: { ...(gc.attributes ?? {}), ...want.attributes } });
+    log('✓ Grafana: OIDC-Client "grafana" abgeglichen');
+  }
+  const mappers = await api('GET', `/clients/${gc.id}/protocol-mappers/models`);
+  if (!mappers.some((m) => m.name === 'portal-roles')) {
+    await api('POST', `/clients/${gc.id}/protocol-mappers/models`, {
+      name: 'portal-roles', protocol: 'openid-connect', protocolMapper: 'oidc-usermodel-realm-role-mapper',
+      config: { 'claim.name': 'portal_roles', multivalued: 'true', 'jsonType.label': 'String',
+        'id.token.claim': 'true', 'access.token.claim': 'true', 'userinfo.token.claim': 'true', 'introspection.token.claim': 'true' },
+    });
+  }
+} else {
+  log('• Grafana-Client übersprungen (GRAFANA_OIDC_SECRET fehlt)');
 }
 
 // ------------------------------------------------------- 0a. OTP-Verfahren

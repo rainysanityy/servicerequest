@@ -54,7 +54,8 @@ fi
 
 # --------------------------------------------------------------- Secrets
 section "Secrets"
-for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password; do
+for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password \
+         grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do
   if [[ -s "secrets/$s" ]] && (( $(wc -c < "secrets/$s") >= 24 )); then ok "secrets/$s"; else err "secrets/$s fehlt oder zu kurz"; fi
 done
 [[ -d secrets && "$(stat -c %a secrets)" == 700 ]] && ok "secrets/ Rechte 700" || err "secrets/ muss Rechte 700 haben"

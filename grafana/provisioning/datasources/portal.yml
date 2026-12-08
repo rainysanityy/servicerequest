@@ -1,0 +1,21 @@
+# Datenquelle: Portal-Datenbank, Rolle portal_grafana (nur Lesen der anonymisierten Sichten stats_*)
+apiVersion: 1
+datasources:
+  - name: Portal (anonymisiert)
+    uid: srp-portal
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: db:5432
+    user: portal_grafana
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ${PORTAL_DB_NAME}
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+      maxOpenConns: 5
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $__file{/run/secrets/grafana_db_password}

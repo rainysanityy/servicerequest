@@ -33,3 +33,17 @@ ALTER ROLE portal_app      SET idle_in_transaction_session_timeout = '30s';
 
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 EOSQL
+
+# Grafana: nur Lesezugriff auf die anonymisierten Sichten stats_* (Rechte vergibt Migration 015).
+# Bestehende Installationen: scripts/grafana-db-role.sh (läuft in prod-setup.sh/update.sh).
+if [ -s /run/secrets/grafana_db_password ]; then
+  psql -v ON_ERROR_STOP=1 -v grafana_pw="$(cat /run/secrets/grafana_db_password)" \
+       --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'EOSQL'
+CREATE ROLE portal_grafana LOGIN PASSWORD :'grafana_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 10;
+GRANT CONNECT ON DATABASE :"DBNAME" TO portal_grafana;
+GRANT USAGE ON SCHEMA portal TO portal_grafana;
+ALTER ROLE portal_grafana SET search_path = portal;
+ALTER ROLE portal_grafana SET default_transaction_read_only = on;
+ALTER ROLE portal_grafana SET statement_timeout = '30s';
+EOSQL
+fi

@@ -1,0 +1,1203 @@
+{
+ "uid": "srp-uebersicht",
+ "title": "Servicerequest – Übersicht",
+ "tags": [
+  "servicerequest"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "editable": false,
+ "graphTooltip": 1,
+ "refresh": "5m",
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "description": "Kennzahlen aus dem Service-Request-Portal (anonymisiert: keine Personen, Titel oder Texte).",
+ "links": [
+  {
+   "title": "Portal öffnen",
+   "type": "link",
+   "url": "/",
+   "targetBlank": false,
+   "icon": "external link"
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "category",
+    "label": "Kategorie",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "srp-portal"
+    },
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "allValue": "'*'",
+    "current": {
+     "selected": true,
+     "text": [
+      "Alle"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "query": "SELECT category AS __text, category_id AS __value FROM stats_tickets GROUP BY 1, 2 ORDER BY 1",
+    "definition": "SELECT category AS __text, category_id AS __value FROM stats_tickets GROUP BY 1, 2 ORDER BY 1",
+    "sort": 0
+   },
+   {
+    "name": "priority",
+    "label": "Priorität",
+    "type": "custom",
+    "multi": true,
+    "includeAll": true,
+    "allValue": "'*'",
+    "query": "Kritisch : critical,Hoch : high,Mittel : medium,Niedrig : low",
+    "current": {
+     "selected": true,
+     "text": [
+      "Alle"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "options": []
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Kennzahlen im gewählten Zeitraum",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Neue Tickets",
+   "description": "Im Zeitraum eingegangene Tickets (ohne zusammengeführte).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "–"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Offen (aktuell)",
+   "description": "Derzeit nicht abgeschlossene Tickets, unabhängig vom Zeitraum.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE NOT is_final AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority))"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "–"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Erste Reaktion (Median)",
+   "description": "Kalenderzeit von Eingang bis zur ersten Reaktion (Nachricht, Übernahme oder Statuswechsel).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND first_response_min IS NOT NULL"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "–"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Lösungszeit (Median)",
+   "description": "Kalenderzeit von Eingang bis Lösung.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND resolution_min IS NOT NULL"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "–"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "SLA eingehalten",
+   "description": "Anteil der Tickets mit Lösung innerhalb der Frist (nur Tickets mit Frist, offene erst nach Fristablauf).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND resolution_sla_met IS NOT NULL"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds",
+      "fixedColor": "blue"
+     },
+     "noValue": "–",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 80
+       },
+       {
+        "color": "green",
+        "value": 95
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Zufriedenheit",
+   "description": "Durchschnitt der Sternebewertungen (1–5).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT avg(rating) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND rating IS NOT NULL"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds",
+      "fixedColor": "blue"
+     },
+     "noValue": "–",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 3
+       },
+       {
+        "color": "green",
+        "value": 4
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 8,
+   "type": "row",
+   "title": "Verlauf",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Eingang und Erledigung pro Tag",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 16,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(created_at, '1d', 0), count(*) AS \"Neu\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY 1 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(done_at, '1d', 0), count(*) AS \"Erledigt\" FROM stats_tickets WHERE $__timeFilter(done_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY 1 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 70,
+      "lineWidth": 1,
+      "barAlignment": 0,
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "unit": "none",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Offene Tickets (Tagesende)",
+   "description": "Bestand nicht abgeschlossener Tickets je Tag (alle Kategorien).",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 6,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT day AS time, open_tickets AS \"Offen\" FROM stats_backlog_daily WHERE $__timeFilter(day) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 15,
+      "lineInterpolation": "stepAfter"
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "SLA-Quote pro Woche",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(created_at, '1w'), 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) GROUP BY 1 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "decimals": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "showPoints": "always",
+      "pointSize": 6,
+      "spanNulls": true
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "Reaktions- und Lösungszeit pro Woche (Median)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(created_at, '1w'), percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Erste Reaktion\", percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) GROUP BY 1 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "showPoints": "always",
+      "pointSize": 6,
+      "spanNulls": true
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "row",
+   "title": "Verteilung",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 14,
+   "type": "barchart",
+   "title": "Tickets nach Kategorie",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT category AS \"Kategorie\", count(*) AS \"Tickets\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY 1 ORDER BY 2 DESC LIMIT 15"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "showValue": "always",
+    "legend": {
+     "showLegend": false
+    },
+    "xTickLabelMaxLength": 28,
+    "barWidth": 0.7,
+    "groupWidth": 0.7,
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "barchart",
+   "title": "Häufigste Anträge",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 24,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", count(*) AS \"Tickets\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "purple"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "showValue": "always",
+    "legend": {
+     "showLegend": false
+    },
+    "xTickLabelMaxLength": 28,
+    "barWidth": 0.7,
+    "groupWidth": 0.7,
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "piechart",
+   "title": "Priorität",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 24,
+    "w": 8,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", count(*) AS \"Tickets\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Kritisch"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hoch"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mittel"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Niedrig"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "text"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "pieType": "donut",
+    "displayLabels": [
+     "percent"
+    ],
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "values": [
+      "value"
+     ]
+    },
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": true
+    }
+   }
+  },
+  {
+   "id": 17,
+   "type": "barchart",
+   "title": "Eingang nach Uhrzeit",
+   "description": "Ortszeit, 6–19 Uhr.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 33,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT lpad(h::text, 2, '0') || ' Uhr' AS \"Stunde\", count(t.*) AS \"Tickets\" FROM generate_series(6, 19) h LEFT JOIN stats_tickets t ON t.hour = h AND $__timeFilter(t.created_at) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) GROUP BY h ORDER BY h"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "legend": {
+     "showLegend": false
+    },
+    "barWidth": 0.8,
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 18,
+   "type": "barchart",
+   "title": "Eingang nach Wochentag",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 33,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT (ARRAY['Mo','Di','Mi','Do','Fr','Sa','So'])[d] AS \"Tag\", count(t.*) AS \"Tickets\" FROM generate_series(1, 7) d LEFT JOIN stats_tickets t ON t.weekday = d AND $__timeFilter(t.created_at) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) GROUP BY d ORDER BY d"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "legend": {
+     "showLegend": false
+    },
+    "barWidth": 0.7,
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "row",
+   "title": "Kategorien und Zufriedenheit",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 41,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 20,
+   "type": "table",
+   "title": "Kategorien im Vergleich",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 42,
+    "w": 16,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT category AS \"Kategorie\", count(*) AS \"Tickets\", count(*) FILTER (WHERE NOT is_final) AS \"Offen\", percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"SLA eingehalten\", avg(rating) AS \"Bewertung\", sum(reopened) AS \"Wiedereröffnet\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND NOT merged GROUP BY 1 ORDER BY 2 DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto"
+     },
+     "noValue": "–"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/Median/"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "m"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "SLA eingehalten"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "red",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 80
+          },
+          {
+           "color": "green",
+           "value": 95
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Bewertung"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "Tickets",
+      "desc": true
+     }
+    ]
+   }
+  },
+  {
+   "id": 21,
+   "type": "bargauge",
+   "title": "Sternebewertungen",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "srp-portal"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 42,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "srp-portal"
+     },
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT s || ' ★' AS \"Sterne\", count(t.*) AS \"Anzahl\" FROM generate_series(5, 1, -1) s LEFT JOIN stats_tickets t ON t.rating = s AND $__timeFilter(t.created_at) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) GROUP BY s ORDER BY s DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "yellow"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "showUnfilled": true,
+    "valueMode": "text",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": true
+    }
+   }
+  }
+ ]
+}

@@ -52,14 +52,15 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 | `db` | PostgreSQL 17 (alpine) | 5432 | 70 | Volume `portal_db_data` |
 | `keycloak` | Keycloak 26 (optimiertes Image) | 8080, Mgmt 9000 | 1000 | – (Daten in keycloak-db) |
 | `keycloak-db` | PostgreSQL 17 (alpine) | 5432 | 70 | Volume `keycloak_db_data` |
+| `grafana` | Grafana OSS 13 (`GRAFANA_VERSION` in `.env`) | 3000 | 472 | Volume `grafana_data` (nur Benutzer/Einstellungen; Datenquelle und Dashboards kommen aus `grafana/`) |
 
 ## Netze und Ports
 
 | Netz | Typ | Teilnehmer |
 |---|---|---|
 | `edge` | bridge (mit Außenverbindung) | proxy |
-| `app` | internal | proxy, frontend, backend, keycloak |
-| `data` | internal | backend, migrate, db |
+| `app` | internal | proxy, frontend, backend, keycloak, grafana |
+| `data` | internal | backend, migrate, db, grafana (nur Rolle `portal_grafana`) |
 | `iam-data` | internal | keycloak, keycloak-db |
 
 Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld leitet auf 8443/8080 des Proxys weiter) sowie **22/tcp** (SSH nur mit Schlüssel, max. 10 neue Verbindungen pro Minute; mit `ADMIN_CIDR` nur aus dem Admin-Netz).
@@ -73,6 +74,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
 | `/auth/*` (sonstige, z. B. metrics) | gesperrt | 404 |
+| `/grafana/` | Grafana | Anmeldung über Keycloak (Client `grafana`, Zwei-Faktor wie im Portal); Admins = Editor, UHD = Viewer, alle anderen abgewiesen; eigene CSP von Grafana |
 
 ## Verzeichnisse auf dem Server
 
@@ -260,6 +262,16 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 | AIDE-Abweichung, auditd `srp-secrets` | jede | P1 (Sicherheit) |
 
 **Logging:** Container loggen über den `json-file`-Treiber mit Rotation (20 MB × 5 je Container). Proxy- und Backend-Logs sind JSON-strukturiert und enthalten die **Request-ID**, die auch im Audit-Log gespeichert wird (End-to-End-Korrelation). Die Weiterleitung an das zentrale SIEM erfolgt über einen Log-Shipper (z. B. Fluent Bit oder Vector, liest `~srp/.local/share/docker/containers/*/*-json.log`) sowie für Systemprotokolle per `systemd-journal-upload` oder rsyslog (TLS) – Konfiguration gemäß SIEM-Standard des Unternehmens.
+
+### Grafana (Kennzahlen-Dashboards)
+
+* **Adresse:** `https://<PORTAL_HOSTNAME>/grafana/`, in der Portal-Statistik über **In Grafana öffnen**.
+* **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Rollen aus dem Claim `portal_roles`: `admin` → *Editor*, `first-level` → *Viewer*, sonst Zugriff verweigert. Den Client legt `scripts/keycloak-setup.sh` an bzw. gleicht ihn ab (Secret `secrets/grafana_oidc_secret`).
+* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 015), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
+* **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
+* **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
+* **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
+* **Fehlerbilder:** `/grafana/` liefert 502 → `docker compose ps grafana`, `docker compose logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ## Kapazität und Performance
 

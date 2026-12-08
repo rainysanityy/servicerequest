@@ -92,6 +92,12 @@ export default function Statistics() {
         </div>
         <div className="row wrap">
           <Segmented label="Zeitraum" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
+          {hasRole('first-level', 'admin') ? (
+            <a className="btn outlined" href="/grafana/" target="_blank" rel="noopener"
+              title="Dashboards in Grafana (Anmeldung mit Ihrem Portal-Konto, nur anonymisierte Kennzahlen)">
+              <Icon name="trending" /> In Grafana öffnen
+            </a>
+          ) : null}
           {hasRole('first-level', 'admin') ? <ExportButton days={days} /> : null}
         </div>
       </div>

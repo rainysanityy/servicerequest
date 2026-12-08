@@ -12,7 +12,8 @@ chmod 700 secrets
 
 gen() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-40; }
 
-for name in postgres_superuser_password portal_migrator_db_password portal_app_db_password; do
+for name in postgres_superuser_password portal_migrator_db_password portal_app_db_password \
+            grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do
   f="secrets/${name}"
   if [[ -s "$f" ]]; then
     echo "• $f existiert bereits – unverändert"
