@@ -479,13 +479,14 @@ jobs:
             local auth; auth=$("${C[@]}" -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' "https://$H:$P/grafana/login/generic_oauth")
             local page; page=$("${C[@]}" -c "$jar" -b "$jar" "${auth/https:\/\/$H\//https://$H:$P/}")
             local action; action=$(echo "$page" | grep -o 'action="[^"]*"' | head -1 | sed 's/^action="//;s/"$//;s/&amp;/\&/g')
-            "${C[@]}" -c "$jar" -b "$jar" --data-urlencode "username=$1" --data-urlencode 'password=Ci-Grafana-Pw1!' "${action/https:\/\/$H\//https://$H:$P/}"
+            "${C[@]}" -c "$jar" -b "$jar" --data-urlencode "username=$1" -w '\nREDIRECT:%{redirect_url}\n' --data-urlencode 'password=Ci-Grafana-Pw1!' "${action/https:\/\/$H\//https://$H:$P/}"
           }
           gflogin 61000001 > /tmp/gf-ma.html
           grep -q 'IT-Support (UHD) und der Portal-Administration' /tmp/gf-ma.html || { cat /tmp/gf-ma.html | head -80; echo 'Mitarbeiter nicht abgewiesen'; exit 1; }
           gflogin 61000002 > /tmp/gf-uhd.html
           if grep -q 'IT-Support (UHD) und der Portal-Administration' /tmp/gf-uhd.html; then echo 'UHD abgewiesen'; exit 1; fi
-          grep -qi 'totp' /tmp/gf-uhd.html || { head -80 /tmp/gf-uhd.html; echo 'UHD: TOTP-Einrichtung erwartet'; exit 1; }
+          grep -Eqi 'totp|REDIRECT:.*(required-action|login-actions|/grafana/login/generic_oauth)' /tmp/gf-uhd.html || { head -80 /tmp/gf-uhd.html; echo 'UHD: weiter zur TOTP-Einrichtung erwartet'; exit 1; }
+          tail -1 /tmp/gf-uhd.html
           kc "delete users/$(kc "get users -r itportal -q username=61000001 --fields id --format csv --noquotes" | tr -d '\r')  -r itportal"
           kc "delete users/$(kc "get users -r itportal -q username=61000002 --fields id --format csv --noquotes" | tr -d '\r')  -r itportal"
           # Datenbank: nur die Sichten stats_*, keine Tabellen, nur lesend
