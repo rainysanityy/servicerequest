@@ -45,7 +45,7 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
   const q = async <T>(sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows as T[];
 
   // ---- Testdaten / Werkszustand
-  const [reset] = await q<{ at: Date | null }>(`SELECT max(created_at) AS at FROM audit_log WHERE action = 'admin.factory_reset'`);
+  const [reset] = await q<{ at: Date | null }>(`SELECT max(ts) AS at FROM audit_log WHERE action = 'admin.factory_reset'`);
   const [tk] = await q<{ total: number; before: number }>(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE $1::timestamptz IS NULL OR created_at < $1)::int AS before FROM tickets`, [reset?.at ?? null]);
   add(reset?.at
@@ -104,9 +104,9 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
     const audit = await runSecurityAudit(pool, kc, options);
     const by = new Map(audit.checks.map((c) => [c.id, c]));
     const cert = by.get('tls.cert.issuer');
-    if (cert) add({ id: 'cert', title: 'Zertifikat der eigenen PKI statt selbstsigniert', status: cert.status === 'ok' ? 'ok' : 'warn', detail: cert.detail, link: '/admin/zertifikat', hint: cert.hint });
+    if (cert) add({ id: 'cert', title: 'Zertifikat der eigenen PKI statt selbstsigniert', status: cert.status === 'ok' ? 'ok' : 'warn', detail: cert.detail ?? '', link: '/admin/zertifikat', hint: cert.hint });
     const origin = by.get('cfg.origin');
-    if (origin) add({ id: 'origin', title: 'Portal-Adresse ist ein DNS-Name', status: origin.status === 'ok' ? 'ok' : 'warn', detail: origin.detail, hint: origin.hint });
+    if (origin) add({ id: 'origin', title: 'Portal-Adresse ist ein DNS-Name', status: origin.status === 'ok' ? 'ok' : 'warn', detail: origin.detail ?? '', hint: origin.hint });
     const fails = audit.checks.filter((c) => c.status === 'fail' && c.id !== 'acc.otp');
     add({ id: 'audit', title: 'Sicherheits-Audit ohne rote Punkte', status: fails.length ? 'fail' : 'ok', link: '/admin/sicherheit',
       detail: fails.length ? fails.map((c) => c.title).join(', ') : `${audit.summary.ok} Prüfungen erfüllt, ${audit.summary.warn} Hinweise`,
