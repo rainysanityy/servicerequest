@@ -40,7 +40,7 @@ export default function MyTickets() {
       <div className="page-head">
         <div>
           <h1 className="display-s">Meine Tickets</h1>
-          <p className="muted body-l">Status verfolgen, Rückfragen beantworten, Lösungen bestätigen.</p>
+          <p className="muted body-l">Status verfolgen, Rückfragen beantworten, bei Bedarf erneut öffnen.</p>
         </div>
         <Link to="/katalog" className="btn filled"><Icon name="add" /> Neue Anfrage</Link>
       </div>

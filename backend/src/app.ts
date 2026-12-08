@@ -9,6 +9,7 @@ import { HttpError } from './util.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { ticketRoutes } from './routes/tickets.js';
 import { approvalRoutes } from './routes/approvals.js';
+import { approverRoutes } from './routes/approvers.js';
 import { securityRoutes } from './routes/security.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
@@ -142,6 +143,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(catalogRoutes, { pool: opts.pool });
   await app.register(ticketRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
   await app.register(approvalRoutes, { pool: opts.pool });
+  await app.register(approverRoutes, { pool: opts.pool });
   await app.register(supportRoutes, { pool: opts.pool });
   await app.register(adminRoutes, { pool: opts.pool });
   await app.register(statsRoutes, { pool: opts.pool });

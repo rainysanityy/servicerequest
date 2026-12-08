@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { FormSchema, Priority } from '../api/types';
+import { VerificationCard } from '../components/Approvers';
 import { Icon } from '../components/Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from '../components/ui';
 import { fmtDateTime, PRIORITY_LABEL } from '../util/format';
@@ -93,7 +94,7 @@ function DelegationCard() {
 /** Freigaben: Anfragen von Mitarbeitenden, die auf die Zustimmung der/des Vorgesetzten warten. */
 export default function Approvals() {
   const snack = useSnackbar();
-  const list = useApi(() => api.get<{ pending: Pending[]; decided: Decided[] }>('/api/approvals'), []);
+  const list = useApi(() => api.get<{ pending: Pending[]; decided: Decided[]; verified: boolean; waiting: number }>('/api/approvals'), []);
   const [open, setOpen] = useState<string | null>(null);
   const [decide, setDecide] = useState<{ t: Pending; approve: boolean } | null>(null);
   const [comment, setComment] = useState('');
@@ -121,9 +122,10 @@ export default function Approvals() {
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
       <ErrorBanner error={list.error} />
-      <DelegationCard />
+      {list.data ? <VerificationCard waiting={list.data.verified ? 0 : list.data.waiting} onChange={list.reload} /> : null}
+      {list.data?.verified ? <DelegationCard /> : null}
 
-      {list.loading ? <ListSkeleton /> : pending.length === 0 ? (
+      {list.loading ? <ListSkeleton /> : !list.data?.verified ? null : pending.length === 0 ? (
         <EmptyState icon="verified" title="Keine offenen Freigaben" />
       ) : (
         <div className="stack">

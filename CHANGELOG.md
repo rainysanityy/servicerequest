@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Anfragende bestätigen die Lösung nicht mehr („Lösung bestätigen“ entfällt, Übergang *Gelöst → Geschlossen* nur noch für den Support); „Nicht gelöst – erneut öffnen“ bleibt bis zum automatischen Abschluss
 - **Erste Reaktion** zählt jetzt auch bei Statuswechsel und Übernahme durch den Support (bisher nur bei Nachricht oder Lösung) – genauere Reaktionszeiten in SLA-Ampel, Statistik, Prognosen und Export
 - Antwortvorlagen: Eine andere Vorlage ersetzt die unverändert eingefügte statt sie anzuhängen; „Vorlage entfernen“
 - Antragsformulare ohne Feld **Kurzbeschreibung**: Der Server bildet den Tickettitel aus Antragsname und erster Angabe (Weitere Hinweise bzw. erstes Text-/Auswahlfeld ohne Profil-Vorbelegung); `title` in `POST /api/tickets` ist optional
@@ -15,6 +16,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- **Abteilungsleitung erst nach Freischaltung:** Freigaben (auch in Vertretung) entscheiden und Vertretungen eintragen nur noch Konten, die UHD oder Administration freigeschaltet haben (Migration 016, `approver_verifications`). Antrag unter *Freigaben*, Prüfung unter *Konten → Abteilungsleitung – Freischaltungen* (Zähler am Menüpunkt), niemand entscheidet über sich selbst, Entzug beendet Vertretungen; Antragsformular schlägt freigeschaltete Abteilungsleitungen vor; API `/api/approvers*`, `/api/support/approvers*`
+- Gelöste Tickets werden nach `AUTO_CLOSE_DAYS` (Standard 7) automatisch geschlossen
 - Omarchy-Stil mit **hellen Varianten** (Tokyo Night Day, Catppuccin Latte, Gruvbox Light, Nord Light, Everforest Light, Rosé Pine Dawn): Hell/Dunkel/System gilt jetzt für beide Stile, auch auf der Anmeldeseite; Paletten zentral in `frontend/src/theme/omarchy-palettes.json`, Login-Stylesheet daraus erzeugt (`scripts/gen-login-omarchy-css.py`, CI prüft den Stand)
 - Anmeldeseite (Keycloak-Theme) übernimmt den im Portal gewählten Stil: bei „Omarchy“ dieselbe Palette, eckige Karte mit Akzentrahmen, JetBrains Mono, Leiste oben (`js/look.js` liest `srp.theme.v1` aus dem localStorage derselben Adresse, `css/omarchy.css`)
 - Grafana-Dashboard **Servicerequest – Auswertung** (ersetzt die Übersicht, Startseite in Grafana): Überblick, Eingang/Bestand, offene Tickets nach Status/Alter/Priorität, SLA und Bearbeitungszeiten (Median, 90 %), Kategorien- und Antragstabellen, Wochentag × Uhrzeit, Freigaben, Qualität/Zufriedenheit, anonymisierte Ticketliste; Filter Kategorie, Antrag, Priorität

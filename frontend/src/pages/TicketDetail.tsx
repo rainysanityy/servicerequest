@@ -14,7 +14,6 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 
 const USER_ACTION_LABEL: Record<string, { label: string; icon: string; style: string }> = {
   withdrawn: { label: 'Anfrage zurückziehen', icon: 'undo', style: 'outlined' },
-  closed: { label: 'Lösung bestätigen', icon: 'check', style: 'filled' },
   in_progress: { label: 'Nicht gelöst – erneut öffnen', icon: 'refresh', style: 'tonal' },
 };
 
@@ -158,7 +157,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
         <div className="banner tone-warning" role="status"><Icon name="chat" /><div><strong>Der Support hat eine Rückfrage.</strong> Bitte antworten Sie unten – das Ticket geht danach automatisch zurück in die Bearbeitung.</div></div>
       ) : null}
       {t.status === 'resolved' && isRequester ? (
-        <div className="banner tone-success" role="status"><Icon name="check" /><div><strong>Ihr Anliegen wurde gelöst.</strong> Bitte bestätigen Sie die Lösung oder öffnen Sie das Ticket erneut.</div></div>
+        <div className="banner tone-success" role="status"><Icon name="check" /><div><strong>Ihr Anliegen wurde gelöst.</strong> Besteht das Problem weiter, öffnen Sie das Ticket bitte erneut – sonst wird es nach einigen Tagen automatisch abgeschlossen.</div></div>
       ) : null}
       {(t.status === 'resolved' || t.status === 'closed') && !t.merged_into && (isRequester || showSupportPanel) ? <FeedbackCard ticketId={t.id} status={t.status} /> : null}
       <ErrorBanner error={actionError} />

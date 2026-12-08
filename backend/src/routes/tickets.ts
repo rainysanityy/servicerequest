@@ -197,7 +197,11 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
         WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = ANY($1::text[]) AND t.requester_sub <> $2`,
       [await approverEmailsFor(pool, user.email), user.sub],
     );
-    return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0' };
+    const support = user.roles.some((r) => r === 'first-level' || r === 'admin');
+    const vr = support
+      ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications WHERE state = 'requested' AND sub <> $1`, [user.sub])).rows[0]?.n ?? '0'
+      : undefined;
+    return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0', ...(vr !== undefined ? { approver_requests: vr } : {}) };
   });
 
   // ---- Detail --------------------------------------------------------------

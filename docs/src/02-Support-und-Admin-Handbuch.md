@@ -100,10 +100,11 @@ Die anfragende Person sieht ein Hinweisbanner. Sobald sie antwortet, geht das Ti
 
 Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding, Berechtigungen, Hardware) gibt die antragstellende Person die **E-Mail-Adresse der/des Vorgesetzten** an. Das Ticket startet im Status **Wartet auf Freigabe**.
 
-* **Vorgesetzte/r hat ein Portal-Konto** (gleiche E-Mail-Adresse): Die Anfrage erscheint dort im Menü **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status **Neu** und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket.
-* **Kein Konto bzw. Freigabe auf anderem Weg:** Freigabe wie bisher einholen (Telefon, E-Mail mit Ticketnummer), als **interne Notiz** dokumentieren und den Status auf **In Bearbeitung** bzw. **Abgelehnt** setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“.
+* **Nur freigeschaltete Abteilungsleitungen entscheiden.** Wer Freigaben erteilen will, beantragt die Freischaltung im Portal; Sie prüfen unter **Konten → Abteilungsleitung – Freischaltungen** (Zähler am Menüpunkt *Konten*) und schalten frei oder lehnen mit Begründung ab. Vor dem Freischalten prüfen, ob die Person die Abteilung wirklich leitet (Organigramm, Rückruf über das Telefonverzeichnis). Über die eigene Freischaltung entscheidet immer eine andere Person. **Entziehen** (Begründung Pflicht) sperrt die Person sofort für Freigaben und beendet ihre Vertretungsregelungen. Die Spalte *Offene Freigaben* zeigt, wie viele Anträge auf die Person warten. Audit `approver.request`/`.approve`/`.reject`/`.revoke`.
+* **Vorgesetzte/r ist freigeschaltet** (gleiche E-Mail-Adresse): Die Anfrage erscheint dort im Menü **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status **Neu** und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket.
+* **Kein Konto, nicht freigeschaltet oder Freigabe auf anderem Weg:** Freigabe wie bisher einholen (Telefon, E-Mail mit Ticketnummer), als **interne Notiz** dokumentieren und den Status auf **In Bearbeitung** bzw. **Abgelehnt** setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“.
 * **Erinnerung und Hinweis:** Offene Freigaben erinnert das Portal nach 48 Stunden bei der Freigabeperson (und ihrer Vertretung); nach 120 Stunden erhält die zugewiesene Person – sonst alle UHD-Konten – die Benachrichtigung „Freigabe … seit über 5 Tagen offen – bitte nachfassen“ (einmalig je Ticket, Audit `system.approval.reminder`/`.escalate`). Die Zeiten stellt der Betrieb über `APPROVAL_REMIND_HOURS`/`APPROVAL_ESCALATE_HOURS` in `.env` ein (0 = aus).
-* **Vertretung:** Vorgesetzte können eine Vertretung mit Zeitraum eintragen (Seite *Freigaben*). Die Vertretung sieht und entscheidet die Freigaben; Kommentar und Zeitleiste vermerken „in Vertretung für …“.
+* **Vertretung:** Freigeschaltete Vorgesetzte können eine ebenfalls freigeschaltete Vertretung mit Zeitraum eintragen (Seite *Freigaben*). Die Vertretung sieht und entscheidet die Freigaben; Kommentar und Zeitleiste vermerken „in Vertretung für …“.
 * Im Ticket zeigt ein Kasten den Stand der Freigabe. Bei Entscheidungen im Portal sehen Sie das entscheidende Konto; wurde es **erst kurz vor der Freigabe erstmals angemeldet**, weist ein gelber Hinweis darauf hin – dann im Zweifel per Rückruf bestätigen lassen (E-Mail-Adressen werden bei der Registrierung nicht per Mail bestätigt).
 * Eigene Anfragen kann niemand selbst freigeben; die Freigabe-Adresse muss eine dienstliche Domain haben.
 
@@ -179,7 +180,7 @@ Notieren Sie **keine Passwörter, Einmalcodes oder vollständigen personenbezoge
 * **Standardlösung:** Im Feld *Standardlösung anwenden* einen Textbaustein wählen und **Anwenden** klicken. Der Text wird als Nachricht gesendet, das Ticket wird *Gelöst* und – falls noch nicht geschehen – Ihnen zugewiesen.
 * **Individuelle Lösung:** Status **Gelöst** wählen und im Dialog die Lösung beschreiben.
 
-Die anfragende Person kann die Lösung **bestätigen** (→ *Geschlossen*) oder das Ticket **erneut öffnen** (→ *In Bearbeitung*). Gelöste, nicht bestätigte Tickets schließen Sie nach Ablauf der vereinbarten Frist (Standard: 5 Arbeitstage) über **Geschlossen**.
+Die anfragende Person kann das Ticket **erneut öffnen** (→ *In Bearbeitung*); eine Bestätigung der Lösung ist nicht nötig. Gelöste Tickets schließt das Portal nach **7 Tagen automatisch** (Audit `system.ticket.autoclose`, Einstellung `AUTO_CLOSE_DAYS` in `.env`, 0 = aus). Sie können früher über **Geschlossen** abschließen.
 
 ### 7. Ablehnen
 

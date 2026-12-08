@@ -9,10 +9,11 @@ import { ACTIVE_DELEGATION, TODAY_SQL } from './delegation.js';
  *  - Wiedervorlagen: fällige zurückgestellte Tickets wieder einreihen, Bearbeiter/in benachrichtigen
  *  - Wartungsfenster: Beginn → Zugang für Mitarbeitende sperren, Ende → wieder freigeben
  *  - abgelaufene Vertretungen entfernen
+ *  - gelöste Tickets nach autoCloseDays automatisch abschließen (Anfragende bestätigen nicht mehr selbst)
  * Jede Aufgabe ist idempotent (Zeitstempel/Status), damit parallele Läufe nichts doppelt tun.
  */
-export interface JobOptions { remindHours: number; escalateHours: number }
-export interface JobResult { reminded: number; escalated: number; woken: number; maintenanceStarted: number; maintenanceEnded: number; delegationsExpired: number }
+export interface JobOptions { remindHours: number; escalateHours: number; autoCloseDays?: number }
+export interface JobResult { reminded: number; escalated: number; woken: number; maintenanceStarted: number; maintenanceEnded: number; delegationsExpired: number; autoClosed: number }
 
 const SYSTEM = 'system';
 const audit = (c: pg.PoolClient | pg.Pool, action: string, entityType: string, entityId: string, details: Record<string, unknown>) => c.query(
@@ -20,7 +21,7 @@ const audit = (c: pg.PoolClient | pg.Pool, action: string, entityType: string, e
   [SYSTEM, action, entityType, entityId, JSON.stringify(details)]);
 
 export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new Date()): Promise<JobResult> {
-  const res: JobResult = { reminded: 0, escalated: 0, woken: 0, maintenanceStarted: 0, maintenanceEnded: 0, delegationsExpired: 0 };
+  const res: JobResult = { reminded: 0, escalated: 0, woken: 0, maintenanceStarted: 0, maintenanceEnded: 0, delegationsExpired: 0, autoClosed: 0 };
 
   // ------------------------------------------------ Freigabe: Erinnerung
   if (opts.remindHours > 0) {
@@ -121,6 +122,22 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
       res.maintenanceStarted++;
     }
   });
+
+  // ------------------------------------------------ gelöste Tickets abschließen
+  if ((opts.autoCloseDays ?? 0) > 0) {
+    await withTx(pool, async (c) => {
+      const { rows } = await c.query<{ id: string; number: string }>(
+        `UPDATE tickets SET status = 'closed', closed_at = $1, updated_at = $1, version = version + 1
+          WHERE id IN (SELECT id FROM tickets WHERE status = 'resolved' AND resolved_at <= $1::timestamptz - make_interval(days => $2)
+                        ORDER BY resolved_at LIMIT 500 FOR UPDATE SKIP LOCKED)
+          RETURNING id, number`, [now, opts.autoCloseDays]);
+      for (const r of rows) {
+        await c.query(`INSERT INTO ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ($1, NULL, 'status', 'resolved', 'closed')`, [r.id]);
+      }
+      if (rows.length) await audit(c, 'system.ticket.autoclose', 'ticket', rows.length === 1 ? rows[0]!.number : `${rows.length} Tickets`, { afterDays: opts.autoCloseDays, numbers: rows.slice(0, 50).map((r) => r.number) });
+      res.autoClosed = rows.length;
+    });
+  }
 
   // ------------------------------------------------ abgelaufene Vertretungen
   const exp = await pool.query(`DELETE FROM approval_delegations WHERE until_date < ${TODAY_SQL}`);

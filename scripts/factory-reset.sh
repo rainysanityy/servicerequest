@@ -33,7 +33,7 @@ docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ER
 BEGIN;
 SET LOCAL search_path = portal, public;
 TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
-         account_lifecycle, approval_delegations, maintenance_windows, user_profiles;
+         account_lifecycle, approval_delegations, approver_verifications, maintenance_windows, user_profiles;
 TRUNCATE audit_log RESTART IDENTITY;
 ALTER SEQUENCE ticket_number_seq RESTART;
 INSERT INTO audit_log (actor_name, action, entity_type, details)

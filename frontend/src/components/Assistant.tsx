@@ -288,7 +288,7 @@ function nextStep(t: TicketStatus): { text: string; tone: 'info' | 'action' | 'd
     case 'in_progress': return { text: t.assignee_name ? `${t.assignee_name} bearbeitet Ihre Anfrage.` : 'Ihre Anfrage wird bearbeitet.', tone: 'info' };
     case 'waiting_for_user': return { text: 'Der Service Desk hat eine Rückfrage – bitte im Ticket antworten. Danach geht es weiter.', tone: 'action' };
     case 'waiting_for_approval': return { text: `Wartet auf die Freigabe${t.approver ? ` durch ${t.approver}` : ''}. Erst danach beginnt die Bearbeitung.`, tone: 'info' };
-    case 'resolved': return { text: 'Gelöst – bitte prüfen und im Ticket bestätigen oder erneut öffnen.', tone: 'action' };
+    case 'resolved': return { text: 'Gelöst. Besteht das Problem weiter, öffnen Sie das Ticket erneut – sonst wird es automatisch abgeschlossen.', tone: 'action' };
     default: return { text: `Abgeschlossen (${t.status_label}).`, tone: 'done' };
   }
 }

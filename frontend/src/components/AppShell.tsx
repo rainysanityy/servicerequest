@@ -18,11 +18,12 @@ function useNav(): NavEntry[] {
   const { pathname } = useLocation();
   // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
   const [approvals, setApprovals] = useState(0);
+  const [approverRequests, setApproverRequests] = useState(0);
   const { unread } = useNotifications();
   useEffect(() => {
     let alive = true;
-    api.get<{ approvals_pending?: string }>('/api/tickets/summary')
-      .then((r) => { if (alive) setApprovals(Number(r.approvals_pending ?? 0)); })
+    api.get<{ approvals_pending?: string; approver_requests?: string }>('/api/tickets/summary')
+      .then((r) => { if (alive) { setApprovals(Number(r.approvals_pending ?? 0)); setApproverRequests(Number(r.approver_requests ?? 0)); } })
       .catch(() => undefined);
     return () => { alive = false; };
   }, [pathname, unread]);
@@ -35,7 +36,7 @@ function useNav(): NavEntry[] {
   if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'verified', badge: approvals });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
-    items.push({ to: '/konten', label: 'Konten', icon: 'key' });
+    items.push({ to: '/konten', label: 'Konten', icon: 'key', badge: approverRequests });
   }
   if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'admin' });
   return items;

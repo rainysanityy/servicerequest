@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
+import { useApprovers } from '../components/Approvers';
 import { DynamicForm, toPayload, validateAll, type FormValues } from '../components/DynamicForm';
 import { RequestDurationHint } from '../components/Forecast';
 import { Icon } from '../components/Icon';
@@ -163,15 +164,8 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
           ) : null}
 
           {item.requires_approval ? (
-            <div className={`field ${errors['__approver'] ? 'invalid' : ''}`}>
-              <label htmlFor="f-approver">E-Mail der/des Vorgesetzten (Freigabe)<span className="req" aria-hidden="true"> *</span></label>
-              <input id="f-approver" className="input" type="email" autoComplete="off" maxLength={254} required aria-required
-                value={approver} aria-invalid={errors['__approver'] ? true : undefined} aria-describedby="f-approver-desc"
-                onChange={(e) => { setApprover(e.target.value); setErrors((s) => { const c = { ...s }; delete c['__approver']; return c; }); }} />
-              <span id="f-approver-desc" className="supporting">
-                {errors['__approver'] ?? 'Hat die Person ein Portal-Konto, erhält sie die Anfrage dort unter „Freigaben“. Sonst holt der Service Desk die Freigabe ein.'}
-              </span>
-            </div>
+            <ApproverField value={approver} error={errors['__approver']}
+              onChange={(v) => { setApprover(v); setErrors((s) => { const c = { ...s }; delete c['__approver']; return c; }); }} />
           ) : null}
 
           <div className="field">
@@ -196,7 +190,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
               {item.allow_group ? <li>Brauchen mehrere Personen oder eine ganze Abteilung dasselbe? Ein Antrag genügt – wählen Sie oben „Mehrere Personen“ oder „Ganze Abteilung“.</li> : null}
               {item.requires_approval ? <li>Ihre Vorgesetzte bzw. Ihr Vorgesetzter genehmigt die Anfrage im Portal – erst danach beginnt die Bearbeitung.</li> : null}
               <li>Der Service Desk bearbeitet das Ticket – Rückfragen sehen Sie unter „Meine Tickets“.</li>
-              <li>Nach der Lösung bestätigen Sie den Abschluss oder öffnen das Ticket erneut.</li>
+              <li>Nach der Lösung können Sie das Ticket erneut öffnen, falls das Problem weiter besteht.</li>
             </ol>
           </div>
           <div className="card outlined stack">
@@ -208,5 +202,31 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         </aside>
       </div>
     </>
+  );
+}
+
+/** E-Mail der/des Vorgesetzten – Vorschläge aus den freigeschalteten Abteilungsleitungen. */
+function ApproverField({ value, error, onChange }: { value: string; error?: string | undefined; onChange: (v: string) => void }) {
+  const approvers = useApprovers();
+  const items = approvers.data?.items ?? [];
+  const v = value.trim().toLowerCase();
+  const match = items.find((a) => a.email === v);
+  const looksComplete = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+  return (
+    <div className={`field ${error ? 'invalid' : ''}`}>
+      <label htmlFor="f-approver">E-Mail der/des Vorgesetzten (Freigabe)<span className="req" aria-hidden="true"> *</span></label>
+      <input id="f-approver" className="input" type="email" autoComplete="off" maxLength={254} required aria-required list="f-approver-list"
+        value={value} aria-invalid={error ? true : undefined} aria-describedby="f-approver-desc" onChange={(e) => onChange(e.target.value)} />
+      <datalist id="f-approver-list">
+        {items.map((a) => <option key={a.email} value={a.email}>{`${a.name} – ${a.department}`}</option>)}
+      </datalist>
+      <span id="f-approver-desc" className="supporting">
+        {error ?? (match
+          ? `✓ ${match.name}, Abteilungsleitung ${match.department} – erhält die Anfrage unter „Freigaben“.`
+          : looksComplete
+            ? 'Diese Person ist (noch) nicht als Abteilungsleitung freigeschaltet. Die Anfrage wartet, bis sie freigeschaltet ist oder der Service Desk die Freigabe einholt.'
+            : 'Tippen Sie Name oder Adresse – freigeschaltete Abteilungsleitungen werden vorgeschlagen.')}
+      </span>
+    </div>
   );
 }

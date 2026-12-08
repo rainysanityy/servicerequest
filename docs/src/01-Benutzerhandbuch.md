@@ -82,15 +82,17 @@ Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firm
 
 Nennen Mitarbeitende Ihre E-Mail-Adresse als Freigabe, erscheint im Menü der Punkt **„Freigaben“** mit der Zahl offener Anfragen; die Startseite weist ebenfalls darauf hin.
 
+**Einmalig: Freischaltung als Abteilungsleitung.** Freigaben sehen und entscheiden Sie erst, wenn UHD oder Administration Sie als Abteilungsleitung freigeschaltet haben – so kann sich niemand als Vorgesetzte/r ausgeben. Unter **Freigaben** (oder Kontomenü → *Freigaben & Vertretung*) klicken Sie auf **Freischaltung beantragen**, geben die Abteilung an, die Sie leiten, und optional einen Hinweis für die Prüfung. Bis zur Freischaltung zeigt die Seite nur, wie viele Freigaben auf Sie warten. Nach der Freischaltung erscheint ein grüner Hinweis, und Sie können wie unten beschrieben entscheiden.
+
 1. Öffnen Sie **Freigaben** und bei Bedarf **„Angaben anzeigen“**.
 2. Klicken Sie auf **„Genehmigen“** (Kommentar optional) oder **„Ablehnen“** (Begründung Pflicht).
 3. Genehmigte Anfragen gehen an den Service Desk, abgelehnte werden geschlossen. Die antragstellende Person sieht Ihre Entscheidung und Ihren Kommentar im Ticket.
 
-Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse. Ohne Konto holt der Service Desk die Freigabe auf anderem Weg ein.
+Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und die Freischaltung als Abteilungsleitung. Sonst holt der Service Desk die Freigabe auf anderem Weg ein. Im Antragsformular schlägt das Feld *E-Mail der/des Vorgesetzten* die freigeschalteten Abteilungsleitungen vor.
 
 **Erinnerung:** Bleibt eine Freigabe liegen, erinnert Sie das Portal nach zwei Tagen per Benachrichtigung; nach fünf Tagen erfährt es der Service Desk und fasst nach.
 
-**Vertretung bei Abwesenheit:** Unter **Freigaben** (oder im Kontomenü oben rechts → *Freigaben & Vertretung*) tragen Sie unter *Vertretung bei Abwesenheit* die dienstliche E-Mail-Adresse Ihrer Vertretung und optional einen Zeitraum ein. In dieser Zeit sieht die Vertretung Ihre offenen und neuen Freigaben (gekennzeichnet „in Vertretung für …“) und kann entscheiden; Sie selbst können weiterhin entscheiden. Nach dem Ende-Datum wird die Vertretung automatisch entfernt, **Vertretung beenden** beendet sie sofort. Im Ticket steht bei der Entscheidung „in Vertretung für …“.
+**Vertretung bei Abwesenheit:** Die Vertretung muss ebenfalls als Abteilungsleitung freigeschaltet sein. Unter **Freigaben** (oder im Kontomenü oben rechts → *Freigaben & Vertretung*) tragen Sie unter *Vertretung bei Abwesenheit* die dienstliche E-Mail-Adresse Ihrer Vertretung und optional einen Zeitraum ein. In dieser Zeit sieht die Vertretung Ihre offenen und neuen Freigaben (gekennzeichnet „in Vertretung für …“) und kann entscheiden; Sie selbst können weiterhin entscheiden. Nach dem Ende-Datum wird die Vertretung automatisch entfernt, **Vertretung beenden** beendet sie sofort. Im Ticket steht bei der Entscheidung „in Vertretung für …“.
 
 ## Abmelden und Konto verwalten
 
@@ -116,7 +118,7 @@ Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals so
 
 Die Startseite zeigt Ihnen auf einen Blick:
 
-* **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten oder eine Lösung bestätigt werden soll,
+* **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten,
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
 * die **Telefonnummer des Service Desks** für dringende Störungen,
@@ -385,16 +387,15 @@ Die Detailansicht enthält:
 
 Sie können jederzeit – solange das Ticket nicht abgeschlossen ist – weitere Nachrichten ergänzen.
 
-## Lösung bestätigen, erneut öffnen, zurückziehen
+## Erneut öffnen, zurückziehen
 
 | Schaltfläche | Wann sichtbar | Wirkung |
 |---|---|---|
-| **Lösung bestätigen** | Status *Gelöst* | Ticket wird *Geschlossen*. |
 | **Nicht gelöst – erneut öffnen** | Status *Gelöst* | Ticket geht zurück in *In Bearbeitung*. Bitte im Kommentar beschreiben, was noch fehlt. |
 | **Anfrage zurückziehen** | Status *Neu* | Nach Bestätigung wird das Ticket geschlossen und nicht weiter bearbeitet. |
 
 ::: info
-Gelöste Tickets, die Sie nicht bestätigen, werden vom Support nach einer angemessenen Frist geschlossen.
+Gelöste Tickets müssen Sie nicht bestätigen: Sie werden nach 7 Tagen automatisch geschlossen. Besteht das Problem weiter, öffnen Sie das Ticket vorher erneut.
 :::
 
 # Statistik

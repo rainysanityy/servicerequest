@@ -45,6 +45,8 @@ const EnvSchema = z.object({
   PERSONNEL_NO_PATTERN: z.string().default('^[169][0-9]{7}$'),
   APPROVAL_REMIND_HOURS: z.coerce.number().int().min(0).max(24 * 60).default(48),
   APPROVAL_ESCALATE_HOURS: z.coerce.number().int().min(0).max(24 * 90).default(120),
+  // gelöste Tickets nach so vielen Tagen automatisch abschließen (0 = aus)
+  AUTO_CLOSE_DAYS: z.coerce.number().int().min(0).max(365).default(7),
   // Kommagetrennte E-Mail-Domains für Mitarbeitende (Selbstregistrierung). Leer = keine Einschränkung.
   ALLOWED_EMAIL_DOMAINS: z.string().default('').transform((v) =>
     v.split(',').map((d) => d.trim().toLowerCase()).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))),

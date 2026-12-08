@@ -9,6 +9,7 @@ import { ACTIVE_DELEGATION, todayBerlin } from '../delegation.js';
 import { fillPlaceholders } from '../placeholders.js';
 import { addEvent, lockTicketForUser, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, priority, text, uuid } from '../util.js';
+import { isVerifiedApprover, isVerifiedApproverEmail } from './approvers.js';
 import { allowedTargets, loadTransitions, slaFor, statusTimestampsSql } from '../workflow.js';
 
 /**
@@ -116,6 +117,12 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     const from = b.fromDate ?? today;
     if (b.untilDate && b.untilDate < from) throw new HttpError(422, '„Bis“ liegt vor „Ab“', 'delegate_dates');
     if (b.untilDate && b.untilDate < today) throw new HttpError(422, '„Bis“ liegt in der Vergangenheit', 'delegate_dates');
+    if (!(await isVerifiedApprover(pool, user.sub))) {
+      throw new HttpError(403, 'Eine Vertretung können nur freigeschaltete Abteilungsleitungen eintragen', 'approver_not_verified');
+    }
+    if (!(await isVerifiedApproverEmail(pool, b.delegateEmail))) {
+      throw new HttpError(422, 'Die Vertretung muss selbst als Abteilungsleitung freigeschaltet sein', 'delegate_not_verified');
+    }
     // Ketten vermeiden: wer selbst gerade vertreten wird, kann nicht vertreten
     const chain = await pool.query(`SELECT 1 FROM approval_delegations d WHERE d.approver_email = $1 AND ${ACTIVE_DELEGATION}`, [b.delegateEmail]);
     if (chain.rowCount) throw new HttpError(422, 'Diese Person hat selbst gerade eine Vertretung eingetragen – bitte jemand anderen wählen', 'delegate_chain');

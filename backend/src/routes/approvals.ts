@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { approverEmailsFor } from '../delegation.js';
+import { isVerifiedApprover } from './approvers.js';
 import { addEvent } from '../ticketService.js';
 import { conflict, HttpError, notFound, text, uuid } from '../util.js';
 import { statusTimestampsSql } from '../workflow.js';
@@ -26,8 +27,16 @@ export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.
 
   app.get('/api/approvals', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
-    if (!user.email) return { pending: [], decided: [] };
+    if (!user.email) return { pending: [], decided: [], verified: false, waiting: 0 };
     const emails = await approverEmailsFor(pool, user.email);
+    if (!(await isVerifiedApprover(pool, user.sub))) {
+      // Noch nicht als Abteilungsleitung freigeschaltet: keine Antragsinhalte, nur die Anzahl
+      const w = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM ticket_approvals a JOIN tickets t ON t.id = a.ticket_id
+          WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = ANY($1::text[]) AND t.requester_sub <> $2`,
+        [emails, user.sub]);
+      return { pending: [], decided: [], verified: false, waiting: w.rows[0]?.n ?? 0 };
+    }
     const pending = await pool.query(
       `SELECT t.id, t.number, t.title, t.description, t.priority, t.created_at, t.form_data, t.beneficiary_mode,
               NULLIF(a.approver_email, $3) AS on_behalf_of,
@@ -65,7 +74,7 @@ export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.
       ...r,
       beneficiaries: ben.rows.filter((b) => b.ticket_id === r.id),
     }));
-    return { pending: items, decided: decided.rows };
+    return { pending: items, decided: decided.rows, verified: true, waiting: items.length };
   });
 
   app.post('/api/approvals/:id/decision', { preHandler: anyRole, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
@@ -87,6 +96,9 @@ export async function approvalRoutes(app: FastifyInstance, { pool }: { pool: pg.
       if (!t || !a || !email || !emails.includes(a.approver_email)) throw notFound();
       const onBehalf = a.approver_email !== email ? a.approver_email : null;
       if (t.requester_sub === user.sub) throw new HttpError(403, 'Eigene Anfragen können Sie nicht freigeben', 'forbidden');
+      if (!(await isVerifiedApprover(c, user.sub))) {
+        throw new HttpError(403, 'Sie sind noch nicht als Abteilungsleitung freigeschaltet – bitte unter „Freigaben“ beantragen', 'approver_not_verified');
+      }
       if (a.state !== 'pending' || t.status !== 'waiting_for_approval') throw conflict();
 
       const approved = body.decision === 'approve';

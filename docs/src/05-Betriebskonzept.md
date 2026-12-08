@@ -199,7 +199,7 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 | `smoke-test.sh` | alle Prüfungen ✓ |
 | Login als Testnutzer je Rolle | korrekte Navigation, `/api/me` liefert Rollen |
 | Zugriff `/support` als `user` | „Kein Zugriff“, Audit-Eintrag `authz.denied` bei API-Aufruf |
-| Ticket anlegen → bearbeiten → lösen → bestätigen | Verlauf, Audit-Einträge, SLA-Felder plausibel |
+| Ticket anlegen → bearbeiten → lösen → (erneut öffnen / automatisch schließen) | Verlauf, Audit-Einträge, SLA-Felder plausibel |
 | Audit → „Integrität prüfen“ | „Hash-Kette intakt“ |
 | SSL-Test (z. B. testssl.sh) | nur TLS 1.2/1.3, keine schwachen Suiten |
 | Backup + Restore in Testumgebung | erfolgreich, Daten vollständig |
@@ -407,6 +407,8 @@ SET search_path = portal;
 \pset tuples_only on
 SELECT json_build_object(
   'profil',    (SELECT row_to_json(p) FROM user_profiles p WHERE p.sub = :sub),
+  'abteilungsleitung', (SELECT row_to_json(v) FROM (SELECT state, department, note, requested_at, decided_at, decision_comment
+                  FROM approver_verifications WHERE sub = :sub) v),
   'tickets',   (SELECT coalesce(json_agg(t), '[]') FROM (
                   SELECT number, title, description, form_data, status, priority, created_at, closed_at
                     FROM tickets WHERE requester_sub = :sub) t),

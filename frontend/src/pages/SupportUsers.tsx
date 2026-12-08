@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Paged } from '../api/types';
 import { AccessDialog } from '../components/AccessDialog';
+import { ApproverVerifications } from '../components/Approvers';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, useApi } from '../components/ui';
@@ -40,7 +41,7 @@ export default function SupportUsers() {
       <div className="page-head">
         <div>
           <h1 className="display-s">Konten</h1>
-          <p className="muted body-l">Passwort vergessen oder Handy getauscht: temporäres Passwort erzeugen, Zwei-Faktor-App zurücksetzen.</p>
+          <p className="muted body-l">Passwort vergessen oder Handy getauscht: temporäres Passwort erzeugen, Zwei-Faktor-App zurücksetzen. Weiter unten: Abteilungsleitungen freischalten.</p>
         </div>
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
@@ -85,6 +86,8 @@ export default function SupportUsers() {
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
+
+      <ApproverVerifications />
     </>
   );
 }

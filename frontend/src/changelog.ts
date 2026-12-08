@@ -10,6 +10,9 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Gelöste Tickets müssen Sie nicht mehr bestätigen – sie werden nach 7 Tagen automatisch geschlossen. Erneut öffnen geht bis dahin weiter.' },
+      { text: 'Vorgesetzte: Freigaben entscheiden Sie nach einmaliger Freischaltung als Abteilungsleitung (unter „Freigaben“ beantragen).' },
+      { text: 'Abteilungsleitungen freischalten, ablehnen oder entziehen unter Konten → Abteilungsleitung – Freischaltungen.', for: 'support' },
       { text: 'Omarchy gibt es jetzt auch hell: Hell, Dunkel und System im Benutzermenü wirken auf alle sechs Omarchy-Themen.' },
       { text: 'Grafana: ausführliches Dashboard „Servicerequest – Auswertung“ mit allen Kennzahlen, Freigaben, Zufriedenheit und anonymisierter Ticketliste. Zugang nur für UHD und Administration.', for: 'support' },
       { text: 'Kennzahlen jetzt auch in Grafana: „In Grafana öffnen“ auf der Statistikseite, Anmeldung mit dem Portal-Konto, nur anonymisierte Daten.', for: 'support' },

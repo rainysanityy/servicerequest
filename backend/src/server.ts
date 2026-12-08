@@ -84,7 +84,7 @@ async function runJobs(): Promise<void> {
   if (jobsRunning) return;
   jobsRunning = true;
   try {
-    const r = await runFrequentJobs(pool, { remindHours: env.APPROVAL_REMIND_HOURS, escalateHours: env.APPROVAL_ESCALATE_HOURS });
+    const r = await runFrequentJobs(pool, { remindHours: env.APPROVAL_REMIND_HOURS, escalateHours: env.APPROVAL_ESCALATE_HOURS, autoCloseDays: env.AUTO_CLOSE_DAYS });
     if (Object.values(r).some((v) => v > 0)) app.log.info({ jobs: r }, 'scheduled jobs finished');
   } catch (err) {
     app.log.error({ err }, 'scheduled jobs failed');

@@ -78,6 +78,10 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
       `INSERT INTO catalog_items (category_id, name, form_schema, allow_group) VALUES ('general', 'Test ohne Gruppe ${run}', '{"fields":[]}', FALSE) RETURNING id`)).rows[0]!.id;
     // Profile anlegen (erste Anmeldung)
     for (const u of [anna, ben, mia, dave, udo]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
+    // mia und dave sind freigeschaltete Abteilungsleitungen (Freischaltung durch UHD)
+    await pool.query(
+      `INSERT INTO approver_verifications (sub, state, department, decided_by_sub, decided_at)
+       VALUES ($1, 'approved', 'Vertrieb', $3, now()), ($2, 'approved', 'Vertrieb', $3, now())`, [mia.sub, dave.sub, udo.sub]);
   });
 
   afterAll(async () => {
@@ -442,5 +446,57 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(admin, 'GET', '/api/admin/golive/status')).body['done']?.by).toBe('ada');
     await call(admin, 'POST', '/api/admin/golive/complete', { done: false });
     expect((await call(admin, 'GET', '/api/admin/golive/status')).body['done']).toBeNull();
+  }, 20_000);
+
+  it('Abteilungsleitung: Freigaben erst nach Freischaltung durch UHD/Admin', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: accessItem, formData, approverEmail: ben.email });
+    expect(r.status).toBe(201);
+    const id = r.body['id'] as string;
+    // nicht freigeschaltet: keine Antragsinhalte, keine Entscheidung, keine Vertretung
+    const l = await call(ben, 'GET', '/api/approvals');
+    expect([l.body['verified'], l.body['waiting'], l.body['pending']]).toEqual([false, 1, []]);
+    expect((await call(ben, 'POST', `/api/approvals/${id}/decision`, { decision: 'approve' })).body['error']).toBe('approver_not_verified');
+    expect((await call(ben, 'PUT', '/api/approvals/delegation', { delegateEmail: dave.email })).body['error']).toBe('approver_not_verified');
+    expect((await call(mia, 'PUT', '/api/approvals/delegation', { delegateEmail: ben.email })).body['error']).toBe('delegate_not_verified');
+    // beantragen → UHD sieht den Antrag, Mitarbeitende nicht
+    expect((await call(ben, 'POST', '/api/approvers/request', { department: 'Einkauf', note: 'Leitung seit 1.12.' })).status).toBe(200);
+    expect((await call(ben, 'GET', '/api/approvers/me')).body['verification']['state']).toBe('requested');
+    expect((await call(anna, 'GET', '/api/support/approvers')).status).toBe(403);
+    expect(Number((await call(udo, 'GET', '/api/tickets/summary')).body['approver_requests'])).toBeGreaterThanOrEqual(1);
+    const row = ((await call(udo, 'GET', '/api/support/approvers?state=requested')).body['items'] as { sub: string; pending_approvals: number }[])
+      .find((x) => x.sub === ben.sub);
+    expect(row?.pending_approvals).toBe(1);
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'reject', comment: 'x' })).body['error']).toBe('comment_required');
+    expect((await call(anna, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(403);
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(200);
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(409);
+    expect(((await call(anna, 'GET', '/api/approvers')).body['items'] as { email: string }[]).map((i) => i.email)).toContain(ben.email);
+    // jetzt darf ben entscheiden
+    expect((await call(ben, 'GET', '/api/approvals')).body['pending']).toHaveLength(1);
+    expect((await call(ben, 'POST', `/api/approvals/${id}/decision`, { decision: 'approve' })).status).toBe(200);
+    // niemand schaltet sich selbst frei
+    expect((await call(udo, 'POST', '/api/approvers/request', { department: 'IT' })).status).toBe(200);
+    expect((await call(udo, 'POST', `/api/support/approvers/${udo.sub}/decision`, { decision: 'approve' })).body['error']).toBe('self_decision');
+    // Entzug: Vertretungen enden, Freigaben wieder gesperrt
+    expect((await call(ben, 'PUT', '/api/approvals/delegation', { delegateEmail: dave.email })).status).toBe(200);
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'revoke', comment: 'Abteilung gewechselt' })).status).toBe(200);
+    expect((await call(ben, 'GET', '/api/approvals')).body['verified']).toBe(false);
+    expect((await call(ben, 'GET', '/api/approvals/delegation')).body['mine']).toBeFalsy();
+  }, 20_000);
+
+  it('Gelöste Tickets: keine Bestätigung durch Anfragende, automatischer Abschluss', async () => {
+    const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {} });
+    expect(r.status).toBe(201);
+    const id = r.body['id'] as string;
+    await pool.query(`UPDATE tickets SET status = 'resolved', resolved_at = now() - interval '8 days' WHERE id = $1`, [id]);
+    const d = await call(anna, 'GET', `/api/tickets/${id}`);
+    const codes = (d.body['allowedTransitions'] as { code: string }[]).map((t) => t.code);
+    expect(codes).not.toContain('closed');
+    expect(codes).toContain('in_progress');
+    const job = await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0, autoCloseDays: 7 });
+    expect(job.autoClosed).toBeGreaterThanOrEqual(1);
+    const after = await call(anna, 'GET', `/api/tickets/${id}`);
+    expect(after.body['ticket']['status']).toBe('closed');
+    expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0, autoCloseDays: 7 })).autoClosed).toBe(0);
   }, 20_000);
 });
