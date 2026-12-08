@@ -54,6 +54,24 @@ function slaStatus(p: number | null): 'good' | 'warning' | 'critical' | undefine
 }
 const tbl = (rows: Row[], col: string, fmt: (v: number) => string = fmtNum) => ({ columns: [col, 'Wert'], rows: rows.map((r) => [r.label, fmt(r.value)]) });
 
+/** Anonymisierter XML-Export (UHD/Admin), z. B. zur Auswertung in KI-Werkzeugen. */
+function ExportButton({ days }: { days: number }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <span className="stack gap-xs">
+      <button className="btn tonal" disabled={busy} title="Kennzahlen und anonymisierte Ticketmerkmale des gewählten Zeitraums – ohne Namen, Texte oder Bearbeitende"
+        onClick={async () => {
+          setBusy(true); setError(null);
+          try { await api.download('/api/stats/export.xml', { days }, `servicerequest-statistik-${days}d.xml`); } catch (e) { setError(e); } finally { setBusy(false); }
+        }}>
+        <Icon name="download" /> {busy ? 'Exportiere …' : 'XML-Export (anonymisiert)'}
+      </button>
+      <ErrorBanner error={error} />
+    </span>
+  );
+}
+
 export default function Statistics() {
   const { hasRole } = useAuth();
   const [days, setDays] = useState<'7' | '30' | '90' | '365'>('30');
@@ -72,7 +90,10 @@ export default function Statistics() {
                 : 'Allgemeine Service-Kennzahlen und Ihre eigenen Anfragen.'}
           </p>
         </div>
-        <Segmented label="Zeitraum" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
+        <div className="row wrap">
+          <Segmented label="Zeitraum" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
+          {hasRole('first-level', 'admin') ? <ExportButton days={days} /> : null}
+        </div>
       </div>
       <div className="banner tone-neutral viz-note"><Icon name="lock" />Alle Werte sind aggregiert. Es gibt keine Auswertungen einzelner Bearbeitender (Datenschutzkonzept).</div>
       <ErrorBanner error={error} />

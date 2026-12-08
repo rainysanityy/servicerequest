@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Statistik als anonymisierter XML-Export (ohne Namen und Texte), z. B. zur weiteren Auswertung.', for: 'support' },
+      { text: 'Antwortvorlagen: Eine andere Auswahl ersetzt die vorige Vorlage, statt sie anzuhängen.', for: 'support' },
       { text: 'Nach der Lösung können Sie Ihr Ticket mit 1–5 Sternen bewerten.' },
       { text: 'Vorgesetzte: Vertretung bei Abwesenheit für Freigaben eintragen; offene Freigaben werden nach zwei Tagen erinnert.' },
       { text: 'Wiedervorlage für Tickets, Sammelaktionen in der Queue und Antwortvorlagen mit Platzhaltern.', for: 'support' },

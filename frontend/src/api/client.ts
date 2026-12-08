@@ -54,7 +54,24 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
   return (await res.json()) as T;
 }
 
+/** Datei herunterladen (mit Anmeldung) – z. B. den XML-Export der Statistik. */
+async function download(path: string, query: Query | undefined, fallbackName: string): Promise<void> {
+  const token = await getAccessToken();
+  const res = await fetch(buildUrl(path, query), { credentials: 'omit', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: '*/*' } });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, [], data.error ?? null);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export const api = {
+  download,
   get: <T>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),

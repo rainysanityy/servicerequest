@@ -131,6 +131,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Minimale Angaben für neue Konten | Für Kontoanträge werden nur Name, Eintritt, Organisation und Referenzperson erfasst – keine Privatanschrift, Geburtsdaten o. Ä. |
 | Statistiken nur aggregiert | Kennzahlen ausschließlich als Summen/Durchschnitte; keine Auswertung je bearbeitender Person; allgemeine Kennzahlen unterdrücken Gruppen mit weniger als 3 Tickets; Umfang je Rolle serverseitig begrenzt |
 | Assistent ohne Speicherung | Eingaben im Hilfe-Assistenten werden nur für die Suche verarbeitet, weder gespeichert noch protokolliert; keine KI, keine externen Dienste; Ticketstatus nur für eigene Tickets (Support: alle) |
+| Anonymisierter Statistik-Export | XML-Export (UHD/Admin) enthält nur Aggregate und strukturierte Ticketmerkmale (gerundete Zeitpunkte, laufende Nummer statt Ticketnummer); keine Personen, Adressen, Texte oder Bearbeitenden; jeder Export wird protokolliert; Weitergabe an externe Dienste nur nach Freigabe |
 | Prognosen ohne Personenbezug | Vorhersagen (Aufkommen, Fristrisiko, Dauer) nutzen nur Zeitpunkte, Kategorie, Katalogeintrag und Priorität von Tickets – keine Inhalte, keine bearbeitende Person; Dauer-Erfahrungswerte erst ab 8 Vergleichstickets und nur als Quantile; Berechnung im Portal, keine externen Dienste |
 | Anonymisierung statt Löschung | Abgeschlossene Tickets verlieren nach Fristablauf alle Inhalte und Personenbezüge; aggregierte Statistik bleibt möglich |
 | Befristete Berechtigungen | Formular erzwingt Ablaufdatum für Zugriffsrechte |

@@ -61,6 +61,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
   const templates = useReplyTemplates(isSupport);
+  // zuletzt eingefügte Vorlage: unverändert → eine andere Vorlage ersetzt sie statt sie anzuhängen
+  const lastTemplate = useRef<string | null>(null);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
   // etwas Neues hinzu (z. B. Antwort des Supports), wird das Ticket neu geladen.
@@ -233,13 +235,17 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                           name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label,
                           agent: me.name, item: t.item_name,
                         });
-                        setComment((c) => (c.trim() ? `${c.trimEnd()}\n\n${filled}` : filled));
+                        setComment((c) => (!c.trim() || c === lastTemplate.current ? filled : `${c.trimEnd()}\n\n${filled}`));
+                        lastTemplate.current = filled;
                         setInternal(false);
                       }}>
                       <option value="">Antwortvorlage einfügen …</option>
                       {templates.data!.items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                     </select>
-                    <span className="body-s muted">Platzhalter werden ausgefüllt – vor dem Senden anpassen.</span>
+                    <span className="body-s muted">Platzhalter werden ausgefüllt – vor dem Senden anpassen. Eine andere Vorlage ersetzt die unveränderte vorige.</span>
+                    {comment && comment === lastTemplate.current ? (
+                      <button type="button" className="btn text small" onClick={() => { setComment(''); lastTemplate.current = null; }}>Vorlage entfernen</button>
+                    ) : null}
                   </div>
                 ) : null}
                 <div className="field">

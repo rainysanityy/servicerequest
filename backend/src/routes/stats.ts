@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { hasRole, mustUser, requireRole } from '../auth.js';
+import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
+import { writeAudit } from '../audit.js';
+import { buildExportXml, exportTickets } from '../statsExport.js';
 
 /**
  * Statistiken mit rollenabhängigem Umfang (serverseitig durchgesetzt):
@@ -14,16 +16,19 @@ import { hasRole, mustUser, requireRole } from '../auth.js';
  * Allgemeine Kennzahlen unterdrücken Gruppen mit weniger als K_MIN Tickets.
  */
 const K_MIN = 3;
+const ExportQuery = z.object({
+  days: z.coerce.number().int().refine((d) => [7, 30, 90, 365].includes(d)).default(30),
+  tickets: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+}).strict();
 const Query = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90, 365].includes(d)).default(30) }).strict();
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
+  const support = requireRole(pool, 'first-level', 'admin');
 
-  app.get('/api/stats', { preHandler: anyRole, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
-    const user = mustUser(req);
-    const { days } = Query.parse(req.query);
+  const compute = async (user: AuthUser, days: number): Promise<Record<string, unknown>> => {
     const bucket = days <= 90 ? 'day' : 'week';
     const isSupport = hasRole(user, 'first-level', 'admin');
     const isAdmin = hasRole(user, 'admin');
@@ -166,5 +171,32 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
       result['admin'] = { topItems, outcomes, usersWeekly, users: userCounts, deniedFlow, topActions, feedbackComments };
     }
     return result;
+  };
+
+  app.get('/api/stats', { preHandler: anyRole, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+    const { days } = Query.parse(req.query);
+    return compute(mustUser(req), days);
+  });
+
+  /**
+   * Anonymisierter XML-Export (UHD/Admin) zur Auswertung, z. B. in KI-Werkzeugen:
+   * Kennzahlen wie auf der Statistikseite (ohne Freitext) und je Ticket nur strukturierte Merkmale –
+   * keine Namen, E-Mail-Adressen, Titel, Beschreibungen, Formularangaben, Nachrichten oder Bearbeitende.
+   */
+  app.get('/api/stats/export.xml', { preHandler: support, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const user = mustUser(req);
+    const { days, tickets } = ExportQuery.parse(req.query);
+    const stats = await compute(user, days);
+    const admin = stats['admin'] as Record<string, unknown> | undefined;
+    if (admin) delete admin['feedbackComments'];                 // Freitext gehört nicht in den Export
+    delete (stats['general'] as Record<string, unknown>)['mine'];   // eigene Tickets der exportierenden Person
+    const rows = tickets ? await exportTickets(pool, days) : [];
+    await writeAudit(pool, req, { action: 'stats.export', entityType: 'stats', entityId: `${days}d`, details: { format: 'xml', tickets: rows.length } });
+    const xml = buildExportXml({ days, generatedAt: new Date(), stats, tickets: rows });
+    const stamp = new Date().toISOString().slice(0, 10);
+    reply.header('Content-Type', 'application/xml; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="servicerequest-statistik-${days}d-${stamp}.xml"`)
+      .header('Cache-Control', 'no-store');
+    return xml;
   });
 }

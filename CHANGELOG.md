@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Antwortvorlagen: Eine andere Vorlage ersetzt die unverändert eingefügte statt sie anzuhängen; „Vorlage entfernen“
 - Antragsformulare ohne Feld **Kurzbeschreibung**: Der Server bildet den Tickettitel aus Antragsname und erster Angabe (Weitere Hinweise bzw. erstes Text-/Auswahlfeld ohne Profil-Vorbelegung); `title` in `POST /api/tickets` ist optional
 - Katalogverwaltung: Vorschau mit Augen-, Duplizieren mit Kopier-Symbol
 - Hilfe-Assistent: Ticketstatus ausführlich – was gerade passiert und was zu tun ist, Bearbeiter/in, letzte Nachricht des Service Desks, voraussichtliche Erledigung, Zieltermin; bei Statusfragen keine Antragsvorschläge mehr
@@ -13,6 +14,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- Statistik: **XML-Export (anonymisiert)** für UHD/Admin (`/api/stats/export.xml`) – Kennzahlen und strukturierte Ticketmerkmale ohne Personen und Texte, Audit `stats.export`
 - **Zufriedenheit nach Abschluss** (1–5 Sterne, Kommentar optional, einmal je Ticket; Statistik ab 3 Bewertungen, Kommentare nur Admin; Kommentar wird bei Anonymisierung gelöscht)
 - **Freigaben:** Erinnerung an Freigabeperson/Vertretung nach `APPROVAL_REMIND_HOURS` (48), Hinweis an zugewiesene Person bzw. UHD nach `APPROVAL_ESCALATE_HOURS` (120); **Vertretung bei Abwesenheit** mit Zeitraum, Entscheidung „in Vertretung für …“
 - **Wiedervorlage** im Ticket (Schnellwahl, eigener Zeitpunkt, Grund); in der Queue ausgeblendet mit Filter „Zurückgestellt“, Benachrichtigung bei Fälligkeit, Antwort der Person holt das Ticket zurück

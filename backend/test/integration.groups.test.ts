@@ -41,7 +41,8 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
       // eigene Absenderadresse je Aufruf: die Ratenbegrenzung (je IP) ist hier nicht Gegenstand des Tests
       headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN, 'x-forwarded-for': `10.${(callNo >> 16) & 255}.${(callNo >> 8) & 255}.${callNo++ & 255}` },
     });
-    return { status: res.statusCode, body: res.json() as Record<string, any> };
+    const json = (res.headers['content-type'] ?? '').toString().includes('json');
+    return { status: res.statusCode, body: (json ? res.json() : {}) as Record<string, any>, text: res.body, headers: res.headers };
   };
   const notes = async (u: U) => (await call(u, 'GET', '/api/notifications')).body as { items: { kind: string; ticket_id: string }[]; unread: number };
   const detail = async (u: U) => (await call(u, 'GET', `/api/tickets/${ticketId}`)).body;
@@ -386,5 +387,21 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     await pool.query(`UPDATE maintenance_windows SET ends_at = now() - interval '1 second' WHERE id = $1`, [w.body['id']]);
     expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0 })).maintenanceEnded).toBe(1);
     expect((await call(anna, 'GET', '/api/me')).status).toBe(200);
+  });
+
+  it('exportiert die Statistik anonymisiert als XML', async () => {
+    expect((await call(anna, 'GET', '/api/stats/export.xml?days=30')).status).toBe(403);
+    const r = await call(udo, 'GET', '/api/stats/export.xml?days=30');
+    expect(r.status).toBe(200);
+    expect(String(r.headers['content-type'])).toContain('application/xml');
+    expect(String(r.headers['content-disposition'])).toMatch(/attachment; filename="servicerequest-statistik-30d-/);
+    expect(r.text).toContain('<servicerequestExport');
+    expect(r.text).toMatch(/<ticket seq="1" /);
+    // keine Personen, Adressen oder Freitexte
+    for (const secret of [anna.email, mia.email, 'Drucker im 2. OG', 'Schnell erledigt', 'Monitor flackert', anna.sub, udo.sub]) {
+      expect(r.text).not.toContain(secret);
+    }
+    const audit = await pool.query(`SELECT 1 FROM audit_log WHERE action = 'stats.export' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rowCount).toBe(1);
   });
 });
