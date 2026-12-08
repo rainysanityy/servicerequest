@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Neuer Stil „Omarchy“ im Benutzermenü: dunkel, eckig, Schreibmaschinenschrift – mit sechs Farbthemen. „Standard“ bringt das gewohnte Aussehen zurück.' },
       { text: 'Übernahme und Statuswechsel zählen als erste Reaktion – die Reaktionsfrist ist damit erfüllt.', for: 'support' },
       { text: 'Go-live-Checkliste unter Administration → Go-live.', for: 'admin' },
       { text: 'Statistik als anonymisierter XML-Export (ohne Namen und Texte), z. B. zur weiteren Auswertung.', for: 'support' },

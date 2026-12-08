@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
-import { SEEDS, useTheme, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
+import { OMARCHY_PALETTES, SEEDS, useTheme, type Look, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { WhatsNew } from './WhatsNew';
@@ -66,8 +66,14 @@ const VARIANTS: { value: SchemeVariant; label: string }[] = [
   { value: 'tonal', label: 'Ruhig' },
 ];
 
+const LOOKS: { value: Look; label: string }[] = [
+  { value: 'material', label: 'Standard' },
+  { value: 'omarchy', label: 'Omarchy' },
+];
+
 function ThemeToggle() {
-  const { mode, setMode, resolved } = useTheme();
+  const { mode, setMode, resolved, look } = useTheme();
+  if (look === 'omarchy') return null; // Omarchy-Paletten sind immer dunkel
   const next: ThemeMode = mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light';
   const current = MODES.find((m) => m.value === mode)!;
   return (
@@ -81,7 +87,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
-  const { mode, setMode, seed, setSeed, variant, setVariant } = useTheme();
+  const { mode, setMode, seed, setSeed, variant, setVariant, look, setLook, palette, setPalette } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -110,27 +116,47 @@ function UserMenu() {
           </div>
           <hr />
           <div className="menu-section">
-            <div className="label-m muted">Darstellung</div>
-            <div className="segmented" role="group" aria-label="Farbmodus">
-              {MODES.map((m) => (
-                <button key={m.value} type="button" aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
-                  <Icon name={m.icon} size={18} />{m.label}
-                </button>
+            <div className="label-m muted">Stil</div>
+            <div className="segmented" role="group" aria-label="Stil">
+              {LOOKS.map((l) => (
+                <button key={l.value} type="button" aria-pressed={look === l.value} onClick={() => setLook(l.value)}>{l.label}</button>
               ))}
             </div>
-            <div className="label-m muted">Farbpalette</div>
-            <div className="row" role="group" aria-label="Farbpalette">
-              {SEEDS.map((s) => (
-                <button key={s.id} type="button" className={`swatch swatch-${s.id}`} aria-pressed={seed === s.hex}
-                  aria-label={s.label} title={s.label} onClick={() => setSeed(s.hex)} />
-              ))}
-            </div>
-            <div className="label-m muted">Farbschema</div>
-            <div className="segmented" role="group" aria-label="Farbschema">
-              {VARIANTS.map((v) => (
-                <button key={v.value} type="button" aria-pressed={variant === v.value} onClick={() => setVariant(v.value)}>{v.label}</button>
-              ))}
-            </div>
+            {look === 'omarchy' ? (
+              <>
+                <div className="label-m muted">Omarchy-Theme</div>
+                <div className="row" role="group" aria-label="Omarchy-Theme">
+                  {OMARCHY_PALETTES.map((p) => (
+                    <button key={p.id} type="button" className={`swatch swatch-omarchy-${p.id}`} aria-pressed={palette === p.id}
+                      aria-label={p.label} title={p.label} onClick={() => setPalette(p.id)} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="label-m muted">Darstellung</div>
+                <div className="segmented" role="group" aria-label="Farbmodus">
+                  {MODES.map((m) => (
+                    <button key={m.value} type="button" aria-pressed={mode === m.value} onClick={() => setMode(m.value)}>
+                      <Icon name={m.icon} size={18} />{m.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="label-m muted">Farbpalette</div>
+                <div className="row" role="group" aria-label="Farbpalette">
+                  {SEEDS.map((s) => (
+                    <button key={s.id} type="button" className={`swatch swatch-${s.id}`} aria-pressed={seed === s.hex}
+                      aria-label={s.label} title={s.label} onClick={() => setSeed(s.hex)} />
+                  ))}
+                </div>
+                <div className="label-m muted">Farbschema</div>
+                <div className="segmented" role="group" aria-label="Farbschema">
+                  {VARIANTS.map((v) => (
+                    <button key={v.value} type="button" aria-pressed={variant === v.value} onClick={() => setVariant(v.value)}>{v.label}</button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
           <hr />
           <WhatsNew variant="menu" />

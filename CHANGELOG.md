@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- **Stil „Omarchy“** im Benutzermenü (pro Browser): dunkler Tiling-/Terminal-Look mit eckigen Kacheln, Akzentrahmen und JetBrains Mono (lokal ausgeliefert, OFL); sechs Paletten (Tokyo Night, Catppuccin, Gruvbox, Nord, Everforest, Rosé Pine) auf die bestehenden Farbtokens abgebildet; `frontend/src/theme/omarchy.css`, `data-look` am `<html>`
 - **Go-live-Checkliste** (Administration → Go-live, `/api/admin/golive`): automatische Prüfungen (Werkszustand, Admins mit Personalnummer, 2FA, angepasste Inhalte, Servicezeiten, Zertifikat, DNS-Name, Sicherheits-Audit) und organisatorische Punkte zum Abhaken; Hinweis in der Übersicht bis zum Abschluss
 - Statistik: **XML-Export (anonymisiert)** für UHD/Admin (`/api/stats/export.xml`) – Kennzahlen und strukturierte Ticketmerkmale ohne Personen und Texte, Audit `stats.export`
 - **Zufriedenheit nach Abschluss** (1–5 Sterne, Kommentar optional, einmal je Ticket; Statistik ab 3 Bewertungen, Kommentare nur Admin; Kommentar wird bei Anonymisierung gelöscht)
