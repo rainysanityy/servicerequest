@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-08',
     items: [
+      { text: 'Grafana: ausführliches Dashboard „Servicerequest – Auswertung“ mit allen Kennzahlen, Freigaben, Zufriedenheit und anonymisierter Ticketliste. Zugang nur für UHD und Administration.', for: 'support' },
       { text: 'Kennzahlen jetzt auch in Grafana: „In Grafana öffnen“ auf der Statistikseite, Anmeldung mit dem Portal-Konto, nur anonymisierte Daten.', for: 'support' },
       { text: 'Neuer Stil „Omarchy“ im Benutzermenü: dunkel, eckig, Schreibmaschinenschrift – mit sechs Farbthemen. „Standard“ bringt das gewohnte Aussehen zurück.' },
       { text: 'Übernahme und Statuswechsel zählen als erste Reaktion – die Reaktionsfrist ist damit erfüllt.', for: 'support' },

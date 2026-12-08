@@ -226,16 +226,24 @@ Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und
 
 ### Grafana-Dashboards
 
-**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt automatisch mit Ihrem Portal-Konto. UHD sieht die Dashboards, Administratoren können zusätzlich eigene Dashboards anlegen.
+**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt mit Ihrem Portal-Konto. **Zugang haben nur UHD und Portal-Administration** – andere Konten weist schon die Anmeldung ab („Grafana steht nur dem IT-Support (UHD) und der Portal-Administration zur Verfügung“). UHD sieht die Dashboards, Administratoren können zusätzlich eigene anlegen.
 
-Das mitgelieferte Dashboard **Servicerequest – Übersicht** zeigt für den oben rechts gewählten Zeitraum:
+Nach der Anmeldung öffnet sich direkt das Dashboard **Servicerequest – Auswertung**. Alle Zahlen gelten für den oben rechts gewählten Zeitraum (Standard: 30 Tage), „jetzt“ markiert den aktuellen Stand:
 
-* Kennzahlen: neue und aktuell offene Tickets, erste Reaktion und Lösungszeit (Median), SLA-Quote, Zufriedenheit,
-* Verlauf: Eingang und Erledigung pro Tag, offene Tickets je Tag, SLA-Quote und Bearbeitungszeiten pro Woche,
-* Verteilung: nach Kategorie, häufigste Anträge, Priorität, Uhrzeit und Wochentag,
-* Kategorien im Vergleich und Verteilung der Sternebewertungen.
+| Bereich | Inhalt |
+|---|---|
+| Überblick | neue, erledigte, offene und überfällige Tickets, erste Reaktion und Lösungszeit (Median), SLA-Quote Reaktion/Lösung, Zufriedenheit, Bewertungs- und Wiedereröffnungsquote, offene Freigaben |
+| Eingang und Bestand | Eingang und Erledigung pro Tag, offene Tickets je Tag, offene Tickets nach Status, Alter und Priorität |
+| Fristen und Bearbeitungszeiten | SLA-Quote und Bearbeitungszeiten pro Woche (Median und 90 %), SLA und Lösungszeit nach Priorität, Verteilung der Lösungszeiten |
+| Kategorien und Anträge | Vergleichstabelle der Kategorien, Prioritätsverteilung, Tabelle aller Anträge mit Mengen, Zeiten, SLA und Bewertung |
+| Wann kommen Tickets? | Wochentag × Uhrzeit (je dunkler, desto mehr), Eingang nach Uhrzeit |
+| Freigaben | Anzahl, Genehmigungsquote, Ablehnungen, Wartezeit, je Antrag |
+| Qualität | Sterneverteilung, Zufriedenheit pro Woche, Wiedereröffnungen, Duplikate, Gruppenanträge |
+| Alle Tickets | jedes Ticket als Zeile (bis 2 000) mit Eingang, Kategorie, Antrag, Priorität, Status, Zeiten, SLA, Freigabe, Bewertung – sortier- und filterbar |
 
-Mit **Kategorie** und **Priorität** oben links filtern Sie alle Panels. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
+Als *offen* gelten Tickets, die noch nicht gelöst sind. Zusammengeführte Duplikate zählen nur unter *Qualität*.
+
+Mit **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
 
 ### Prognosen
 

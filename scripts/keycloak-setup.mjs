@@ -205,9 +205,61 @@ if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
     [gc] = await api('GET', '/clients?clientId=grafana');
     log('✓ Grafana: OIDC-Client "grafana" angelegt');
   } else {
-    await api('PUT', `/clients/${gc.id}`, { ...gc, ...want, attributes: { ...(gc.attributes ?? {}), ...want.attributes } });
+    await api('PUT', `/clients/${gc.id}`, { ...gc, ...want, attributes: { ...(gc.attributes ?? {}), ...want.attributes }, authenticationFlowBindingOverrides: gc.authenticationFlowBindingOverrides ?? {} });
     log('✓ Grafana: OIDC-Client "grafana" abgeglichen');
   }
+  // Eigener Anmelde-Flow nur für Grafana: Wer weder UHD noch Admin ist (Rolle first-level fehlt),
+  // wird schon in Keycloak abgewiesen – auch mit bestehender Portal-Sitzung (Cookie).
+  //   grafana-zugang
+  //   ├─ grafana-anmeldung (REQUIRED): Cookie | Formular (Passwort + TOTP-Pflicht für first-level)
+  //   └─ grafana-nur-uhd-admin (CONDITIONAL): Rolle first-level fehlt → Zugriff verweigert
+  const GF = 'grafana-zugang';
+  const flowsNow = await api('GET', '/authentication/flows');
+  let gflow = flowsNow.find((f) => f.alias === GF);
+  if (!gflow) {
+    const sub = (parent, alias, description) => api('POST', `/authentication/flows/${enc(parent)}/executions/flow`,
+      { alias, type: 'basic-flow', provider: 'registration-page-form', description });
+    const req = async (id, requirement) => {
+      const e = (await executions(GF)).find((x) => x.id === id);
+      if (e.requirement !== requirement) await api('PUT', `/authentication/flows/${enc(GF)}/executions`, { ...e, requirement });
+    };
+    const add = async (parent, provider) => {
+      const before = new Set((await executions(parent)).map((e) => e.id));
+      await api('POST', `/authentication/flows/${enc(parent)}/executions/execution`, { provider });
+      return (await executions(parent)).find((e) => !before.has(e.id) && e.providerId === provider);
+    };
+    const flowExec = async (alias) => (await executions(GF)).find((e) => e.authenticationFlow && e.displayName === alias);
+    await api('POST', '/authentication/flows', { alias: GF, description: 'Anmeldung an Grafana: nur UHD und Portal-Administration', providerId: 'basic-flow', topLevel: true, builtIn: false });
+    await sub(GF, 'grafana-anmeldung', 'Bestehende Sitzung oder Benutzername/Passwort (+ TOTP)');
+    await req((await flowExec('grafana-anmeldung')).id, 'REQUIRED');
+    await req((await add('grafana-anmeldung', 'auth-cookie')).id, 'ALTERNATIVE');
+    await sub('grafana-anmeldung', 'grafana-formular', 'Benutzername/Passwort, TOTP-Pflicht für UHD und Admins');
+    await req((await flowExec('grafana-formular')).id, 'ALTERNATIVE');
+    await req((await add('grafana-formular', 'auth-username-password-form')).id, 'REQUIRED');
+    await sub('grafana-formular', 'grafana-totp', 'TOTP für Konten mit Rolle first-level');
+    await req((await flowExec('grafana-totp')).id, 'CONDITIONAL');
+    const tc = await add('grafana-totp', 'conditional-user-role');
+    await req(tc.id, 'REQUIRED');
+    await api('POST', `/authentication/executions/${tc.id}/config`, { alias: 'grafana-totp-first-level', config: { condUserRole: 'first-level', negate: 'false' } });
+    await req((await add('grafana-totp', 'auth-otp-form')).id, 'REQUIRED');
+    await sub(GF, 'grafana-nur-uhd-admin', 'Ohne Rolle first-level (UHD/Admin): Zugriff verweigert');
+    await req((await flowExec('grafana-nur-uhd-admin')).id, 'CONDITIONAL');
+    const dc = await add('grafana-nur-uhd-admin', 'conditional-user-role');
+    await req(dc.id, 'REQUIRED');
+    await api('POST', `/authentication/executions/${dc.id}/config`, { alias: 'grafana-ohne-first-level', config: { condUserRole: 'first-level', negate: 'true' } });
+    const deny = await add('grafana-nur-uhd-admin', 'deny-access-authenticator');
+    await req(deny.id, 'REQUIRED');
+    await api('POST', `/authentication/executions/${deny.id}/config`, { alias: 'grafana-zugriff-verweigert',
+      config: { denyErrorMessage: 'Grafana steht nur dem IT-Support (UHD) und der Portal-Administration zur Verfügung.' } });
+    gflow = (await api('GET', '/authentication/flows')).find((f) => f.alias === GF);
+    log('✓ Grafana: Anmelde-Flow "grafana-zugang" angelegt (nur UHD und Admins)');
+  }
+  const cur = await api('GET', `/clients/${gc.id}`);
+  if (cur.authenticationFlowBindingOverrides?.browser !== gflow.id) {
+    await api('PUT', `/clients/${gc.id}`, { ...cur, authenticationFlowBindingOverrides: { ...(cur.authenticationFlowBindingOverrides ?? {}), browser: gflow.id } });
+  }
+  log('✓ Grafana: Zugang nur für UHD und Portal-Administration (Keycloak-Flow + Grafana-Rollen)');
+
   const mappers = await api('GET', `/clients/${gc.id}/protocol-mappers/models`);
   if (!mappers.some((m) => m.name === 'portal-roles')) {
     await api('POST', `/clients/${gc.id}/protocol-mappers/models`, {

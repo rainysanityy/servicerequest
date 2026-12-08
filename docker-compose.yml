@@ -403,6 +403,8 @@ services:
       GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
       GF_LIVE_MAX_CONNECTIONS: "0"
       GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      # Startseite nach der Anmeldung: das Auswertungs-Dashboard
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/servicerequest-auswertung.json
       PORTAL_DB_NAME: ${PORTAL_DB_NAME:-portal}
     secrets:
       - grafana_db_password

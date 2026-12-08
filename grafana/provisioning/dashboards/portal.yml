@@ -7,7 +7,7 @@ providers:
     folder: Servicerequest
     folderUid: srp
     type: file
-    disableDeletion: true
+    disableDeletion: false   # entfernte JSON-Dateien verschwinden auch in Grafana
     allowUiUpdates: false
     updateIntervalSeconds: 60
     options:

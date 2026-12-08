@@ -460,7 +460,28 @@ jobs:
           echo "$loc" | grep -q 'code_challenge_method=S256'
           # Keycloak kennt den Client und die Redirect-URI (sonst Fehlerseite 400)
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "${loc/https:\/\/$H/https://$H:$P}")" = 200
-          test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-uebersicht")" = 401
+          test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-auswertung")" = 401
+          # Zugang: echte Anmeldung über den Grafana-Flow – Mitarbeitende abgewiesen, UHD kommt durch
+          KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
+          kc() { docker compose exec -T keycloak sh -c "/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/k.cfg --server http://localhost:8080/auth --realm master --user '${KCU:-kc-bootstrap}' --password '$KCP' >/dev/null && /opt/keycloak/bin/kcadm.sh $1 --config /tmp/k.cfg"; }
+          kc "create users -r itportal -s username=61000001 -s enabled=true -s emailVerified=true -s email=ci.ma@firma.de -s firstName=CI -s lastName=Mitarbeiter -s groups=[\"/Mitarbeitende\"]"
+          kc "set-password -r itportal --username 61000001 --new-password Ci-Grafana-Pw1!"
+          kc "create users -r itportal -s username=61000002 -s enabled=true -s emailVerified=true -s email=ci.uhd@firma.de -s firstName=CI -s lastName=UHD -s groups=[\"/IT-UHD\"]"
+          kc "set-password -r itportal --username 61000002 --new-password Ci-Grafana-Pw1!"
+          gflogin() {
+            local jar; jar=$(mktemp)
+            local auth; auth=$("${C[@]}" -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' "https://$H:$P/grafana/login/generic_oauth")
+            local page; page=$("${C[@]}" -c "$jar" -b "$jar" "${auth/https:\/\/$H\//https://$H:$P/}")
+            local action; action=$(echo "$page" | grep -o 'action="[^"]*"' | head -1 | sed 's/^action="//;s/"$//;s/&amp;/\&/g')
+            "${C[@]}" -c "$jar" -b "$jar" --data-urlencode "username=$1" --data-urlencode 'password=Ci-Grafana-Pw1!' "${action/https:\/\/$H\//https://$H:$P/}"
+          }
+          gflogin 61000001 > /tmp/gf-ma.html
+          grep -q 'IT-Support (UHD) und der Portal-Administration' /tmp/gf-ma.html || { cat /tmp/gf-ma.html | head -80; echo 'Mitarbeiter nicht abgewiesen'; exit 1; }
+          gflogin 61000002 > /tmp/gf-uhd.html
+          if grep -q 'IT-Support (UHD) und der Portal-Administration' /tmp/gf-uhd.html; then echo 'UHD abgewiesen'; exit 1; fi
+          grep -qi 'totp' /tmp/gf-uhd.html || { head -80 /tmp/gf-uhd.html; echo 'UHD: TOTP-Einrichtung erwartet'; exit 1; }
+          kc "delete users/$(kc "get users -r itportal -q username=61000001 --fields id --format csv --noquotes" | tr -d '\r')  -r itportal"
+          kc "delete users/$(kc "get users -r itportal -q username=61000002 --fields id --format csv --noquotes" | tr -d '\r')  -r itportal"
           # Datenbank: nur die Sichten stats_*, keine Tabellen, nur lesend
           GPW=$(cat secrets/grafana_db_password)
           g() { docker compose exec -T -e PGPASSWORD="$GPW" db psql -h 127.0.0.1 -U portal_grafana -d portal -v ON_ERROR_STOP=1 -qtA "$@"; }
