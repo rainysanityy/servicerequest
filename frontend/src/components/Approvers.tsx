@@ -107,86 +107,117 @@ const STATE: Record<VerificationState, { label: string; tone: string }> = {
   rejected: { label: 'abgelehnt', tone: 'tone-error' },
   revoked: { label: 'entzogen', tone: 'tone-neutral' },
 };
-const FILTERS: { value: 'requested' | 'approved' | 'all'; label: string }[] = [
-  { value: 'requested', label: 'Offen' },
-  { value: 'approved', label: 'Freigeschaltet' },
-  { value: 'all', label: 'Alle' },
-];
+type Filter = 'approved' | 'requested' | 'closed';
+type Action = 'approve' | 'reject' | 'revoke' | 'delete';
 
-/** UHD/Administration: Anträge auf Freischaltung prüfen, Freischaltungen entziehen. */
+/**
+ * UHD/Administration: aktuelle Abteilungsleitungen ansehen und die Rolle entziehen,
+ * Anträge auf Freischaltung prüfen, alte Einträge löschen.
+ */
 export function ApproverVerifications() {
   const { me, hasRole } = useAuth();
   const isAdmin = hasRole('admin');
-  const [filter, setFilter] = useState<'requested' | 'approved' | 'all'>('requested');
-  const list = useApi(() => api.get<{ items: Row[] }>('/api/support/approvers', { state: filter }), [filter]);
-  const [act, setAct] = useState<{ row: Row; decision: 'approve' | 'reject' | 'revoke' } | null>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
+  const [q, setQ] = useState('');
+  const list = useApi(() => api.get<{ items: Row[]; counts: { requested: number; approved: number; closed: number } }>(
+    '/api/support/approvers', { state: filter ?? 'all' }), [filter]);
+  const counts = list.data?.counts;
+  // ohne Auswahl: offene Anträge zuerst, sonst die aktuellen Abteilungsleitungen
+  const view: Filter = filter ?? (counts && counts.requested > 0 ? 'requested' : 'approved');
+  const [act, setAct] = useState<{ row: Row; action: Action } | null>(null);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const snack = useSnackbar();
 
+  const needle = q.trim().toLowerCase();
+  const rows = (list.data?.items ?? [])
+    .filter((r) => (view === 'closed' ? r.state === 'rejected' || r.state === 'revoked' : r.state === view))
+    .filter((r) => !needle || [r.name, r.email ?? '', r.username, r.department].some((x) => x.toLowerCase().includes(needle)));
+
+  const open = (row: Row, action: Action) => { setComment(''); setError(null); setAct({ row, action }); };
   const submit = async () => {
     if (!act) return;
     setBusy(true); setError(null);
     try {
-      await api.post(`/api/support/approvers/${encodeURIComponent(act.row.sub)}/decision`, { decision: act.decision, comment: comment.trim() });
-      snack(act.decision === 'approve' ? `${act.row.name} ist als Abteilungsleitung freigeschaltet` : act.decision === 'reject' ? 'Antrag abgelehnt' : 'Freischaltung entzogen');
-      setAct(null); setComment(''); list.reload();
+      const sub = encodeURIComponent(act.row.sub);
+      if (act.action === 'delete') await api.post(`/api/support/approvers/${sub}/delete`, {});
+      else await api.post(`/api/support/approvers/${sub}/decision`, { decision: act.action, comment: comment.trim() });
+      snack({ approve: `${act.row.name} ist als Abteilungsleitung freigeschaltet`, reject: 'Antrag abgelehnt',
+        revoke: `Rolle Abteilungsleitung von ${act.row.name} entzogen`, delete: 'Eintrag gelöscht' }[act.action]);
+      setAct(null); list.reload();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
-  const needsReason = act?.decision !== 'approve';
-  const title = act?.decision === 'approve' ? 'Als Abteilungsleitung freischalten' : act?.decision === 'reject' ? 'Antrag ablehnen' : 'Freischaltung entziehen';
+  const TITLE: Record<Action, string> = {
+    approve: 'Als Abteilungsleitung freischalten', reject: 'Antrag ablehnen', revoke: 'Rolle Abteilungsleitung entziehen', delete: 'Eintrag löschen',
+  };
 
   return (
-    <section className="card stack" aria-labelledby="apv-title">
+    <section id="abteilungsleitungen" className="card stack" aria-labelledby="apv-title">
       <div className="row between wrap">
-        <h2 id="apv-title" className="title-l row"><Icon name="verified" /> Abteilungsleitung – Freischaltungen</h2>
-        <div className="segmented" role="group" aria-label="Filter">
-          {FILTERS.map((f) => <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</button>)}
+        <h2 id="apv-title" className="title-l row"><Icon name="verified" /> Abteilungsleitungen</h2>
+        <div className="segmented" role="group" aria-label="Ansicht">
+          <button type="button" aria-pressed={view === 'approved'} onClick={() => setFilter('approved')}>Aktuell{counts ? ` (${counts.approved})` : ''}</button>
+          <button type="button" aria-pressed={view === 'requested'} onClick={() => setFilter('requested')}>Anträge{counts ? ` (${counts.requested})` : ''}</button>
+          <button type="button" aria-pressed={view === 'closed'} onClick={() => setFilter('closed')}>Abgelehnt/entzogen</button>
         </div>
       </div>
-      <p className="body-m muted">Nur freigeschaltete Abteilungsleitungen dürfen Anträge freigeben. Vor dem Freischalten prüfen, ob die Person die angegebene Abteilung wirklich leitet – z. B. Organigramm oder Rückruf über das Telefonverzeichnis. Über die eigene Freischaltung entscheidet beim UHD eine andere Person; die Administration kann alle freischalten, auch sich selbst.</p>
+      <p className="body-m muted">
+        {view === 'approved'
+          ? 'Diese Personen dürfen Anträge freigeben und eine Vertretung eintragen. „Rolle entziehen“ sperrt sie sofort für Freigaben und beendet ihre Vertretungen; die Person wird benachrichtigt.'
+          : view === 'requested'
+            ? 'Vor dem Freischalten prüfen, ob die Person die Abteilung wirklich leitet – z. B. Organigramm oder Rückruf über das Telefonverzeichnis. Beim UHD entscheidet über die eigene Freischaltung eine andere Person; die Administration kann alle freischalten, auch sich selbst.'
+            : 'Abgelehnte Anträge und entzogene Rollen. „Löschen“ entfernt den Eintrag ganz; die Person kann jederzeit neu beantragen.'}
+      </p>
+      <div className="field">
+        <label htmlFor="apv-q">Suchen</label>
+        <input id="apv-q" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, Personalnummer, E-Mail oder Abteilung" />
+      </div>
       <ErrorBanner error={list.error} />
-      {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
+      {list.loading ? <ListSkeleton /> : rows.length > 0 ? (
         <div className="table-wrap"><table className="data">
-          <thead><tr><th>Person</th><th>Abteilung</th><th>Status</th><th>Offene Freigaben</th><th /></tr></thead>
-          <tbody>{list.data.items.map((r) => {
-            // Administration darf alle freischalten, auch sich selbst; der UHD nicht über sich selbst
+          <thead><tr><th>Person</th><th>Abteilung</th><th>{view === 'requested' ? 'Beantragt' : view === 'approved' ? 'Freigeschaltet' : 'Status'}</th><th>Offene Freigaben</th><th /></tr></thead>
+          <tbody>{rows.map((r) => {
+            // Administration darf alle freischalten/entziehen, auch sich selbst; der UHD nicht über sich selbst
             const self = r.sub === me.sub && !isAdmin;
+            const selfTitle = self ? 'Über die eigene Freischaltung entscheidet eine andere Person' : undefined;
             return (
               <tr key={r.sub}>
                 <td><strong>{r.name}</strong><br /><span className="body-s muted">{r.email ?? '–'} · <span className="mono">{r.username}</span></span></td>
                 <td>{r.department}{r.note ? <div className="body-s muted">„{r.note}“</div> : null}</td>
-                <td><span className={`chip ${STATE[r.state].tone}`}>{STATE[r.state].label}</span>
-                  <div className="body-s muted">{r.state === 'requested' ? `am ${fmtDateTime(r.requested_at)}` : r.decided_at ? `${r.decided_by_name ?? ''} · ${fmtDateTime(r.decided_at)}` : ''}</div>
-                  {r.decision_comment ? <div className="body-s muted">„{r.decision_comment}“</div> : null}</td>
+                <td>
+                  {r.state === 'requested' ? <span className="body-s">{fmtDateTime(r.requested_at)}</span>
+                    : r.state === 'approved' ? <span className="body-s">{r.decided_at ? fmtDateTime(r.decided_at) : '–'}{r.decided_by_name ? <><br /><span className="muted">von {r.decided_by_name}</span></> : null}</span>
+                      : <><span className={`chip ${STATE[r.state].tone}`}>{STATE[r.state].label}</span>
+                        <div className="body-s muted">{r.decided_by_name ?? ''}{r.decided_at ? ` · ${fmtDateTime(r.decided_at)}` : ''}</div></>}
+                  {r.decision_comment && r.state !== 'approved' ? <div className="body-s muted">„{r.decision_comment}“</div> : null}
+                </td>
                 <td>{r.pending_approvals > 0 ? <span className="chip tone-warning">{r.pending_approvals}</span> : '–'}</td>
                 <td>
                   <span className="row">
                     {r.state === 'requested' ? (
                       <>
-                        <button className="btn small filled" disabled={self} title={self ? 'Über die eigene Freischaltung entscheidet eine andere Person' : undefined}
-                          onClick={() => { setComment(''); setError(null); setAct({ row: r, decision: 'approve' }); }}><Icon name="check" size={16} />Freischalten</button>
-                        <button className="btn small outlined" disabled={self}
-                          onClick={() => { setComment(''); setError(null); setAct({ row: r, decision: 'reject' }); }}>Ablehnen</button>
+                        <button className="btn small filled" disabled={self} title={selfTitle} onClick={() => open(r, 'approve')}><Icon name="check" size={16} />Freischalten</button>
+                        <button className="btn small outlined" disabled={self} title={selfTitle} onClick={() => open(r, 'reject')}>Ablehnen</button>
                       </>
                     ) : r.state === 'approved' ? (
-                      <button className="btn small outlined" disabled={self}
-                        onClick={() => { setComment(''); setError(null); setAct({ row: r, decision: 'revoke' }); }}>Entziehen</button>
-                    ) : null}
+                      <button className="btn small outlined" disabled={self} title={selfTitle} onClick={() => open(r, 'revoke')}><Icon name="close" size={16} />Rolle entziehen</button>
+                    ) : (
+                      <button className="btn small text" disabled={self} title={selfTitle} onClick={() => open(r, 'delete')}><Icon name="delete" size={16} />Löschen</button>
+                    )}
                   </span>
                 </td>
               </tr>
             );
           })}</tbody>
         </table></div>
-      ) : <EmptyState icon="verified" title={filter === 'requested' ? 'Keine offenen Anträge' : 'Keine Einträge'} />}
+      ) : <EmptyState icon="verified" title={needle ? 'Keine Treffer' : view === 'approved' ? 'Noch keine Abteilungsleitung freigeschaltet' : view === 'requested' ? 'Keine offenen Anträge' : 'Keine Einträge'} />}
 
-      <Dialog open={!!act} title={title} onClose={() => setAct(null)}
+      <Dialog open={!!act} title={act ? TITLE[act.action] : ''} onClose={() => setAct(null)}
         actions={<>
           <button className="btn text" onClick={() => setAct(null)}>Abbrechen</button>
-          <button className={`btn ${act?.decision === 'approve' ? 'filled' : 'danger'}`} disabled={busy || (needsReason && comment.trim().length < 3)} onClick={() => void submit()}>
-            {act?.decision === 'approve' ? 'Freischalten' : act?.decision === 'reject' ? 'Ablehnen' : 'Entziehen'}
+          <button className={`btn ${act?.action === 'approve' ? 'filled' : 'danger'}`} disabled={busy || (act?.action === 'reject' && comment.trim().length < 3)} onClick={() => void submit()}>
+            {act ? { approve: 'Freischalten', reject: 'Ablehnen', revoke: 'Rolle entziehen', delete: 'Löschen' }[act.action] : ''}
           </button>
         </>}>
         {act ? (
@@ -194,16 +225,23 @@ export function ApproverVerifications() {
             <ErrorBanner error={error} />
             <p><strong>{act.row.name}</strong> ({act.row.email ?? act.row.username})<br /><span className="muted">Abteilung: {act.row.department}</span></p>
             <p className="body-m muted">
-              {act.decision === 'approve'
-                ? 'Die Person kann danach Anträge freigeben und eine Vertretung eintragen. Haben Sie geprüft, dass sie die Abteilung tatsächlich leitet?'
-                : act.decision === 'reject'
-                  ? 'Die Person sieht die Begründung und kann später erneut beantragen.'
-                  : 'Die Person kann danach keine Freigaben mehr entscheiden; ihre Vertretungsregelungen enden sofort.'}
+              {{ approve: 'Die Person kann danach Anträge freigeben und eine Vertretung eintragen. Haben Sie geprüft, dass sie die Abteilung tatsächlich leitet?',
+                reject: 'Die Person sieht die Begründung und kann später erneut beantragen.',
+                revoke: `Die Person kann sofort keine Freigaben mehr entscheiden, ihre Vertretungsregelungen enden${act.row.pending_approvals > 0 ? `, und ${act.row.pending_approvals} offene Freigabe(n) warten dann auf eine andere Lösung (z. B. durch den Support)` : ''}. Sie wird benachrichtigt und kann später neu beantragen.`,
+                delete: 'Der Eintrag wird vollständig entfernt. Die Person kann jederzeit neu beantragen.' }[act.action]}
             </p>
-            <div className="field">
-              <label htmlFor="apv-comment">{needsReason ? 'Begründung (Pflicht)' : 'Kommentar (optional)'}</label>
-              <textarea id="apv-comment" className="textarea" maxLength={500} value={comment} autoFocus onChange={(e) => setComment(e.target.value)} />
-            </div>
+            {act.action !== 'delete' && act.action !== 'approve' ? (
+              <div className="field">
+                <label htmlFor="apv-comment">{act.action === 'reject' ? 'Begründung (Pflicht)' : 'Begründung (optional, die Person sieht sie)'}</label>
+                <textarea id="apv-comment" className="textarea" maxLength={500} value={comment} autoFocus onChange={(e) => setComment(e.target.value)}
+                  placeholder={act.action === 'revoke' ? 'z. B. Abteilung gewechselt' : ''} />
+              </div>
+            ) : act.action === 'approve' ? (
+              <div className="field">
+                <label htmlFor="apv-comment">Kommentar (optional)</label>
+                <textarea id="apv-comment" className="textarea" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Dialog>

@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-09',
     items: [
+      { text: 'Konten: Liste aller aktuellen Abteilungsleitungen mit Suche – dort die Rolle entziehen oder alte Einträge löschen.', for: 'support' },
       { text: 'Neuer Stil „Nothing“ im Benutzermenü: schwarz-weiß mit rotem Akzent und Punktmatrix-Schrift, hell oder dunkel.' },
       { text: 'Neu unten in der Seitenleiste: „Feedback“ – sagen Sie uns, was gut läuft und was stört (auf Wunsch ohne Namen).' },
       { text: 'Fenster lassen sich oben rechts mit ✕ schließen; „Neuigkeiten“ auch per Klick daneben.' },

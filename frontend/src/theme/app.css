@@ -364,6 +364,7 @@ pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-
 .swatch-magenta { background: #9c27b0; }
 .w-full { width: 100%; }
 .mt-0 { margin-top: 0; }
+.mt-24 { margin-top: 24px; }
 .mb-0 { margin-bottom: 0; }
 .gap-sm { gap: 8px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }

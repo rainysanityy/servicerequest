@@ -36,7 +36,7 @@ const Decision = z.object({
   decision: z.enum(['approve', 'reject', 'revoke']),
   comment: text(0, 500).default(''),
 }).strict();
-const ListQuery = z.object({ state: z.enum(['requested', 'approved', 'rejected', 'revoked', 'all']).default('all') }).strict();
+const ListQuery = z.object({ state: z.enum(['requested', 'approved', 'rejected', 'revoked', 'closed', 'all']).default('all') }).strict();
 
 export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
@@ -89,9 +89,12 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
          FROM approver_verifications v
          JOIN user_profiles u ON u.sub = v.sub
          LEFT JOIN user_profiles d ON d.sub = v.decided_by_sub
-        WHERE ($1 = 'all' OR v.state = $1)
-        ORDER BY (v.state = 'requested') DESC, v.requested_at DESC LIMIT 500`, [q.state]);
-    return { items: rows };
+        WHERE ($1 = 'all' OR v.state = $1 OR ($1 = 'closed' AND v.state IN ('rejected', 'revoked')))
+        ORDER BY (v.state = 'requested') DESC, u.display_name LIMIT 1000`, [q.state]);
+    const counts = (await pool.query<{ requested: number; approved: number; closed: number }>(
+      `SELECT count(*) FILTER (WHERE state = 'requested')::int AS requested, count(*) FILTER (WHERE state = 'approved')::int AS approved,
+              count(*) FILTER (WHERE state IN ('rejected', 'revoked'))::int AS closed FROM approver_verifications`)).rows[0];
+    return { items: rows, counts };
   });
 
   app.post('/api/support/approvers/:sub/decision', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
@@ -102,7 +105,8 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
     if (sub === user.sub && !user.roles.includes('admin')) {
       throw new HttpError(403, 'Über die eigene Freischaltung entscheidet eine andere Person aus UHD oder Administration', 'self_decision');
     }
-    if (b.decision !== 'approve' && b.comment.length < 3) throw new HttpError(422, 'Bitte begründen Sie die Entscheidung', 'comment_required');
+    // Ablehnung braucht eine Begründung (die Person sieht sie); Entfernen geht auch ohne
+    if (b.decision === 'reject' && b.comment.length < 3) throw new HttpError(422, 'Bitte begründen Sie die Entscheidung', 'comment_required');
     return withTx(pool, async (c) => {
       const v = (await c.query<{ state: string; email: string | null; username: string }>(
         `SELECT v.state, lower(u.email) AS email, u.username FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
@@ -124,6 +128,29 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
         details: { withComment: !!b.comment, delegationsRemoved: delegations, self: sub === user.sub },
       });
       return { state };
+    });
+  });
+
+  /** Eintrag ganz löschen (z. B. alte abgelehnte/entzogene Einträge oder versehentlich Freigeschaltete). */
+  app.post('/api/support/approvers/:sub/delete', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const user = mustUser(req);
+    const { sub } = SubParam.parse(req.params);
+    if (sub === user.sub && !user.roles.includes('admin')) {
+      throw new HttpError(403, 'Über die eigene Freischaltung entscheidet eine andere Person aus UHD oder Administration', 'self_decision');
+    }
+    return withTx(pool, async (c) => {
+      const v = (await c.query<{ state: string; email: string | null; username: string; department: string }>(
+        `DELETE FROM approver_verifications v USING user_profiles u WHERE v.sub = $1 AND u.sub = v.sub
+         RETURNING v.state, lower(u.email) AS email, u.username, v.department`, [sub])).rows[0];
+      if (!v) throw notFound();
+      let delegations = 0;
+      if (v.state === 'approved') {
+        if (v.email) delegations = (await c.query('DELETE FROM approval_delegations WHERE approver_email = $1 OR delegate_email = $1', [v.email])).rowCount ?? 0;
+        await c.query(`SELECT notify_account($1, 'approver_revoked', $2, $3, '/freigaben')`,
+          [sub, user.sub, `Ihre Freischaltung als Abteilungsleitung (${v.department}) wurde entfernt`]);
+      }
+      await writeAudit(c, req, { action: 'approver.delete', entityType: 'user', entityId: v.username, details: { previousState: v.state, delegationsRemoved: delegations, self: sub === user.sub } });
+      return { deleted: true };
     });
   });
 }

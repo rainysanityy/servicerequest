@@ -500,6 +500,18 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(ben, 'GET', '/api/approvals/delegation')).body['mine']).toBeFalsy();
     expect((await notes(ben)).some((n) => n.kind === 'approver_revoked' && n.message.includes('Abteilung gewechselt'))).toBe(true);
     expect((await notes(dave)).some((n) => n.kind === 'delegation_ended')).toBe(true);
+    // Liste mit Zählern; Rolle entziehen geht auch ohne Begründung; Einträge lassen sich löschen
+    const all = (await call(udo, 'GET', '/api/support/approvers?state=closed')).body;
+    expect((all['items'] as { sub: string }[]).some((r) => r.sub === ben.sub)).toBe(true);
+    expect(all['counts']['approved']).toBeGreaterThanOrEqual(2);
+    expect((await call(udo, 'POST', `/api/support/approvers/${dave.sub}/decision`, { decision: 'revoke' })).status).toBe(200);
+    expect((await call(dave, 'GET', '/api/approvers/me')).body['verification']['state']).toBe('revoked');
+    expect((await call(anna, 'POST', `/api/support/approvers/${ben.sub}/delete`, {})).status).toBe(403);
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/delete`, {})).status).toBe(200);
+    expect((await call(ben, 'GET', '/api/approvers/me')).body['verification']).toBeNull();
+    expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/delete`, {})).status).toBe(404);
+    // dave für spätere Tests wieder freischalten
+    await pool.query(`UPDATE approver_verifications SET state = 'approved' WHERE sub = $1`, [dave.sub]);
     // Meldung ohne Ticket lässt sich als gelesen markieren und löschen
     const nid = ((await call(ben, 'GET', '/api/notifications')).body['items'] as { id: string; ticket_id: string | null }[]).find((n) => !n.ticket_id)!.id;
     expect((await call(ben, 'POST', '/api/notifications/read', { ids: [Number(nid)] })).body['updated']).toBe(1);

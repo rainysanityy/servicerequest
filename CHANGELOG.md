@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Konten → Abteilungsleitungen** ganz oben: Ansichten *Aktuell* (Liste aller freigeschalteten Abteilungsleitungen mit Suche und **Rolle entziehen**, Begründung optional), *Anträge* und *Abgelehnt/entzogen* (Einträge **löschen**, Migration 020, `POST /api/support/approvers/:sub/delete`); Zähler je Ansicht
 - Dialoge: ✕ oben rechts, Titel- und Knopfzeile bleiben beim Scrollen sichtbar; „Neuigkeiten“ schließt auch per Klick neben das Fenster
 - Dialoge ohne eigenes Eingabefeld beginnen oben (bisher sprang z. B. „Neuigkeiten“ wegen des Fokus auf „Schließen“ ans Ende)
 - Administration darf sich selbst als Abteilungsleitung freischalten (Migration 017); für den UHD bleibt die Vier-Augen-Regel

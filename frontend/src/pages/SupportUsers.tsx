@@ -41,10 +41,14 @@ export default function SupportUsers() {
       <div className="page-head">
         <div>
           <h1 className="display-s">Konten</h1>
-          <p className="muted body-l">Passwort vergessen oder Handy getauscht: temporäres Passwort erzeugen, Zwei-Faktor-App zurücksetzen. Weiter unten: Abteilungsleitungen freischalten.</p>
+          <p className="muted body-l">Abteilungsleitungen freischalten oder die Rolle entziehen; bei vergessenem Passwort oder neuem Handy temporäres Passwort erzeugen bzw. Zwei-Faktor-App zurücksetzen.</p>
         </div>
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
+
+      <ApproverVerifications />
+
+      <h2 className="title-l row mt-24"><Icon name="key" /> Zugang zurücksetzen</h2>
 
       <div className="banner tone-neutral" role="note"><Icon name="info" />
         Vor jedem Zurücksetzen die Identität prüfen – z. B. Rückruf über die Nummer aus dem Telefonverzeichnis. Jeder Vorgang steht mit Begründung im Audit-Log.
@@ -86,8 +90,6 @@ export default function SupportUsers() {
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
-
-      <ApproverVerifications />
     </>
   );
 }
