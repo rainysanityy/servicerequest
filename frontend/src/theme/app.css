@@ -734,3 +734,11 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .golive-check { flex: none; width: 22px; height: 22px; margin: 3px; }
 .meter { height: 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
 .meter > span { display: block; height: 100%; width: var(--meter, 0%); background: var(--md-sys-color-primary); border-radius: 999px; }
+
+/* ---------------- Datenschutzerklärung ------------------------------------- */
+.privacy-gate { min-height: 100vh; padding: 24px 16px; }
+.privacy-gate > .card { width: min(760px, 100%); }
+.privacy-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.privacy-gate .privacy-text { max-height: 52vh; overflow: auto; padding: 14px 16px; border-radius: 12px; background: var(--md-sys-color-surface-container-high); }
+.privacy-page { max-width: 820px; }
+.system-footer a { color: inherit; text-decoration: underline; }

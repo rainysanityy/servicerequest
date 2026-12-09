@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-09',
     items: [
+      { text: 'Datenschutzerklärung: beim ersten Login einmal bestätigen; jederzeit unten auf der Startseite und auf der Anmeldeseite abrufbar.' },
+      { text: 'Datenschutzerklärung unter Übersicht pflegen – bei inhaltlichen Änderungen als neue Version veröffentlichen, dann bestätigen alle erneut.', for: 'admin' },
       { text: 'Stil „Nothing“ jetzt auch für Statistiken: Diagramme aus Punkten. Der bisherige Standard-Stil heißt jetzt „Material 3“.' },
       { text: 'Konten: Liste aller aktuellen Abteilungsleitungen mit Suche – dort die Rolle entziehen oder alte Einträge löschen.', for: 'support' },
       { text: 'Neuer Stil „Nothing“ im Benutzermenü: schwarz-weiß mit rotem Akzent und Punktmatrix-Schrift, hell oder dunkel.' },

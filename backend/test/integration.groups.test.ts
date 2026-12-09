@@ -597,4 +597,27 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const n = (await call(anna, 'GET', '/api/notifications')).body['items'] as { kind: string; ticket_id: string }[];
     expect(n.some((x) => x.kind === 'created_for_you' && x.ticket_id === id)).toBe(true);
   });
+  it('Datenschutzerklärung: öffentlich lesbar, Bestätigung je Version, neue Version verlangt erneute Bestätigung', async () => {
+    const ada: U = mk('ada', ['admin']);
+    const pub = await app.inject({ method: 'GET', url: '/api/public/privacy.txt' });
+    expect([pub.statusCode, pub.headers['content-type']]).toEqual([200, 'text/plain; charset=utf-8']);
+    expect(pub.body).toContain('Datenschutzerklärung');
+    const p0 = (await call(dave, 'GET', '/api/privacy')).body;
+    expect(p0['required']).toBe(true);
+    expect((await call(dave, 'POST', '/api/privacy/accept', { version: p0['version'] + 1 })).body['error']).toBe('privacy_outdated');
+    expect((await call(dave, 'POST', '/api/privacy/accept', { version: p0['version'] })).status).toBe(200);
+    expect((await call(dave, 'GET', '/api/privacy')).body['required']).toBe(false);
+    expect((await call(udo, 'PUT', '/api/admin/privacy', { body: 'x'.repeat(30), newVersion: true })).status).toBe(403);
+    const body = `${p0['body']}\n\nKontakt: datenschutz@firma.de`;
+    const same = await call(ada, 'PUT', '/api/admin/privacy', { body, newVersion: false });
+    expect(same.body['version']).toBe(p0['version']);
+    expect((await call(dave, 'GET', '/api/privacy')).body['required']).toBe(false);
+    const next = await call(ada, 'PUT', '/api/admin/privacy', { body, newVersion: true });
+    expect(next.body['version']).toBe(p0['version'] + 1);
+    expect((await call(dave, 'GET', '/api/privacy')).body['required']).toBe(true);
+    const st = (await call(ada, 'GET', '/api/admin/privacy/stats')).body;
+    expect(st['version']).toBe(p0['version'] + 1);
+    const audit = await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'user.privacy_accept' AND actor_sub = $1", [dave.sub]);
+    expect(audit.rows[0].n).toBe(1);
+  });
 });

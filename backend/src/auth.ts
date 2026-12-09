@@ -103,6 +103,8 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
 
   app.addHook('onRequest', async (req: FastifyRequest) => {
     if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
+    // einzige öffentliche Ressource: die Datenschutzerklärung als Text (Link auf der Anmeldeseite)
+    if (req.url === '/api/public/privacy.txt') return;
 
     const header = req.headers.authorization;
     if (!header || !/^Bearer [A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(header)) {

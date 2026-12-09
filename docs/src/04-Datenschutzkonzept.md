@@ -76,6 +76,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Freischaltung als Abteilungsleitung | Status, angegebene Abteilung, optionaler Hinweis, Zeitpunkte, entscheidende Person (UHD/Admin) und Begründung; gelöscht mit dem Konto | Antrag der Person / Entscheidung UHD oder Administration | Z3, Z4 |
 | Feedback zum Portal | Stimmung, Freitext, aufgerufene Seite, Zeitpunkt, verfassende Person (entfällt bei „ohne Namen“), Erledigt-Vermerk; erledigt nach 365 Tagen gelöscht | Eingabe der Person | Z4, Verbesserung des Portals (Pilotbetrieb) |
 | Pilotgruppe | Personalnummer, Notiz, wer/wann eingetragen | Administration | Z4 (Zugriffskontrolle) |
+| Bestätigung der Datenschutzerklärung | bestätigte Version und Zeitpunkt je Konto; Audit-Eintrag | Klick der Person beim ersten Login | Z3 (Nachweis der Information nach Art. 13) |
 | Präferenzen | Farbmodus/Farbpalette/Stil (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
@@ -188,6 +189,8 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 
 Anfragen werden über die/den DSB koordiniert und innerhalb **eines Monats** beantwortet (Art. 12 Abs. 3 DSGVO). Die Identität der anfragenden Person wird über das Unternehmenskonto geprüft.
 
+**Information nach Art. 13 im Portal:** Die Datenschutzerklärung (Vorlage: Anhang) erscheint beim ersten Login und nach jeder inhaltlichen Änderung; die Person bestätigt mit „Gelesen und akzeptiert“, dass sie sie zur Kenntnis genommen hat. Das ist **keine Einwilligung** nach Art. 6 Abs. 1 lit. a DSGVO – die Verarbeitung stützt sich auf die oben genannten Rechtsgrundlagen; gespeichert werden nur Version und Zeitpunkt (Nachweis der Information). Die Erklärung ist jederzeit über die Fußzeile der Startseite und – ohne Anmeldung – über die Anmeldeseite abrufbar. Den Text pflegt die Administration in Abstimmung mit der/dem DSB.
+
 # Auftragsverarbeitung und Dienstleister
 
 * Das Portal wird **on-premises** auf unternehmenseigenen Servern betrieben; eine Auftragsverarbeitung findet im Regelbetrieb nicht statt.
@@ -256,4 +259,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.1 | November 2026 | Bestellformulare v3: zusätzlich Personalnummer und Abteilung in jedem Formular, Seriennummern, Standortdaten, Telefonnummer für Rückfragen; Onboarding ersetzt „Neues Benutzerkonto“ (keine Referenzperson mehr) | DSB (ausstehend) |
 | 1.2 | November 2026 | Gruppenanträge (Liste begünstigter Personen bzw. Abteilung, Sicht der Begünstigten), Benachrichtigungen im Portal mit Löschfristen | DSB (ausstehend) |
 | 1.3 | Dezember 2026 | Personalnummer als Anmeldename bei Registrierung (und Vorbelegung in Formularen), Benachrichtigungen durch Nutzende löschbar, Anzeige des 2FA-Status von UHD-/Admin-Konten für Administratoren | DSB (ausstehend) |
-| 1.4 | Dezember 2026 | Grafana (anonymisierte Sichten), Freischaltung von Abteilungsleitungen, Freigabe im Portal, Ticket im Auftrag, Zufriedenheit, Feedback zum Portal, Pilotgruppe, Hilfe-Assistent, Prognosen und XML-Export; zugehörige Fristen | DSB (ausstehend) |
+| 1.4 | Dezember 2026 | Datenschutzerklärung im Portal mit Bestätigung der Kenntnisnahme, Grafana (anonymisierte Sichten), Freischaltung von Abteilungsleitungen, Freigabe im Portal, Ticket im Auftrag, Zufriedenheit, Feedback zum Portal, Pilotgruppe, Hilfe-Assistent, Prognosen und XML-Export; zugehörige Fristen | DSB (ausstehend) |

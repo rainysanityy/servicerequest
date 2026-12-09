@@ -302,6 +302,8 @@ Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträ
 
 **Feedback zum Portal:** Rückmeldungen über den Knopf *Feedback* erscheinen unter **Pilot & Feedback** (mit Stimmung, Text, Seite und – wenn nicht anonym – Name); neue Einträge melden sich in der Glocke. Mit **Erledigt** abhaken; erledigtes Feedback wird nach 365 Tagen gelöscht.
 
+**Datenschutzerklärung:** Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
+
 **Neuigkeiten:** Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster „Neuigkeiten“ sichtbar bleiben (Standard 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
 
 **Zugang für Mitarbeitende:** Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
@@ -576,6 +578,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `ticket.merge`, `ticket.snooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
+| `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht |
 | `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
 | `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle, nicht erlaubte E-Mail-Domain |

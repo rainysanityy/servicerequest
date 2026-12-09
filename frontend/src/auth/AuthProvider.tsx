@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { Me, Role } from '../api/types';
 import { PageLoader } from '../components/ui';
+import { PrivacyGate, type PrivacyInfo } from '../components/Privacy';
 import { accountUrl, initKeycloak, loadRuntimeConfig, logout } from './keycloak';
 
 interface AuthState {
@@ -29,9 +30,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
+  // Datenschutzerklärung beim ersten Login bzw. nach neuer Version bestätigen lassen
+  const [privacy, setPrivacy] = useState<PrivacyInfo | null>(null);
 
   useEffect(() => {
-    bootstrapOnce().then((me) => {
+    bootstrapOnce().then(async (me) => {
+      const p = await api.get<PrivacyInfo>('/api/privacy').catch(() => null);
+      if (p?.required) setPrivacy(p);
       setState({ me, hasRole: (...roles) => me.roles.some((r) => roles.includes(r)) });
     }).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : 'Anmeldung fehlgeschlagen');
@@ -85,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }
   if (!state) return <PageLoader label="Anmeldung über Keycloak …" />;
+  if (privacy) return <PrivacyGate info={privacy} onAccepted={() => setPrivacy(null)} />;
   return <AuthCtx.Provider value={state}>{children}</AuthCtx.Provider>;
 }
 

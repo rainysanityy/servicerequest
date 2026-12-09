@@ -27,6 +27,7 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | *Administration → Go-live* im Portal: automatische Prüfungen grün bzw. bewertet, organisatorische Punkte abgehakt | Screenshot |
 | ☐ | Servicezeiten, Feier- und Schließtage, SLA-Fristen gepflegt (*Administration → SLA & Servicezeiten*) | – |
 | ☐ | Selbsthilfe-Artikel und Antwortvorlagen an die eigene Umgebung angepasst (Telefonnummern, Programmnamen) | – |
+| ☐ | Datenschutzerklärung mit DSB abgestimmt, Kontakt eingetragen (*Administration → Übersicht → Datenschutzerklärung*) | Version im Portal |
 | ☐ | Grafana: Anmeldung als UHD und Admin funktioniert, Mitarbeitende werden abgewiesen, Dashboard zeigt Daten | Testprotokoll |
 
 ## 3. Identitäten und Rechte

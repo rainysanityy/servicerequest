@@ -14,3 +14,20 @@
     }
   } catch (e) { /* kein Speicher: Standardstil */ }
 })();
+
+/* Link zur Datenschutzerklärung unter dem Anmeldeformular (Text liefert das Portal öffentlich als /api/public/privacy.txt). */
+document.addEventListener('DOMContentLoaded', function () {
+  try {
+    var host = document.querySelector('.login-pf-page .card-pf') || document.getElementById('kc-content-wrapper') || document.body;
+    if (!host || document.getElementById('srp-privacy')) return;
+    var p = document.createElement('p');
+    p.id = 'srp-privacy';
+    var a = document.createElement('a');
+    a.href = '/api/public/privacy.txt';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'Datenschutzerklärung';
+    p.appendChild(a);
+    host.appendChild(p);
+  } catch (e) { /* ohne Link weiter */ }
+});

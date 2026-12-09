@@ -198,3 +198,7 @@ ol#kc-totp-settings li { color: var(--md-on-surface); margin-bottom: 10px; }
 /* 2FA-Einrichtung: Liste der Standard-Apps (FreeOTP/Google/Microsoft) ausblenden –
    die dienstlichen Apps (KeePass, Aegis) stehen im Text von Schritt 1 */
 #kc-totp-supported-apps { display: none; }
+
+/* Link zur Datenschutzerklärung (js/look.js) */
+#srp-privacy { margin: 20px 0 0; text-align: center; font-size: 13px; }
+#srp-privacy a { color: var(--md-on-surface-variant, inherit); text-decoration: underline; }

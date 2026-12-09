@@ -138,6 +138,7 @@ function SystemFooter() {
       <span>Servicerequest-Portal {data.version}</span>
       {data.commit ? <span title={data.commitDate ? `Code-Stand vom ${fmt(data.commitDate)}` : undefined}>Stand <span className="mono">{data.commit}</span>{data.commitDate ? ` vom ${new Date(data.commitDate).toLocaleDateString('de-DE')}` : ''}</span> : null}
       <span title={`gestartet ${fmt(data.startedAt)}`}>läuft seit {fmtUptime(data.uptimeSeconds)}</span>
+      <Link to="/datenschutz">Datenschutzerklärung</Link>
     </footer>
   );
 }

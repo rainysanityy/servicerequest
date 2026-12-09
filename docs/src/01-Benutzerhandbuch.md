@@ -46,7 +46,10 @@ Das Portal verwendet die zentrale Anmeldung des Unternehmens (**Single Sign-On �
 2. Sie werden automatisch zur Anmeldeseite im Portal-Design weitergeleitet (heller oder dunkler Modus je nach Systemeinstellung). Prüfen Sie, dass die Adresszeile **dieselbe Portal-Domain** und ein **Schloss-Symbol** zeigt.
 3. Geben Sie Ihre **Personalnummer** (bzw. bei älteren Konten Ihren Benutzernamen) und Ihr **Passwort** ein. Mit der E-Mail-Adresse ist keine Anmeldung möglich.
 4. Beim **ersten Login** werden Sie aufgefordert, Ihr Initialpasswort zu ändern. Das neue Passwort muss mindestens 12 Zeichen lang sein und Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen enthalten.
-5. Nach erfolgreicher Anmeldung gelangen Sie auf die Startseite.
+5. Beim **ersten Login** (und wenn sich die Datenschutzerklärung geändert hat) zeigt das Portal die **Datenschutzerklärung**. Lesen Sie sie und klicken Sie auf **„Gelesen und akzeptiert“**; erst dann geht es weiter. Ohne Bestätigung können Sie sich nur abmelden.
+6. Danach gelangen Sie auf die Startseite.
+
+Die Datenschutzerklärung finden Sie jederzeit unten auf der Startseite (**Datenschutzerklärung**, neben Version und Laufzeit) und auf der Anmeldeseite unter dem Formular. Dort steht auch, wann Sie sie bestätigt haben.
 
 ::: warning
 **Sicherheitshinweise**
@@ -116,7 +119,7 @@ Standardmäßig folgt das Portal der Designsprache **Material 3 Expressive**: kl
 
 ## Startseite
 
-Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals sowie seit wann es läuft – hilfreich bei Rückfragen an den Service Desk.
+Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals, seit wann es läuft – hilfreich bei Rückfragen an den Service Desk – und der Link zur **Datenschutzerklärung**.
 
 Die Startseite zeigt Ihnen auf einen Blick:
 

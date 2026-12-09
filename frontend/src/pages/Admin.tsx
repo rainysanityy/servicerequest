@@ -14,6 +14,7 @@ import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
 import { PLACEHOLDER_HELP } from '../util/placeholders';
 import { AccessDialog } from '../components/AccessDialog';
+import { PrivacyAdmin } from '../components/Privacy';
 import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } from '../components/Announcement';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
@@ -67,6 +68,7 @@ function Overview() {
       <MaintenanceAdmin />
       <AnnouncementAdmin />
       <ChangelogAdmin />
+      <PrivacyAdmin />
     </div>
   );
 }
