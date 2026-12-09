@@ -4,7 +4,8 @@
  * 2px-Linien, 2px Flächen-Abstand, dezentes Raster, Hover-Tooltip, Legende ab 2 Serien,
  * Tabellenansicht für jede Grafik. Farben über CSS-Variablen (--series-*, --ord-*).
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -91,6 +92,9 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  // Stil „Nothing“: Säulen als Punktmatrix (SVG-Muster, Farbe aus der Serie)
+  const dots = useTheme().look === 'nothing';
+  const pid = `vdots${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const L = 36, R = 8, T = 12, B = 26;
   const pw = w - L - R, ph = height - T - B;
   const max = niceMax(Math.max(0, ...data.map((d) => Math.max(d.value, d.hi ?? 0))));
@@ -104,6 +108,13 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
   return (
     <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
       <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}`).join(', ')}`}>
+        {dots ? (
+          <defs>
+            <pattern id={pid} width="6" height="6" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r="2.2" className={`viz-dotp ${color}`} />
+            </pattern>
+          </defs>
+        ) : null}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-base' : 'viz-gridline'} />
@@ -118,7 +129,9 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
               {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} className="viz-hoverband" /> : null}
               {d.value > 0 ? (
                 <path className={`viz-fill ${color}${d.forecast ? ' viz-forecast' : ''}`}
-                  d={`M${x},${T + ph} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${T + ph} Z`} />
+                  ref={(el) => { if (el) el.style.fill = dots ? `url(#${pid})` : ''; }}
+                  d={dots ? `M${x},${T + ph} V${top} H${x + bw} V${T + ph} Z`
+                    : `M${x},${T + ph} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${T + ph} Z`} />
               ) : null}
               {d.forecast && d.hi !== undefined && d.hi > (d.lo ?? 0) ? (
                 <g className="viz-whisker">

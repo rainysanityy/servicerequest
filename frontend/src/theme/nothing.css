@@ -163,3 +163,78 @@
 :root[data-look='nothing'] .snackbar { box-shadow: none; }
 :root[data-look='nothing'] .banner { border-radius: 16px; }
 
+
+/* ---------------- Statistiken: monochrom mit rotem Akzent, Punktmatrix ---------------- */
+:root[data-look='nothing'] .viz {
+  --c1: var(--md-sys-color-on-surface);
+  --c2: var(--md-sys-color-tertiary);
+  --c3: color-mix(in srgb, var(--md-sys-color-on-surface) 62%, var(--md-sys-color-surface));
+  --c4: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, var(--md-sys-color-surface));
+  --c5: color-mix(in srgb, var(--md-sys-color-tertiary) 55%, var(--md-sys-color-surface));
+  --c6: color-mix(in srgb, var(--md-sys-color-on-surface) 80%, var(--md-sys-color-surface));
+  --c7: color-mix(in srgb, var(--md-sys-color-on-surface) 50%, var(--md-sys-color-surface));
+  --c8: color-mix(in srgb, var(--md-sys-color-tertiary) 75%, var(--md-sys-color-on-surface));
+  --o1: color-mix(in srgb, var(--md-sys-color-on-surface) 25%, var(--md-sys-color-surface));
+  --o2: color-mix(in srgb, var(--md-sys-color-on-surface) 50%, var(--md-sys-color-surface));
+  --o3: color-mix(in srgb, var(--md-sys-color-on-surface) 75%, var(--md-sys-color-surface));
+  --o4: var(--md-sys-color-on-surface);
+  --viz-grid: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  --viz-base: var(--md-sys-color-on-surface);
+  --viz-good: var(--md-sys-color-on-surface); --viz-warning: var(--md-ext-color-warning); --viz-critical: var(--md-sys-color-tertiary);
+}
+:root[data-look='nothing'] .viz-dotp.c1 { fill: var(--c1); }
+:root[data-look='nothing'] .viz-dotp.c2 { fill: var(--c2); }
+:root[data-look='nothing'] .viz-dotp.c3 { fill: var(--c3); }
+:root[data-look='nothing'] .viz-dotp.c4 { fill: var(--c4); }
+:root[data-look='nothing'] .viz-dotp.c5 { fill: var(--c5); }
+:root[data-look='nothing'] .viz-dotp.c6 { fill: var(--c6); }
+:root[data-look='nothing'] .viz-dotp.c7 { fill: var(--c7); }
+:root[data-look='nothing'] .viz-dotp.c8 { fill: var(--c8); }
+:root[data-look='nothing'] .viz-dotp.o1 { fill: var(--o1); }
+:root[data-look='nothing'] .viz-dotp.o2 { fill: var(--o2); }
+:root[data-look='nothing'] .viz-dotp.o3 { fill: var(--o3); }
+:root[data-look='nothing'] .viz-dotp.o4 { fill: var(--o4); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c1 { --bar: var(--c1); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c2 { --bar: var(--c2); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c3 { --bar: var(--c3); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c4 { --bar: var(--c4); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c5 { --bar: var(--c5); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c6 { --bar: var(--c6); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c7 { --bar: var(--c7); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).c8 { --bar: var(--c8); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).o1 { --bar: var(--o1); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).o2 { --bar: var(--o2); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).o3 { --bar: var(--o3); }
+:root[data-look='nothing'] :is(.viz-hbar, .viz-key, .viz-seg-part).o4 { --bar: var(--o4); }
+/* Kennzahlen: große Punktzahl, Beschriftung in Mono-Versalien, Haarlinien-Raster ohne Lücken */
+:root[data-look='nothing'] .viz-stats { gap: 0; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 20px; overflow: hidden; }
+:root[data-look='nothing'] .viz-stat { border: 0; border-radius: 0; box-shadow: 1px 0 0 var(--md-sys-color-outline-variant), 0 1px 0 var(--md-sys-color-outline-variant); background: transparent; }
+:root[data-look='nothing'] .viz-stat > :first-child { font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 1.5px; font-size: 11px; }
+:root[data-look='nothing'] .viz-status { font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 1px; font-size: 11px; font-weight: 400; }
+:root[data-look='nothing'] .viz-head .title-m { font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 1.5px; font-size: 12px; font-weight: 700; }
+:root[data-look='nothing'] .viz-head .title-m::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 8px; vertical-align: 2px; background: var(--md-sys-color-tertiary);
+}
+:root[data-look='nothing'] .viz-tick { font-family: var(--nothing-mono); font-size: 10px; }
+:root[data-look='nothing'] .viz-endlabel { font-family: var(--nothing-mono); text-transform: uppercase; font-size: 10px; font-weight: 400; }
+:root[data-look='nothing'] .viz-legend { font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
+:root[data-look='nothing'] .viz-line { stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; }
+:root[data-look='nothing'] .viz-dot { stroke: var(--md-sys-color-surface); }
+:root[data-look='nothing'] .viz-forecast { opacity: .5; }
+:root[data-look='nothing'] .viz-tip { font-family: var(--nothing-mono); border-radius: 12px; box-shadow: none; border: 1px solid var(--md-sys-color-on-surface); }
+/* waagerechte Balken: zwei Reihen Punkte */
+:root[data-look='nothing'] .viz-hbar {
+  height: 14px; border-radius: 0;
+  background: radial-gradient(circle, var(--bar, var(--c1)) 2.3px, transparent 2.8px) 0 0 / 7px 7px repeat;
+}
+:root[data-look='nothing'] .viz-htrack { height: 14px; }
+:root[data-look='nothing'] .viz-hval, :root[data-look='nothing'] .viz-hlabel { font-family: var(--nothing-mono); font-size: 12px; }
+:root[data-look='nothing'] .viz-hbars li.is-hover { background: transparent; box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant); border-radius: 999px; }
+/* Legenden-Kästchen als Punkte, Anteilsbalken flach */
+:root[data-look='nothing'] .viz-key { border-radius: 50%; background: var(--bar, var(--c1)); }
+:root[data-look='nothing'] .viz-seg { gap: 3px; }
+:root[data-look='nothing'] .viz-seg-part { border-radius: 0; background: var(--bar, var(--c1)); color: var(--md-sys-color-surface); font-family: var(--nothing-mono); }
+/* Wochentag × Stunde als Punkt-Display */
+:root[data-look='nothing'] .viz-heat { gap: 4px; }
+:root[data-look='nothing'] .viz-heat-cell { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); height: auto; aspect-ratio: 1; max-height: 22px; border-radius: 50%; justify-self: center; width: 100%; max-width: 22px; }
+:root[data-look='nothing'] .viz-heat-col, :root[data-look='nothing'] .viz-heat-row { font-family: var(--nothing-mono); text-transform: uppercase; font-size: 10px; }

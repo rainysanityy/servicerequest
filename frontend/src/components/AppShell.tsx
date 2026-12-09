@@ -69,7 +69,7 @@ const VARIANTS: { value: SchemeVariant; label: string }[] = [
 ];
 
 const LOOKS: { value: Look; label: string }[] = [
-  { value: 'material', label: 'Standard' },
+  { value: 'material', label: 'Material 3' },
   { value: 'omarchy', label: 'Omarchy' },
   { value: 'nothing', label: 'Nothing' },
 ];

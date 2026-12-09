@@ -136,9 +136,9 @@ Das Portal unterstützt einen **hellen** und einen **dunklen** Modus sowie die a
 Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebssystems – etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-### Stil „Omarchy“
+### Stile: Material 3, Omarchy, Nothing
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen), **Omarchy** und **Nothing**. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
+Im Benutzermenü unter **Stil** wählen Sie zwischen **Material 3** (das gewohnte Aussehen), **Omarchy** und **Nothing**. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Diagrammen aus Punkten, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
 
 | Thema | Dunkel | Hell |
 |---|---|---|
@@ -149,7 +149,7 @@ Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte 
 | Everforest | Everforest | Everforest Light |
 | Rosé Pine | Rosé Pine | Rosé Pine Dawn |
 
-Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Standard** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in beiden Stilen gleich.
+Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Material 3** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in allen Stilen gleich.
 
 ## Barrierefreiheit
 
