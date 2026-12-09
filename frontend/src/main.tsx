@@ -8,6 +8,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import './theme/tokens.css';
 import './theme/app.css';
 import './theme/omarchy.css';
+import './theme/nothing.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root fehlt');

@@ -138,7 +138,7 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 
 ### Stil „Omarchy“
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen) und **Omarchy**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
+Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** (das gewohnte Aussehen), **Omarchy** und **Nothing**. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
 
 | Thema | Dunkel | Hell |
 |---|---|---|

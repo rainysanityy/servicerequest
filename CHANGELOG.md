@@ -19,6 +19,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- Stil **„Nothing“** im Benutzermenü (neben Standard und Omarchy): Schwarz-Weiß mit rotem Akzent, Punktmatrix-Schrift Doto für große Überschriften/Zahlen, Space Mono in Versalien für Beschriftungen, Inter für Text, Punktraster, Pillen-Knöpfe; hell/dunkel nach Farbmodus; auch auf der Anmeldeseite. Schriften lokal ausgeliefert (OFL, auf Latein reduziert); `frontend/src/theme/nothing.css`, `nothing-palette.json`
 - **Pilotgruppe:** Zugangssperre mit Option „Pilotgruppe trotz Sperre zulassen“; Personalnummern unter *Administration → Pilot & Feedback* (Tabelle `pilot_users`, Migration 019); Wartungsfenster sperren vorübergehend auch die Pilotgruppe und stellen den Pilotmodus danach wieder her
 - **Feedback zum Portal:** Knopf *Feedback* (Seitenleiste/Kontomenü), Stimmung + Text + Seite, optional ohne Namen; Auswertung und Erledigt-Markierung unter *Pilot & Feedback*, Admins per Glocke informiert; erledigtes Feedback nach 365 Tagen gelöscht (`portal_feedback`)
 - **Ticket im Auftrag:** UHD/Administration legen Tickets für andere Personen an (Personensuche `/api/support/people`, `onBehalfOf`), Vorbelegung mit deren Profildaten, Benachrichtigung „hat für Sie angelegt“, Vermerk im Ticket (`tickets.created_by_sub`), erste Reaktion gilt als erfolgt

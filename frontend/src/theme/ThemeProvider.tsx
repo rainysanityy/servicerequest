@@ -4,11 +4,12 @@ import {
   type DynamicColor, type DynamicScheme,
 } from '@material/material-color-utilities';
 import palettes from './omarchy-palettes.json';
+import nothingPalette from './nothing-palette.json';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type SchemeVariant = 'vibrant' | 'expressive' | 'tonal';
 /** Gesamtstil: Material 3 (Standard) oder Omarchy (Tiling-/Terminal-Look, siehe omarchy.css). */
-export type Look = 'material' | 'omarchy';
+export type Look = 'material' | 'omarchy' | 'nothing';
 
 interface OmarchyColors {
   label: string;
@@ -59,7 +60,7 @@ function readPrefs(): Partial<Pick<ThemeState, 'mode' | 'seed' | 'variant' | 'lo
       mode: p['mode'] === 'light' || p['mode'] === 'dark' || p['mode'] === 'system' ? p['mode'] : undefined,
       seed: typeof p['seed'] === 'string' && /^#[0-9a-fA-F]{6}$/.test(p['seed']) ? p['seed'] : undefined,
       variant: p['variant'] === 'vibrant' || p['variant'] === 'expressive' || p['variant'] === 'tonal' ? p['variant'] : undefined,
-      look: p['look'] === 'omarchy' || p['look'] === 'material' ? p['look'] : undefined,
+      look: p['look'] === 'omarchy' || p['look'] === 'material' || p['look'] === 'nothing' ? p['look'] : undefined,
       palette: typeof p['palette'] === 'string' && OMARCHY_PALETTES.some((x) => x.id === p['palette']) ? p['palette'] : undefined,
     };
   } catch {
@@ -140,9 +141,16 @@ function mix(a: string, b: string, weightA: number): string {
 }
 
 /** Setzt die Omarchy-Palette auf dieselben Tokens, die sonst das Material-Schema liefert. */
+/** Stil „Nothing“ (nothing.css): feste Schwarz-Weiß-Palette mit rotem Akzent (tertiary), hell und dunkel. */
+const NOTHING = nothingPalette as { dark: OmarchyColors; light: OmarchyColors };
+
 function applyOmarchy(id: string, dark: boolean) {
   const pal = OMARCHY_PALETTES.find((x) => x.id === id) ?? OMARCHY_PALETTES[0]!;
-  const p = dark ? pal.dark : pal.light;
+  applyColors(dark ? pal.dark : pal.light, dark);
+}
+
+/** Setzt eine feste Palette (Omarchy-Thema oder Nothing) auf die Material-Tokens. */
+function applyColors(p: OmarchyColors, dark: boolean) {
   const root = document.documentElement;
   const role = (name: string, color: string, prefix = 'sys') => {
     root.style.setProperty(`--md-${prefix}-color-${name}`, color);
@@ -196,7 +204,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset['theme'] = resolved;
     root.dataset['look'] = look;
-    if (look === 'omarchy') {
+    if (look === 'nothing') {
+      applyColors(resolved === 'dark' ? NOTHING.dark : NOTHING.light, resolved === 'dark');
+    } else if (look === 'omarchy') {
       applyOmarchy(palette, resolved === 'dark');
     } else {
       for (const name of EXT_TOKENS) root.style.removeProperty(`--md-ext-color-${name}`);

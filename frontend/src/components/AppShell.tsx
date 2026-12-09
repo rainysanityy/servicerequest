@@ -71,6 +71,7 @@ const VARIANTS: { value: SchemeVariant; label: string }[] = [
 const LOOKS: { value: Look; label: string }[] = [
   { value: 'material', label: 'Standard' },
   { value: 'omarchy', label: 'Omarchy' },
+  { value: 'nothing', label: 'Nothing' },
 ];
 
 function ThemeToggle() {
@@ -144,7 +145,7 @@ function UserMenu() {
                   })}
                 </div>
               </>
-            ) : (
+            ) : look === 'material' ? (
               <>
                 <div className="label-m muted">Farbpalette</div>
                 <div className="row" role="group" aria-label="Farbpalette">
@@ -160,6 +161,8 @@ function UserMenu() {
                   ))}
                 </div>
               </>
+            ) : (
+              <p className="body-s muted">Schwarz-Weiß mit rotem Akzent und Punktmatrix-Schrift – hell oder dunkel nach „Darstellung“.</p>
             )}
           </div>
           <hr />

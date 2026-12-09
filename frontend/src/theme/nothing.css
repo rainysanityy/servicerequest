@@ -1,0 +1,165 @@
+/* =============================================================================
+   Stil „Nothing“ (optional, pro Browser im Benutzermenü wählbar)
+   Angelehnt an Nothing / iii.dev: Schwarz-Weiß mit rotem Akzent, Punktmatrix-Schrift (Doto) für
+   große Überschriften und Zahlen, Space Mono in Versalien für Beschriftungen, Inter für Text,
+   Punktraster im Hintergrund, dünne Linien, Knöpfe und Eingaben als Pillen, keine Schatten/Verläufe.
+   Farben setzt ThemeProvider (nothing-palette.json, hell/dunkel nach Farbmodus); Akzent = tertiary.
+   Aktiv über <html data-look="nothing">. Schriften lokal (OFL), siehe public/fonts.
+   ========================================================================== */
+@font-face { font-family: 'Doto Portal'; src: url('/fonts/doto-800.woff') format('woff'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Space Mono Portal'; src: url('/fonts/space-mono-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Space Mono Portal'; src: url('/fonts/space-mono-bold.woff') format('woff'); font-weight: 600 800; font-display: swap; }
+@font-face { font-family: 'Inter Portal'; src: url('/fonts/inter-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter Portal'; src: url('/fonts/inter-medium.woff') format('woff'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter Portal'; src: url('/fonts/inter-semibold.woff') format('woff'); font-weight: 600 800; font-display: swap; }
+
+:root[data-look='nothing'] {
+  --nothing-dot: 'Doto Portal', 'Space Mono Portal', ui-monospace, monospace;
+  --nothing-mono: 'Space Mono Portal', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --nothing-grid: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+  --md-ref-typeface-brand: 'Inter Portal', Inter, system-ui, sans-serif;
+  --md-ref-typeface-plain: 'Inter Portal', Inter, system-ui, sans-serif;
+  --md-ref-typeface-mono: var(--nothing-mono);
+  --md-sys-elevation-1: none;
+  --md-sys-elevation-2: none;
+  --md-sys-elevation-3: none;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 20px;
+  --md-sys-shape-corner-extra-extra-large: 24px;
+  --md-sys-motion-spring-fast-spatial: ease-out;
+  --md-sys-motion-spring-default-spatial: ease-out;
+}
+
+/* Punktraster im Hintergrund */
+:root[data-look='nothing'] body {
+  background-color: var(--md-sys-color-surface);
+  background-image: radial-gradient(var(--nothing-grid) 1px, transparent 1px);
+  background-size: 14px 14px;
+  letter-spacing: 0;
+}
+:root[data-look='nothing'] ::selection { background: var(--md-sys-color-tertiary); color: var(--md-sys-color-on-tertiary); }
+:root[data-look='nothing'] :focus-visible { outline: 2px solid var(--md-sys-color-tertiary); outline-offset: 2px; }
+
+/* Typografie: große Überschriften in Punktmatrix, Beschriftungen in Mono-Versalien */
+:root[data-look='nothing'] .display-l,
+:root[data-look='nothing'] .display-m,
+:root[data-look='nothing'] .display-s,
+:root[data-look='nothing'] .stat .value,
+:root[data-look='nothing'] .viz-stat-value {
+  font-family: var(--nothing-dot); font-weight: 800; text-transform: uppercase; letter-spacing: 0;
+}
+:root[data-look='nothing'] .display-l { font-size: 64px; line-height: 64px; }
+:root[data-look='nothing'] .display-m { font-size: 52px; line-height: 54px; }
+:root[data-look='nothing'] .display-s { font-size: 40px; line-height: 44px; }
+:root[data-look='nothing'] .stat .value { font-size: 48px; line-height: 52px; }
+:root[data-look='nothing'] .viz-stat-value { font-size: 40px; line-height: 44px; }
+:root[data-look='nothing'] .headline-l,
+:root[data-look='nothing'] .headline-m,
+:root[data-look='nothing'] .headline-s { font-weight: 600; letter-spacing: -0.4px; }
+:root[data-look='nothing'] .label-l,
+:root[data-look='nothing'] .label-m,
+:root[data-look='nothing'] .chip,
+:root[data-look='nothing'] .tab,
+:root[data-look='nothing'] table.data th,
+:root[data-look='nothing'] .field label,
+:root[data-look='nothing'] .btn,
+:root[data-look='nothing'] .segmented button,
+:root[data-look='nothing'] .nav-item > span:last-child {
+  font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 400;
+}
+:root[data-look='nothing'] .btn { font-size: 12px; font-weight: 700; }
+:root[data-look='nothing'] .chip { font-size: 11px; }
+:root[data-look='nothing'] .field label { font-size: 11px; }
+:root[data-look='nothing'] .mono { font-family: var(--nothing-mono); }
+
+/* Leisten: flach, mit Haarlinie */
+:root[data-look='nothing'] .top-bar {
+  background: var(--md-sys-color-surface); backdrop-filter: none; border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+:root[data-look='nothing'] .top-bar .brand { font-family: var(--nothing-dot); font-weight: 800; text-transform: uppercase; font-size: 20px; letter-spacing: 0.5px; }
+:root[data-look='nothing'] .brand-mark { color: var(--md-sys-color-tertiary); }
+:root[data-look='nothing'] .nav-rail { background: var(--md-sys-color-surface); border-right: 1px solid var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .nav-item > span:last-child { font-size: 10px; letter-spacing: 0.8px; }
+:root[data-look='nothing'] .nav-item[aria-current='page'] .indicator {
+  background: transparent; color: var(--md-sys-color-on-surface); box-shadow: inset 0 0 0 1px var(--md-sys-color-on-surface);
+}
+:root[data-look='nothing'] .nav-item[aria-current='page'] .indicator::after {
+  content: ''; position: absolute; top: 3px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-tertiary);
+}
+:root[data-look='nothing'] .nav-badge { background: var(--md-sys-color-tertiary); color: var(--md-sys-color-on-tertiary); }
+:root[data-look='nothing'] .nav-bar { background: var(--md-sys-color-surface); border-top: 1px solid var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .fab {
+  background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); box-shadow: none; border-radius: 999px;
+}
+:root[data-look='nothing'] .tabs { border-bottom-color: var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .tab[aria-current='page'] { color: var(--md-sys-color-on-surface); }
+:root[data-look='nothing'] .tab[aria-current='page']::after { height: 2px; border-radius: 0; background: var(--md-sys-color-tertiary); }
+
+/* Kacheln: Fläche wie der Grund, Haarlinie, beim Darüberfahren Kontur */
+:root[data-look='nothing'] .card,
+:root[data-look='nothing'] .table-wrap,
+:root[data-look='nothing'] .viz-stat,
+:root[data-look='nothing'] .stat {
+  background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline-variant); box-shadow: none;
+}
+:root[data-look='nothing'] .card.interactive:hover,
+:root[data-look='nothing'] .card.interactive:focus-visible {
+  transform: none; background: var(--md-sys-color-surface); border-color: var(--md-sys-color-on-surface);
+}
+:root[data-look='nothing'] .category-tile:hover .tile-icon { transform: none; }
+:root[data-look='nothing'] .tile-icon { background: transparent; color: var(--md-sys-color-on-surface); box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant); }
+
+/* Startbereich: keine Farbfläche, große Punktschrift, roter Punkt */
+:root[data-look='nothing'] .hero {
+  background: transparent; color: var(--md-sys-color-on-surface); padding: 40px 0 8px; border-radius: 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+:root[data-look='nothing'] .hero .title-m {
+  font-family: var(--nothing-mono); text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+}
+:root[data-look='nothing'] .hero .title-m::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px;
+  background: var(--md-sys-color-tertiary); vertical-align: 1px;
+}
+
+/* Knöpfe und Eingaben als Pillen */
+:root[data-look='nothing'] .btn.filled { --btn-bg: var(--md-sys-color-on-surface); --btn-fg: var(--md-sys-color-surface); }
+:root[data-look='nothing'] .btn.tonal { --btn-bg: transparent; --btn-fg: var(--md-sys-color-on-surface); box-shadow: inset 0 0 0 1px var(--md-sys-color-on-surface); }
+:root[data-look='nothing'] .btn.outlined { box-shadow: inset 0 0 0 1px var(--md-sys-color-outline); }
+:root[data-look='nothing'] .btn.danger { --btn-bg: var(--md-sys-color-tertiary); --btn-fg: var(--md-sys-color-on-tertiary); }
+:root[data-look='nothing'] .btn:hover { box-shadow: inset 0 0 0 1px var(--md-sys-color-on-surface); }
+:root[data-look='nothing'] .hero .btn.filled { --btn-bg: var(--md-sys-color-on-surface); }
+:root[data-look='nothing'] .input,
+:root[data-look='nothing'] .select { border-radius: 999px; padding-left: 20px; padding-right: 20px; background: var(--md-sys-color-surface-container-low); border-color: var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .textarea { border-radius: 20px; background: var(--md-sys-color-surface-container-low); border-color: var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .input:focus,
+:root[data-look='nothing'] .select:focus,
+:root[data-look='nothing'] .textarea:focus { border-color: var(--md-sys-color-on-surface); }
+:root[data-look='nothing'] .segmented { border-color: var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .segmented button { font-size: 11px; border-right-color: var(--md-sys-color-outline-variant); }
+:root[data-look='nothing'] .segmented button[aria-pressed='true'] { background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); }
+
+/* Chips: Kontur statt Fläche; Status mit Punkt */
+:root[data-look='nothing'] .chip { border-radius: 999px; }
+:root[data-look='nothing'] .chip.status { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+:root[data-look='nothing'] .chip.filter[aria-pressed='true'] { background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); border-color: transparent; border-radius: 999px; }
+
+/* Tabellen: Haarlinien, Mono-Kopfzeile ohne Fläche */
+:root[data-look='nothing'] table.data th { background: var(--md-sys-color-surface); font-size: 11px; border-bottom-color: var(--md-sys-color-on-surface); }
+
+/* Verlauf: Nachrichten mit Kontur */
+:root[data-look='nothing'] .bubble { background: var(--md-sys-color-surface); box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant); border-radius: 20px 20px 20px 4px; }
+:root[data-look='nothing'] .bubble.mine { background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); box-shadow: none; border-radius: 20px 20px 4px 20px; }
+:root[data-look='nothing'] .bubble.internal { box-shadow: inset 0 0 0 1px var(--md-sys-color-tertiary); }
+
+/* Schwebende Fenster */
+:root[data-look='nothing'] dialog.dialog { background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline-variant); box-shadow: none; }
+:root[data-look='nothing'] .dialog-head,
+:root[data-look='nothing'] dialog.dialog .dialog-actions { background: var(--md-sys-color-surface); }
+:root[data-look='nothing'] .dialog-head h2 { font-family: var(--nothing-dot); font-weight: 800; text-transform: uppercase; }
+:root[data-look='nothing'] .menu-pop { background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline-variant); box-shadow: none; }
+:root[data-look='nothing'] .snackbar { box-shadow: none; }
+:root[data-look='nothing'] .banner { border-radius: 16px; }
+
