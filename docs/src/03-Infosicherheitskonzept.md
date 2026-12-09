@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.2"
+version: "1.3"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -41,7 +41,7 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 
 ![Architektur und Netzsegmentierung](img/architektur.svg)
 
-Das Portal besteht aus sieben Containern, die rootless unter dem Dienstkonto `srp` auf einem gehärteten Fedora Server laufen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Docker-Netzen ohne Außenverbindung (`internal: true`).
+Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `migrate` und Grafana für Kennzahlen), die rootless unter dem Dienstkonto `srp` auf einem gehärteten Fedora Server laufen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Docker-Netzen ohne Außenverbindung (`internal: true`).
 
 ## Zielobjekte
 
@@ -54,6 +54,7 @@ Das Portal besteht aus sieben Containern, die rootless unter dem Dienstkonto `sr
 | S3 | Portal-Datenbank | PostgreSQL 17, getrennte Rollen `portal_migrator` / `portal_app` |
 | S4 | Identity Provider | Keycloak 26 (OIDC), eigene PostgreSQL-Instanz |
 | S5 | Reverse Proxy | nginx-unprivileged, TLS-Terminierung, Security-Header |
+| S6 | Grafana | Grafana OSS 13 (UID 472) unter `/grafana/`, Anmeldung über Keycloak (Client `grafana`), liest nur anonymisierte Sichten mit eigener DB-Rolle `portal_grafana` |
 | H1 | Server | Fedora Server, SELinux enforcing, firewalld, auditd |
 | N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Docker) und Server-LAN |
 | B1 | Datensicherung | age-verschlüsselte Dumps, Offline-Schlüssel |
@@ -67,6 +68,9 @@ Das Portal besteht aus sieben Containern, die rootless unter dem Dienstkonto `sr
 | Backend | Keycloak (JWKS) | HTTP intern | nur Abruf öffentlicher Schlüssel, feste URL |
 | Backend / Migrator | Portal-DB | PostgreSQL (Netz `data`) | SCRAM-SHA-256, Least-Privilege-Rollen |
 | Keycloak | Keycloak-DB | PostgreSQL (Netz `iam-data`) | SCRAM-SHA-256, separates Netz |
+| Proxy | Grafana | HTTP (Netz `app`), Pfad `/grafana/` | Netzsegmentierung; Grafana ohne eigene Anmeldemaske |
+| Grafana | Keycloak | OIDC (Token/Userinfo intern) | Authorization Code + PKCE, Client-Secret, eigener Anmelde-Flow `grafana-zugang` |
+| Grafana | Portal-DB | PostgreSQL (Netz `data`) | Rolle `portal_grafana`, nur `SELECT` auf drei anonymisierte Sichten |
 | Admin-Arbeitsplatz | Server | SSH 22 | Public Key, TR-02102-4, Rate-Limit; optional nur Admin-Netz (`ADMIN_CIDR`) |
 
 # Schutzbedarfsfeststellung
@@ -81,6 +85,7 @@ Schutzbedarfskategorien nach BSI 200-2: **normal**, **hoch**, **sehr hoch**.
 | S4 Keycloak | hoch | **sehr hoch** | hoch | Kompromittierung erlaubt Identitätsübernahme für alle Rollen |
 | S2/S3 Backend & DB | hoch | hoch | normal | Vererbung von A2 (Maximumprinzip) |
 | S5 Proxy | normal | hoch | normal | Vertrauensanker TLS, Header-Policies |
+| S6 Grafana | normal | normal | normal | Nur aggregierte bzw. anonymisierte Merkmale ohne Namen und Texte; Ausfall beeinträchtigt nur die Auswertung |
 | H1 Server | hoch | hoch | normal | Kumulationseffekt aller Dienste |
 | B1 Backups | hoch | hoch | normal | Enthalten vollständige Datenbestände |
 
@@ -115,7 +120,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Nr. | Gefährdung (elementar) | Szenario | Maßnahmen (Auswahl) | Restrisiko |
 |---|---|---|---|---|
 | R1 | G 0.36 Identitätsdiebstahl | Phishing von Zugangsdaten eines Support-/Admin-Kontos | MFA (TOTP) Pflicht für Support/Admin, Brute-Force-Schutz, kurze Token-Laufzeit, Anmeldeereignisse | gering |
-| R2 | G 0.32 Missbrauch von Berechtigungen | Support genehmigt eigene oder unberechtigte Berechtigungsanträge | Freigabe durch Ressourcenverantwortliche, Befristung, Audit-Log, Rezertifizierung | mittel (organisatorisch) |
+| R2 | G 0.32 Missbrauch von Berechtigungen | Support genehmigt eigene oder unberechtigte Berechtigungsanträge; jemand gibt sich als Vorgesetzte/r aus und genehmigt Anträge | Freigabe im Portal nur durch **freigeschaltete Abteilungsleitungen** (Prüfung durch UHD/Administration, niemand entscheidet über die eigene Freischaltung außer der Administration, Entzug jederzeit), keine Freigabe eigener Anträge, Hinweis bei frisch angemeldeten Freigabekonten, Befristung, Audit-Log, Rezertifizierung | gering bis mittel (organisatorisch) |
 | R3 | G 0.23 Unbefugtes Eindringen | Ausnutzung von Broken Access Control (IDOR) | Rollenprüfung je Endpunkt, Eigentümerprüfung, 404 statt 403, Tests | gering |
 | R4 | G 0.28 Software-Schwachstellen | SQL-Injection, XSS, Deserialisierung | Parametrisierte Queries, Zod-Validierung (strict), React-Escaping, CSP ohne `unsafe-inline` | gering |
 | R5 | G 0.20 Informationen/Produkte aus unzuverlässiger Quelle | Kompromittierte npm-Abhängigkeit / Container-Image | Lockfiles + `npm ci --ignore-scripts`, `npm audit`, offizielle Basis-Images, distroless, Image-Scan | mittel |
@@ -136,9 +141,12 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R21 | G 0.32 Missbrauch von Berechtigungen | Kompromittierung des Service-Accounts `portal-admin-api` (manage-users) | Secret nur im Backend (internes Netz), Client-Credentials ohne Browser-Flows, Token 120 s, nur Realm `itportal` (kein Master), Backend nutzt nur Gruppen der drei Portal-Rollen/Sperren, Audit jeder Änderung, Secret-Rotation | gering |
 | R22 | G 0.31 Fehlerhafte Administration | Aussperren durch Entzug der letzten Admin-Rechte | Serverseitige Schutzregeln (keine Selbst-Herabstufung, letzter Admin geschützt), Notfall-Admin in Keycloak | gering |
 | R23 | G 0.19 Offenlegung schützenswerter Informationen | Privater TLS-Schlüssel über die Upload-Funktion abgegriffen oder fehlerhaftes Zertifikat legt das Portal lahm | Nur Rolle `admin` (MFA-Pflicht), Upload-Endpunkt mit eigenem Rate Limit und Größenlimit, Parser ohne Fremdbibliothek mit Grenzen für Größe/Tiefe/Iterationen, Ablage im Docker-Volume `tls` (nur Backend schreibt, nur Proxy liest; Verzeichnis 0750), Passwort wird nicht gespeichert, Prüfung vor Aktivierung, Proxy übernimmt nur nach erfolgreichem `nginx -t`, Rückfall auf Server-Zertifikat, Audit, verschlüsselte Sicherung im Backup | gering |
+| R24 | G 0.19 Offenlegung schützenswerter Informationen | Unbefugte sehen Kennzahlen in Grafana oder Grafana liest mehr Daten als nötig | Anmelde-Flow `grafana-zugang` weist Konten ohne Rolle `first-level` schon in Keycloak ab, zusätzlich strikte Rollenzuordnung in Grafana (sonst kein Zugang), eigene Anmeldemaske, anonymer Zugang, Snapshots und öffentliche Dashboards aus; DB-Rolle `portal_grafana` nur lesend auf `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (keine Namen, Titel, Texte); CI prüft Rechte und Anmeldung | gering |
+| R25 | G 0.32 Missbrauch von Berechtigungen | Support legt Tickets **im Auftrag** fremder Personen an, um Leistungen für sich zu erschleichen | Nur Rollen `first-level`/`admin`, Freigabepflicht bleibt bestehen, Vermerk „angelegt von …“ im Ticket, Benachrichtigung der betroffenen Person, Audit `ticket.create` mit `onBehalfOf` | gering |
+| R26 | G 0.40 Verhinderung von Diensten / G 0.18 Fehlplanung | Fehlbedienung der **Zugangssperre** bzw. des Pilotmodus sperrt Mitarbeitende aus | Rückfrage vor dem Sperren, UHD/Admin arbeiten weiter, sichtbarer Hinweis auf jeder Seite, Freigabe mit einem Klick, Audit `admin.access_lock.*`/`admin.pilot.*` | gering |
 | R19 | G 0.18 Fehlplanung | VMs in falschem Netzsegment (z. B. DMZ) oder ohne Backup/Monitoring | Pflichtangaben Netzsegment, Verantwortliche/r, Laufzeit; Prüfung durch Betrieb vor Bereitstellung | gering |
 
-**Risikobehandlung:** Die mittleren Restrisiken R2, R5, R16 und R20 werden durch organisatorische Maßnahmen (Kap. 7) weiter gesenkt und vom ISB im Rahmen der Freigabe akzeptiert.
+**Risikobehandlung:** Die mittleren Restrisiken R2, R5 und R20 werden durch organisatorische Maßnahmen (Kap. 7) weiter gesenkt und vom ISB im Rahmen der Freigabe akzeptiert.
 
 # Technische Maßnahmen
 
@@ -160,6 +168,9 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | TLS-Zertifikatstausch | PKCS#12-Upload in der Admin-Oberfläche: Prüfung (Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU), Aktivierung nur nach Bestätigung, Austausch ohne Unterbrechung mit Rückfallebene, Audit | SC-12, SC-17, CM-3 |
 | Selbstregistrierung | Keycloak-Registrierung ohne Mailserver (keine E-Mail-Bestätigung, kein Passwort-Reset per Mail), Standardgruppe `/Mitarbeitende`, Zugriff nur mit Adresse aus `ALLOWED_EMAIL_DOMAINS` (Backend), keine Vergabe privilegierter Rollen, Sichtung neuer Konten | AC-2, IA-8 |
 | Statistik | `GET /api/stats` liefert je Rolle nur den zulässigen Umfang (user: allgemein + eigene Tickets; first-level: + Support-Betrieb; admin: + Katalog/Benutzer/Sicherheit); Rate Limit 60/min | AC-3, AC-6 |
+| Abteilungsleitung | Freigaben (auch in Vertretung) und Vertretungsregeln nur für Konten mit Eintrag in `approver_verifications` im Zustand *freigeschaltet*; Antrag durch die Person, Prüfung durch UHD/Administration, Ablehnung mit Begründung, Entzug beendet Vertretungen; Benachrichtigungen an Person und Prüfende; Audit `approver.*` | AC-2, AC-3, AC-5 |
+| Grafana | OIDC über eigenen Client `grafana` (PKCE + Secret), Rollen-Claim `portal_roles`: `admin` → Editor, `first-level` → Viewer, sonst Abweisung (strict) – zusätzlich Abweisung im Keycloak-Flow `grafana-zugang`; Grafana-eigene Anmeldung, Registrierung, anonymer Zugang, Snapshots und öffentliche Dashboards deaktiviert | AC-3, AC-6, IA-2 |
+| Zugangssperre / Pilot | Sperre für Rolle `user` mit HTTP 423 an jedem Endpunkt, optional Ausnahme für eine Pilotgruppe (Personalnummern in `pilot_users`); Wartungsfenster sperren automatisch | AC-3, CP-2 |
 | Rollenverwaltung | Admin-Oberfläche über Service-Account `portal-admin-api` (Client Credentials, Realm-beschränkt); sofortiges Beenden von Sitzungen bei Rechteentzug; Schutz vor Selbst-/Letzt-Admin-Herabstufung; Begründungspflicht im Audit | AC-2, AC-2(4), AC-6 |
 
 ## Anwendungssicherheit (OWASP Top 10)
@@ -271,6 +282,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 |---|---|
 | DB-Passwörter | neues Secret in `secrets/`, `ALTER ROLE … PASSWORD` als Superuser, `docker compose up -d` |
 | Keycloak-DB-Passwort | `.env` + `ALTER ROLE` in keycloak-db, Neustart Keycloak |
+| Grafana-Secrets (`grafana_*`) | Datei in `secrets/` löschen, `./scripts/init-secrets.sh` erzeugt neu; DB-Passwort per `./scripts/grafana-db-role.sh` setzen, OIDC-Secret per `./scripts/keycloak-setup.sh` abgleichen, `docker compose up -d grafana` |
 | TLS-Schlüssel | neues Zertifikat aus PKI, Austausch in `proxy/certs`, Neustart Proxy, altes Zertifikat sperren |
 | Backup-Schlüssel (age) | neues Schlüsselpaar, `BACKUP_AGE_RECIPIENT` anpassen; alter privater Schlüssel bleibt für Bestandsbackups im Tresor |
 
@@ -318,7 +330,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 **Bekannte Restrisiken / Annahmen:**
 
 * Die Sicherheit der Endgeräte und Browser der Nutzenden liegt außerhalb des Geltungsbereichs (XSS auf Endgeräten, Malware).
-* Freigaben (z. B. durch Vorgesetzte) erfolgen in Release 1.0 außerhalb des Portals und werden manuell dokumentiert – Restrisiko R2.
+* Freigaben durch Vorgesetzte erfolgen im Portal nur durch freigeschaltete Abteilungsleitungen. Ob eine Person die Abteilung tatsächlich leitet, prüfen UHD bzw. Administration organisatorisch (Organigramm, Rückruf) – Restrisiko R2. Ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein und dokumentiert sie.
 * Die Container-Images basieren auf externen Registries; eine interne, signierte Registry wird empfohlen.
 * Das Rate Limiting erfolgt je Quell-IP; bei NAT-Szenarien sind Schwellwerte ggf. anzupassen.
 
@@ -328,3 +340,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 |---|---|---|---|
 | 1.0 | November 2026 | Erstfassung zur Produktivsetzung | ISB (ausstehend) |
 | 1.2 | Dezember 2026 | 2FA-Erzwingung bei Rollenwechsel, 2FA-Status und -Anforderung in der Kontoverwaltung, dienstliche TOTP-Apps (KeePass/Aegis) | ISB (ausstehend) |
+| 1.3 | Dezember 2026 | Grafana (S6, R24), Freischaltung von Abteilungsleitungen (R2), Ticket im Auftrag (R25), Zugangssperre/Pilotgruppe (R26) | ISB (ausstehend) |

@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.3"
+version: "1.4"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -62,7 +62,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername (bei neuen Konten die Personalnummer), Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
-| Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen | Eingabe der Person / Support | Z1, Z5 |
+| Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
+| Zufriedenheit | 1–5 Sterne, optionaler Kommentar, Zeitpunkt; einmal je Ticket, freiwillig | Eingabe der anfragenden Person | Z5 |
 | Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
 | Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
 | Daten neuer Beschäftigter | Personalnummer, Abteilung, benötigte Hardware, Berechtigungen Mail/Fileservice, Anmerkungen (z. B. Eintrittsdatum) | Eingabe der Führungskraft/Assistenz | Z1, Z3 |
@@ -88,7 +89,9 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
-| Freigabepersonen | erhalten die für die Freigabe nötigen Angaben außerhalb des Portals (z. B. E-Mail mit Ticketnummer) |
+| Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
+| UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
+| Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
 
 Eine Übermittlung an Dritte außerhalb des Unternehmens oder in Drittländer findet **nicht** statt. Das Portal lädt keine externen Ressourcen (Schriften, Skripte, CDNs, Analyse-Dienste).
 
@@ -105,6 +108,7 @@ Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet te
 | Nachweis von Freigaben/Berechtigungen (Z3) | Art. 6 Abs. 1 lit. c DSGVO (soweit gesetzliche Nachweis-/Aufbewahrungspflichten bestehen), im Übrigen lit. f | IT-Compliance, Revision, Sicherheitsanforderungen (z. B. Art. 32 DSGVO) |
 | Sicherheitsprotokollierung, Authentisierung (Z4) | Art. 6 Abs. 1 lit. c i. V. m. Art. 32 DSGVO; Art. 6 Abs. 1 lit. f DSGVO | Gewährleistung der Sicherheit der Verarbeitung, Erkennung von Missbrauch |
 | Aggregierte Service-Kennzahlen (Z5) | Art. 6 Abs. 1 lit. f DSGVO | Steuerung des IT-Service; nur aggregiert |
+| Feedback zum Portal, Zufriedenheitsbewertung | Art. 6 Abs. 1 lit. f DSGVO | Verbesserung des Portals und des IT-Service; Angabe freiwillig, Feedback auch ohne Namen |
 | Speicherung der Darstellungspräferenz | § 25 Abs. 2 Nr. 2 TDDDG; Art. 6 Abs. 1 lit. f DSGVO | Unbedingt erforderlich für die gewünschte Darstellung |
 
 ::: warning
@@ -132,7 +136,9 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Eingabehinweise | „Bitte keine Passwörter oder sonstigen Zugangsdaten angeben“ in Formularen |
 | Kein Tracking | Keine externen Dienste, keine Analyse-Cookies, keine Fremdschriften |
 | Log-Minimierung | Proxy protokolliert Pfade ohne Query-Parameter; Tokens/Cookies werden nie geloggt; IP-Adressen im Audit-Log werden nach 90 Tagen entfernt |
-| Minimale Angaben für neue Konten | Für Kontoanträge werden nur Name, Eintritt, Organisation und Referenzperson erfasst – keine Privatanschrift, Geburtsdaten o. Ä. |
+| Minimale Angaben beim Onboarding | Für neue Beschäftigte werden nur Personalnummer, Abteilung, benötigte Hardware und Berechtigungen erfasst – keine Privatanschrift, Geburtsdaten o. Ä. |
+| Feedback auch anonym | Rückmeldungen zum Portal lassen sich ohne Namen senden; erledigtes Feedback wird nach 365 Tagen gelöscht |
+| Zufriedenheit nur zusammengefasst | Bewertungen erscheinen in der Statistik erst ab 3 Bewertungen und nie je bearbeitender Person; Kommentare sieht nur die Administration, sie werden mit dem Ticket anonymisiert |
 | Statistiken nur aggregiert | Kennzahlen ausschließlich als Summen/Durchschnitte; keine Auswertung je bearbeitender Person; allgemeine Kennzahlen unterdrücken Gruppen mit weniger als 3 Tickets; Umfang je Rolle serverseitig begrenzt |
 | Assistent ohne Speicherung | Eingaben im Hilfe-Assistenten werden nur für die Suche verarbeitet, weder gespeichert noch protokolliert; keine KI, keine externen Dienste; Ticketstatus nur für eigene Tickets (Support: alle) |
 | Grafana-Dashboards | Lesezugriff ausschließlich auf anonymisierte Sichten (DB-Rolle ohne Tabellenrechte, nur lesend); Zugang nur für UHD/Administration über Keycloak mit Zwei-Faktor; keine externen Abrufe; keine Auswertung einzelner Bearbeitender |
@@ -149,6 +155,11 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Begünstigte eines Gruppenantrags (Name, Personalnummer, E-Mail, Hinweis) | mit Anonymisierung des Tickets | Entfernung im selben Lauf (Trigger) |
 | Benachrichtigungen im Portal | gelesen: **30 Tage**, ungelesen: **180 Tage**; bei Anonymisierung des Tickets sofort | Täglicher Löschlauf bzw. Trigger |
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
+| Bewertungskommentar (Zufriedenheit) | mit Anonymisierung des Tickets; die Sternezahl bleibt ohne Personenbezug für die Statistik | Löschung im selben Lauf |
+| Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
+| Freischaltung als Abteilungsleitung | solange das Konto besteht; abgelehnte bzw. entzogene Einträge können UHD/Administration jederzeit löschen | Löschung mit dem Konto bzw. manuell |
+| Pilotgruppe (Personalnummern) | bis zum Ende des Pilotbetriebs | Entfernen unter *Administration → Pilot & Feedback* |
+| Grafana-Benutzerliste (Name, E-Mail der UHD/Admins) | bis zur Löschung in Grafana | Im Rahmen der quartalsweisen Rezertifizierung ausgeschiedene Konten in Grafana (*Verwaltung → Benutzer*) löschen; ohne Portal-Rolle ist keine Anmeldung mehr möglich |
 | Benutzerprofile (Name, E-Mail, Benutzername) | 3 Jahre nach letzter Anmeldung, sofern keine offenen Tickets | Pseudonymisierung („Ehemalige Person“) im selben Lauf |
 | Audit-Log-Einträge | **365 Tage** (`RETENTION_AUDIT_DAYS`) | Löschung im täglichen Lauf (einzige zulässige Löschung) |
 | IP-Adressen im Audit-Log | **90 Tage** (`RETENTION_IP_DAYS`) | Feld wird geleert |
@@ -231,6 +242,8 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 >
 > Im IT-Service-Portal verarbeiten wir Ihren Namen, Ihre Benutzerkennung, Ihre E-Mail-Adresse und Ihre Portal-Rolle (aus der zentralen Anmeldung) sowie die von Ihnen eingegebenen Angaben zu Ihren IT-Anfragen und die Kommunikation mit dem IT-Support. Zweck ist die Bearbeitung Ihrer Anfragen und die Bereitstellung Ihrer Arbeitsmittel (Art. 6 Abs. 1 lit. b DSGVO) sowie die Sicherheit unserer IT-Systeme (Art. 6 Abs. 1 lit. c i. V. m. Art. 32, lit. f DSGVO). Zur Sicherheit protokollieren wir Anmeldungen und Änderungen einschließlich IP-Adresse; IP-Adressen werden nach 90 Tagen, Protokolleinträge nach einem Jahr gelöscht. Abgeschlossene Tickets werden nach drei Jahren anonymisiert.
 >
+> Freiwillig können Sie Ihre Zufriedenheit mit einem gelösten Ticket bewerten und Feedback zum Portal geben – auf Wunsch ohne Namen. Kennzahlen werden nur zusammengefasst ausgewertet.
+>
 > Zugriff haben Sie selbst (eigene Tickets), der IT-Support und die Portal-Administration. Eine Weitergabe an Dritte erfolgt nicht. Eine Leistungs- oder Verhaltenskontrolle findet nicht statt.
 >
 > Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Widerspruch sowie Beschwerde bei einer Aufsichtsbehörde. Kontakt: *[Datenschutzbeauftragte/r]*.
@@ -243,3 +256,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.1 | November 2026 | Bestellformulare v3: zusätzlich Personalnummer und Abteilung in jedem Formular, Seriennummern, Standortdaten, Telefonnummer für Rückfragen; Onboarding ersetzt „Neues Benutzerkonto“ (keine Referenzperson mehr) | DSB (ausstehend) |
 | 1.2 | November 2026 | Gruppenanträge (Liste begünstigter Personen bzw. Abteilung, Sicht der Begünstigten), Benachrichtigungen im Portal mit Löschfristen | DSB (ausstehend) |
 | 1.3 | Dezember 2026 | Personalnummer als Anmeldename bei Registrierung (und Vorbelegung in Formularen), Benachrichtigungen durch Nutzende löschbar, Anzeige des 2FA-Status von UHD-/Admin-Konten für Administratoren | DSB (ausstehend) |
+| 1.4 | Dezember 2026 | Grafana (anonymisierte Sichten), Freischaltung von Abteilungsleitungen, Freigabe im Portal, Ticket im Auftrag, Zufriedenheit, Feedback zum Portal, Pilotgruppe, Hilfe-Assistent, Prognosen und XML-Export; zugehörige Fristen | DSB (ausstehend) |

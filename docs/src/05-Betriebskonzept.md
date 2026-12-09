@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.2"
+version: "1.3"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -15,7 +15,7 @@ Dieses Betriebskonzept beschreibt Aufbau, Inbetriebnahme und den laufenden Betri
 
 | Parameter | Zielwert |
 |---|---|
-| Servicezeit (Support) | Mo–Fr 08:00–17:00 |
+| Servicezeit (Support) | Mo–Fr 08:00–17:00 (im Portal unter *Administration → SLA & Servicezeiten* je Wochentag einstellbar, inkl. Feier- und Schließtagen) |
 | Betriebszeit (System) | 24/7, Wartungsfenster Di 18:00–20:00 |
 | Verfügbarkeit (Ziel) | 99,5 % in der Servicezeit |
 | RPO (max. Datenverlust) | 24 h (tägliches Backup), optional 1 h mit WAL-Archivierung |
@@ -81,7 +81,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | Pfad | Inhalt | Rechte |
 |---|---|---|
 | `/srv/srp/app` | Projekt (Compose, Konfiguration, Skripte) | `srp:srp` 0750 |
-| `/srv/srp/app/secrets/` | Docker-Secrets (DB-Passwörter) | Verzeichnis 0700, Dateien 0444 |
+| `/srv/srp/app/secrets/` | Docker-Secrets (DB-Passwörter, `grafana_db_password`, `grafana_oidc_secret`, `grafana_admin_password`, `grafana_secret_key`) | Verzeichnis 0700, Dateien 0444 |
 | `/srv/srp/app/.env` | Umgebungskonfiguration | 0600 |
 | `/srv/srp/app/proxy/certs/` | TLS-Zertifikat und Schlüssel | Verzeichnis 0700 |
 | `/home/srp/.local/share/docker` | Rootless-Docker-Daten (Images, Volumes) | `srp` |
@@ -153,6 +153,13 @@ vi .env
 | `BACKUP_AGE_RECIPIENT` | age-Public-Key | `age1…` |
 | `BACKUP_RETENTION_DAYS` | Aufbewahrung Backups | `30` |
 | `DB_SSLMODE` | TLS zur DB (internes Netz: `disable`) | `disable` |
+| `AUTO_CLOSE_DAYS` | Gelöste Tickets automatisch schließen nach n Tagen (0 = aus) | `7` |
+| `APPROVAL_REMIND_HOURS` / `APPROVAL_ESCALATE_HOURS` | Erinnerung an Freigabeperson / Hinweis an den Support bei offener Freigabe (0 = aus) | `48` / `120` |
+| `ACCOUNT_LOCK_AFTER_DAYS` / `ACCOUNT_DELETE_AFTER_DAYS` | Inaktive Konten sperren / löschen (0 = aus, Admins ausgenommen) | `90` / `180` |
+| `PERSONNEL_NO_PATTERN` | Format der Personalnummer (Anmeldename); `off` = altes Format | 8 Ziffern, beginnt mit 1, 6 oder 9 |
+| `GRAFANA_IMAGE` / `GRAFANA_VERSION` | Bezugsquelle und Version von Grafana | `docker.io/grafana/grafana` / `13.4.0` |
+| `USE_PREBUILT` | Fertige Bündel aus dem Branch `prebuilt` statt npm-Build (Netze ohne npm) | `0` (setzt `prod-setup.sh` bei Bedarf automatisch) |
+| `KEYCLOAK_IMAGE` / `BACKEND_RUNTIME` | Bezugsquellen bei gesperrten Registries | `quay.io/keycloak/keycloak` / `distroless` |
 
 ## Schritt 4 – TLS-Zertifikat
 
@@ -175,7 +182,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format). Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
 4. **Bootstrap-Konto löschen** und `KEYCLOAK_ADMIN_PASSWORD` aus `.env` entfernen. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
-5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`) und `portal-api` (Audience), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen.
+5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`), `portal-api` (Audience), `portal-admin-api` (Service-Account) und `grafana` (vertraulich, Redirect `https://<host>/grafana/login/generic_oauth`, Anmelde-Flow `grafana-zugang`), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen. Client `grafana` und Flow legt `keycloak-setup.sh` an.
 6. **Benutzeranbindung:** *User Federation → LDAP/Active Directory* (Modus *READ_ONLY*, LDAPS, Bind-Konto mit Leserechten) einrichten; Gruppen über *group-ldap-mapper* auf `/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins` abbilden **oder** Gruppenmitgliedschaften direkt in Keycloak pflegen.
 7. **Kein Mailserver:** Die Selbstregistrierung arbeitet ohne E-Mail-Bestätigung; „Passwort vergessen“ ist deaktiviert. Passwörter setzt die Administration in Keycloak zurück (temporäres Passwort).
 8. Ersten Portal-Admin festlegen (falls nicht per `keycloak-setup.sh` angelegt): dem eigenen Konto in Keycloak die Gruppe `/IT-Portal-Admins` zuweisen. Alle weiteren Rollen werden danach im Portal unter *Admin → Benutzer & Rollen* vergeben.
@@ -201,6 +208,9 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 | Zugriff `/support` als `user` | „Kein Zugriff“, Audit-Eintrag `authz.denied` bei API-Aufruf |
 | Ticket anlegen → bearbeiten → lösen → (erneut öffnen / automatisch schließen) | Verlauf, Audit-Einträge, SLA-Felder plausibel |
 | Audit → „Integrität prüfen“ | „Hash-Kette intakt“ |
+| `/grafana/` als UHD bzw. Admin | Dashboard *Servicerequest – Auswertung* öffnet sich; als Mitarbeitende/r Abweisung schon bei der Anmeldung |
+| Freigabe mit nicht freigeschalteter Abteilungsleitung | Ticket zeigt gelben Hinweis; nach Freischaltung unter *Konten* kann die Person entscheiden |
+| *Administration → Go-live* | automatische Prüfungen grün bzw. bewertet |
 | SSL-Test (z. B. testssl.sh) | nur TLS 1.2/1.3, keine schwachen Suiten |
 | Backup + Restore in Testumgebung | erfolgreich, Daten vollständig |
 
@@ -210,11 +220,14 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 
 | Intervall | Tätigkeit | Verantwortlich |
 |---|---|---|
-| täglich (automatisch) | Backup 02:15, Löschlauf, dnf-automatic, AIDE 04:30 | System |
+| alle 5 Minuten (automatisch) | Hintergrundjob im Backend: fällige Wiedervorlagen, Freigabe-Erinnerungen, Wartungsfenster (Sperre/Freigabe), automatischer Abschluss gelöster Tickets | System |
+| stündlich (automatisch) | Sicherheitsbericht des Servers und Update-Prüfung gegen GitHub (`srp-security-report.timer`, nur lesend) | System |
+| täglich (automatisch) | Backup 02:15, Löschlauf (inkl. inaktiver Konten, Feedback, Benachrichtigungen), dnf-automatic, AIDE 04:30 | System |
 | täglich | Monitoring-Dashboard/Alarme prüfen, fehlgeschlagene Timer (`systemctl --failed`) | Betrieb |
 | wöchentlich | Image- und Abhängigkeitsscan, Auswertung `npm audit`, AIDE-Berichte | Betrieb / Entwicklung |
 | monatlich | `verify.sh`, Audit-Integritätsprüfung, Speicherplatz, Zertifikatslaufzeit | Betrieb / Admin |
-| quartalsweise | Restore-Test, Rollen-Rezertifizierung, Keycloak-Review (Clients, Admins) | Betrieb / IAM |
+| wöchentlich | Neu registrierte Konten sichten, Feedback unter *Pilot & Feedback* auswerten | Administration |
+| quartalsweise | Restore-Test, Rollen-Rezertifizierung inkl. freigeschalteter Abteilungsleitungen und Grafana-Benutzer, Keycloak-Review (Clients, Admins) | Betrieb / IAM |
 | jährlich | Notfallübung, Penetrationstest, Überprüfung der Konzepte | ISB / Service Owner |
 
 ## Wichtige Befehle
@@ -273,6 +286,12 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
 * **Fehlerbilder:** `/grafana/` liefert 502 → `docker compose ps grafana`, `docker compose logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
+### Pilotbetrieb, Zugangssperre und Wartung
+
+* **Pilotbetrieb:** Unter *Administration → Pilot & Feedback* die Personalnummern der Pilotgruppe eintragen, dann unter *Übersicht → Zugang für Mitarbeitende* sperren mit **Pilotgruppe trotz Sperre zulassen**. Nur Pilotgruppe, UHD und Administration kommen ins Portal; alle anderen sehen den Hinweistext. Rückmeldungen kommen über den Knopf *Feedback* und erscheinen ebenfalls unter *Pilot & Feedback*.
+* **Wartung planen:** *Übersicht → + Wartungsfenster* kündigt die Wartung per Banner an und sperrt (wenn gewählt) zu Beginn den Zugang für Mitarbeitende – auch die Pilotgruppe – und gibt ihn zum Ende frei; danach gilt wieder der vorherige Pilotmodus. Für Server-Wartung (Updates, Neustart) zusätzlich das Wartungsfenster im Change eintragen.
+* **Portal-Updates:** *Administration → Übersicht* zeigt ausstehende Änderungen aus GitHub. Einspielen als `srp`: `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh` (bei Netzen ohne npm holt das Skript die vorgebauten Bündel aus dem Branch `prebuilt`).
+
 ## Kapazität und Performance
 
 | Ressource | Limit (Compose) | Hinweis |
@@ -282,6 +301,7 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 | Portal-DB | 1 CPU / 1 GB | `pg_stat_statements` aktiv |
 | Proxy | 1 CPU / 256 MB | |
 | Frontend | 0,5 CPU / 128 MB | statische Dateien |
+| Grafana | 1 CPU / 512 MB | Abfragen max. 30 s |
 
 Skalierung: Backend und Frontend sind zustandslos und können horizontal skaliert werden (`docker compose up -d --scale backend=2`; der Proxy verteilt per Docker-DNS). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und ein Keycloak-Cluster empfohlen (außerhalb Release 1.0).
 
@@ -359,6 +379,7 @@ cd /srv/srp/app
 | TLS-Zertifikat | gemäß PKI (≤ 1 Jahr) | **bevorzugt:** Admin-Oberfläche → *Zertifikat* → `.p12` hochladen (Prüfung, Austausch ohne Unterbrechung, Audit). Alternativ neue Dateien in `proxy/certs/` und `docker compose restart proxy` – ein hochgeladenes Zertifikat hat Vorrang. Ablauf überwachen (Ampel in der Oberfläche, `prod-preflight.sh`). |
 | Keycloak-Signaturschlüssel | jährlich | *Realm settings → Keys → Add provider (rsa-generated)*, alten Schlüssel nach Ablauf der Token-Laufzeit deaktivieren |
 | DB-Passwörter | jährlich / bei Personalwechsel | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
+| Grafana-Secrets | jährlich / bei Verdacht | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
 | `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `docker compose up -d backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
 
@@ -394,6 +415,8 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
 | Client-IP im Log ist intern (10.0.2.x) | Rootless-Porttreiber ohne IP-Weitergabe | `rootless-override.conf` (slirp4netns) prüfen, Docker-User-Dienst neu starten |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
+| Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Übersicht*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
+| Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `docker image prune`, Backup-Rotation, journald-Limits |
 
 # Anhang
@@ -445,4 +468,5 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 |---|---|---|
 | 1.0 | November 2026 | Erstfassung |
 | 1.2 | Dezember 2026 | Personalnummer als Anmeldename und 2FA-Texte (Keycloak-Theme; bei bestehenden Installationen Image neu bauen und `keycloak-setup.sh` erneut ausführen), 2FA-Warnung und -Anforderung in der Kontoverwaltung |
+| 1.3 | Dezember 2026 | Grafana in Abnahme, Kapazität und Secrets; Hintergrundjobs; Pilotbetrieb, Zugangssperre und Wartung; weitere `.env`-Variablen (`AUTO_CLOSE_DAYS`, Freigabe-Erinnerung, Inaktivität, Prebuilt); Runbooks |
 | 1.1 | November 2026 | Geführte Produktiv-Einrichtung (`prod-setup.sh`, `prod-preflight.sh`, `update.sh`), Zwei-Faktor-Pflicht per Skript, Zertifikatstausch über die Admin-Oberfläche, WSL2-Hinweise |

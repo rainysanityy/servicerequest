@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.2"
+version: "1.3"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -44,7 +44,7 @@ Das Portal verwendet die zentrale Anmeldung des Unternehmens (**Single Sign-On �
 
 1. Öffnen Sie die Portal-Adresse im Browser (z. B. `https://portal.example.local`). Unterstützt werden aktuelle Versionen von Edge, Chrome, Firefox und Safari.
 2. Sie werden automatisch zur Anmeldeseite im Portal-Design weitergeleitet (heller oder dunkler Modus je nach Systemeinstellung). Prüfen Sie, dass die Adresszeile **dieselbe Portal-Domain** und ein **Schloss-Symbol** zeigt.
-3. Geben Sie Ihre **Personalnummer** (bzw. bei älteren Konten Ihren Benutzernamen) **oder E-Mail-Adresse** und Ihr **Passwort** ein.
+3. Geben Sie Ihre **Personalnummer** (bzw. bei älteren Konten Ihren Benutzernamen) und Ihr **Passwort** ein. Mit der E-Mail-Adresse ist keine Anmeldung möglich.
 4. Beim **ersten Login** werden Sie aufgefordert, Ihr Initialpasswort zu ändern. Das neue Passwort muss mindestens 12 Zeichen lang sein und Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen enthalten.
 5. Nach erfolgreicher Anmeldung gelangen Sie auf die Startseite.
 
@@ -99,17 +99,19 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 * **Konto & Sicherheit (Keycloak)** – Passwort ändern, Zwei-Faktor-Authentisierung (falls für Sie eingerichtet) verwalten, aktive Sitzungen einsehen.
+* **Darstellung** und **Stil** – siehe unten.
+* **Freigaben & Vertretung** – für Abteilungsleitungen.
 * **Abmelden** – beendet die Sitzung im Portal und bei Keycloak.
 
 # Die Oberfläche im Überblick
 
-Das Portal folgt der Designsprache **Material 3 Expressive**: klare Karten, kräftige Farben, gut lesbare Schrift und deutliche Schaltflächen.
+Standardmäßig folgt das Portal der Designsprache **Material 3 Expressive**: klare Karten, kräftige Farben, gut lesbare Schrift und deutliche Schaltflächen. Wer möchte, wählt im Benutzermenü einen der Stile **Omarchy** oder **Nothing** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
 
 | Bereich | Beschreibung |
 |---|---|
-| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*. Mitarbeitende des Supports bzw. der Administration sehen zusätzlich *Support* bzw. *Admin*. |
+| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
 | **„+“-Schaltfläche** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
-| **Kopfzeile** | Portal-Logo (zurück zur Startseite), Umschalter für den Farbmodus, Benutzermenü. |
+| **Kopfzeile** | Portal-Logo (zurück zur Startseite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
 
 ## Startseite
@@ -118,18 +120,19 @@ Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals so
 
 Die Startseite zeigt Ihnen auf einen Blick:
 
-* **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten,
+* **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten, sowie Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
 * **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
-* die **Telefonnummer des Service Desks** für dringende Störungen,
-* ganz unten **„Neuigkeiten“**: was sich im Portal zuletzt geändert hat, neueste oben (ein roter Punkt zeigt Neues seit dem letzten Öffnen).
+* die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
+
+**Neuigkeiten** unten in der Seitenleiste (auf dem Smartphone im Kontomenü) zeigt, was sich im Portal zuletzt geändert hat, neueste oben; ein roter Punkt zeigt Neues seit dem letzten Öffnen. Ältere Einträge blendet das Portal nach einiger Zeit aus. Das Fenster schließen Sie mit **✕** oben rechts, mit `Esc` oder per Klick daneben.
 
 ## Heller und dunkler Modus
 
 Das Portal unterstützt einen **hellen** und einen **dunklen** Modus sowie die automatische Übernahme Ihrer **Systemeinstellung**.
 
 * **Schnellumschalter:** Klicken Sie in der Kopfzeile auf das Sonnen-/Mond-Symbol. Jeder Klick wechselt zwischen *Hell → Dunkel → System*.
-* **Im Benutzermenü** unter *Darstellung* können Sie den Modus direkt wählen sowie eine **Farbpalette** (Violett, Ozean, Wald, Koralle, Magenta) und ein **Farbschema** (*Lebendig*, *Expressiv*, *Ruhig*) einstellen.
+* **Im Benutzermenü** unter *Darstellung* können Sie den Modus direkt wählen. Im Stil *Material 3* stellen Sie dort zusätzlich eine **Farbpalette** (Violett, Ozean, Wald, Koralle, Magenta) und ein **Farbschema** (*Lebendig*, *Expressiv*, *Ruhig*) ein.
 * Ihre Auswahl wird in Ihrem Browser gespeichert und beim nächsten Besuch wiederhergestellt.
 
 ::: tip
@@ -195,7 +198,7 @@ Alle Bestellformulare beginnen mit denselben drei Angaben:
 
 | Feld | Hinweis |
 |---|---|
-| **Personalnummer** | Pflicht; Buchstaben, Ziffern und Bindestrich (2–20 Zeichen). Bei Anträgen für andere die Personalnummer der betroffenen Person. |
+| **Personalnummer** | Pflicht; 8 Ziffern, beginnt mit 1, 6 oder 9 – meist schon mit Ihrer vorbelegt. Bei Anträgen für andere die Personalnummer der betroffenen Person. |
 | **E-Mail Antragsteller/in** | Pflicht; ist mit Ihrer Adresse **vorbelegt** und kann geändert werden. |
 | **Abteilung** | Pflicht. |
 
@@ -344,11 +347,11 @@ Unter **Meine Tickets** sehen Sie alle Ihre Anfragen.
 * **Aktualisieren:** Symbol mit kreisförmigem Pfeil.
 * Jede Zeile zeigt Titel, Ticketnummer, Katalogeintrag, letzte Aktualisierung und den **Status-Chip**. Ein **farbiger Punkt** vor dem Titel bedeutet: Es gibt Neuigkeiten, die Sie noch nicht angesehen haben.
 
+Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), erhalten Sie eine Benachrichtigung; im Ticket steht, wer es angelegt hat. Sie bearbeiten es wie Ihre eigenen Anfragen.
+
 ## Feedback zum Portal
 
 Unten in der Seitenleiste (auf dem Handy im Kontomenü) öffnet **Feedback** ein kleines Fenster: Wählen Sie *Gut*, *Geht so* oder *Hat gestört* und beschreiben Sie kurz, was Ihnen auffällt – etwa einen Antrag, den Sie nicht gefunden haben. Die aktuelle Seite wird mitgeschickt. Mit *Ohne meinen Namen senden* bleibt die Rückmeldung anonym (dann sind keine Rückfragen möglich). Das Feedback geht an die Portal-Administration; für Anliegen an den IT-Support stellen Sie bitte weiterhin eine Anfrage.
-
-Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), erhalten Sie eine Benachrichtigung; im Ticket steht, wer es angelegt hat. Sie bearbeiten es wie Ihre eigenen Anfragen.
 
 ## Benachrichtigungen
 
@@ -374,7 +377,7 @@ Ein Klick auf eine Benachrichtigung öffnet das Ticket (bzw. bei Freischaltung u
 | **In Bearbeitung** | Der Support arbeitet daran. | Nichts. |
 | **Rückfrage** | Der Support benötigt Informationen. | **Bitte antworten** (siehe unten). |
 | **Wartet auf Freigabe** | Zustimmung der Freigabeperson steht aus. | Ggf. Freigabeperson informieren. |
-| **Gelöst** | Eine Lösung wurde bereitgestellt. | **Bestätigen** oder **erneut öffnen**. |
+| **Gelöst** | Eine Lösung wurde bereitgestellt. | Nichts – nach 7 Tagen wird das Ticket automatisch geschlossen. Hilft die Lösung nicht: **erneut öffnen**. Gern bewerten. |
 | **Geschlossen** | Abgeschlossen. | – |
 | **Abgelehnt** | Die Anfrage wurde begründet abgelehnt. | Begründung im Verlauf lesen. |
 | **Zurückgezogen** | Von Ihnen zurückgezogen. | – |
@@ -431,6 +434,12 @@ Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Perso
 **Ich sehe den Menüpunkt „Support“ bzw. „Admin“ nicht.**
 Diese Bereiche sind nur für Mitarbeitende mit entsprechender Rolle sichtbar. Die Rollen werden von der IT-Administration vergeben.
 
+**Ich bin Abteilungsleitung, kann aber nicht genehmigen.**
+Beantragen Sie unter *Freigaben* die Freischaltung als Abteilungsleitung. Sobald UHD oder Administration sie geprüft haben, erhalten Sie eine Benachrichtigung und können entscheiden.
+
+**Das Portal zeigt „Portal vorübergehend gesperrt“.**
+Die IT hat den Zugang für eine Wartung oder für einen Pilotbetrieb mit ausgewählten Personen gesperrt. Der Hinweistext nennt den Grund und meist das voraussichtliche Ende. Dringendes bitte telefonisch an den Service Desk.
+
 **Ich habe mich vertippt – kann ich das Ticket ändern?**
 Formularangaben können nach dem Absenden nicht geändert werden. Ergänzen Sie Korrekturen als Nachricht im Ticket.
 
@@ -451,5 +460,5 @@ Name, Benutzerkennung, E-Mail-Adresse und Ihre Ticketinhalte – ausschließlich
 | Kanal | Erreichbarkeit |
 |---|---|
 | IT-Service-Portal | 24/7 |
-| Service Desk (Telefon) | Mo–Fr 08:00–17:00, Nummer auf der Startseite |
+| Service Desk (Telefon) | Servicezeiten und Nummer auf der Startseite |
 | Notfälle außerhalb der Servicezeiten | gemäß Aushang / Intranet |

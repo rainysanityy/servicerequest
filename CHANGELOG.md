@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Dokumentation 1.3 (Dezember 2026):** README, Benutzerhandbuch (Stile, Neuigkeiten, automatischer Abschluss, Abteilungsleitung, Sperrseite), Support- & Admin-Handbuch (Rollen-Matrix, Tickettitel, Audit-Aktionen, Checklisten), Informationssicherheitskonzept (Grafana, Freischaltung von Abteilungsleitungen, Ticket im Auftrag, Zugangssperre), Datenschutzkonzept (Zufriedenheit, Feedback, Pilotgruppe, Fristen), Betriebskonzept (Grafana, Hintergrundjobs, Pilotbetrieb, `.env`), Installationsanleitung, Go-Live-Checkliste; Architekturbild mit Grafana, Ticket-Lebenszyklus mit automatischem Abschluss; `AUTO_CLOSE_DAYS` in `.env.example`; PDFs neu gebaut
 - Stil „Nothing“ auch für Statistiken: monochrome Reihen mit rotem Akzent, Säulen und Balken als Punktmatrix, Wochentag × Uhrzeit als Punkt-Display, Kennzahlen im Haarlinien-Raster, Beschriftungen in Mono-Versalien
 - Stil „Standard“ heißt im Benutzermenü jetzt **„Material 3“**
 - Stil „Nothing“: Großteil des Textes in Space Mono (Abschnittstitel als Mono-Versalien), lange Fließtexte weiter in Inter; Hilfe-Assistent als Terminal-Fenster (Haarlinie, Punktraster, Punktmatrix-Titel, `$`-Eingaben, Status als Kontur-Pillen)

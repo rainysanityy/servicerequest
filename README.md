@@ -7,9 +7,9 @@
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Fedora Server](https://img.shields.io/badge/Fedora-Server-51A2DA?logo=fedora&logoColor=white)
 
-Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, einer Oberfläche im **Material 3 Expressive Design** (Dark/Light Mode) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
+Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, drei wählbaren Stilen (**Material 3**, **Omarchy**, **Nothing** – jeweils hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
 
-> **Projektstatus:** Release 1.0.0. Die [CI-Pipeline](.github/workflows/ci.yml) ist grün: Typecheck, Unit-Tests und Build von Backend und Frontend, Migrationen und Rechteprüfung gegen PostgreSQL 17 sowie der Build aller Container-Images. Noch offen ist ein End-to-End-Test im Browser mit Keycloak-Login (siehe Abnahmeliste im Betriebskonzept).
+> **Projektstatus:** Release 1.1.0 plus unveröffentlichte Änderungen auf `main` (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
 
 ---
 
@@ -43,7 +43,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/07-meine-tickets.png" alt="Meine Tickets"><br><sub><b>Meine Tickets</b> – Filter, Suche, Status</sub></td>
-    <td width="50%"><img src="docs/screenshots/08-ticket-detail.png" alt="Ticketdetails"><br><sub><b>Ticketdetails</b> – Lösung bestätigen oder erneut öffnen</sub></td>
+    <td width="50%"><img src="docs/screenshots/08-ticket-detail.png" alt="Ticketdetails"><br><sub><b>Ticketdetails</b> – Verlauf, Rückfragen, erneut öffnen</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/09-support-queue.png" alt="Support-Queue"><br><sub><b>Support-Arbeitsbereich</b> – Kennzahlen, Filter, SLA</sub></td>
@@ -85,14 +85,15 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
   <sub><b>Mobile Ansicht</b> mit Navigationsleiste unten</sub>
 </p>
 
-<sub>Die Aufnahmen entstehen automatisch über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright). Der Katalog wird dabei direkt aus den Datenbank-Migrationen gelesen; Keycloak und API werden mit fiktiven Beispieldaten simuliert.</sub>
+<sub>Die Aufnahmen entstehen automatisch über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright) im Stil Material 3. Der Katalog wird dabei direkt aus den Datenbank-Migrationen gelesen; Keycloak und API werden mit fiktiven Beispieldaten simuliert.</sub>
 
 ## Funktionen
 
 **Für Mitarbeitende**
 - Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Material-3-Theme (Dark/Light), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
 - Startseite mit Kategorien, Schnellzugriff und Hinweisen auf offene Rückfragen
-- **Benachrichtigungen** (Glocke): Zähler, „Alle gelesen“, einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
+- **Hilfe-Assistent** ohne KI: Selbsthilfe-Artikel, passender Antrag vorausgefüllt, Ticketstatus per Nummer – läuft komplett im Haus, Eingaben werden nicht gespeichert
+- **Benachrichtigungen** (Glocke): Rückfragen, Status, Freigaben, Freischaltung als Abteilungsleitung, Vertretung, automatischer Abschluss u. v. m.; einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
 - Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder; Personalnummer, E-Mail – vorbelegt – und Abteilung in jedem Formular):
 
   | Kategorie | Katalogeinträge |
@@ -107,14 +108,24 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
   | Zertifikate | SSL/TLS oder Mail-Verschlüsselung: neu, sperren, Verlust melden – mit Begründung |
   | Allgemein | Fragen und Störungen |
 
-- „Meine Tickets“ mit Filter, Suche, Statusverfolgung, Verlauf, Rückfragen beantworten, Lösung bestätigen/erneut öffnen
+- **Ähnliche Anfragen** werden beim Antrag erkannt; **Erfahrungswert** zur Dauer und „voraussichtlich erledigt“ im Ticket
+- **Gruppenanträge** für mehrere Personen (bis 200) oder eine ganze Abteilung
+- „Meine Tickets“ mit Filter, Suche, Statusverfolgung, Verlauf, Rückfragen beantworten, erneut öffnen; gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
-- Dark-, Light- und System-Modus, wählbare Farbpaletten, barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
+- **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
+- **Drei Stile:** Material 3 (Farbpaletten und -schemata), Omarchy (Terminal-Look, sechs Themes) und Nothing (schwarz-weiß, Punktmatrix, roter Akzent) – jeweils hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
+
+**Für Abteilungsleitungen**
+- **Freigaben** im Portal mit einem Klick (Kommentar, Ablehnung mit Begründung), Erinnerung nach 2 Tagen
+- Erst nach **Freischaltung** durch UHD/Administration – so kann sich niemand als Vorgesetzte/r ausgeben
+- **Vertretung** bei Abwesenheit mit Zeitraum
 
 **Für den First-Level-Support**
-- Support-Queue mit Kennzahlen, Schnellfiltern, Sortierung nach Priorität/SLA
-- **Statistik Support-Betrieb**: Eingang vs. Erledigung, Queue nach Status/Priorität, Alter offener Tickets, SLA je Priorität
-- Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen
+- Support-Queue mit Kennzahlen, Schnellfiltern, Sortierung nach Priorität/SLA, **SLA-Ampel mit Restzeit** und „Frist gefährdet“
+- Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen, **Antwortvorlagen** mit Platzhaltern
+- **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
+- *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
+- **Statistik Support-Betrieb** mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
@@ -123,6 +134,9 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
 - **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit
 - **Zwei-Faktor-Pflicht** (TOTP mit KeePass/KeePassXC oder Aegis) für UHD und Admins, erzwungen in Keycloak – auch nach Rollenwechsel; Konten ohne zweiten Faktor zeigt das Portal Admins als Warnung (Startseite, *Benutzer & Rollen*) mit **„2FA anfordern“**
+- **Pilotbetrieb**: Zugangssperre für Mitarbeitende mit Ausnahme für eine Pilotgruppe, Feedback-Auswertung; **Wartung planen** mit Banner und automatischer Sperre; **Hinweisbanner**
+- **Servicezeiten** je Wochentag mit mehreren Zeitfenstern, Feier- und Schließtage, SLA-Fristen
+- **Go-live-Checkliste**, **Sicherheits-Audit** (Portal live + stündlicher Server-Bericht), Update-Hinweis aus GitHub, Inaktive Konten (Sperre 90, Löschung 180 Tage)
 - Audit-Log mit Filter und Integritätsprüfung (Hash-Kette), Systemsicht
 
 ## Architektur
@@ -132,11 +146,12 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 | Dienst | Technologie | Aufgabe |
 |---|---|---|
 | `proxy` | nginx-unprivileged | TLS (BSI TR-02102-2), Security-Header/CSP, Rate Limiting, Admin-Konsole optional auf ein Admin-Netz beschränkbar |
-| `frontend` | React 18, TypeScript, Vite | Single-Page-App, Material 3 Expressive, keycloak-js (PKCE S256) |
+| `frontend` | React 18, TypeScript, Vite | Single-Page-App mit drei Stilen (Material 3, Omarchy, Nothing), keycloak-js (PKCE S256) |
 | `backend` | Node.js 22, Fastify 5, Zod, distroless | REST-API, JWT-Prüfung via JWKS, RBAC je Endpunkt, Audit-Log |
 | `migrate` | wie Backend (einmaliger Job) | Schema-Migrationen mit Prüfsummen als separate DB-Rolle |
 | `db` | PostgreSQL 17 | Portal-Daten, getrennte Rollen `portal_migrator` / `portal_app` |
 | `keycloak` + `keycloak-db` | Keycloak 26, PostgreSQL 17 | Identity Provider, Realm `itportal` |
+| `grafana` | Grafana OSS 13 | Dashboards unter `/grafana/`, Anmeldung über Keycloak nur für UHD/Admin, liest nur anonymisierte Sichten (Rolle `portal_grafana`) |
 
 Alle Container laufen **non-root**, mit **read-only Root-Dateisystem**, `cap_drop: ALL`, `no-new-privileges`, Ressourcenlimits und Healthchecks. Nur der Proxy hängt an einem Netz mit Außenverbindung; alle anderen Netze sind `internal`.
 
@@ -195,9 +210,11 @@ inkl. fehlerhaftem Zertifikat, Backup, Restore und `update.sh` – läuft in der
 
 | Realm-Rolle | Keycloak-Gruppe | Berechtigungen |
 |---|---|---|
-| `user` | `/Mitarbeitende` | Katalog, Requests erstellen, eigene Tickets einsehen/kommentieren, Lösung bestätigen, zurückziehen |
-| `first-level` | `/IT-UHD` | zusätzlich Support-Queue, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen |
-| `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Rollenübersicht, Audit-Log, Systemsicht |
+| `user` | `/Mitarbeitende` | Katalog, Requests erstellen, eigene Tickets einsehen/kommentieren, erneut öffnen, zurückziehen, bewerten |
+| `first-level` | `/IT-UHD` | zusätzlich Support-Queue, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
+| `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Benutzer & Rollen, Pilot & Feedback, Zugangssperre, Audit-Log, Sicherheit, Zertifikat, Grafana (bearbeiten) |
+
+**Abteilungsleitung** ist keine Keycloak-Rolle, sondern eine Freischaltung im Portal: Die Person beantragt sie unter *Freigaben*, UHD oder Administration prüfen und schalten frei (Tabelle `approver_verifications`). Erst dann kann sie Freigaben entscheiden und Vertretungen eintragen.
 
 Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404). Die Oberfläche blendet nur aus.
 
@@ -211,7 +228,8 @@ Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; 
 | Daten | TLS 1.2/1.3, LUKS2 für `/srv`, age-verschlüsselte Backups, DB-Rollen nach Least Privilege |
 | Nachvollziehbarkeit | Append-only Audit-Log (Trigger + Rechte) mit SHA-256-Hash-Kette, Request-ID End-to-End, auditd, journald mit FSS |
 | Plattform | SELinux enforcing, firewalld Default DROP, SSH nach TR-02102-4, sysctl-Härtung, AIDE, automatische Sicherheitsupdates, rootless Docker |
-| Datenschutz | Anonymisierung abgeschlossener Tickets (3 Jahre), Löschung Audit-Log (1 Jahr) und IP-Adressen (90 Tage), Pseudonymisierung inaktiver Profile |
+| Datenschutz | Anonymisierung abgeschlossener Tickets (3 Jahre), Löschung Audit-Log (1 Jahr) und IP-Adressen (90 Tage), Pseudonymisierung inaktiver Profile; Grafana und XML-Export nur mit anonymisierten Merkmalen; keine Auswertung je bearbeitender Person |
+| Freigaben | nur durch freigeschaltete Abteilungsleitungen, keine Freigabe eigener Anträge, Vier-Augen-Regel beim UHD |
 
 Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 
@@ -219,13 +237,14 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 
 | Dokument | Zielgruppe |
 |---|---|
-| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende: Login, Anfragen, Tickets, Dark/Light Mode |
+| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Stile |
 | [Support- & Admin-Handbuch](docs/pdf/Support-und-Admin-Handbuch.pdf) | First-Level-Support, Portal-Administration |
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |
 | [Betriebskonzept](docs/pdf/Betriebskonzept.pdf) | IT-Betrieb (Inbetriebnahme, Monitoring, Backup/Restore, Updates, Eskalation) |
 | [Installationsanleitung](docs/pdf/Installationsanleitung.pdf) | Schritt-für-Schritt-Installation auf einem Fedora Server |
 | [Fedora-Härtung](fedora-hardening/README.md) | IT-Betrieb |
+| [Go-Live-Checkliste](docs/GO-LIVE.md) | Verfahrensverantwortliche, IT-Betrieb |
 
 Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `./docs/build-docs.sh` (benötigt pandoc, Python mit `playwright`, `pypdf`, `pdfplumber` und Chromium/Chrome).
 
@@ -235,9 +254,10 @@ Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `.
 .
 ├── backend/              Fastify-API (TypeScript), Tests (vitest)
 │   └── migrations/       SQL-Schema & Stammdaten
-├── frontend/             React-SPA, Designsystem in src/theme/
+├── frontend/             React-SPA, Stile in src/theme/ (Material 3, omarchy.css, nothing.css)
 ├── db/init/              PostgreSQL-Rollen (Migrator / App)
-├── keycloak/             Image, Realm-Import, Login-Theme (M3), Demo-Benutzer
+├── keycloak/             Image, Realm-Import, Login-Theme (Material 3, Omarchy, Nothing), Demo-Benutzer
+├── grafana/              Provisionierung (Datenquelle, Dashboards), Abfrageprüfung
 ├── proxy/                nginx-Konfiguration, Templates, Security-Header
 ├── scripts/              Secrets, Zertifikat, Backup/Restore, Smoke-Test
 ├── fedora-hardening/     Ansible-Playbook, Bash-Skripte, Konfigurationsdateien
@@ -270,7 +290,8 @@ Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) führt bei jedem
 |---|---|
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f backend proxy` |
-| Update | `./scripts/update.sh v1.2.0` (Backup, Build, Neustart, Smoke-Test; Migrationen laufen automatisch) |
+| Update | `git pull && ./scripts/prod-setup.sh` bzw. `./scripts/update.sh origin/main` (Backup, Build, Neustart, Smoke-Test; Migrationen laufen automatisch) |
+| Grafana-Logs | `docker compose logs -f grafana` |
 | Zertifikat erneuern | *Administration → Zertifikat* → `.p12` hochladen |
 | Backup | `./scripts/backup.sh` (täglich per `srp-backup.timer`) |
 | Restore | `./scripts/restore.sh /srv/backup/srp/<zeitstempel> ~/age-identity.txt` |

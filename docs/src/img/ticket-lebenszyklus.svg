@@ -32,7 +32,8 @@
     <text x="170" y="236">Freigabe nötig</text>
     <text x="336" y="236">freigegeben</text>
     <text x="380" y="158">Lösung</text>
-    <text x="598" y="158">bestätigt</text>
+    <text x="596" y="146">automatisch</text>
+    <text x="596" y="158">nach 7 Tagen</text>
     <text x="420" y="250">nicht gelöst (erneut öffnen)</text>
     <text x="470" y="292">abgelehnt</text>
     <text x="88" y="236">vom Nutzer</text>

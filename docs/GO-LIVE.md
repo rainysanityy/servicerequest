@@ -23,7 +23,11 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Zertifikatstausch einmal geübt (.p12 hochladen, aktivieren, wiederherstellen) | Audit `admin.tls.install` |
 | ☐ | TLS-Test (z. B. `testssl.sh https://<host>`): nur TLS 1.2/1.3, keine schwachen Suiten | Bericht |
 | ☐ | `package-lock.json` versioniert, Image-Scan (Trivy in der CI) ohne kritische Befunde | CI-Lauf |
-| ☐ | Keine Demo-Benutzer, keine Demo-Daten (`prod-preflight.sh` prüft beides) | Ausgabe |
+| ☐ | Keine Demo-Benutzer, keine Demo-Daten (`prod-preflight.sh` prüft beides); Testtickets entfernt (`scripts/reset-tickets.sh` bzw. `scripts/factory-reset.sh`) | Ausgabe |
+| ☐ | *Administration → Go-live* im Portal: automatische Prüfungen grün bzw. bewertet, organisatorische Punkte abgehakt | Screenshot |
+| ☐ | Servicezeiten, Feier- und Schließtage, SLA-Fristen gepflegt (*Administration → SLA & Servicezeiten*) | – |
+| ☐ | Selbsthilfe-Artikel und Antwortvorlagen an die eigene Umgebung angepasst (Telefonnummern, Programmnamen) | – |
+| ☐ | Grafana: Anmeldung als UHD und Admin funktioniert, Mitarbeitende werden abgewiesen, Dashboard zeigt Daten | Testprotokoll |
 
 ## 3. Identitäten und Rechte
 
@@ -37,6 +41,8 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Admin-Konsole: entweder auf ein Admin-Netz beschränkt (Test von außerhalb → 403) **oder** `ADMIN_ALLOW_CIDR=all` mit TOTP-Pflicht für alle Keycloak-Admins (Realm `master`, Flow `browser-mfa`) – Entscheidung dokumentiert | Testprotokoll |
 | ☐ | `ALLOWED_EMAIL_DOMAINS` = eigene Domains; Verfahren zur Sichtung neuer Konten festgelegt | Betriebshandbuch |
 | ☐ | Optional: LDAP/AD-Anbindung statt Selbstregistrierung getestet | – |
+| ☐ | Mindestens zwei Portal-Admins mit Personalnummer und 2FA | *Administration → Go-live* |
+| ☐ | Abteilungsleitungen (Freigabepersonen) haben die Freischaltung beantragt und sind nach Prüfung freigeschaltet (*Konten → Abteilungsleitungen*) | Liste *Aktuell* |
 
 ## 4. Betrieb
 
@@ -57,6 +63,8 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Informationssicherheitskonzept freigegeben, Restrisiken (u. a. R20 Selbstregistrierung) vom ISB akzeptiert | Unterschrift |
 | ☐ | Datenschutzkonzept freigegeben, Verarbeitungsverzeichnis ergänzt, Betriebsrat beteiligt | Unterschrift |
 | ☐ | UHD- und Admin-Team geschult (Support- & Admin-Handbuch) | Teilnehmerliste |
+| ☐ | Pilotbetrieb: Pilotgruppe eingetragen, Zugang mit „Pilotgruppe trotz Sperre zulassen“ gesperrt, Feedback ausgewertet | *Pilot & Feedback* |
+| ☐ | Zugang für alle Mitarbeitenden freigegeben (*Administration → Übersicht*) | Audit `admin.access_lock.disable` |
 | ☐ | Nutzende informiert (Benutzerhandbuch, Datenschutzhinweis) | Mitteilung |
 
 **Freigabe:** _______________________ (Verfahrensverantwortliche/r) Datum: __________

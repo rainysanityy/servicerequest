@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf einem Fedora Server – Schritt für Schritt"
-version: "1.2"
+version: "1.3"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -25,7 +25,7 @@ Diese Anleitung beschreibt die Installation des Portals auf einem frischen **Fed
 | 9 | Abschlussprüfung | 5 min |
 
 ::: info
-Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Faktor-Authentisierung (TOTP) ist für UHD, Portal-Admins und Keycloak-Admins Pflicht.
+Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Faktor-Authentisierung (TOTP) ist für UHD, Portal-Admins und Keycloak-Admins Pflicht. Grafana für die Kennzahlen (`/grafana/`) wird automatisch mit eingerichtet: Secrets, Datenbankrolle `portal_grafana`, Keycloak-Client `grafana` und das Dashboard *Servicerequest – Auswertung*.
 :::
 
 # Schritt 0 – Voraussetzungen
@@ -148,7 +148,7 @@ Das Skript fragt nacheinander:
 | Zertifikat (PEM) jetzt einspielen? | **Enter** (= Nein, vorläufiges Zertifikat) |
 | Erster Portal-Admin | Personalnummer (8 Ziffern, beginnt mit 1, 6 oder 9), E-Mail, Vor- und Nachname |
 
-Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht ein und führt einen Funktionstest durch.
+Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste (beim ersten Mal 5–10 Minuten), richtet die Zwei-Faktor-Pflicht und den Grafana-Zugang ein und führt einen Funktionstest durch. Sperrt ein Proxy die npm-Paketquelle, holt das Skript die fertig gebauten Bündel aus dem Branch `prebuilt` auf GitHub (`USE_PREBUILT=1`).
 
 ::: warning
 Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angezeigt. Notieren Sie es.
@@ -167,6 +167,8 @@ exit
 1. `https://servicedesk.firma.de` öffnen (bei vorläufigem Zertifikat die Browserwarnung einmalig bestätigen).
 2. Mit dem ersten Admin und dem temporären Passwort anmelden.
 3. Neues Passwort vergeben und die Authenticator-App einrichten (KeePass/KeePassXC am Dienstrechner oder Aegis am Diensthandy).
+4. *Administration → Go-live* öffnen: Die Checkliste zeigt, was vor dem Start noch fehlt (Servicezeiten, Selbsthilfe-Artikel, zweiter Admin, Zertifikat …).
+5. *Statistik → In Grafana öffnen*: Grafana meldet Sie ohne weitere Eingabe an und zeigt das Dashboard *Servicerequest – Auswertung*.
 
 ## Keycloak-Admin-Konsole
 
@@ -232,7 +234,8 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 
 | Aufgabe | Vorgehen |
 |---|---|
-| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && ./scripts/update.sh origin/main` – mit automatischem Backup und Funktionstest |
+| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh`; alternativ `./scripts/update.sh origin/main` mit automatischem Backup und Funktionstest. Ausstehende Updates zeigt *Administration → Übersicht* |
+| Pilotbetrieb | *Administration → Pilot & Feedback* (Personalnummern), dann *Übersicht → Zugang für Mitarbeitende* sperren mit „Pilotgruppe trotz Sperre zulassen“ |
 | Zertifikat erneuern | Portal → *Administration → Zertifikat* → `.p12` hochladen, prüfen, aktivieren |
 | Status | als `srp`: `docker compose ps` |
 | Protokolle | als `srp`: `docker compose logs -f backend proxy` |
@@ -251,6 +254,7 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 | `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |
 | `verify.sh`: *Audit-Regeln immutable* FAIL | Neustart nach der Härtung fehlt |
 | `Keycloak nicht erreichbar` nach 5 Minuten | als `srp`: `docker compose logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
+| `/grafana/` meldet 502 oder „Login failed“ | als `srp`: `docker compose logs grafana`; Konto braucht die Rolle UHD oder Admin; bei „permission denied“ in Panels `./scripts/grafana-db-role.sh` |
 | Portal im Browser nicht erreichbar | DNS-Eintrag prüfen; `sudo firewall-cmd --zone=srp --list-all` muss `https` enthalten |
 
 Bricht ein Schritt mit Fehler ab, sichern Sie die letzten Ausgabezeilen für den Support.

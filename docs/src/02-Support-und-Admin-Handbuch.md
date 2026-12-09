@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.2"
+version: "1.3"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -14,7 +14,7 @@ Dieses Handbuch beschreibt die Arbeit mit den geschützten Bereichen des IT-Serv
 * **Teil A – Support-Arbeitsbereich** für Mitarbeitende des First-Level-Supports / User Help Desk (Rolle `first-level`),
 * **Teil B – Administration** für Portal-Administratorinnen und -Administratoren (Rolle `admin`).
 
-Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
+Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, die Stile Material 3, Omarchy und Nothing, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
 
 ## Rollen und Rechte
 
@@ -24,10 +24,18 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, Erstellen von A
 | Support-Queue, alle Tickets einsehen | – | ✓ | ✓ |
 | Tickets annehmen/zuweisen, Priorität, Status | – | ✓ | ✓ |
 | Interne Notizen, Standardlösungen anwenden | – | ✓ | ✓ |
+| Tickets im Auftrag anlegen, Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
+| Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ (nicht sich selbst) | ✓ (auch sich selbst) |
+| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende | ✓ |
+| Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
+| XML-Export, Prognosen in der Statistik | – | ✓ | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Status, Workflow, SLA, Standardlösungen pflegen | – | – | ✓ |
 | Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ✓ |
+| Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ✓ |
+
+Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
 
 Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins`) und von Administratoren direkt im Portal unter **Admin → Benutzer & Rollen** vergeben (siehe Teil B). Neue Konten aus der **Selbstregistrierung** erhalten automatisch die Rolle `user` (Gruppe `/Mitarbeitende`). Das Portal prüft jede Aktion **serverseitig**; ausgeblendete Schaltflächen sind keine Sicherheitsmaßnahme, sondern Komfort.
 
@@ -74,7 +82,7 @@ Empfohlene Arbeitsweise zu Schichtbeginn: Sortierung **„Nach SLA-Fälligkeit�
 2. Angaben prüfen (Formularfelder, Hinweise, Freigabeperson, Kostenstelle).
 3. Im Bereich **Bearbeitung** auf **„Mir zuweisen“** klicken oder eine Person im Feld *Zugewiesen an* wählen.
 
-Ein Ticket im Status *Neu* wechselt bei der Zuweisung **automatisch** auf *In Bearbeitung*. Die erste öffentliche Nachricht an die anfragende Person setzt den Zeitpunkt der **Erstreaktion** (SLA-Reaktionszeit).
+Ein Ticket im Status *Neu* wechselt bei der Zuweisung **automatisch** auf *In Bearbeitung*. Übernahme, Statuswechsel oder die erste öffentliche Nachricht an die anfragende Person setzen den Zeitpunkt der **Erstreaktion** (SLA-Reaktionszeit).
 
 ### 2. Priorisieren
 
@@ -87,7 +95,7 @@ Die Priorität wird beim Anlegen aus dem Katalogeintrag übernommen und bei „v
 | Mittel | Standardanfrage | 4 h | 40 h |
 | Niedrig | Planbar, Komfort | 8 h | 120 h |
 
-*Standardwerte; Zeiten in Geschäftszeiten (Mo–Fr 08–17 Uhr), sofern nicht anders konfiguriert.*
+*Standardwerte; Zeiten in den Servicezeiten aus* Administration → SLA & Servicezeiten *(ohne Feier- und Schließtage), sofern nicht anders konfiguriert.*
 
 ### 3. Rückfragen stellen
 
@@ -395,10 +403,12 @@ Gemeinsame Attribute: `name` (eindeutig, Buchstabe am Anfang, max. 40 Zeichen), 
 | `requireOneOf: ["feldA", "feldB", …]` | Formular | Mindestens eines der Felder muss ausgefüllt sein (Zahl > 0, Häkchen oder Text) | Mail-Postfach **oder** Laufwerk in *Berechtigungen Mail & Fileservice* |
 | `required: true` bei `checkbox` | Feld | Häkchen muss gesetzt sein (Bestätigung) | Bestätigung von Nutzungsbedingungen |
 | `prefill: "email"`, `"name"` bzw. `"personnelNo"` | Feld | Feld wird mit E-Mail, Namen bzw. Personalnummer (= Anmeldename, nur wenn er wie eine Personalnummer aussieht) der angemeldeten Person vorbelegt (änderbar) | *E-Mail Antragsteller/in*, *Personalnummer* (nicht beim Onboarding – dort ist es die neue Person) |
-
-**Personalnummer:** 8 Ziffern, beginnt mit 1, 6 oder 9 (Muster `^[169][0-9]{7}$`). Das gilt für Formularfelder `personnelNo` (Migration 007 stellt die ausgelieferten Formulare um), Personenlisten in Gruppenanträgen und – für neue Konten – den Anmeldenamen in Keycloak.
 | `section: "…"` | Feld | Abschnittsüberschrift vor dem ersten sichtbaren Feld eines neuen Abschnitts; Häkchen werden darunter kompakt nebeneinander angeordnet | *Benötigte Hardware*, *Standort* |
 | `requireOneOfHint: "…"` | Formular | Hinweistext zur `requireOneOf`-Regel (über dem Formular und als Fehlermeldung) | „Bitte Mail-Postfach und/oder Laufwerk auswählen.“ |
+
+**Personalnummer:** 8 Ziffern, beginnt mit 1, 6 oder 9 (Muster `^[169][0-9]{7}$`). Das gilt für Formularfelder `personnelNo` (Migration 007 stellt die ausgelieferten Formulare um), Personenlisten in Gruppenanträgen und – für neue Konten – den Anmeldenamen in Keycloak.
+
+**Tickettitel:** Antragsformulare brauchen kein Feld *Kurzbeschreibung*. Der Server bildet den Titel aus dem Namen des Antrags und der ersten Angabe (*Weitere Hinweise* bzw. erstes Text- oder Auswahlfeld ohne Profil-Vorbelegung), z. B. „Hardware beantragen: Monitor 27 Zoll“.
 
 ```json
 {
@@ -445,7 +455,7 @@ Für jeden Status können **Anzeigename**, **Beschreibung** und **Farbrolle** (n
 
 Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen Zielstatus (Spalte) wechseln darf. Rolle über die Segmentschaltfläche oben wählen, Häkchen setzen/entfernen, **Workflow speichern**.
 
-* Die Rolle **Mitarbeitende** gilt nur für **eigene** Tickets (z. B. *Neu → Zurückgezogen*, *Gelöst → Geschlossen*).
+* Die Rolle **Mitarbeitende** gilt nur für **eigene** Tickets (z. B. *Neu → Zurückgezogen*, *Gelöst → In Bearbeitung* beim erneuten Öffnen). *Gelöst → Geschlossen* ist dem Support vorbehalten bzw. erfolgt automatisch nach `AUTO_CLOSE_DAYS`.
 * Schutzregel: Mindestens ein Übergang aus *Neu* für Support/Admin muss bestehen bleiben.
 * Die automatische Rückführung *Rückfrage → In Bearbeitung* bei einer Antwort der anfragenden Person ist systemseitig hinterlegt.
 
@@ -513,7 +523,7 @@ Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen 
   * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
   * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
-* **Neuigkeiten pflegen:** Die Texte hinter „Neuigkeiten“ auf der Startseite stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt optional nur für Support oder Administration). Technische Details bleiben in `CHANGELOG.md`.
+* **Neuigkeiten pflegen:** Die Texte hinter dem Knopf „Neuigkeiten“ (unten in der Seitenleiste) stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt optional nur für Support oder Administration) und kommen mit jedem Update. Wie lange Einträge sichtbar bleiben, stellen Sie unter *Übersicht → Neuigkeiten* ein. Technische Details bleiben in `CHANGELOG.md`.
 * **Sicherheits-Audit:** *Administration → Sicherheit* prüft auf Knopfdruck (nur lesend):
   * **Portal live:** Zertifikat (Laufzeit, Aussteller, Schlüssellänge), TLS 1.3 / keine Altprotokolle, Security-Header (HSTS, CSP, …), Keycloak (Brute-Force-Schutz, Passwortrichtlinie, HTTPS, Token-Laufzeit, Ereignisprotokoll, Domain-Prüfung der Registrierung, Fehlanmeldungen 24 h), Konten (2FA für UHD/Admin, Anzahl Admins, Inaktivitätsregel), Datenbank (Hash-Kette des Audit-Logs inkl. Inhaltsprüfung, Rechte der Anwendung, täglicher Löschlauf, abgewiesene Zugriffe) und Konfiguration.
   * **Server:** SELinux, Firewall, SSH, Kernel-Parameter, Dateisysteme, auditd, Updates/Neustart, AIDE, Uhrzeit, Plattenplatz, SSH-Fehlversuche, Container. Diese Werte liefert ein **stündlicher root-Timer** (`srp-security-report.timer`, Einrichtung `sudo fedora-hardening/scripts/install-security-report.sh`, bei neuen Installationen durch `harden.sh`); das Portal hat bewusst keinen Zugriff auf den Server. Sofort aktualisieren: `sudo systemctl start srp-security-report`.
@@ -562,6 +572,12 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.catalog.*`, `admin.category.upsert`, `admin.workflow.update`, `admin.status.update`, `admin.sla.update`, `admin.solution.*` | Administration |
 | `admin.user.role`, `admin.user.enable`, `admin.user.disable` | Rollenvergabe, Sperren/Entsperren |
 | `admin.tls.install`, `admin.tls.remove` | TLS-Zertifikat hochgeladen/aktiviert (auch fehlgeschlagene Versuche), wiederhergestellt |
+| `approver.request`, `.approve`, `.reject`, `.revoke`, `.delete` | Freischaltung als Abteilungsleitung |
+| `ticket.merge`, `ticket.snooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
+| `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live |
+| `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
+| `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht |
+| `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
 | `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle, nicht erlaubte E-Mail-Domain |
 | `admin.audit.verify`, `system.retention` | Integritätsprüfung, Löschlauf |
 
@@ -585,6 +601,7 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 | Sitzungen beenden | Users → Benutzer → Sessions → Sign out |
 | Anmeldeereignisse prüfen | Events → User events / Admin events |
 | Token-Laufzeiten, Passwortrichtlinie | Realm settings → Tokens / Authentication → Policies |
+| Grafana-Zugang | Clients → `grafana` (Anmelde-Flow `grafana-zugang`, nur Rolle `first-level`); wird von `keycloak-setup.sh` angelegt und abgeglichen |
 
 ::: warning
 Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – aus allen Netzen (`all`) oder nur aus einem Admin-Netz erreichbar. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
@@ -597,18 +614,21 @@ Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – au
 - [ ] Kennzahlen prüfen: *SLA überschritten*, *Kritisch offen*
 - [ ] Nicht zugewiesene Tickets nach SLA-Fälligkeit sichten und verteilen
 - [ ] Eigene Tickets mit Status *Rückfrage* > 3 Arbeitstage nachfassen
-- [ ] Gelöste Tickets > 5 Arbeitstage schließen
+- [ ] Gelöste Tickets schließt das Portal nach 7 Tagen selbst – nur bei Bedarf früher schließen
+- [ ] Fällige Wiedervorlagen und offene Freigaben (gelber Hinweis) nachfassen
+- [ ] Anträge auf Freischaltung als Abteilungsleitung prüfen (Zähler an *Konten*)
 
 ## Monatlich (Administration)
 
 - [ ] Audit-Log: Integrität prüfen, Ereignisse `authz.denied` sichten
 - [ ] Katalog: veraltete Einträge deaktivieren, Formulare prüfen
-- [ ] Standardlösungen aktualisieren
+- [ ] Standardlösungen, Selbsthilfe-Artikel und Antwortvorlagen aktualisieren
+- [ ] Feedback unter *Pilot & Feedback* auswerten und abhaken
 - [ ] SLA-Erfüllung auswerten (mit Service-Level-Management)
 
 ## Quartalsweise (Administration)
 
-- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen)
+- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
 - [ ] Warnung *Konten ohne Zwei-Faktor* in *Benutzer & Rollen* abarbeiten (2FA anfordern oder Rolle entziehen)
 - [ ] Neu registrierte Konten sichten (wöchentlich); unplausible Konten sperren
 - [ ] Keycloak: inaktive Konten, Admin-Konten, Clients und Redirect-URIs prüfen
