@@ -112,6 +112,8 @@ export interface TicketDetail {
     requester_email?: string | null;
     merged_into?: string | null;
     merged_into_number?: string | null;
+    /** angelegt im Auftrag durch UHD/Administration */
+    created_by_name?: string | null;
   };
   viewer: 'requester' | 'support' | 'beneficiary';
   beneficiaries: Beneficiary[];
@@ -137,6 +139,9 @@ export interface Approval {
   decided_by_username: string | null;
   decided_by_first_seen: string | null;
   approver_has_account: boolean;
+  /** Stand der Freischaltung als Abteilungsleitung (null = nie beantragt) */
+  approver_verification: 'requested' | 'approved' | 'rejected' | 'revoked' | null;
+  approver_name: string | null;
 }
 
 /* ---------------------------------------------------------------- Gruppenanträge */

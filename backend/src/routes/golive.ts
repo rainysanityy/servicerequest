@@ -20,7 +20,7 @@ export const MANUAL_ITEMS: { id: string; title: string; hint: string }[] = [
   { id: 'dns', title: 'DNS-Name im Netz eingerichtet und Portal darüber erreichbar', hint: 'Mitarbeitende sollen den Namen statt der IP-Adresse nutzen.' },
   { id: 'privacy', title: 'Datenschutz (und ggf. Personalrat) über Statistik, Prognosen, Zufriedenheit und XML-Export informiert', hint: 'Grundlage: Datenschutzkonzept im Ordner docs.' },
   { id: 'contact', title: 'Telefonnummer des Service Desks in Servicezeiten-Hinweis und Selbsthilfe-Artikeln eingetragen', hint: 'Der Hilfe-Assistent verweist bei dringenden Störungen auf das Telefon.' },
-  { id: 'pilot', title: 'Pilotbetrieb mit einer kleinen Gruppe abgeschlossen', hint: 'Tipp: Zugang für Mitarbeitende gesperrt lassen, bis der UHD alles getestet hat.' },
+  { id: 'pilot', title: 'Pilotbetrieb mit einer kleinen Gruppe abgeschlossen', hint: 'Tipp: Zugang sperren und nur die Pilotgruppe zulassen (Administration → Pilot & Feedback); Rückmeldungen kommen über den Knopf „Feedback“.' },
   { id: 'announce', title: 'Mitarbeitende über den Start informiert (Adresse, Registrierung mit Personalnummer, Benutzerhandbuch)', hint: 'Das Benutzerhandbuch liegt unter docs/pdf.' },
 ];
 
@@ -120,9 +120,12 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
   }
 
   // ---- Zugang (nur Information)
-  const lock = await setting<{ enabled?: boolean }>(pool, 'access.lock');
+  const lock = await setting<{ enabled?: boolean; pilot?: boolean }>(pool, 'access.lock');
+  const pilots = lock?.enabled && lock.pilot ? (await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM pilot_users')).rows[0]?.n ?? 0 : 0;
   add({ id: 'lock', title: 'Zugang für Mitarbeitende', status: 'info',
-    detail: lock?.enabled ? 'gesperrt – nur UHD und Administration (gut für den Pilotbetrieb; zum Start freigeben)' : 'freigegeben' });
+    detail: !lock?.enabled ? 'freigegeben'
+      : lock.pilot ? `nur Pilotgruppe (${pilots} Konten) sowie UHD und Administration – zum Start freigeben`
+        : 'gesperrt – nur UHD und Administration (gut vor dem Pilotbetrieb; zum Start freigeben)' });
   return checks;
 }
 

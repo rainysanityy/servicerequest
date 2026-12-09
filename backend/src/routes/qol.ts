@@ -291,7 +291,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
       if (w.state === 'active' && w.locked_by_window) {
         const lock = await getAccessLock(c, true);
         if (lock.enabled && lock.byName === 'Wartungsfenster') {
-          await saveAccessLock(c, { enabled: false, message: '', since: null, byName: null });
+          await saveAccessLock(c, lock.resume ?? { enabled: false, message: '', since: null, byName: null });
           await c.query('UPDATE account_lifecycle SET tracked_since = now() WHERE locked_at IS NULL');
         }
       }

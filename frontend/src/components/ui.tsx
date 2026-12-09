@@ -218,8 +218,10 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
 }
 
 /* ---------------------------------------------------------------- Dialog */
-export function Dialog({ open, title, children, onClose, actions }: {
+export function Dialog({ open, title, children, onClose, actions, closeOnBackdrop = false }: {
   open: boolean; title: string; children: ReactNode; onClose: () => void; actions: ReactNode;
+  /** Klick neben das Fenster schließt es (nur für reine Infofenster – Formulare verlieren sonst Eingaben) */
+  closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -239,8 +241,14 @@ export function Dialog({ open, title, children, onClose, actions }: {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="dlg-title" tabIndex={-1} onClose={onClose} onCancel={onClose}>
-      <h2 id="dlg-title" className="headline-s">{title}</h2>
+    <dialog ref={ref} className="dialog" aria-labelledby="dlg-title" tabIndex={-1} onClose={onClose} onCancel={onClose}
+      onClick={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}>
+      <div className="dialog-head">
+        <h2 id="dlg-title" className="headline-s">{title}</h2>
+        <button type="button" className="icon-btn dialog-close" onClick={onClose} aria-label="Schließen" title="Schließen (Esc)">
+          <Icon name="close" size={20} />
+        </button>
+      </div>
       <div className="stack">{children}</div>
       <div className="dialog-actions">{actions}</div>
     </dialog>
@@ -294,4 +302,16 @@ export function useApi<T>(loader: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   return { data, error, loading, reload: () => setTick((t) => t + 1), setData };
+}
+
+/** Speichern mit Ladezustand, Fehler und Erfolgsmeldung (Admin-Formulare). */
+export function useSaver() {
+  const snack = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const save = async (fn: () => Promise<unknown>, msg: string, after?: () => void) => {
+    setBusy(true); setError(null);
+    try { await fn(); snack(msg); after?.(); return true; } catch (e) { setError(e); return false; } finally { setBusy(false); }
+  };
+  return { busy, error, save, setError };
 }

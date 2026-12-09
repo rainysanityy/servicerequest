@@ -61,20 +61,25 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const { me } = useAuth();
+  const { me, hasRole } = useAuth();
+  // UHD/Administration: Ticket im Auftrag einer anderen Person (z. B. nach einem Anruf)
+  const canOnBehalf = !preview && hasRole('first-level', 'admin');
+  const [person, setPerson] = useState<Person | null>(null);
+  const subject = person ?? { sub: me.sub, name: me.name, email: me.email, username: me.username };
 
-  // Felder mit "prefill" aus dem eigenen Profil vorbelegen (z. B. E-Mail Antragsteller/in)
+  // Felder mit "prefill" aus dem Profil der anfragenden Person vorbelegen (z. B. E-Mail Antragsteller/in)
   useEffect(() => {
     if (!item) return;
     const pre: FormValues = {};
     for (const f of item.form_schema.fields) {
+      if (!f.prefill) continue;
       // Personalnummer = Anmeldename, aber nur wenn er auch so aussieht (alte Namen wie max.mustermann nicht)
-      const pn = /^[169][0-9]{7}$/.test(me.username) ? me.username : null;
-      const v = f.prefill === 'email' ? me.email : f.prefill === 'name' ? me.name : f.prefill === 'personnelNo' ? pn : null;
-      if (v) pre[f.name] = v;
+      const pn = /^[169][0-9]{7}$/.test(subject.username) ? subject.username : '';
+      pre[f.name] = (f.prefill === 'email' ? subject.email : f.prefill === 'name' ? subject.name : f.prefill === 'personnelNo' ? pn : '') ?? '';
     }
-    if (Object.keys(pre).length > 0) setValues((cur) => ({ ...pre, ...cur }));
-  }, [item, me.email, me.name, me.username]);
+    // beim Wechsel der Person die vorbelegten Felder neu setzen, alles andere bleibt
+    if (Object.keys(pre).length > 0) setValues((cur) => (person ? { ...cur, ...pre } : { ...pre, ...cur }));
+  }, [item, subject.sub]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -106,9 +111,10 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         formData: toPayload(item.form_schema, values),
         ...(item.requires_approval ? { approverEmail: approver.trim() } : {}),
         ...(item.allow_group && group.mode !== 'self' ? { beneficiaries: groupPayload(group) } : {}),
+        ...(person ? { onBehalfOf: person.sub } : {}),
       });
-      snack(`Anfrage ${res.number} wurde erstellt`);
-      navigate(`/tickets/${res.id}`, { replace: true });
+      snack(person ? `Anfrage ${res.number} für ${person.name} erstellt` : `Anfrage ${res.number} wurde erstellt`);
+      navigate(person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
     } catch (err) {
       setSubmitError(err);
       if (err instanceof ApiError) {
@@ -147,7 +153,8 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
           {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : <h1 id="form-title" className="headline-l">{item.name}</h1>}
           <p className="muted">{item.description}</p>
-          {!preview ? <OwnSimilarHint itemId={item.id} text={description} /> : null}
+          {canOnBehalf ? <OnBehalfPicker person={person} onChange={setPerson} /> : null}
+          {!preview && !person ? <OwnSimilarHint itemId={item.id} text={description} /> : null}
           <ErrorBanner error={submitError} />
 
           {errors['__oneOf'] ? (
@@ -228,5 +235,49 @@ function ApproverField({ value, error, onChange }: { value: string; error?: stri
             : 'Tippen Sie Name oder Adresse – freigeschaltete Abteilungsleitungen werden vorgeschlagen.')}
       </span>
     </div>
+  );
+}
+
+interface Person { sub: string; name: string; username: string; email: string | null }
+
+/** UHD/Administration: Für wen wird das Ticket angelegt? Suche nach vorhandenen Portal-Konten. */
+function OnBehalfPicker({ person, onChange }: { person: Person | null; onChange: (p: Person | null) => void }) {
+  const [mode, setMode] = useState<'me' | 'other'>(person ? 'other' : 'me');
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => { const h = window.setTimeout(() => setDebounced(q.trim()), 300); return () => window.clearTimeout(h); }, [q]);
+  const found = useApi(() => (debounced.length >= 2
+    ? api.get<{ items: Person[] }>('/api/support/people', { q: debounced })
+    : Promise.resolve({ items: [] as Person[] })), [debounced]);
+  return (
+    <fieldset className="card outlined stack gap-sm on-behalf">
+      <legend className="title-s">Für wen ist das Ticket?</legend>
+      <div className="segmented" role="group" aria-label="Für wen">
+        <button type="button" aria-pressed={mode === 'me'} onClick={() => { setMode('me'); onChange(null); }}>Für mich</button>
+        <button type="button" aria-pressed={mode === 'other'} onClick={() => setMode('other')}><Icon name="call" size={16} />Für eine andere Person</button>
+      </div>
+      {mode === 'other' ? (person ? (
+        <div className="row between wrap">
+          <span><strong>{person.name}</strong> <span className="muted body-s">· <span className="mono">{person.username}</span>{person.email ? ` · ${person.email}` : ''}</span></span>
+          <button type="button" className="btn text small" onClick={() => onChange(null)}>Andere Person wählen</button>
+        </div>
+      ) : (
+        <div className="stack gap-sm">
+          <div className="field">
+            <label htmlFor="ob-q">Name, Personalnummer oder E-Mail</label>
+            <input id="ob-q" className="input" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder="mind. 2 Zeichen" />
+            <span className="supporting">Nur Personen, die sich schon einmal im Portal angemeldet haben. Die Person wird anfragende Person und erhält eine Benachrichtigung.</span>
+          </div>
+          {(found.data?.items ?? []).length > 0 ? (
+            <ul className="plain-list stack gap-xs">
+              {found.data!.items.map((p) => (
+                <li key={p.sub}><button type="button" className="btn text small" onClick={() => onChange(p)}>
+                  {p.name} · <span className="mono">{p.username}</span>{p.email ? ` · ${p.email}` : ''}</button></li>
+              ))}
+            </ul>
+          ) : debounced.length >= 2 && !found.loading ? <span className="body-s muted">Kein Konto gefunden.</span> : null}
+        </div>
+      )) : null}
+    </fieldset>
   );
 }

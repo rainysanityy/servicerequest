@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { DEFAULT_LOCK_MESSAGE, getAccessLock, saveAccessLock } from '../accessLock.js';
+import { DEFAULT_LOCK_MESSAGE, getAccessLock, invalidatePilot, saveAccessLock } from '../accessLock.js';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
@@ -41,7 +41,10 @@ export function isActive(a: Announcement | null, now = new Date()): a is Announc
   return !!a && !!a.text && (!a.until || new Date(a.until).getTime() > now.getTime());
 }
 
-const LockBody = z.object({ enabled: z.boolean(), message: text(0, 500).default('') }).strict();
+const LockBody = z.object({ enabled: z.boolean(), message: text(0, 500).default(''), pilot: z.boolean().default(false) }).strict();
+const PilotName = z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{2,64}$/, 'Personalnummer bzw. Benutzername ungültig');
+const PilotAdd = z.object({ usernames: z.array(PilotName).min(1).max(300), note: text(0, 200).default('') }).strict();
+const PilotRemove = z.object({ usernames: z.array(PilotName).min(1).max(300) }).strict();
 
 export async function announcementRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
@@ -59,21 +62,59 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
     const user = mustUser(req);
     const before = await getAccessLock(pool, true);
     const next = body.enabled
-      ? { enabled: true, message: body.message.trim(), since: before.enabled ? before.since : new Date().toISOString(), byName: before.enabled ? before.byName : user.name || user.username }
-      : { enabled: false, message: body.message.trim(), since: null, byName: null };
+      ? { enabled: true, message: body.message.trim(), since: before.enabled ? before.since : new Date().toISOString(), byName: before.enabled ? before.byName : user.name || user.username, pilot: body.pilot }
+      : { enabled: false, message: body.message.trim(), since: null, byName: null, pilot: false };
     await withTx(pool, async (c) => {
       await saveAccessLock(c, next);
       // Während der Sperre konnte sich niemand anmelden – Inaktivitätsfrist beginnt nach Freigabe neu
       if (before.enabled && !next.enabled) await c.query('UPDATE account_lifecycle SET tracked_since = now() WHERE locked_at IS NULL');
-      if (before.enabled !== next.enabled || before.message !== next.message) {
+      if (before.enabled !== next.enabled || before.message !== next.message || !!before.pilot !== !!next.pilot) {
         await writeAudit(c, req, {
           action: next.enabled ? (before.enabled ? 'admin.access_lock.update' : 'admin.access_lock.enable') : 'admin.access_lock.disable',
           entityType: 'settings', entityId: 'access.lock',
-          details: next.enabled ? { message: next.message || '(Standardtext)' } : { lockedSince: before.since },
+          details: next.enabled ? { message: next.message || '(Standardtext)', pilot: next.pilot } : { lockedSince: before.since },
         });
       }
     });
     return { ...(await getAccessLock(pool, true)), defaultMessage: DEFAULT_LOCK_MESSAGE };
+  });
+
+  /* ---------------------------------------------------------- Pilotgruppe */
+  app.get('/api/admin/pilot', { preHandler: admin }, async () => {
+    const { rows } = await pool.query(
+      `SELECT p.username, p.note, p.added_at, a.display_name AS added_by_name,
+              u.display_name AS name, lower(u.email) AS email, u.last_seen
+         FROM pilot_users p
+         LEFT JOIN user_profiles u ON lower(u.username) = p.username
+         LEFT JOIN user_profiles a ON a.sub = p.added_by_sub
+        ORDER BY p.added_at DESC, p.username`);
+    return { items: rows };
+  });
+
+  app.post('/api/admin/pilot', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const user = mustUser(req);
+    const b = PilotAdd.parse(req.body);
+    const names = [...new Set(b.usernames)];
+    const added = await withTx(pool, async (c) => {
+      const r = await c.query(
+        `INSERT INTO pilot_users (username, note, added_by_sub) SELECT u, NULLIF($2, ''), $3 FROM unnest($1::text[]) u
+         ON CONFLICT (username) DO NOTHING`, [names, b.note, user.sub]);
+      await writeAudit(c, req, { action: 'admin.pilot.add', entityType: 'settings', entityId: 'pilot', details: { count: r.rowCount ?? 0, usernames: names.slice(0, 50) } });
+      return r.rowCount ?? 0;
+    });
+    invalidatePilot();
+    return { added };
+  });
+
+  app.post('/api/admin/pilot/delete', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const b = PilotRemove.parse(req.body);
+    const removed = await withTx(pool, async (c) => {
+      const r = await c.query('DELETE FROM pilot_users WHERE username = ANY($1::text[])', [b.usernames]);
+      await writeAudit(c, req, { action: 'admin.pilot.remove', entityType: 'settings', entityId: 'pilot', details: { count: r.rowCount ?? 0, usernames: b.usernames.slice(0, 50) } });
+      return r.rowCount ?? 0;
+    });
+    invalidatePilot();
+    return { removed };
   });
 
   app.get('/api/announcement', { preHandler: anyRole }, async () => {

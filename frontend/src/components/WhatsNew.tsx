@@ -42,7 +42,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
           <Icon name="history" /> Neuigkeiten{hasNew ? <span className="new-dot" aria-label="neu" /> : null}
         </button>
       )}
-      <Dialog open={open} title="Neuigkeiten im Portal" onClose={close}
+      <Dialog open={open} title="Neuigkeiten im Portal" onClose={close} closeOnBackdrop
         actions={<button className="btn filled" onClick={close}>Schließen</button>}>
         <div className="stack changelog">
           {entries.length === 0 ? <p className="body-m muted">Zurzeit keine Neuigkeiten.</p> : null}

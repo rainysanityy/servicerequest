@@ -6,6 +6,7 @@ import { accountUrl, logout } from '../auth/keycloak';
 import { OMARCHY_PALETTES, SEEDS, useTheme, type Look, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
+import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
 import { Assistant } from './Assistant';
@@ -163,6 +164,7 @@ function UserMenu() {
           </div>
           <hr />
           <WhatsNew variant="menu" />
+          <PortalFeedback variant="menu" />
           <Link className="menu-item" role="menuitem" to="/freigaben" onClick={() => setOpen(false)}>
             <Icon name="verified" /> Freigaben &amp; Vertretung
           </Link>
@@ -201,6 +203,7 @@ function Shell({ children }: { children: ReactNode }) {
         <NavItems items={items} />
         <div className="nav-spacer" />
         <WhatsNew variant="rail" />
+        <PortalFeedback variant="rail" />
       </nav>
       <div className="main">
         <header className="top-bar">

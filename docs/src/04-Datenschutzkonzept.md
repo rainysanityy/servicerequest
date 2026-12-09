@@ -73,6 +73,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Personalnummer als Anmeldename, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
 | Authentisierungsdaten | Login-Ereignisse, Fehlversuche, IP-Adresse, Sitzungen; Passwort-Hash und TOTP-Geheimnis ausschließlich in Keycloak | Keycloak | Z4 |
 | Freischaltung als Abteilungsleitung | Status, angegebene Abteilung, optionaler Hinweis, Zeitpunkte, entscheidende Person (UHD/Admin) und Begründung; gelöscht mit dem Konto | Antrag der Person / Entscheidung UHD oder Administration | Z3, Z4 |
+| Feedback zum Portal | Stimmung, Freitext, aufgerufene Seite, Zeitpunkt, verfassende Person (entfällt bei „ohne Namen“), Erledigt-Vermerk; erledigt nach 365 Tagen gelöscht | Eingabe der Person | Z4, Verbesserung des Portals (Pilotbetrieb) |
+| Pilotgruppe | Personalnummer, Notiz, wer/wann eingetragen | Administration | Z4 (Zugriffskontrolle) |
 | Präferenzen | Farbmodus/Farbpalette/Stil (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.

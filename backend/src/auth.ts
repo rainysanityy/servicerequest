@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import type pg from 'pg';
 import { cleanLine, forbidden, HttpError } from './util.js';
-import { DEFAULT_LOCK_MESSAGE, getAccessLock } from './accessLock.js';
+import { DEFAULT_LOCK_MESSAGE, getAccessLock, isPilotUser } from './accessLock.js';
 import { writeAudit } from './audit.js';
 
 export const ROLES = ['user', 'first-level', 'admin'] as const;
@@ -131,7 +131,9 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
     // Zugangssperre für Mitarbeitende: UHD und Admin arbeiten weiter
     if (!req.user.roles.some((r) => r === 'first-level' || r === 'admin')) {
       const lock = await getAccessLock(pool);
-      if (lock.enabled) throw new HttpError(423, lock.message || DEFAULT_LOCK_MESSAGE, 'portal_locked');
+      if (lock.enabled && !(lock.pilot && (await isPilotUser(pool, req.user.username)))) {
+        throw new HttpError(423, lock.message || DEFAULT_LOCK_MESSAGE, 'portal_locked');
+      }
     }
     await syncProfile(pool, req.user);
   });

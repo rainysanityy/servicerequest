@@ -10,6 +10,10 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-09',
     items: [
+      { text: 'Neu unten in der Seitenleiste: „Feedback“ – sagen Sie uns, was gut läuft und was stört (auf Wunsch ohne Namen).' },
+      { text: 'Fenster lassen sich oben rechts mit ✕ schließen; „Neuigkeiten“ auch per Klick daneben.' },
+      { text: 'Tickets für andere Personen anlegen (z. B. nach einem Anruf): im Antrag „Für eine andere Person“ wählen. Im Ticket sehen Sie jetzt, ob die Freigabeperson als Abteilungsleitung freigeschaltet ist.', for: 'support' },
+      { text: 'Pilotbetrieb: Zugang sperren und nur die Pilotgruppe zulassen; Feedback auswerten unter Pilot & Feedback.', for: 'admin' },
       { text: 'Die Glocke meldet mehr: Freischaltung als Abteilungsleitung, Vertretungen, wieder geöffnete, zusammengeführte und automatisch abgeschlossene Tickets.' },
       { text: 'Neue dringende Tickets, entschiedene Freigaben und Anträge auf Freischaltung als Abteilungsleitung erscheinen in der Glocke.', for: 'support' },
     ],

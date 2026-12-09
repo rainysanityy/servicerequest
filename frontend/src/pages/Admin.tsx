@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
-import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSnackbar } from '../components/ui';
+import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
+import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
 import { PLACEHOLDER_HELP } from '../util/placeholders';
@@ -17,16 +18,6 @@ import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } fro
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
 /* =============================================================== Hilfen */
-function useSaver() {
-  const snack = useSnackbar();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const save = async (fn: () => Promise<unknown>, msg: string, after?: () => void) => {
-    setBusy(true); setError(null);
-    try { await fn(); snack(msg); after?.(); return true; } catch (e) { setError(e); return false; } finally { setBusy(false); }
-  };
-  return { busy, error, save, setError };
-}
 
 /* =============================================================== Übersicht */
 interface SystemInfo {
@@ -85,14 +76,15 @@ function AccessLockAdmin() {
   const cur = useApi(() => api.get<AccessLock>('/api/support/access-lock'), []);
   const [message, setMessage] = useState('');
   const [confirm, setConfirm] = useState<'lock' | 'unlock' | null>(null);
+  const [pilot, setPilot] = useState(false);
   const s = useSaver();
   const l = cur.data;
-  useEffect(() => { if (cur.data) setMessage(cur.data.message); }, [cur.data]);
+  useEffect(() => { if (cur.data) { setMessage(cur.data.message); setPilot(!!cur.data.pilot); } }, [cur.data]);
   useEffect(() => {
     if (window.location.hash === '#zugang') document.getElementById('zugang')?.scrollIntoView({ block: 'start' });
   }, [cur.data]);
   const apply = (enabled: boolean) => s.save(async () => {
-    const r = await api.put<AccessLock>('/api/admin/access-lock', { enabled, message: message.trim() });
+    const r = await api.put<AccessLock>('/api/admin/access-lock', { enabled, message: message.trim(), pilot: enabled && pilot });
     window.dispatchEvent(new CustomEvent('srp:access-lock', { detail: r }));
     setConfirm(null);
   }, enabled ? (l?.enabled ? 'Hinweistext gespeichert' : 'Portal für Mitarbeitende gesperrt') : 'Portal für Mitarbeitende freigegeben', cur.reload);
@@ -100,7 +92,7 @@ function AccessLockAdmin() {
     <section id="zugang" className={`card stack ${l?.enabled ? 'outlined-error' : ''}`} aria-labelledby="lock-title">
       <div className="row between wrap">
         <h2 id="lock-title" className="title-l row"><Icon name="lock" /> Zugang für Mitarbeitende</h2>
-        {l ? <span className={`chip ${l.enabled ? 'tone-error' : 'tone-success'}`}>{l.enabled ? 'gesperrt' : 'freigegeben'}</span> : null}
+        {l ? <span className={`chip ${l.enabled ? (l.pilot ? 'tone-warning' : 'tone-error') : 'tone-success'}`}>{l.enabled ? (l.pilot ? 'nur Pilotgruppe' : 'gesperrt') : 'freigegeben'}</span> : null}
       </div>
       <p className="body-m muted">Sperrt das Portal für alle Konten mit der Rolle <em>Mitarbeitende</em> – z. B. vor dem Go-live, bei Wartung oder einem Sicherheitsvorfall.
         UHD und Administration arbeiten normal weiter. Gesperrte Personen sehen beim Aufruf den Hinweistext; bestehende Tickets und Konten bleiben unverändert.
@@ -111,6 +103,8 @@ function AccessLockAdmin() {
           <div>Gesperrt{l.since ? ` seit ${fmtDateTime(l.since)}` : ''}{l.byName ? ` durch ${l.byName}` : ''}.</div>
         </div>
       ) : null}
+      <label className="checkbox"><input type="checkbox" checked={pilot} onChange={(e) => setPilot(e.target.checked)} />
+        {' '}Pilotgruppe trotz Sperre zulassen (<Link to="/admin/pilot">Pilotgruppe verwalten</Link>)</label>
       <div className="field">
         <label htmlFor="lock-msg">Hinweis für Mitarbeitende (optional)</label>
         <textarea id="lock-msg" className="textarea" rows={2} maxLength={500} value={message} placeholder={l?.defaultMessage}
@@ -120,7 +114,7 @@ function AccessLockAdmin() {
       <div className="row between wrap">
         {l?.enabled ? (
           <>
-            <button className="btn text" disabled={s.busy || message.trim() === (l.message ?? '')} onClick={() => void apply(true)}>Hinweistext speichern</button>
+            <button className="btn text" disabled={s.busy || (message.trim() === (l.message ?? '') && pilot === !!l.pilot)} onClick={() => void apply(true)}>Änderungen speichern</button>
             <button className="btn filled" disabled={s.busy} onClick={() => setConfirm('unlock')}><Icon name="check" size={18} /> Zugang freigeben</button>
           </>
         ) : (
@@ -139,8 +133,8 @@ function AccessLockAdmin() {
         </>}>
         <ErrorBanner error={s.error} />
         {confirm === 'lock' ? (
-          <p className="body-m">Alle Mitarbeitenden verlieren sofort den Zugriff (auch wer gerade angemeldet ist) und sehen:<br />
-            <em>„{message.trim() || l?.defaultMessage}“</em><br />UHD und Administration sind nicht betroffen.</p>
+          <p className="body-m">Alle Mitarbeitenden{pilot ? ' außer der Pilotgruppe' : ''} verlieren sofort den Zugriff (auch wer gerade angemeldet ist) und sehen:<br />
+            <em>„{message.trim() || l?.defaultMessage}“</em><br />UHD und Administration{pilot ? ' sowie die Pilotgruppe' : ''} sind nicht betroffen.</p>
         ) : <p className="body-m">Alle Mitarbeitenden können das Portal sofort wieder nutzen.</p>}
       </Dialog>
     </section>
@@ -1467,6 +1461,7 @@ function AuditAdmin() {
 const TABS = [
   { to: '/admin', label: 'Übersicht', icon: 'dns', end: true },
   { to: '/admin/golive', label: 'Go-live', icon: 'check' },
+  { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat' },
   { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category' },
   { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history' },
   { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule' },
@@ -1495,6 +1490,7 @@ export default function Admin() {
         <Route path="workflow" element={<WorkflowAdmin />} />
         <Route path="sla" element={<SlaAdmin />} />
         <Route path="golive" element={<GoLiveAdmin />} />
+        <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
         <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
         <Route path="rollen" element={<UsersAdmin />} />
         <Route path="zertifikat" element={<CertificateAdmin />} />

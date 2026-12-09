@@ -531,4 +531,58 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect(after.body['ticket']['status']).toBe('closed');
     expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0, autoCloseDays: 7 })).autoClosed).toBe(0);
   }, 20_000);
+
+  it('Pilotgruppe: bei gesperrtem Zugang kommen nur Pilot-Konten hinein', async () => {
+    const ada: U = mk('ada', ['admin']);
+    expect((await call(udo, 'POST', '/api/admin/pilot', { usernames: ['anna'] })).status).toBe(403);
+    expect((await call(ada, 'POST', '/api/admin/pilot', { usernames: ['an na'] })).status).toBe(400);
+    expect((await call(ada, 'POST', '/api/admin/pilot', { usernames: ['Anna', 'anna'], note: 'Pilot Einkauf' })).body['added']).toBe(1);
+    const on = await call(ada, 'PUT', '/api/admin/access-lock', { enabled: true, pilot: true });
+    expect([on.status, on.body['pilot']]).toEqual([200, true]);
+    expect((await call(anna, 'GET', '/api/me')).status).toBe(200);     // Pilotgruppe
+    expect((await call(ben, 'GET', '/api/me')).status).toBe(423);      // alle anderen gesperrt
+    expect((await call(udo, 'GET', '/api/support/tickets')).status).toBe(200);
+    const list = (await call(ada, 'GET', '/api/admin/pilot')).body['items'] as { username: string; name: string | null; note: string }[];
+    expect(list.find((r) => r.username === 'anna')).toMatchObject({ name: 'anna', note: 'Pilot Einkauf' });
+    // volle Sperre: auch die Pilotgruppe draußen
+    await call(ada, 'PUT', '/api/admin/access-lock', { enabled: true, pilot: false });
+    expect((await call(anna, 'GET', '/api/me')).status).toBe(423);
+    expect((await call(ada, 'POST', '/api/admin/pilot/delete', { usernames: ['anna'] })).body['removed']).toBe(1);
+    await call(ada, 'PUT', '/api/admin/access-lock', { enabled: false });
+    expect((await call(anna, 'GET', '/api/me')).status).toBe(200);
+  });
+
+  it('Feedback zum Portal: senden (auch ohne Namen), Admin sieht und erledigt', async () => {
+    const ada: U = mk('ada', ['admin']);
+    expect((await call(ada, 'GET', '/api/me')).status).toBe(200);
+    expect((await call(anna, 'POST', '/api/portal-feedback', { mood: 'bad', message: 'VPN-Antrag nicht gefunden', page: '/katalog' })).status).toBe(201);
+    expect((await call(ben, 'POST', '/api/portal-feedback', { mood: 'good', message: 'Super schnell', anonymous: true })).status).toBe(201);
+    expect((await call(anna, 'POST', '/api/portal-feedback', { mood: 'bad', message: 'x' })).status).toBe(400);
+    expect((await call(udo, 'GET', '/api/admin/portal-feedback')).status).toBe(403);
+    const n = (await call(ada, 'GET', '/api/notifications')).body['items'] as { kind: string; link: string | null }[];
+    expect(n.find((x) => x.kind === 'portal_feedback')?.link).toBe('/admin/pilot');
+    const fb = (await call(ada, 'GET', '/api/admin/portal-feedback')).body;
+    const items = fb['items'] as { id: string; message: string; author_name: string | null; page: string | null }[];
+    expect(items.find((i) => i.message === 'VPN-Antrag nicht gefunden')).toMatchObject({ author_name: 'anna', page: '/katalog' });
+    expect(items.find((i) => i.message === 'Super schnell')?.author_name).toBeNull();
+    const open = fb['counts']['open'] as number;
+    expect((await call(ada, 'POST', `/api/admin/portal-feedback/${items[0]!.id}/done`, { done: true })).status).toBe(200);
+    expect((await call(ada, 'GET', '/api/admin/portal-feedback')).body['counts']['open']).toBe(open - 1);
+  });
+
+  it('UHD legt ein Ticket im Auftrag an', async () => {
+    expect((await call(anna, 'GET', '/api/support/people?q=ann')).status).toBe(403);
+    const people = (await call(udo, 'GET', '/api/support/people?q=ann')).body['items'] as { sub: string }[];
+    expect(people.map((p) => p.sub)).toContain(anna.sub);
+    expect((await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, onBehalfOf: ben.sub })).status).toBe(403);
+    expect((await call(udo, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, onBehalfOf: 'gibt-es-nicht' })).body['error']).toBe('person_unknown');
+    const r = await call(udo, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, onBehalfOf: anna.sub });
+    expect(r.status).toBe(201);
+    const id = r.body['id'] as string;
+    const d = await call(anna, 'GET', `/api/tickets/${id}`);
+    expect([d.status, d.body['viewer'], d.body['ticket']['created_by_name']]).toEqual([200, 'requester', 'udo']);
+    expect(d.body['ticket']['first_response_at']).not.toBeNull();
+    const n = (await call(anna, 'GET', '/api/notifications')).body['items'] as { kind: string; ticket_id: string }[];
+    expect(n.some((x) => x.kind === 'created_for_you' && x.ticket_id === id)).toBe(true);
+  });
 });

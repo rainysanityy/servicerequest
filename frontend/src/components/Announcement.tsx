@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from './Icon';
 
-export interface AccessLock { enabled: boolean; message: string; since: string | null; byName: string | null; defaultMessage: string }
+export interface AccessLock { enabled: boolean; message: string; since: string | null; byName: string | null; defaultMessage: string; pilot?: boolean }
 
 /** Für UHD/Admin: Hinweis, solange das Portal für Mitarbeitende gesperrt ist (alle 2 Minuten geprüft). */
 function AccessLockNotice() {

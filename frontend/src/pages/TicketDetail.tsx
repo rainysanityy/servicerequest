@@ -153,6 +153,11 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
           <div>Dieses Ticket wurde mit <strong>{showSupportPanel && t.merged_into ? <Link to={`/support/tickets/${t.merged_into}`}>{t.merged_into_number}</Link> : t.merged_into_number}</strong> zusammengeführt und wird dort weiterbearbeitet.</div>
         </div>
       ) : null}
+      {t.created_by_name ? (
+        <div className="banner tone-neutral" role="status"><Icon name="support" />
+          <div>{isRequester ? `${t.created_by_name} (Service Desk) hat dieses Ticket für Sie angelegt.` : `Im Auftrag angelegt von ${t.created_by_name}.`}</div>
+        </div>
+      ) : null}
       {t.status === 'waiting_for_user' && isRequester ? (
         <div className="banner tone-warning" role="status"><Icon name="chat" /><div><strong>Der Support hat eine Rückfrage.</strong> Bitte antworten Sie unten – das Ticket geht danach automatisch zurück in die Bearbeitung.</div></div>
       ) : null}
@@ -367,13 +372,23 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
 function ApprovalBox({ a, isSupport }: { a: Approval; isSupport: boolean }) {
   if (a.state === 'pending') {
     return (
-      <div className="banner tone-secondary" role="status"><Icon name="verified" />
+      <div className={`banner ${isSupport && a.approver_verification !== 'approved' ? 'tone-warning' : 'tone-secondary'}`} role="status"><Icon name="verified" />
         <div>
-          <strong>Wartet auf Freigabe durch {a.approver_email}.</strong>{' '}
-          {a.approver_has_account
-            ? 'Die Anfrage liegt dort im Portal unter „Freigaben“.'
-            : 'Die Person war noch nicht im Portal angemeldet – sobald sie sich anmeldet, sieht sie die Anfrage.'}
+          <strong>Wartet auf Freigabe durch {a.approver_name ? `${a.approver_name} (${a.approver_email})` : a.approver_email}.</strong>{' '}
+          {!a.approver_has_account
+            ? 'Die Person war noch nicht im Portal angemeldet – sobald sie sich anmeldet, sieht sie die Anfrage.'
+            : a.approver_verification === 'approved'
+              ? 'Die Anfrage liegt dort im Portal unter „Freigaben“.'
+              : isSupport
+                ? ({
+                    requested: 'Die Person hat die Freischaltung als Abteilungsleitung beantragt, ist aber noch nicht freigeschaltet – sie kann noch nicht entscheiden. Bitte unter „Konten“ prüfen.',
+                    rejected: 'Die Freischaltung als Abteilungsleitung wurde abgelehnt – die Person kann nicht entscheiden.',
+                    revoked: 'Die Freischaltung als Abteilungsleitung wurde entzogen – die Person kann nicht entscheiden.',
+                  } as Record<string, string>)[a.approver_verification ?? ''] ?? 'Die Person ist nicht als Abteilungsleitung freigeschaltet und kann noch nicht entscheiden – sie muss die Freischaltung unter „Freigaben“ beantragen.'
+                : 'Die Anfrage liegt dort im Portal; entscheiden kann die Person, sobald sie als Abteilungsleitung freigeschaltet ist.'}
           {isSupport ? ' Alternativ Freigabe telefonisch/schriftlich einholen und den Status setzen (wird als „durch Support“ vermerkt).' : ''}
+          {isSupport && a.approver_has_account && a.approver_verification !== 'approved'
+            ? <> <Link to="/konten">Zu den Freischaltungen</Link></> : null}
         </div>
       </div>
     );

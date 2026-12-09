@@ -57,7 +57,8 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   const { rows } = await db.query(
     `SELECT ${TICKET_LIST_COLUMNS}, t.description, t.form_data, t.anonymized,
             ci.form_schema, rp.email AS requester_email, t.merged_into,
-            (SELECT m.number FROM tickets m WHERE m.id = t.merged_into) AS merged_into_number
+            (SELECT m.number FROM tickets m WHERE m.id = t.merged_into) AS merged_into_number,
+            (SELECT cb.display_name FROM user_profiles cb WHERE cb.sub = t.created_by_sub) AS created_by_name
        ${TICKET_LIST_JOINS}
       WHERE t.id = $1`,
     [id],
@@ -111,7 +112,11 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   const approval = (await db.query(
     `SELECT a.approver_email, a.state, a.decided_via, a.comment, a.created_at, a.decided_at,
             p.display_name AS decided_by_name, p.username AS decided_by_username, p.first_seen AS decided_by_first_seen,
-            EXISTS (SELECT 1 FROM user_profiles u WHERE lower(u.email) = a.approver_email) AS approver_has_account
+            EXISTS (SELECT 1 FROM user_profiles u WHERE lower(u.email) = a.approver_email) AS approver_has_account,
+            -- als Abteilungsleitung freigeschaltet? (sonst kann die Person nicht entscheiden)
+            (SELECT v.state FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
+              WHERE lower(u.email) = a.approver_email ORDER BY (v.state = 'approved') DESC LIMIT 1) AS approver_verification,
+            (SELECT u.display_name FROM user_profiles u WHERE lower(u.email) = a.approver_email LIMIT 1) AS approver_name
        FROM ticket_approvals a LEFT JOIN user_profiles p ON p.sub = a.decided_by_sub
       WHERE a.ticket_id = $1`,
     [id],

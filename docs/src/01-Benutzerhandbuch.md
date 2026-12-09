@@ -344,6 +344,12 @@ Unter **Meine Tickets** sehen Sie alle Ihre Anfragen.
 * **Aktualisieren:** Symbol mit kreisförmigem Pfeil.
 * Jede Zeile zeigt Titel, Ticketnummer, Katalogeintrag, letzte Aktualisierung und den **Status-Chip**. Ein **farbiger Punkt** vor dem Titel bedeutet: Es gibt Neuigkeiten, die Sie noch nicht angesehen haben.
 
+## Feedback zum Portal
+
+Unten in der Seitenleiste (auf dem Handy im Kontomenü) öffnet **Feedback** ein kleines Fenster: Wählen Sie *Gut*, *Geht so* oder *Hat gestört* und beschreiben Sie kurz, was Ihnen auffällt – etwa einen Antrag, den Sie nicht gefunden haben. Die aktuelle Seite wird mitgeschickt. Mit *Ohne meinen Namen senden* bleibt die Rückmeldung anonym (dann sind keine Rückfragen möglich). Das Feedback geht an die Portal-Administration; für Anliegen an den IT-Support stellen Sie bitte weiterhin eine Anfrage.
+
+Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), erhalten Sie eine Benachrichtigung; im Ticket steht, wer es angelegt hat. Sie bearbeiten es wie Ihre eigenen Anfragen.
+
 ## Benachrichtigungen
 
 Die **Glocke** oben rechts zeigt, wie viele ungelesene Benachrichtigungen es gibt (auch im Browser-Tab, z. B. „(2) IT-Service-Portal“). Sie werden informiert, wenn

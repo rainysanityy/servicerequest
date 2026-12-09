@@ -95,7 +95,8 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
       if (w.locked_by_window) {
         const lock = await getAccessLock(c, true);
         if (lock.enabled && lock.byName === 'Wartungsfenster') {
-          await saveAccessLock(c, { enabled: false, message: '', since: null, byName: null });
+          // vorher aktive Pilot-Sperre wiederherstellen, sonst freigeben
+          await saveAccessLock(c, lock.resume ?? { enabled: false, message: '', since: null, byName: null });
           await c.query('UPDATE account_lifecycle SET tracked_since = now() WHERE locked_at IS NULL');
         }
       }
@@ -111,9 +112,12 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
       let locked = false;
       if (w.lock_access) {
         const lock = await getAccessLock(c, true);
-        if (!lock.enabled) {   // eine manuelle Sperre wird nicht überschrieben (und am Ende nicht aufgehoben)
+        // eine volle manuelle Sperre wird nicht überschrieben (und am Ende nicht aufgehoben);
+        // eine Pilot-Sperre wird für die Wartung zur vollen Sperre und danach wiederhergestellt
+        if (!lock.enabled || lock.pilot) {
           const until = w.ends_at.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
-          await saveAccessLock(c, { enabled: true, message: `${w.message}\n\nVoraussichtlich wieder erreichbar: ${until} Uhr.`, since: now.toISOString(), byName: 'Wartungsfenster' });
+          await saveAccessLock(c, { enabled: true, message: `${w.message}\n\nVoraussichtlich wieder erreichbar: ${until} Uhr.`, since: now.toISOString(),
+            byName: 'Wartungsfenster', pilot: false, resume: lock.enabled ? { ...lock, resume: null } : null });
           locked = true;
         }
       }

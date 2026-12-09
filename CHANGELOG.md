@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- Dialoge: ✕ oben rechts, Titel- und Knopfzeile bleiben beim Scrollen sichtbar; „Neuigkeiten“ schließt auch per Klick neben das Fenster
 - Dialoge ohne eigenes Eingabefeld beginnen oben (bisher sprang z. B. „Neuigkeiten“ wegen des Fokus auf „Schließen“ ans Ende)
 - Administration darf sich selbst als Abteilungsleitung freischalten (Migration 017); für den UHD bleibt die Vier-Augen-Regel
 - Anfragende bestätigen die Lösung nicht mehr („Lösung bestätigen“ entfällt, Übergang *Gelöst → Geschlossen* nur noch für den Support); „Nicht gelöst – erneut öffnen“ bleibt bis zum automatischen Abschluss
@@ -18,6 +19,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Administration → Übersicht ohne Link „Übergreifende Ticketverwaltung“; Statistik ohne Besetzungsvorschlag; Knopf „Neuigkeiten“ in der Seitenleiste kleiner
 
 ### Hinzugefügt
+- **Pilotgruppe:** Zugangssperre mit Option „Pilotgruppe trotz Sperre zulassen“; Personalnummern unter *Administration → Pilot & Feedback* (Tabelle `pilot_users`, Migration 019); Wartungsfenster sperren vorübergehend auch die Pilotgruppe und stellen den Pilotmodus danach wieder her
+- **Feedback zum Portal:** Knopf *Feedback* (Seitenleiste/Kontomenü), Stimmung + Text + Seite, optional ohne Namen; Auswertung und Erledigt-Markierung unter *Pilot & Feedback*, Admins per Glocke informiert; erledigtes Feedback nach 365 Tagen gelöscht (`portal_feedback`)
+- **Ticket im Auftrag:** UHD/Administration legen Tickets für andere Personen an (Personensuche `/api/support/people`, `onBehalfOf`), Vorbelegung mit deren Profildaten, Benachrichtigung „hat für Sie angelegt“, Vermerk im Ticket (`tickets.created_by_sub`), erste Reaktion gilt als erfolgt
+- **Freigabestatus im Ticket:** Hinweis zeigt, ob die Freigabeperson als Abteilungsleitung freigeschaltet ist; gelb mit Link zu den Freischaltungen, wenn nicht
 - **Mehr Benachrichtigungen** (Migration 018; Meldungen auch ohne Ticket, mit Ziel-Link): Antrag auf Freischaltung als Abteilungsleitung → UHD/Administration; Freischaltung, Ablehnung, Entzug → Person; als Vertretung eingetragen bzw. Vertretung beendet → Vertretung; neues Ticket mit hoher/kritischer Priorität → UHD; Freigabe entschieden → bearbeitende Person; Ticket wieder geöffnet → bearbeitende Person; zusammengeführt bzw. automatisch abgeschlossen → anfragende Person. Texte ohne „bitte bestätigen“
 - Neuigkeiten: Anzeigezeitraum unter *Administration → Übersicht → Neuigkeiten* (Standard 60 Tage, 0 = alle; `PUT /api/admin/changelog`, Wert in `GET /api/announcement`)
 - **Abteilungsleitung erst nach Freischaltung:** Freigaben (auch in Vertretung) entscheiden und Vertretungen eintragen nur noch Konten, die UHD oder Administration freigeschaltet haben (Migration 016, `approver_verifications`). Antrag unter *Freigaben*, Prüfung unter *Konten → Abteilungsleitung – Freischaltungen* (Zähler am Menüpunkt), niemand entscheidet über sich selbst, Entzug beendet Vertretungen; Antragsformular schlägt freigeschaltete Abteilungsleitungen vor; API `/api/approvers*`, `/api/support/approvers*`

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole } from '../auth.js';
+import { hasRole, mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { parseFormData, type FormSchema } from '../formSchema.js';
@@ -25,8 +25,11 @@ const CreateTicket = z
     approverEmail: z.string().trim().toLowerCase().max(254).email().optional(),
     // Nur bei Katalogeinträgen mit Gruppenantrag: mehrere Personen oder eine ganze Abteilung
     beneficiaries: BeneficiariesInput.optional(),
+    // Nur UHD/Administration: Ticket im Auftrag einer anderen Person anlegen (z. B. nach einem Anruf)
+    onBehalfOf: z.string().min(1).max(255).optional(),
   })
   .strict();
+const PeopleQuery = z.object({ q: z.string().trim().min(2).max(100) }).strict();
 
 /**
  * Tickettitel ohne Kurzbeschreibung: Antragsname + erste aussagekräftige Angabe
@@ -76,8 +79,20 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
   }, async (req, reply) => {
     const user = mustUser(req);
     const body = CreateTicket.parse(req.body);
+    const onBehalf = body.onBehalfOf && body.onBehalfOf !== user.sub ? body.onBehalfOf : null;
+    if (onBehalf && !hasRole(user, 'first-level', 'admin')) {
+      throw new HttpError(403, 'Tickets für andere Personen legt nur der Service Desk an', 'forbidden');
+    }
 
     const result = await withTx(pool, async (c) => {
+      // anfragende Person: man selbst oder – im Auftrag – ein vorhandenes Portal-Konto
+      let requester = { sub: user.sub, email: user.email, name: user.name || user.username, username: user.username };
+      if (onBehalf) {
+        const p = (await c.query<{ sub: string; email: string | null; display_name: string; username: string }>(
+          'SELECT sub, email, display_name, username FROM user_profiles WHERE sub = $1', [onBehalf])).rows[0];
+        if (!p) throw new HttpError(422, 'Diese Person hat noch kein Portal-Konto (noch nie angemeldet)', 'person_unknown');
+        requester = { sub: p.sub, email: p.email ?? '', name: p.display_name, username: p.username };
+      }
       const item = await c.query<{ id: string; name: string; category_id: string; form_schema: unknown; default_priority: Priority; requires_approval: boolean; allow_group: boolean }>(
         `SELECT ci.id, ci.name, ci.category_id, ci.form_schema, ci.default_priority, ci.requires_approval, ci.allow_group
            FROM catalog_items ci JOIN categories cat ON cat.id = ci.category_id
@@ -97,7 +112,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       if (it.requires_approval) {
         approver = body.approverEmail ?? null;
         if (!approver) throw new HttpError(422, 'Bitte die E-Mail-Adresse der/des Vorgesetzten für die Freigabe angeben', 'approver_required');
-        if (user.email && approver === user.email.toLowerCase()) {
+        if (requester.email && approver === requester.email.toLowerCase()) {
           throw new HttpError(422, 'Sie können Ihre eigene Anfrage nicht freigeben – bitte die Adresse der/des Vorgesetzten angeben', 'approver_self');
         }
         const domain = approver.split('@')[1] ?? '';
@@ -118,23 +133,29 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       const sla = await slaFor(c, prio, now);
       const ins = await c.query<{ id: string; number: string }>(
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
-                              priority, status, response_due_at, due_at, beneficiary_mode)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11) RETURNING id, number`,
-        [user.sub, it.category_id, it.id, body.title ?? autoTitle(it.name, body.description, it.form_schema as FormSchema, formData), body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
-          group?.mode ?? 'self'],
+                              priority, status, response_due_at, due_at, beneficiary_mode, created_by_sub, first_response_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11,$12, CASE WHEN $12::text IS NULL THEN NULL ELSE now() END) RETURNING id, number`,
+        [requester.sub, it.category_id, it.id, body.title ?? autoTitle(it.name, body.description, it.form_schema as FormSchema, formData), body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
+          group?.mode ?? 'self', onBehalf ? user.sub : null],
       );
       const t = ins.rows[0]!;
       await addEvent(c, t.id, user.sub, 'created', null, status);
+      if (onBehalf) {
+        // Kontakt mit dem Service Desk hat stattgefunden (z. B. Anruf) → zählt als erste Reaktion
+        await c.query(`SELECT notify_user($1, $2, 'created_for_you', $3, $4)`,
+          [requester.sub, t.id, user.sub, `${user.name || user.username} hat für Sie ein Ticket angelegt`]);
+      }
       const beneficiaryCount = group ? await insertBeneficiaries(c, t.id, group) : 0;
       if (approver) {
         await c.query('INSERT INTO ticket_approvals (ticket_id, approver_email) VALUES ($1, $2)', [t.id, approver]);
         await addEvent(c, t.id, user.sub, 'approval', null, 'requested');
-        await notifyDelegate(c, t.id, approver, user.sub, `Freigabe angefragt von ${user.name || user.username} (Vertretung für ${approver})`);
+        await notifyDelegate(c, t.id, approver, requester.sub, `Freigabe angefragt von ${requester.name} (Vertretung für ${approver})`);
       }
       await writeAudit(c, req, {
         action: 'ticket.create', entityType: 'ticket', entityId: t.number,
         details: {
           category: it.category_id, item: it.id, priority: prio, approvalRequested: !!approver,
+          ...(onBehalf ? { onBehalfOf: requester.username } : {}),
           ...(group ? { beneficiaryMode: group.mode, beneficiaries: beneficiaryCount } : {}),
         },
       });
@@ -142,6 +163,18 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     });
     reply.code(201);
     return result;
+  });
+
+  // ---- Personensuche für „Ticket im Auftrag“ (UHD/Administration) ----------
+  app.get('/api/support/people', { preHandler: requireRole(pool, 'first-level', 'admin') }, async (req) => {
+    const { q } = PeopleQuery.parse(req.query);
+    const like = `%${likeEscape(q)}%`;
+    const { rows } = await pool.query(
+      `SELECT sub, display_name AS name, username, lower(email) AS email
+         FROM user_profiles
+        WHERE display_name ILIKE $1 OR username ILIKE $1 OR email ILIKE $1
+        ORDER BY display_name LIMIT 10`, [like]);
+    return { items: rows };
   });
 
   // ---- Eigene Tickets auflisten -------------------------------------------

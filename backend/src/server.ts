@@ -55,7 +55,9 @@ async function runRetention(): Promise<void> {
     const notificationsDeleted = await pruneNotifications(pool);
     // Freitext der Zufriedenheitsabfrage verschwindet mit der Anonymisierung des Tickets
     await pool.query(`UPDATE ticket_feedback f SET comment = NULL FROM tickets t WHERE t.id = f.ticket_id AND t.anonymized AND f.comment IS NOT NULL`);
-    const details = { ...(rows[0] ?? {}), deleted_notifications: notificationsDeleted };
+    // Feedback zum Portal: erledigte Einträge nach 365 Tagen löschen
+    const fb = await pool.query(`DELETE FROM portal_feedback WHERE done_at < now() - interval '365 days'`);
+    const details = { ...(rows[0] ?? {}), deleted_notifications: notificationsDeleted, deleted_portal_feedback: fb.rowCount ?? 0 };
     app.log.info({ retention: details }, 'retention job finished');
     await pool.query(
       `INSERT INTO audit_log (action, entity_type, entity_id, details) VALUES ('system.retention','system','retention',$1)`,
