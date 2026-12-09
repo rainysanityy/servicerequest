@@ -500,9 +500,9 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await notes(ben)).some((n) => n.kind === 'approver_revoked' && n.message.includes('Abteilung gewechselt'))).toBe(true);
     expect((await notes(dave)).some((n) => n.kind === 'delegation_ended')).toBe(true);
     // Meldung ohne Ticket lässt sich als gelesen markieren und löschen
-    const id = ((await call(ben, 'GET', '/api/notifications')).body['items'] as { id: string; ticket_id: string | null }[]).find((n) => !n.ticket_id)!.id;
-    expect((await call(ben, 'POST', '/api/notifications/read', { ids: [Number(id)] })).body['updated']).toBe(1);
-    expect((await call(ben, 'POST', '/api/notifications/delete', { ids: [Number(id)] })).status).toBe(200);
+    const nid = ((await call(ben, 'GET', '/api/notifications')).body['items'] as { id: string; ticket_id: string | null }[]).find((n) => !n.ticket_id)!.id;
+    expect((await call(ben, 'POST', '/api/notifications/read', { ids: [Number(nid)] })).body['updated']).toBe(1);
+    expect((await call(ben, 'POST', '/api/notifications/delete', { ids: [Number(nid)] })).status).toBe(200);
   }, 20_000);
 
   it('Neuigkeiten: Anzeigezeitraum nur durch die Administration', async () => {
