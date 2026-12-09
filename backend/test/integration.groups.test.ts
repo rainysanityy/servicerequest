@@ -572,7 +572,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
 
   it('UHD legt ein Ticket im Auftrag an', async () => {
     expect((await call(anna, 'GET', '/api/support/people?q=ann')).status).toBe(403);
-    const people = (await call(udo, 'GET', '/api/support/people?q=ann')).body['items'] as { sub: string }[];
+    const people = (await call(udo, 'GET', `/api/support/people?q=${encodeURIComponent(anna.email)}`)).body['items'] as { sub: string }[];
     expect(people.map((p) => p.sub)).toContain(anna.sub);
     expect((await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, onBehalfOf: ben.sub })).status).toBe(403);
     expect((await call(udo, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, onBehalfOf: 'gibt-es-nicht' })).body['error']).toBe('person_unknown');
