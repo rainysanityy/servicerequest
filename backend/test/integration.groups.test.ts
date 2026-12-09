@@ -82,6 +82,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     await pool.query(
       `INSERT INTO approver_verifications (sub, state, department, decided_by_sub, decided_at)
        VALUES ($1, 'approved', 'Vertrieb', $3, now()), ($2, 'approved', 'Vertrieb', $3, now())`, [mia.sub, dave.sub, udo.sub]);
+    await pool.query(`DELETE FROM notifications WHERE kind = 'approver_approved'`); // Vorbereitung, keine Testmeldung
   });
 
   afterAll(async () => {
