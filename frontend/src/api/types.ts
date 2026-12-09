@@ -54,8 +54,8 @@ export interface CatalogItemDetail extends CatalogItem {
 
 export interface TicketListItem {
   id: string;
-  number: string;
-  title: string;
+  number: string | null;
+  title: string | null;
   status: string;
   status_label: string;
   status_color: ColorRole;
@@ -164,7 +164,9 @@ export type BeneficiariesPayload =
 /* ---------------------------------------------------------------- Benachrichtigungen */
 export interface AppNotification {
   id: string;
-  ticket_id: string;
+  /** null bei Meldungen ohne Ticket (Abteilungsleitung, Vertretung) – dann führt link dorthin */
+  ticket_id: string | null;
+  link: string | null;
   kind: string;
   message: string;
   created_at: string;

@@ -6,7 +6,8 @@ import { uuid } from '../util.js';
 
 /**
  * Benachrichtigungen im Portal (Glocke). Erzeugt werden sie per Datenbank-Trigger aus der
- * Ticket-Zeitleiste (Migration 006). Jede Person sieht ausschließlich ihre eigenen Meldungen.
+ * Ticket-Zeitleiste (Migration 006/018) sowie aus Abteilungsleitung und Vertretung (ohne Ticket, mit link).
+ * Jede Person sieht ausschließlich ihre eigenen Meldungen.
  */
 const ListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).strict();
 const ReadBody = z
@@ -33,10 +34,10 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const user = mustUser(req);
     const q = ListQuery.parse(req.query);
     const items = await pool.query(
-      `SELECT n.id::text AS id, n.ticket_id, n.kind, n.message, n.created_at, n.read_at,
+      `SELECT n.id::text AS id, n.ticket_id, n.kind, n.message, n.created_at, n.read_at, n.link,
               t.number, t.title, p.display_name AS actor_name
          FROM notifications n
-         JOIN tickets t ON t.id = n.ticket_id
+         LEFT JOIN tickets t ON t.id = n.ticket_id
          LEFT JOIN user_profiles p ON p.sub = n.actor_sub
         WHERE n.recipient_sub = $1
         ORDER BY n.created_at DESC, n.id DESC

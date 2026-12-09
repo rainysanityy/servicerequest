@@ -462,6 +462,9 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(ben, 'POST', '/api/approvers/request', { department: 'Einkauf', note: 'Leitung seit 1.12.' })).status).toBe(200);
     expect((await call(ben, 'GET', '/api/approvers/me')).body['verification']['state']).toBe('requested');
     expect((await call(anna, 'GET', '/api/support/approvers')).status).toBe(403);
+    type N = { kind: string; ticket_id: string | null; link: string | null; message: string };
+    const notes = async (u: U) => (await call(u, 'GET', '/api/notifications')).body['items'] as N[];
+    expect((await notes(udo)).find((n) => n.kind === 'approver_request')?.link).toBe('/konten');
     expect(Number((await call(udo, 'GET', '/api/tickets/summary')).body['approver_requests'])).toBeGreaterThanOrEqual(1);
     const row = ((await call(udo, 'GET', '/api/support/approvers?state=requested')).body['items'] as { sub: string; pending_approvals: number }[])
       .find((x) => x.sub === ben.sub);
@@ -470,6 +473,9 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(anna, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(403);
     expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(200);
     expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'approve' })).status).toBe(409);
+    const granted = (await notes(ben)).find((n) => n.kind === 'approver_approved');
+    expect(granted?.ticket_id).toBeNull();
+    expect(granted?.link).toBe('/freigaben');
     expect(((await call(anna, 'GET', '/api/approvers')).body['items'] as { email: string }[]).map((i) => i.email)).toContain(ben.email);
     // jetzt darf ben entscheiden
     expect((await call(ben, 'GET', '/api/approvals')).body['pending']).toHaveLength(1);
@@ -487,9 +493,16 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(ada, 'POST', `/api/support/approvers/${udo.sub}/decision`, { decision: 'approve' })).status).toBe(200);
     // Entzug: Vertretungen enden, Freigaben wieder gesperrt
     expect((await call(ben, 'PUT', '/api/approvals/delegation', { delegateEmail: dave.email })).status).toBe(200);
+    expect((await notes(dave)).some((n) => n.kind === 'delegation_set')).toBe(true);
     expect((await call(udo, 'POST', `/api/support/approvers/${ben.sub}/decision`, { decision: 'revoke', comment: 'Abteilung gewechselt' })).status).toBe(200);
     expect((await call(ben, 'GET', '/api/approvals')).body['verified']).toBe(false);
     expect((await call(ben, 'GET', '/api/approvals/delegation')).body['mine']).toBeFalsy();
+    expect((await notes(ben)).some((n) => n.kind === 'approver_revoked' && n.message.includes('Abteilung gewechselt'))).toBe(true);
+    expect((await notes(dave)).some((n) => n.kind === 'delegation_ended')).toBe(true);
+    // Meldung ohne Ticket lässt sich als gelesen markieren und löschen
+    const id = ((await call(ben, 'GET', '/api/notifications')).body['items'] as { id: string; ticket_id: string | null }[]).find((n) => !n.ticket_id)!.id;
+    expect((await call(ben, 'POST', '/api/notifications/read', { ids: [Number(id)] })).body['updated']).toBe(1);
+    expect((await call(ben, 'POST', '/api/notifications/delete', { ids: [Number(id)] })).status).toBe(200);
   }, 20_000);
 
   it('Neuigkeiten: Anzeigezeitraum nur durch die Administration', async () => {

@@ -351,9 +351,12 @@ Die **Glocke** oben rechts zeigt, wie viele ungelesene Benachrichtigungen es gib
 * der Support eine **Rückfrage** stellt, eine **Nachricht** schreibt, Ihr Ticket **übernimmt** oder den **Status** ändert (z. B. *Gelöst*),
 * Ihre Vorgesetzte bzw. Ihr Vorgesetzter die Anfrage **genehmigt** oder **ablehnt**,
 * jemand eine **Freigabe** von Ihnen braucht,
-* jemand etwas **für Sie beantragt** hat oder es für Sie **umgesetzt** wurde.
+* jemand etwas **für Sie beantragt** hat oder es für Sie **umgesetzt** wurde,
+* Ihr Ticket mit einem anderen **zusammengeführt** oder nach der Lösung **automatisch abgeschlossen** wurde,
+* Sie als **Abteilungsleitung freigeschaltet** wurden (oder der Antrag abgelehnt bzw. die Freischaltung aufgehoben wurde),
+* jemand Sie als **Vertretung für Freigaben** eingetragen hat oder die Vertretung endet.
 
-Ein Klick auf eine Benachrichtigung öffnet das Ticket und markiert sie als gelesen; **Alle gelesen** leert den Zähler. Mit dem **×** neben einer Meldung löschen Sie diese, **Alle löschen** leert die Liste vollständig. Wer das Portal im Hintergrund geöffnet lässt, kann unten in der Liste den Schalter **Desktop-Hinweise** einschalten (der Browser fragt einmal nach der Erlaubnis). E-Mails verschickt das Portal nicht. Benachrichtigungen werden nach 30 Tagen (gelesen) bzw. 180 Tagen gelöscht.
+Ein Klick auf eine Benachrichtigung öffnet das Ticket (bzw. bei Freischaltung und Vertretung die Seite *Freigaben*) und markiert sie als gelesen; **Alle gelesen** leert den Zähler. Mit dem **×** neben einer Meldung löschen Sie diese, **Alle löschen** leert die Liste vollständig. Wer das Portal im Hintergrund geöffnet lässt, kann unten in der Liste den Schalter **Desktop-Hinweise** einschalten (der Browser fragt einmal nach der Erlaubnis). E-Mails verschickt das Portal nicht. Benachrichtigungen werden nach 30 Tagen (gelesen) bzw. 180 Tagen gelöscht.
 
 ## Statuswerte
 

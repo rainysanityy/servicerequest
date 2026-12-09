@@ -8,6 +8,13 @@ export interface ChangeEntry { date: string; items: { text: string; for?: Audien
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-12-09',
+    items: [
+      { text: 'Die Glocke meldet mehr: Freischaltung als Abteilungsleitung, Vertretungen, wieder geöffnete, zusammengeführte und automatisch abgeschlossene Tickets.' },
+      { text: 'Neue dringende Tickets, entschiedene Freigaben und Anträge auf Freischaltung als Abteilungsleitung erscheinen in der Glocke.', for: 'support' },
+    ],
+  },
+  {
     date: '2026-12-08',
     items: [
       { text: '„Neuigkeiten“ öffnet sich jetzt oben beim neuesten Eintrag.' },

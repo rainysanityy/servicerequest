@@ -49,7 +49,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           for (const n of d.items) {
             if (!n.read_at && !seen.current.has(n.id)) {
               try {
-                new Notification(`${n.number} · ${n.message}`, { body: n.title, tag: `srp-${n.id}` });
+                new Notification(n.number ? `${n.number} · ${n.message}` : n.message, { body: n.title ?? accountTopic(n.kind), tag: `srp-${n.id}` });
               } catch { /* z. B. nicht unterstützt */ }
             }
           }
@@ -147,6 +147,13 @@ function DesktopToggle() {
   );
 }
 
+/** Zweite Zeile für Meldungen ohne Ticket. */
+function accountTopic(kind: string): string {
+  if (kind.startsWith('approver_')) return 'Abteilungsleitung';
+  if (kind.startsWith('delegation_')) return 'Vertretung für Freigaben';
+  return 'Portal';
+}
+
 /** Glocke in der Kopfzeile mit Liste der letzten Meldungen. */
 export function NotificationBell() {
   const { items, unread, markTicketRead, markAllRead, remove, removeAll, refresh } = useNotifications();
@@ -166,8 +173,13 @@ export function NotificationBell() {
 
   const openItem = (n: AppNotification) => {
     setOpen(false);
-    markTicketRead(n.ticket_id);
-    navigate(`/tickets/${n.ticket_id}`);
+    if (n.ticket_id) {
+      markTicketRead(n.ticket_id);
+      navigate(`/tickets/${n.ticket_id}`);
+    } else {
+      if (!n.read_at) api.post('/api/notifications/read', { ids: [Number(n.id)] }).then(refresh).catch(() => undefined);
+      navigate(n.link ?? '/');
+    }
   };
 
   return (
@@ -191,7 +203,7 @@ export function NotificationBell() {
             </span>
           </div>
           {items.length === 0 ? (
-            <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel, Freigaben und neue Nachrichten zu Ihren Tickets.</p>
+            <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel, Freigaben, neue Nachrichten zu Ihren Tickets sowie Neuigkeiten zu Ihrer Freischaltung als Abteilungsleitung und zu Vertretungen.</p>
           ) : (
             <ul className="notif-list">
               {items.map((n) => (
@@ -200,7 +212,9 @@ export function NotificationBell() {
                     <span className="notif-dot" aria-hidden="true" />
                     <span className="stack gap-xs">
                       <span className="body-m notif-msg">{n.read_at ? null : <span className="sr-only">Ungelesen: </span>}{n.message}</span>
-                      <span className="body-s muted"><span className="mono">{n.number}</span> · {n.title}</span>
+                      {n.ticket_id
+                        ? <span className="body-s muted"><span className="mono">{n.number}</span> · {n.title}</span>
+                        : <span className="body-s muted">{accountTopic(n.kind)}</span>}
                       <time className="body-s muted" dateTime={n.created_at} title={fmtDateTime(n.created_at)}>{fmtRelative(n.created_at)}</time>
                     </span>
                   </button>
