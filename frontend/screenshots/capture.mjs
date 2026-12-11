@@ -323,7 +323,7 @@ async function shot(context, path, name, prepare) {
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(() => !document.querySelector('.skeleton'), null, { timeout: 15_000 }).catch(() => {});
   if (prepare) {
-    await prepare(page);
+    await prepare(page).catch((e) => console.warn(`! ${name}: ${e.message.split('\n')[0]}`));
     if (path.startsWith('/anfrage/')) {
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     }
