@@ -309,8 +309,17 @@ async function newContext(browser, persona, { dark = false, mobile = false } = {
 
 async function shot(context, path, name, prepare) {
   const page = await context.newPage();
+  page.on('pageerror', (e) => console.warn(`! ${name}: ${e.message}`));
   await page.goto(BASE + path);
-  await page.waitForSelector('main#main', { timeout: 30_000 });
+  try {
+    await page.waitForSelector('main#main', { timeout: 30_000 });
+  } catch (e) {
+    // Seite nicht aufgebaut (z. B. fehlende Simulationsdaten): Bild trotzdem ablegen, weitermachen
+    console.warn(`! ${name}: ${e.message.split('\n')[0]}`);
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+    await page.close();
+    return;
+  }
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(() => !document.querySelector('.skeleton'), null, { timeout: 15_000 }).catch(() => {});
   if (prepare) {
