@@ -5,11 +5,15 @@ import {
 } from '@material/material-color-utilities';
 import palettes from './omarchy-palettes.json';
 import nothingPalette from './nothing-palette.json';
+import prismPalette from './prism-palette.json';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type SchemeVariant = 'vibrant' | 'expressive' | 'tonal';
-/** Gesamtstil: Material 3 (Standard) oder Omarchy (Tiling-/Terminal-Look, siehe omarchy.css). */
-export type Look = 'material' | 'omarchy' | 'nothing';
+/** Gesamtstil: Prism (Standard, prism.css), Material 3, Omarchy (Tiling-/Terminal-Look) oder Nothing. */
+export type Look = 'prism' | 'material' | 'omarchy' | 'nothing';
+const LOOKS: Look[] = ['prism', 'material', 'omarchy', 'nothing'];
+/** Stand der gespeicherten Einstellungen; ab 2 ist Prism Standard (ältere Einträge mit „material“ wechseln einmalig). */
+const PREFS_VERSION = 2;
 
 interface OmarchyColors {
   label: string;
@@ -60,7 +64,9 @@ function readPrefs(): Partial<Pick<ThemeState, 'mode' | 'seed' | 'variant' | 'lo
       mode: p['mode'] === 'light' || p['mode'] === 'dark' || p['mode'] === 'system' ? p['mode'] : undefined,
       seed: typeof p['seed'] === 'string' && /^#[0-9a-fA-F]{6}$/.test(p['seed']) ? p['seed'] : undefined,
       variant: p['variant'] === 'vibrant' || p['variant'] === 'expressive' || p['variant'] === 'tonal' ? p['variant'] : undefined,
-      look: p['look'] === 'omarchy' || p['look'] === 'material' || p['look'] === 'nothing' ? p['look'] : undefined,
+      // Vor Version 2 war Material 3 der Standard und wurde immer mitgespeichert – diese Einträge bekommen
+      // einmalig den neuen Standard Prism; danach bleibt jede Wahl (auch Material 3) erhalten.
+      look: LOOKS.includes(p['look'] as Look) && !(p['look'] === 'material' && p['v'] !== PREFS_VERSION) ? (p['look'] as Look) : undefined,
       palette: typeof p['palette'] === 'string' && OMARCHY_PALETTES.some((x) => x.id === p['palette']) ? p['palette'] : undefined,
     };
   } catch {
@@ -70,7 +76,7 @@ function readPrefs(): Partial<Pick<ThemeState, 'mode' | 'seed' | 'variant' | 'lo
 
 function writePrefs(p: { mode: ThemeMode; seed: string; variant: SchemeVariant; look: Look; palette: string }) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...p, v: PREFS_VERSION }));
   } catch {
     /* Speicher nicht verfügbar – Einstellungen gelten nur für die Sitzung */
   }
@@ -143,6 +149,8 @@ function mix(a: string, b: string, weightA: number): string {
 /** Setzt die Omarchy-Palette auf dieselben Tokens, die sonst das Material-Schema liefert. */
 /** Stil „Nothing“ (nothing.css): feste Schwarz-Weiß-Palette mit rotem Akzent (tertiary), hell und dunkel. */
 const NOTHING = nothingPalette as { dark: OmarchyColors; light: OmarchyColors };
+/** Stil „Prism“ (prism.css, Standard): ruhige Graustufen mit Indigo-Akzent, hell und dunkel. */
+const PRISM = prismPalette as { dark: OmarchyColors; light: OmarchyColors };
 
 function applyOmarchy(id: string, dark: boolean) {
   const pal = OMARCHY_PALETTES.find((x) => x.id === id) ?? OMARCHY_PALETTES[0]!;
@@ -186,7 +194,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(initial.mode ?? 'system');
   const [seed, setSeedState] = useState<string>(initial.seed ?? SEEDS[0].hex);
   const [variant, setVariantState] = useState<SchemeVariant>(initial.variant ?? 'vibrant');
-  const [look, setLookState] = useState<Look>(initial.look ?? 'material');
+  const [look, setLookState] = useState<Look>(initial.look ?? 'prism');
   const [palette, setPaletteState] = useState<string>(initial.palette ?? OMARCHY_PALETTES[0]!.id);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -204,7 +212,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset['theme'] = resolved;
     root.dataset['look'] = look;
-    if (look === 'nothing') {
+    if (look === 'prism') {
+      applyColors(resolved === 'dark' ? PRISM.dark : PRISM.light, resolved === 'dark');
+    } else if (look === 'nothing') {
       applyColors(resolved === 'dark' ? NOTHING.dark : NOTHING.light, resolved === 'dark');
     } else if (look === 'omarchy') {
       applyOmarchy(palette, resolved === 'dark');

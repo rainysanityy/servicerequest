@@ -34,6 +34,10 @@ let seq = 0;
 const bot = (body: ReactNode): Msg => ({ id: ++seq, from: 'bot', body });
 const user = (body: ReactNode): Msg => ({ id: ++seq, from: 'user', body });
 
+const OPEN_EVENT = 'srp:assistant-open';
+/** Öffnet den Hilfe-Assistenten und setzt den Cursor ins Eingabefeld (Kopfleiste, Strg+K). */
+export function openAssistant() { window.dispatchEvent(new Event(OPEN_EVENT)); }
+
 export function Assistant() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -59,6 +63,11 @@ export function Assistant() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+  useEffect(() => {
+    const onOpen = () => { setOpen(true); window.setTimeout(() => inputRef.current?.focus(), 60); };
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs]);
 
   const go = (to: string) => { setOpen(false); navigate(to); };

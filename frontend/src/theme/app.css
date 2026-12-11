@@ -742,3 +742,18 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .privacy-gate .privacy-text { max-height: 52vh; overflow: auto; padding: 14px 16px; border-radius: 12px; background: var(--md-sys-color-surface-container-high); }
 .privacy-page { max-width: 820px; }
 .system-footer a { color: inherit; text-decoration: underline; }
+
+/* ---------------- Suchleiste in der Kopfleiste (öffnet den Hilfe-Assistenten, Strg+K) ---------------- */
+.cmd-bar {
+  display: inline-flex; align-items: center; gap: 10px; flex: 0 1 420px; min-width: 0; height: 40px; margin-left: 16px; padding: 0 8px 0 14px;
+  border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface-variant); font: inherit; font-size: 14px; cursor: pointer; text-align: left;
+}
+.cmd-bar:hover { border-color: var(--md-sys-color-outline); color: var(--md-sys-color-on-surface); }
+.cmd-bar:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.cmd-bar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-bar-kbd { font: inherit; font-size: 11px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface); }
+@media (max-width: 720px) { .cmd-bar { flex: 0 0 40px; width: 40px; padding: 0; justify-content: center; margin-left: 4px; } .cmd-bar-text, .cmd-bar-kbd { display: none; } }
+
+/* Fortschritt in Ticketzeilen: nur im Stil Prism sichtbar */
+.t-progress { display: none; }

@@ -9,6 +9,7 @@ import './theme/tokens.css';
 import './theme/app.css';
 import './theme/omarchy.css';
 import './theme/nothing.css';
+import './theme/prism.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root fehlt');

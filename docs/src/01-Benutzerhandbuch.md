@@ -108,13 +108,13 @@ Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 # Die Oberfläche im Überblick
 
-Standardmäßig folgt das Portal der Designsprache **Material 3 Expressive**: klare Karten, kräftige Farben, gut lesbare Schrift und deutliche Schaltflächen. Wer möchte, wählt im Benutzermenü einen der Stile **Omarchy** oder **Nothing** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
+Standardmäßig erscheint das Portal im Stil **Prism**: ruhige Graustufen mit einem Indigo-Akzent, feine Linien statt Schatten, eine breite Seitenleiste mit Beschriftung und ein Suchfeld oben. Wer möchte, wählt im Benutzermenü einen der Stile **Material 3**, **Omarchy** oder **Nothing** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
 
 | Bereich | Beschreibung |
 |---|---|
 | **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
-| **„+“-Schaltfläche** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
-| **Kopfzeile** | Portal-Logo (zurück zur Startseite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
+| **„Neue Anfrage“** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
+| **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
 
 ## Startseite
@@ -125,7 +125,7 @@ Die Startseite zeigt Ihnen auf einen Blick:
 
 * **Hinweisbanner**, wenn Tickets auf Ihre Antwort warten, sowie Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
 * die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
-* **Meine offenen Tickets** (die fünf zuletzt aktualisierten),
+* **Meine offenen Tickets** (die fünf zuletzt aktualisierten) – im Stil Prism mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
 * die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
 
 **Neuigkeiten** unten in der Seitenleiste (auf dem Smartphone im Kontomenü) zeigt, was sich im Portal zuletzt geändert hat, neueste oben; ein roter Punkt zeigt Neues seit dem letzten Öffnen. Ältere Einträge blendet das Portal nach einiger Zeit aus. Das Fenster schließen Sie mit **✕** oben rechts, mit `Esc` oder per Klick daneben.
@@ -142,9 +142,9 @@ Das Portal unterstützt einen **hellen** und einen **dunklen** Modus sowie die a
 Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebssystems – etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-### Stile: Material 3, Omarchy, Nothing
+### Stile: Prism, Material 3, Omarchy, Nothing
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Material 3** (das gewohnte Aussehen), **Omarchy** und **Nothing**. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Diagrammen aus Punkten, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
+Im Benutzermenü unter **Stil** wählen Sie zwischen **Prism** (Standard), **Material 3**, **Omarchy** und **Nothing**. **Prism** ist bewusst ruhig: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet. **Material 3** ist das bisherige Aussehen mit Farbpaletten und -schemata. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Diagrammen aus Punkten, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
 
 | Thema | Dunkel | Hell |
 |---|---|---|
@@ -155,7 +155,7 @@ Im Benutzermenü unter **Stil** wählen Sie zwischen **Material 3** (das gewohnt
 | Everforest | Everforest | Everforest Light |
 | Rosé Pine | Rosé Pine | Rosé Pine Dawn |
 
-Die Anmeldeseite übernimmt den Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Mit **Material 3** kehren Sie jederzeit zu Ihren bisherigen Einstellungen zurück. Funktionen und Inhalte sind in allen Stilen gleich.
+Die Anmeldeseite erscheint im Stil Prism und übernimmt einen anderen Stil, sobald Sie ihn in diesem Browser einmal gewählt haben. Seit Dezember 2026 ist Prism der Standard; wer bisher Material 3 genutzt hat, sieht einmalig Prism und kann unter **Stil** jederzeit zu **Material 3** zurückwechseln. Funktionen und Inhalte sind in allen Stilen gleich.
 
 ## Barrierefreiheit
 

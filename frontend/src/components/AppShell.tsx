@@ -9,7 +9,7 @@ import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
-import { Assistant } from './Assistant';
+import { Assistant, openAssistant } from './Assistant';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -69,6 +69,7 @@ const VARIANTS: { value: SchemeVariant; label: string }[] = [
 ];
 
 const LOOKS: { value: Look; label: string }[] = [
+  { value: 'prism', label: 'Prism' },
   { value: 'material', label: 'Material 3' },
   { value: 'omarchy', label: 'Omarchy' },
   { value: 'nothing', label: 'Nothing' },
@@ -161,6 +162,8 @@ function UserMenu() {
                   ))}
                 </div>
               </>
+            ) : look === 'prism' ? (
+              <p className="body-s muted">Standard: ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
             ) : (
               <p className="body-s muted">Schwarz-Weiß mit rotem Akzent und Punktmatrix-Schrift – hell oder dunkel nach „Darstellung“.</p>
             )}
@@ -180,6 +183,29 @@ function UserMenu() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Suchfeld in der Kopfleiste: öffnet den Hilfe-Assistenten (auch per Strg+K / ⌘K von überall). */
+function CommandBar() {
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openAssistant();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <button type="button" className="cmd-bar no-print" onClick={openAssistant}
+      aria-label={`Suchen oder Problem beschreiben (${mac ? '⌘K' : 'Strg+K'})`}>
+      <Icon name="search" size={18} />
+      <span className="cmd-bar-text">Suchen oder Problem beschreiben …</span>
+      <kbd className="cmd-bar-kbd" aria-hidden="true">{mac ? '⌘K' : 'Strg K'}</kbd>
+    </button>
   );
 }
 
@@ -214,6 +240,7 @@ function Shell({ children }: { children: ReactNode }) {
             <span className="brand-mark"><ExpressiveShape lobes={8} depth={0.07} /></span>
             <span>IT-Service-Portal</span>
           </Link>
+          <CommandBar />
           <span className="grow" />
           <NotificationBell />
           <ThemeToggle />

@@ -8,6 +8,14 @@ export interface ChangeEntry { date: string; items: { text: string; for?: Audien
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-12-11',
+    items: [
+      { text: 'Neues Aussehen „Prism“: ruhiger, klarer, mit Beschriftung in der Seitenleiste – hell und dunkel, auch auf der Anmeldeseite. Das bisherige Aussehen finden Sie im Benutzermenü unter Stil → „Material 3“.' },
+      { text: 'Oben neu: „Suchen oder Problem beschreiben“ – öffnet den Hilfe-Assistenten. Tipp: Strg+K funktioniert auf jeder Seite.' },
+      { text: 'Ihre Tickets zeigen jetzt einen Fortschrittsbalken: Eingegangen, In Bearbeitung, Gelöst, Geschlossen.' },
+    ],
+  },
+  {
     date: '2026-12-09',
     items: [
       { text: 'Datenschutzerklärung: beim ersten Login einmal bestätigen; jederzeit unten auf der Startseite und auf der Anmeldeseite abrufbar.' },

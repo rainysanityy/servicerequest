@@ -1,0 +1,68 @@
+/* =============================================================================
+   Stil „Prism“ für die Anmeldeseite – Standard, und wenn im Portal Stil = Prism gewählt ist
+   (js/look.js setzt <html data-look="prism" data-mode="dark|light">; Farben in omarchy.css, aus
+   frontend/src/theme/prism-palette.json erzeugt). Ruhige Graustufen, Indigo-Akzent, Haarlinien.
+   ========================================================================== */
+@font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-medium.woff') format('woff'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-semibold.woff') format('woff'); font-weight: 600 800; font-display: swap; }
+
+html[data-look='prism'] { --md-shadow: 0 1px 2px rgb(15 15 30 / .04), 0 12px 32px rgb(15 15 30 / .06); --spring: cubic-bezier(.2, .8, .2, 1); --prism-ring: color-mix(in srgb, var(--md-primary) 28%, transparent); }
+html[data-look='prism'][data-mode='dark'] { --md-shadow: 0 16px 40px rgb(0 0 0 / .45); }
+html[data-look='prism'], html[data-look='prism'] body, html[data-look='prism'] .login-pf body {
+  font-family: 'Inter Portal', Inter, 'Segoe UI', system-ui, sans-serif !important; letter-spacing: -0.006em; -webkit-font-smoothing: antialiased;
+}
+html[data-look='prism'] input, html[data-look='prism'] button { font-family: inherit !important; }
+html[data-look='prism'] .login-pf-page { background: var(--md-surface) !important; padding-top: 72px; }
+html[data-look='prism'] .login-pf-page::before, html[data-look='prism'] .login-pf-page::after { display: none; }
+
+/* Marke: kleines Indigo-Quadrat + Schriftzug */
+html[data-look='prism'] #kc-header-wrapper { font-size: 18px !important; font-weight: 600; letter-spacing: -0.01em !important; gap: 10px; }
+html[data-look='prism'] #kc-header-wrapper::before { -webkit-mask: none; mask: none; width: 26px; height: 26px; border-radius: 8px; background: var(--md-primary); }
+
+/* Karte: Haarlinie, weicher Schatten */
+html[data-look='prism'] .card-pf {
+  max-width: 440px !important; padding: 36px 36px 30px !important;
+  background: var(--prism-card) !important; border: 1px solid var(--md-outline-variant) !important; border-top: 1px solid var(--md-outline-variant) !important;
+  border-radius: 22px !important; box-shadow: var(--md-shadow) !important;
+}
+@media (max-width: 520px) { html[data-look='prism'] .card-pf { padding: 28px 22px !important; } }
+html[data-look='prism'] #kc-page-title { font-size: 28px !important; line-height: 34px; font-weight: 600 !important; letter-spacing: -0.03em; }
+html[data-look='prism'] .pf-c-form__label, html[data-look='prism'] .control-label, html[data-look='prism'] label {
+  font-size: 13px !important; font-weight: 500 !important; color: var(--md-on-surface) !important; padding-left: 2px;
+}
+
+/* Eingaben: ruhige Kontur, Fokus mit Ring */
+html[data-look='prism'] .pf-c-form-control, html[data-look='prism'] .form-control,
+html[data-look='prism'] input[type=text], html[data-look='prism'] input[type=email], html[data-look='prism'] input[type=password] {
+  height: 48px !important; padding: 0 14px !important; border-radius: 12px !important;
+  background: var(--prism-card) !important; border: 1px solid var(--md-outline-variant) !important;
+}
+html[data-look='prism'] .pf-c-form-control:hover, html[data-look='prism'] .form-control:hover { border-color: var(--md-outline) !important; }
+html[data-look='prism'] .pf-c-form-control:focus, html[data-look='prism'] .form-control:focus, html[data-look='prism'] input:focus {
+  border-color: var(--md-primary) !important; box-shadow: 0 0 0 3px var(--prism-ring) !important; border-radius: 12px !important;
+}
+html[data-look='prism'] .pf-c-input-group > .pf-c-form-control { border-radius: 12px !important; }
+html[data-look='prism'] .pf-c-input-group .pf-c-button.pf-m-control {
+  height: 48px; width: 48px; border-radius: 12px !important; background: var(--prism-card) !important; border-color: var(--md-outline-variant) !important;
+}
+
+/* Knöpfe */
+html[data-look='prism'] .pf-c-button.pf-m-primary, html[data-look='prism'] .btn-primary, html[data-look='prism'] input[type=submit] {
+  height: 48px !important; border-radius: 12px !important; font-size: 15px !important; font-weight: 600 !important; letter-spacing: 0;
+}
+html[data-look='prism'] .pf-c-button.pf-m-primary:hover, html[data-look='prism'] .btn-primary:hover, html[data-look='prism'] input[type=submit]:hover { box-shadow: none !important; filter: brightness(1.08); }
+html[data-look='prism'] .pf-c-button.pf-m-primary:active, html[data-look='prism'] input[type=submit]:active { border-radius: 12px !important; transform: scale(.99); }
+html[data-look='prism'] .btn-default, html[data-look='prism'] .pf-c-button.pf-m-secondary {
+  height: 44px; border-radius: 12px !important; background: var(--prism-card) !important; color: var(--md-on-surface) !important; border: 1px solid var(--md-outline-variant) !important;
+}
+html[data-look='prism'] :focus-visible { outline: 2px solid var(--md-primary) !important; outline-offset: 2px; }
+html[data-look='prism'] a, html[data-look='prism'] a:link, html[data-look='prism'] a:visited { color: var(--md-primary) !important; font-weight: 500; }
+
+/* Hinweise und Infoblock */
+html[data-look='prism'] .alert, html[data-look='prism'] .pf-c-alert { border-radius: 14px !important; }
+html[data-look='prism'] #kc-info-wrapper, html[data-look='prism'] #kc-registration-container, html[data-look='prism'] #kc-registration {
+  background: transparent !important; border: 1px solid var(--md-outline-variant) !important; border-radius: 16px; font-size: 14px !important;
+}
+html[data-look='prism'] #kc-social-providers a { border-radius: 12px !important; }
+html[data-look='prism'] #kc-totp-secret-qr-code { border-radius: 14px; }

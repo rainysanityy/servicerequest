@@ -148,6 +148,26 @@ html[data-look='nothing'][data-mode='light'] { /* Nothing hell */
   --md-surface-container-low: #ebebe8; --md-surface-container: #e4e4e0; --md-surface-container-high: #dcdcd8;
   --md-outline: #6b6b6b; --md-outline-variant: #c9c9c4; --nothing-accent: #d71921; color-scheme: light;
 }
+html[data-look='prism'][data-mode='dark'] { /* Prism dunkel */
+  --md-primary: #818cf8; --md-on-primary: #09090c; --md-primary-container: #262845; --md-on-primary-container: #b3bafb;
+  --md-secondary-container: #2d2d35; --md-on-secondary-container: #c7c7d3; --md-tertiary-container: #352746;
+  --md-error: #f87171; --md-error-container: #422224; --md-on-error-container: #fbaaaa;
+  --md-success-container: #193c28; --md-on-success-container: #92ebb3;
+  --md-warning-container: #433512; --md-on-warning-container: #fdd97c;
+  --md-surface: #09090c; --md-on-surface: #ededf2; --md-on-surface-variant: #a1a1b5;
+  --md-surface-container-low: #0f0f14; --md-surface-container: #121217; --md-surface-container-high: #1a1a21;
+  --md-outline: #70707f; --md-outline-variant: #26262f; --prism-card: #121217; color-scheme: dark;
+}
+html[data-look='prism'][data-mode='light'] { /* Prism hell */
+  --md-primary: #4f46e5; --md-on-primary: #ffffff; --md-primary-container: #dbdaf7; --md-on-primary-container: #2f2a89;
+  --md-secondary-container: #dadce1; --md-on-secondary-container: #2b333f; --md-tertiary-container: #e7d6f8;
+  --md-error: #dc2626; --md-error-container: #f5d4d5; --md-on-error-container: #841717;
+  --md-success-container: #d1e4d9; --md-on-success-container: #0d4d25;
+  --md-warning-container: #eddccf; --md-on-warning-container: #6c3205;
+  --md-surface: #fafafb; --md-on-surface: #0b0b0f; --md-on-surface-variant: #55556a;
+  --md-surface-container-low: #f4f4f7; --md-surface-container: #efeff3; --md-surface-container-high: #e8e8ee;
+  --md-outline: #8b8ba0; --md-outline-variant: #e3e3ea; --prism-card: #ffffff; color-scheme: light;
+}
 /* PALETTEN:END */
 html[data-look='omarchy'] {
   --md-shadow: none; --shape-xl: 0; --shape-xxl: 0; --shape-full: 0; --spring: ease-out;

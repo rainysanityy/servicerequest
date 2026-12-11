@@ -157,6 +157,22 @@ export function ErrorBanner({ error }: { error: unknown }) {
 }
 
 /* ---------------------------------------------------------------- Ticketzeile */
+const PROGRESS_STEP: Record<string, number> = {
+  new: 1, in_progress: 2, waiting_for_user: 2, waiting_for_approval: 2, resolved: 3, closed: 4, rejected: 4,
+};
+const PROGRESS_LABELS = ['Eingegangen', 'In Bearbeitung', 'Gelöst', 'Geschlossen'];
+/** Fortschritt in vier Schritten (sichtbar im Stil Prism, sonst ausgeblendet; Status steht zusätzlich als Text daneben). */
+export function TicketProgress({ status }: { status: string }) {
+  const step = PROGRESS_STEP[status] ?? 1;
+  const waiting = status === 'waiting_for_user' || status === 'waiting_for_approval';
+  return (
+    <span className={`t-progress${waiting ? ' waiting' : ''}`} role="img"
+      aria-label={`Fortschritt: Schritt ${step} von 4 (${PROGRESS_LABELS[step - 1]})`}>
+      {PROGRESS_LABELS.map((l, i) => <span key={l} className={i < step ? 'done' : ''} />)}
+    </span>
+  );
+}
+
 export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; to: string; showRequester?: boolean; risk?: SlaRisk }) {
   return (
     <Link className="list-item" to={to}>
@@ -177,6 +193,7 @@ export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; t
             ? <span className="sla-chip snooze-chip" title={t.snooze_note ?? undefined}><Icon name="history" size={14} />zurückgestellt bis {new Date(t.snoozed_until).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> : null}
           {showRequester ? <SlaChip t={t} risk={risk} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
+        <TicketProgress status={t.status} />
       </span>
       <span className="row">
         {showRequester ? <PriorityLabel priority={t.priority} /> : null}
