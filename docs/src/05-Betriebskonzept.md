@@ -187,7 +187,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 7. **Kein Mailserver:** Die Selbstregistrierung arbeitet ohne E-Mail-Bestätigung; „Passwort vergessen“ ist deaktiviert. Passwörter setzt die Administration in Keycloak zurück (temporäres Passwort).
 8. Ersten Portal-Admin festlegen (falls nicht per `keycloak-setup.sh` angelegt): dem eigenen Konto in Keycloak die Gruppe `/IT-Portal-Admins` zuweisen. Alle weiteren Rollen werden danach im Portal unter *Admin → Benutzer & Rollen* vergeben.
 9. Demo-Benutzer (nur Test) aus `keycloak/import/` entfernen (erledigt `prod-setup.sh`).
-10. **Login-Theme:** Das Image enthält das Theme `itportal` (Material 3 Expressive, Dark/Light nach Systemeinstellung, Schrift lokal eingebunden). Der Realm-Import setzt es automatisch; bei bestehenden Realms unter *Realm settings → Themes → Login theme* `itportal` wählen. Anpassungen (Farben, Texte) erfolgen in `keycloak/themes/itportal/login/` (CSS-Variablen in `resources/css/itportal.css`, Texte in `messages/`), danach Image neu bauen.
+10. **Login-Theme:** Das Image enthält das Theme `itportal` (Standard-Design, Dark/Light nach Systemeinstellung, Schrift lokal eingebunden). Der Realm-Import setzt es automatisch; bei bestehenden Realms unter *Realm settings → Themes → Login theme* `itportal` wählen. Anpassungen (Farben, Texte) erfolgen in `keycloak/themes/itportal/login/` (CSS-Variablen in `resources/css/itportal.css`, Texte in `messages/`), danach Image neu bauen.
 
 **Bestehende Installation (Realm bereits importiert):** Der Import überschreibt keinen vorhandenen Realm. Für Selbstregistrierung und Rollenverwaltung in der Admin-Konsole einmalig: *Realm settings → Login*: „User registration“ aktivieren, „Verify email“ und „Forgot password“ deaktivieren; *Realm settings → User registration → Default groups*: `/Mitarbeitende`; *Clients → Create*: `portal-admin-api` (Client authentication an, nur *Service accounts roles*), Secret = `KEYCLOAK_ADMIN_API_SECRET`; *Service account roles*: `realm-management` → `query-users`, `view-users`, `query-groups`, `manage-users`.
 
@@ -221,7 +221,7 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 | Intervall | Tätigkeit | Verantwortlich |
 |---|---|---|
 | alle 5 Minuten (automatisch) | Hintergrundjob im Backend: fällige Wiedervorlagen, Freigabe-Erinnerungen, Wartungsfenster (Sperre/Freigabe), automatischer Abschluss gelöster Tickets | System |
-| stündlich (automatisch) | Sicherheitsbericht des Servers und Update-Prüfung gegen GitHub (`srp-security-report.timer`, nur lesend) | System |
+| stündlich (automatisch) | Sicherheitsbericht des Servers (`srp-security-report.timer`, nur lesend) | System |
 | täglich (automatisch) | Backup 02:15, Löschlauf (inkl. inaktiver Konten, Feedback, Benachrichtigungen), dnf-automatic, AIDE 04:30 | System |
 | täglich | Monitoring-Dashboard/Alarme prüfen, fehlgeschlagene Timer (`systemctl --failed`) | Betrieb |
 | wöchentlich | Image- und Abhängigkeitsscan, Auswertung `npm audit`, AIDE-Berichte | Betrieb / Entwicklung |
@@ -288,9 +288,8 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
-* **Pilotbetrieb:** Unter *Administration → Pilot & Feedback* die Personalnummern der Pilotgruppe eintragen, dann unter *Übersicht → Zugang für Mitarbeitende* sperren mit **Pilotgruppe trotz Sperre zulassen**. Nur Pilotgruppe, UHD und Administration kommen ins Portal; alle anderen sehen den Hinweistext. Rückmeldungen kommen über den Knopf *Feedback* und erscheinen ebenfalls unter *Pilot & Feedback*.
-* **Wartung planen:** *Übersicht → + Wartungsfenster* kündigt die Wartung per Banner an und sperrt (wenn gewählt) zu Beginn den Zugang für Mitarbeitende – auch die Pilotgruppe – und gibt ihn zum Ende frei; danach gilt wieder der vorherige Pilotmodus. Für Server-Wartung (Updates, Neustart) zusätzlich das Wartungsfenster im Change eintragen.
-* **Portal-Updates:** *Administration → Übersicht* zeigt ausstehende Änderungen aus GitHub. Einspielen als `srp`: `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh` (bei Netzen ohne npm holt das Skript die vorgebauten Bündel aus dem Branch `prebuilt`).
+* **Pilotbetrieb:** Unter *Administration → Pilot & Feedback* die Personalnummern der Pilotgruppe eintragen, dann unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren mit **Pilotgruppe trotz Sperre zulassen**. Nur Pilotgruppe, UHD und Administration kommen ins Portal; alle anderen sehen den Hinweistext. Rückmeldungen kommen über den Knopf *Feedback* und erscheinen ebenfalls unter *Pilot & Feedback*.
+* **Wartung planen:** *Zugang & Wartung → + Wartungsfenster* kündigt die Wartung per Banner an und sperrt (wenn gewählt) zu Beginn den Zugang für Mitarbeitende – auch die Pilotgruppe – und gibt ihn zum Ende frei; danach gilt wieder der vorherige Pilotmodus. Für Server-Wartung (Updates, Neustart) zusätzlich das Wartungsfenster im Change eintragen.
 
 ## Kapazität und Performance
 
@@ -415,7 +414,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
 | Client-IP im Log ist intern (10.0.2.x) | Rootless-Porttreiber ohne IP-Weitergabe | `rootless-override.conf` (slirp4netns) prüfen, Docker-User-Dienst neu starten |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
-| Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Übersicht*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
+| Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `docker image prune`, Backup-Rotation, journald-Limits |
 

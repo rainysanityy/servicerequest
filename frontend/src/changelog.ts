@@ -8,6 +8,16 @@ export interface ChangeEntry { date: string; items: { text: string; for?: Audien
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-12-12',
+    items: [
+      { text: 'Nachrichten im Ticket sind jetzt ein übersichtlicher Chat: nach Tagen getrennt, Ihre Nachrichten rechts, Statusänderungen dezent dazwischen. Strg+Enter sendet.' },
+      { text: 'Auf der Startseite sehen Sie oben, was auf Sie wartet – mit einem Knopf direkt zum Antworten oder Entscheiden – und darunter häufig gebrauchte Anträge.' },
+      { text: 'Neue, klarere Symbole im ganzen Portal. Das Aussehen „Material 3“ gibt es nicht mehr; das neue Aussehen heißt „Standard“.' },
+      { text: 'Im Ticket wählen Sie über dem Eingabefeld „Antwort“ oder „Interne Notiz“ – interne Notizen sind gelb umrandet.', for: 'support' },
+      { text: 'Administration aufgeräumt: Bereiche links gruppiert, Zugang & Wartung und Mitteilungen auf eigenen Seiten, Erklärtexte unter „Mehr dazu“. Die GitHub-Update-Prüfung ist entfallen.', for: 'admin' },
+    ],
+  },
+  {
     date: '2026-12-11',
     items: [
       { text: 'Neues Aussehen „Prism“: ruhiger, klarer, mit Beschriftung in der Seitenleiste – hell und dunkel, auch auf der Anmeldeseite. Das bisherige Aussehen finden Sie im Benutzermenü unter Stil → „Material 3“.' },

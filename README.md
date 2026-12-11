@@ -7,7 +7,7 @@
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Fedora Server](https://img.shields.io/badge/Fedora-Server-51A2DA?logo=fedora&logoColor=white)
 
-Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, vier wählbaren Stilen (**Prism** als Standard, **Material 3**, **Omarchy**, **Nothing** – jeweils hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
+Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, drei wählbaren Stilen (**Standard**, **Omarchy**, **Nothing** – jeweils hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
 
 > **Projektstatus:** Release 1.1.0 plus unveröffentlichte Änderungen auf `main` (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
 
@@ -85,7 +85,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
   <sub><b>Mobile Ansicht</b> mit Navigationsleiste unten</sub>
 </p>
 
-<sub>Die Aufnahmen entstehen automatisch über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright) im Standardstil Prism. Der Katalog wird dabei direkt aus den Datenbank-Migrationen gelesen; Keycloak und API werden mit fiktiven Beispieldaten simuliert.</sub>
+<sub>Die Aufnahmen entstehen automatisch über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright) im Stil Standard. Der Katalog wird dabei direkt aus den Datenbank-Migrationen gelesen; Keycloak und API werden mit fiktiven Beispieldaten simuliert.</sub>
 
 ## Funktionen
 
@@ -113,7 +113,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - „Meine Tickets“ mit Filter, Suche, Statusverfolgung, Verlauf, Rückfragen beantworten, erneut öffnen; gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
-- **Vier Stile:** Prism (Standard: Graustufen mit Indigo-Akzent, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket), Material 3 (Farbpaletten und -schemata), Omarchy (Terminal-Look, sechs Themes) und Nothing (schwarz-weiß, Punktmatrix, roter Akzent) – jeweils hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
+- **Drei Stile:** Standard (Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat), Omarchy (Terminal-Look, sechs Themes) und Nothing (schwarz-weiß, Punktmatrix, roter Akzent) – jeweils hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
 
 **Für Abteilungsleitungen**
 - **Freigaben** im Portal mit einem Klick (Kommentar, Ablehnung mit Begründung), Erinnerung nach 2 Tagen
@@ -146,7 +146,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 | Dienst | Technologie | Aufgabe |
 |---|---|---|
 | `proxy` | nginx-unprivileged | TLS (BSI TR-02102-2), Security-Header/CSP, Rate Limiting, Admin-Konsole optional auf ein Admin-Netz beschränkbar |
-| `frontend` | React 18, TypeScript, Vite | Single-Page-App mit vier Stilen (Prism, Material 3, Omarchy, Nothing), keycloak-js (PKCE S256) |
+| `frontend` | React 18, TypeScript, Vite | Single-Page-App mit drei Stilen (Standard, Omarchy, Nothing), keycloak-js (PKCE S256) |
 | `backend` | Node.js 22, Fastify 5, Zod, distroless | REST-API, JWT-Prüfung via JWKS, RBAC je Endpunkt, Audit-Log |
 | `migrate` | wie Backend (einmaliger Job) | Schema-Migrationen mit Prüfsummen als separate DB-Rolle |
 | `db` | PostgreSQL 17 | Portal-Daten, getrennte Rollen `portal_migrator` / `portal_app` |
@@ -254,9 +254,9 @@ Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `.
 .
 ├── backend/              Fastify-API (TypeScript), Tests (vitest)
 │   └── migrations/       SQL-Schema & Stammdaten
-├── frontend/             React-SPA, Stile in src/theme/ (prism.css, Material 3, omarchy.css, nothing.css)
+├── frontend/             React-SPA, Stile in src/theme/ (prism.css = Standard, omarchy.css, nothing.css)
 ├── db/init/              PostgreSQL-Rollen (Migrator / App)
-├── keycloak/             Image, Realm-Import, Login-Theme (Prism, Material 3, Omarchy, Nothing), Demo-Benutzer
+├── keycloak/             Image, Realm-Import, Login-Theme (Standard, Omarchy, Nothing), Demo-Benutzer
 ├── grafana/              Provisionierung (Datenquelle, Dashboards), Abfrageprüfung
 ├── proxy/                nginx-Konfiguration, Templates, Security-Header
 ├── scripts/              Secrets, Zertifikat, Backup/Restore, Smoke-Test

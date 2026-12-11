@@ -214,7 +214,9 @@
 
 /* Nachrichten: Karte mit Haarlinie, Eingabe als ruhiges Feld */
 :root[data-look='prism'] .msg-bubble { background: var(--md-sys-color-surface-container-low); box-shadow: inset 0 0 0 1px var(--prism-line); }
-:root[data-look='prism'] .msg.mine .msg-bubble { box-shadow: none; }
+:root[data-look='prism'] .msg.mine .msg-bubble { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); box-shadow: none; }
+:root[data-look='prism'] .msg.internal .msg-bubble { background: color-mix(in srgb, var(--md-ext-color-warning) 10%, var(--prism-card)); color: var(--md-sys-color-on-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-ext-color-warning) 50%, transparent); }
 :root[data-look='prism'] .composer { background: var(--prism-card); border-radius: 14px; }
 :root[data-look='prism'] .details-card { border-radius: 18px; }
 

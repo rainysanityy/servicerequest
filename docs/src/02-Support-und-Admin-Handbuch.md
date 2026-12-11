@@ -14,7 +14,7 @@ Dieses Handbuch beschreibt die Arbeit mit den geschützten Bereichen des IT-Serv
 * **Teil A – Support-Arbeitsbereich** für Mitarbeitende des First-Level-Supports / User Help Desk (Rolle `first-level`),
 * **Teil B – Administration** für Portal-Administratorinnen und -Administratoren (Rolle `admin`).
 
-Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, die Stile Prism (Standard), Material 3, Omarchy und Nothing, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
+Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, die Stile Standard, Omarchy und Nothing, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
 
 ## Rollen und Rechte
 
@@ -184,8 +184,12 @@ Mitarbeitende sehen schon beim Antrag einen Hinweis, wenn sie zum selben Eintrag
 
 ### 5. Kommunikation und interne Notizen
 
-* **Öffentliche Nachricht:** sichtbar für die anfragende Person.
-* **Interne Notiz:** Schalter *Interne Notiz* aktivieren – nur für Support/Admin sichtbar, im Verlauf gelb gestrichelt markiert. Nutzen Sie interne Notizen für technische Details, Freigabenachweise und Übergaben.
+Im Bereich **Nachrichten** wählen Sie über dem Eingabefeld, was Sie schreiben:
+
+* **Antwort an *Vorname*:** sichtbar für die anfragende Person. Über **Vorlage einfügen** übernehmen Sie eine Antwortvorlage (Platzhalter werden ausgefüllt).
+* **Interne Notiz:** nur für UHD und Administration sichtbar – das Eingabefeld wird gelb umrandet, der Knopf heißt *Notiz speichern*; im Verlauf trägt die Notiz ein Schloss und „Interne Notiz – nur für den Support“. Nutzen Sie interne Notizen für technische Details, Freigabenachweise und Übergaben.
+
+`Strg`+`Enter` sendet. Mehrere Nachrichten derselben Person kurz hintereinander werden zusammengefasst; **Nur Nachrichten** blendet Statusereignisse aus. In der Support-Ansicht stehen die **Angaben zur Anfrage** oben (aufgeklappt), für Anfragende unter den Nachrichten.
 
 ::: info
 Notieren Sie **keine Passwörter, Einmalcodes oder vollständigen personenbezogenen Daten Dritter** in Tickets – auch nicht intern. Schreiben Sie sachlich: Tickets können im Rahmen von Auskunftsersuchen (Art. 15 DSGVO) offengelegt werden.
@@ -294,25 +298,36 @@ Administratoren sehen unter **Statistik** alle Bereiche: Service-Überblick, Sup
 
 Jede Grafik lässt sich als Tabelle anzeigen. Der Umfang wird serverseitig nach Rolle bestimmt.
 
+## Aufbau der Administration
+
+Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahlliste „Bereich“ oben):
+
+| Gruppe | Bereiche |
+|---|---|
+| **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback |
+| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
+| **Konten & Sicherheit** | Benutzer & Rollen · Zertifikat · Sicherheit · Audit-Log |
+
+Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
+
 ## Übersicht
 
-Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträge, Audit-Einträge), Systeminformationen (Portalversion, Node.js, Datenbankversion, angewandte Migrationen, Laufzeit) und die aktiven **Aufbewahrungsfristen**. Alle Tickets sehen Sie in der Support-Queue mit der Ansicht *Alle*.
+Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträge, Audit-Einträge), Systeminformationen (Portalversion, Node.js, Datenbankversion, Anzahl und letzte Migration, Laufzeit) und die aktiven **Aufbewahrungsfristen**. Alle Tickets sehen Sie in der Support-Queue mit der Ansicht *Alle*.
 
-**Pilotbetrieb mit begrenzter Nutzerzahl:** Unter **Pilot & Feedback** tragen Sie die Personalnummern der Pilotgruppe ein (auch mehrere auf einmal, auch vor der Registrierung). Unter *Übersicht → Zugang für Mitarbeitende* sperren Sie den Zugang mit **Pilotgruppe trotz Sperre zulassen** – dann kommen nur die Pilotgruppe sowie UHD und Administration hinein; alle anderen sehen den Hinweistext. Ein Wartungsfenster sperrt vorübergehend auch die Pilotgruppe und stellt danach den Pilotmodus wieder her. Audit `admin.pilot.add`/`.remove`, `admin.access_lock.*` mit `pilot`.
+**Pilotbetrieb mit begrenzter Nutzerzahl:** Unter **Pilot & Feedback** tragen Sie die Personalnummern der Pilotgruppe ein (auch mehrere auf einmal, auch vor der Registrierung). Unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren Sie den Zugang mit **Pilotgruppe trotz Sperre zulassen** – dann kommen nur die Pilotgruppe sowie UHD und Administration hinein; alle anderen sehen den Hinweistext. Ein Wartungsfenster sperrt vorübergehend auch die Pilotgruppe und stellt danach den Pilotmodus wieder her. Audit `admin.pilot.add`/`.remove`, `admin.access_lock.*` mit `pilot`.
 
 **Feedback zum Portal:** Rückmeldungen über den Knopf *Feedback* erscheinen unter **Pilot & Feedback** (mit Stimmung, Text, Seite und – wenn nicht anonym – Name); neue Einträge melden sich in der Glocke. Mit **Erledigt** abhaken; erledigtes Feedback wird nach 365 Tagen gelöscht.
 
-**Datenschutzerklärung:** Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
+**Datenschutzerklärung** (Bereich *Mitteilungen*): Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
 
-**Neuigkeiten:** Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster „Neuigkeiten“ sichtbar bleiben (Standard 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
+**Neuigkeiten** (Bereich *Mitteilungen*): Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster „Neuigkeiten“ sichtbar bleiben (Standard 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
 
-**Zugang für Mitarbeitende:** Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
+**Zugang für Mitarbeitende** (Bereich *Zugang & Wartung*): Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
 
 **Go-live-Checkliste** (Reiter *Go-live*; bis zum Abschluss weist die Übersicht darauf hin): Automatisch geprüft werden Werkszustand/Testdaten, Admin-Konten mit Personalnummer, mindestens zwei Admins, 2FA bei allen UHD- und Admin-Konten, ob die ausgelieferten Selbsthilfe-Artikel und Antwortvorlagen bearbeitet wurden, ob Servicezeiten gespeichert wurden, das Zertifikat (eigene PKI statt selbstsigniert), die Portal-Adresse (DNS-Name statt IP) und das Sicherheits-Audit ohne rote Punkte; dazu der Stand der Zugangssperre. Zum Abhaken: VM-Sicherung und Wiederherstellungstest, DNS-Name, Information von Datenschutz/Personalrat, Telefonnummer des Service Desks in Hinweisen und Artikeln, Pilotbetrieb, Information der Mitarbeitenden. **Go-live abschließen** blendet den Hinweis in der Übersicht aus (auch mit offenen Punkten möglich, wieder öffnbar). Alles steht im Audit-Log (`admin.golive.*`).
 
-**Portal-Updates:** Der stündliche Server-Timer (`install-security-report.sh`) prüft, ob auf GitHub ein neuerer Stand liegt, und zeigt hier „aktuell“ oder „N Änderungen verfügbar“ mit der Liste der Änderungen. Eingespielt wird nichts automatisch – die Karte nennt die Befehle (`cd /srv/srp/app && git pull && ./scripts/prod-setup.sh` als `srp`; sind Server-Skripte dabei, zusätzlich `sudo …/install-security-report.sh`). Ist GitHub nicht erreichbar, erscheint die Fehlermeldung des Abrufs.
 
-**Wartung planen:** *+ Wartungsfenster* mit Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Standard 3 Tage) und Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
+**Wartung planen** (Bereich *Zugang & Wartung*): *+ Wartungsfenster* mit Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Standard 3 Tage) und Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
 
 **Hinweisbanner:** Text (bis 500 Zeichen), Art *Information*, *Warnung* oder *Störung* und optional ein Zeitpunkt, ab dem das Banner automatisch verschwindet. Das Banner erscheint für alle angemeldeten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
 

@@ -235,7 +235,7 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 | Aufgabe | Vorgehen |
 |---|---|
 | Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh`; alternativ `./scripts/update.sh origin/main` mit automatischem Backup und Funktionstest. Ausstehende Updates zeigt *Administration → Übersicht* |
-| Pilotbetrieb | *Administration → Pilot & Feedback* (Personalnummern), dann *Übersicht → Zugang für Mitarbeitende* sperren mit „Pilotgruppe trotz Sperre zulassen“ |
+| Pilotbetrieb | *Administration → Pilot & Feedback* (Personalnummern), dann *Zugang & Wartung → Zugang für Mitarbeitende* sperren mit „Pilotgruppe trotz Sperre zulassen“ |
 | Zertifikat erneuern | Portal → *Administration → Zertifikat* → `.p12` hochladen, prüfen, aktivieren |
 | Status | als `srp`: `docker compose ps` |
 | Protokolle | als `srp`: `docker compose logs -f backend proxy` |
