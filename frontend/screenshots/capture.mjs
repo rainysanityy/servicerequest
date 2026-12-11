@@ -133,6 +133,9 @@ function detail(t, persona, support) {
       ...(support ? [] : [{ event_type: 'status', from_value: 'in_progress', to_value: 'resolved', created_at: ago(1.5), actor_name: 'Uwe Helpdesk' }]),
     ],
     allowedTransitions: transitions.map(([code, label]) => ({ code, label })),
+    viewer: support ? 'support' : 'requester',
+    beneficiaries: [],
+    approval: null,
     canComment: true,
     canInternalComment: support,
   };
@@ -194,6 +197,26 @@ function statsFixture(persona) {
   return out;
 }
 
+// Prognosen (Statistik UHD/Admin): gleichmäßige Beispielwerte, Wochenenden ruhig
+function forecastFixture() {
+  const day = 86_400_000, iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const wave = (i) => [14, 17, 15, 13, 11, 2, 1][i % 7];
+  const history = Array.from({ length: 28 }, (_, i) => ({ date: iso(Date.now() - (28 - i) * day), actual: wave(i) + (i % 3) }));
+  const daily = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.now() + i * day), wd = (d.getDay() + 6) % 7, e = wave(wd) + 1;
+    return { date: iso(d), expected: e, lo: Math.max(0, e - 4), hi: e + 4, closed: wd >= 5 };
+  });
+  const cells = Array.from({ length: 7 }, (_, wd) => Array.from({ length: 24 }, (_, h) => (wd < 5 && h >= 7 && h <= 17 ? Math.round((h === 9 || h === 13 ? 3.2 : 1.4) * 10) / 10 : 0)));
+  return {
+    generatedAt: new Date().toISOString(), historyDays: 180, enough: true, todaySoFar: 6, history, daily,
+    backtest: { days: 28, mae: 2.1, meanActual: 12.4 }, week: 78,
+    categories: [['Hardware', 24, 22], ['Berechtigungen & VPN', 18, 17], ['Software', 14, 15], ['Telefonie', 9, 8], ['Onboarding', 6, 5]].map(([label, value, last8w]) => ({ label, value, last8w })),
+    heatmap: { weeks: 8, cells },
+    peaks: [{ weekday: 0, hour: 9, perHour: 3.2 }, { weekday: 1, hour: 13, perHour: 3.0 }],
+    atRisk: [],
+  };
+}
+
 // ------------------------------------------------------------------ API-Router
 function apiResponse(path, persona, method = "GET") {
   const p = path.replace(/\?.*$/, '');
@@ -240,6 +263,8 @@ function apiResponse(path, persona, method = "GET") {
       active: cert('servicedesk.firma.de', issuer, 21, fpOld, []) };
   }
   if (p === '/api/stats') return statsFixture(persona);
+  if (p === '/api/support/sla-risk') return { items: {} };
+  if (p === '/api/forecast') return forecastFixture();
   if (p === '/api/admin/roles') return {
     expectedRoles: [
       { role: 'user', keycloakGroup: '/Mitarbeitende', description: 'Requests erstellen, eigene Tickets einsehen/kommentieren (Standard bei Selbstregistrierung)' },
