@@ -332,7 +332,7 @@ try {
   await shot(anna, '/', '01-startseite-dunkel');
   await shot(anna, '/katalog', '03-katalog');
   await shot(anna, `/anfrage/${ONBOARD.id}`, '04-formular-onboarding', async (page) => {
-    await page.fill('#f-title', 'Onboarding neue Kollegin Vertrieb Süd');
+    if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Onboarding neue Kollegin Vertrieb Süd');
     await page.fill('#f-personnelNo', '108214');
     await page.fill('#f-department', 'Vertrieb Süd');
     for (const f of ['hwNotebook', 'hwMonitor', 'hwPhone', 'hwHeadset', 'hwMouseKeyboard']) await page.check(`#f-${f}`);
@@ -340,7 +340,7 @@ try {
     await page.fill('#f-fileAccess', 'S:\\Vertrieb\\Angebote – Schreiben');
   });
   await shot(anna, `/anfrage/${VM.id}`, '05-formular-vm', async (page) => {
-    await page.fill('#f-title', 'Build-Server für Team Plattform');
+    if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Build-Server für Team Plattform');
     await page.fill('#f-hostname', 'build-plattform-01');
     await page.selectOption('#f-os', 'rhel-9');
     await page.selectOption('#f-environment', 'test');
@@ -353,7 +353,7 @@ try {
     await page.check('#f-monitoring');
   });
   await shot(anna, `/anfrage/${PHONE.id}`, '06-formular-telefonie', async (page) => {
-    await page.fill('#f-title', 'Tischtelefon für Empfang');
+    if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Tischtelefon für Empfang');
     await page.fill('#f-personnelNo', '104711');
     await page.fill('#f-department', 'Empfang');
     await page.selectOption('#f-service', 'hardphone');
@@ -361,7 +361,7 @@ try {
     await page.fill('#f-wishNumber', '+49 30 1234-100');
   });
   await shot(anna, `/anfrage/${PERM.id}`, '27-formular-berechtigungen', async (page) => {
-    await page.fill('#f-title', 'Zugriff Vertrieb-Postfach und Angebotsordner');
+    if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Zugriff Vertrieb-Postfach und Angebotsordner');
     await page.fill('#f-personnelNo', '104711');
     await page.fill('#f-department', 'Vertrieb Süd');
     await page.check('#f-needMail');
