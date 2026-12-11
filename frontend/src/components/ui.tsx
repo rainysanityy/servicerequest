@@ -168,7 +168,7 @@ export function TicketProgress({ status }: { status: string }) {
   return (
     <span className={`t-progress${waiting ? ' waiting' : ''}`} role="img"
       aria-label={`Fortschritt: Schritt ${step} von 4 (${PROGRESS_LABELS[step - 1]})`}>
-      {PROGRESS_LABELS.map((l, i) => <span key={l} className={i < step ? 'done' : ''} />)}
+      {PROGRESS_LABELS.map((l, i) => <span key={l} className={i < step - 1 ? 'done' : i === step - 1 ? 'done current' : ''} />)}
     </span>
   );
 }
