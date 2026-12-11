@@ -264,6 +264,7 @@ function apiResponse(path, persona, method = "GET") {
   }
   if (p === '/api/stats') return statsFixture(persona);
   if (p === '/api/support/sla-risk') return { items: {} };
+  if (p.startsWith('/api/support/tickets/') && p.endsWith('/similar')) return { items: [] };
   if (p === '/api/forecast') return forecastFixture();
   if (p === '/api/admin/roles') return {
     expectedRoles: [
