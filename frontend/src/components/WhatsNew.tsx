@@ -17,7 +17,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
   const [seen, setSeen] = useState(read);
   const [open, setOpen] = useState(false);
   const visible = (a?: Audience) => !a || a === 'all' || (a === 'support' && hasRole('first-level', 'admin')) || (a === 'admin' && hasRole('admin'));
-  // Anzeigezeitraum stellt die Administration ein (Administration → Übersicht → Neuigkeiten), 0 = alle
+  // Anzeigezeitraum stellt die Administration ein (Administration → Mitteilungen → Neuigkeiten), 0 = alle
   const cfg = useApi(() => api.get<{ changelogDays?: number }>('/api/announcement'), []);
   const days = cfg.data?.changelogDays ?? 60;
   const entries = useMemo(() => {

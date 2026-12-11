@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
@@ -19,6 +19,10 @@ import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } fro
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
 
 /* =============================================================== Hilfen */
+/** Erklärtext eingeklappt – die Seite bleibt ruhig, Details bei Bedarf. */
+function Help({ children }: { children: React.ReactNode }) {
+  return <details className="help"><summary><Icon name="info" size={16} /> Mehr dazu</summary><div className="body-s">{children}</div></details>;
+}
 
 /* =============================================================== Übersicht */
 interface SystemInfo {
@@ -49,7 +53,7 @@ function Overview() {
             <div className="kv-row"><dt>Node.js</dt><dd>{data.node}</dd></div>
             <div className="kv-row"><dt>Datenbank</dt><dd>{data.database}</dd></div>
             <div className="kv-row"><dt>Laufzeit</dt><dd>{Math.round(data.uptimeSeconds / 3600)} h</dd></div>
-            <div className="kv-row"><dt>Migrationen</dt><dd>{data.migrations.map((m) => m.name).join(', ')}</dd></div>
+            <div className="kv-row"><dt>Datenbank-Stand</dt><dd>{data.migrations.length} Migrationen{data.migrations.length ? <> · zuletzt <span className="mono">{data.migrations[data.migrations.length - 1]!.name}</span></> : null}</dd></div>
           </dl>
         </section>
         <section className="card stack">
@@ -59,16 +63,10 @@ function Overview() {
             <div className="kv-row"><dt>Audit-Log löschen nach</dt><dd>{data.retention.auditDays} Tagen</dd></div>
             <div className="kv-row"><dt>IP-Adressen entfernen nach</dt><dd>{data.retention.ipDays} Tagen</dd></div>
           </dl>
-          <p className="body-s muted">Konfiguration über Umgebungsvariablen RETENTION_* (siehe Betriebs- und Datenschutzkonzept).</p>
+          <Help>Konfiguration über die Umgebungsvariablen RETENTION_* (siehe Betriebs- und Datenschutzkonzept).</Help>
         </section>
       </div>
       <GoLiveHint />
-      <AccessLockAdmin />
-      <UpdateCard />
-      <MaintenanceAdmin />
-      <AnnouncementAdmin />
-      <ChangelogAdmin />
-      <PrivacyAdmin />
     </div>
   );
 }
@@ -96,9 +94,8 @@ function AccessLockAdmin() {
         <h2 id="lock-title" className="title-l row"><Icon name="lock" /> Zugang für Mitarbeitende</h2>
         {l ? <span className={`chip ${l.enabled ? (l.pilot ? 'tone-warning' : 'tone-error') : 'tone-success'}`}>{l.enabled ? (l.pilot ? 'nur Pilotgruppe' : 'gesperrt') : 'freigegeben'}</span> : null}
       </div>
-      <p className="body-m muted">Sperrt das Portal für alle Konten mit der Rolle <em>Mitarbeitende</em> – z. B. vor dem Go-live, bei Wartung oder einem Sicherheitsvorfall.
-        UHD und Administration arbeiten normal weiter. Gesperrte Personen sehen beim Aufruf den Hinweistext; bestehende Tickets und Konten bleiben unverändert.
-        Während der Sperre werden keine Konten wegen Inaktivität gesperrt; nach der Freigabe beginnt die Inaktivitätsfrist neu.</p>
+      <p className="body-m muted">Sperrt das Portal für Mitarbeitende – UHD und Administration arbeiten weiter.</p>
+      <Help>Gedacht z. B. vor dem Go-live, bei Wartung oder einem Sicherheitsvorfall. Gesperrte Personen sehen den Hinweistext; Tickets und Konten bleiben unverändert. Während der Sperre werden keine Konten wegen Inaktivität gesperrt; nach der Freigabe beginnt die Frist neu.</Help>
       <ErrorBanner error={cur.error ?? s.error} />
       {l?.enabled ? (
         <div className="banner tone-error"><Icon name="lock" />
@@ -143,56 +140,6 @@ function AccessLockAdmin() {
   );
 }
 
-/* ---------------------------------------------------------------- Update-Hinweis */
-interface UpdateInfo {
-  checkedAt: string; branch: string; current: string; currentDate: string; remote: string; behind: number;
-  hostScripts: boolean; fetchError: string; commits: { hash: string; date: string; subject: string }[];
-}
-function UpdateCard() {
-  const st = useApi(() => api.get<{ available: boolean; update: UpdateInfo | null }>('/api/admin/update-status').catch(() => ({ available: false, update: null })), []);
-  const u = st.data?.update;
-  if (st.loading) return null;
-  if (!u) {
-    return (
-      <section className="card stack" aria-labelledby="upd-title">
-        <h2 id="upd-title" className="title-l row"><Icon name="refresh" /> Portal-Updates</h2>
-        <p className="body-m muted">Noch keine Update-Prüfung vom Server. Einmalig als Admin-Benutzer einrichten bzw. nach einem Update erneuern:
-          <code className="block">sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh</code></p>
-      </section>
-    );
-  }
-  const checked = u.checkedAt ? fmtDateTime(u.checkedAt) : '—';
-  return (
-    <section className="card stack" aria-labelledby="upd-title">
-      <div className="row between wrap">
-        <h2 id="upd-title" className="title-l row"><Icon name="refresh" /> Portal-Updates</h2>
-        {u.behind > 0 ? <span className="chip tone-warning">{u.behind} {u.behind === 1 ? 'Änderung' : 'Änderungen'} verfügbar</span>
-          : u.remote ? <span className="chip tone-success">aktuell</span> : <span className="chip tone-neutral">unbekannt</span>}
-      </div>
-      {u.fetchError ? <div className="banner tone-warning"><Icon name="warning" /><div>GitHub war bei der letzten Prüfung nicht erreichbar: <span className="mono">{u.fetchError}</span>{u.remote ? ' – Angaben beziehen sich auf den zuletzt abgerufenen Stand.' : ''}</div></div> : null}
-      <p className="body-s muted">Stand auf dem Server: <span className="mono">{u.current || '—'}</span>{u.currentDate ? ` vom ${fmtDateTime(u.currentDate)}` : ''} · GitHub ({u.branch}): <span className="mono">{u.remote || '—'}</span> · geprüft {checked} (stündlich)</p>
-      {u.behind > 0 ? (
-        <>
-          <ul className="update-list">
-            {u.commits.map((c) => <li key={c.hash}><span className="mono muted">{c.hash}</span> {c.subject}{c.date ? <span className="body-s muted"> · {fmtDate(c.date)}</span> : null}</li>)}
-            {u.behind > u.commits.length ? <li className="muted">… und {u.behind - u.commits.length} weitere</li> : null}
-          </ul>
-          <div className="stack gap-sm">
-            <span className="body-m"><strong>Einspielen</strong> (auf dem Server als Dienstkonto <span className="mono">srp</span>; das Portal ist dabei kurz nicht erreichbar):</span>
-            <code className="block">cd /srv/srp/app && git pull && ./scripts/prod-setup.sh</code>
-            {u.hostScripts ? (
-              <>
-                <span className="body-m">Diesmal sind auch Server-Skripte dabei – danach einmalig als Admin-Benutzer:</span>
-                <code className="block">sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh</code>
-              </>
-            ) : null}
-          </div>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
 /* ---------------------------------------------------------------- Wartung planen */
 interface MWindow {
   id: string; starts_at: string; ends_at: string; message: string; announce_days: number; lock_access: boolean;
@@ -221,7 +168,8 @@ function MaintenanceAdmin() {
         <h2 id="mw-title" className="title-l row"><Icon name="schedule" /> Wartung planen</h2>
         {!form ? <button className="btn tonal small" onClick={startForm}><Icon name="add" size={16} /> Wartungsfenster</button> : null}
       </div>
-      <p className="body-m muted">Das Portal kündigt die Wartung als Banner an (ab der eingestellten Vorlaufzeit), sperrt zu Beginn auf Wunsch den Zugang für Mitarbeitende und gibt ihn zum Ende automatisch wieder frei. UHD und Administration können weiterarbeiten. Ein manuell gesperrter Zugang wird dabei nicht verändert.</p>
+      <p className="body-m muted">Kündigt eine Wartung an und sperrt auf Wunsch den Zugang für diese Zeit.</p>
+      <Help>Das Banner erscheint ab der eingestellten Vorlaufzeit. Zu Beginn wird der Zugang für Mitarbeitende gesperrt (falls gewählt) und zum Ende automatisch freigegeben. UHD und Administration arbeiten weiter; ein manuell gesperrter Zugang bleibt unverändert.</Help>
       <ErrorBanner error={list.error ?? s.error} />
       {form ? (
         <div className="stack">
@@ -288,7 +236,7 @@ function ChangelogAdmin() {
   return (
     <section className="card stack" aria-labelledby="cl-title">
       <h2 id="cl-title" className="title-l row"><Icon name="history" /> Neuigkeiten</h2>
-      <p className="body-m muted">Ältere Einträge verschwinden aus „Neuigkeiten“, sobald sie älter als der eingestellte Zeitraum sind. 0 = alle Einträge anzeigen. Die vollständige Liste steht weiterhin in CHANGELOG.md.</p>
+      <p className="body-m muted">Wie lange Einträge unter „Neuigkeiten“ sichtbar bleiben (0 = alle).</p>
       <ErrorBanner error={cur.error ?? s.error} />
       <div className="row wrap">
         <div className={`field ${valid ? '' : 'invalid'}`}><label htmlFor="cl-days">Neuigkeiten anzeigen für die letzten … Tage</label>
@@ -326,7 +274,8 @@ function AnnouncementAdmin() {
         <h2 id="ann-title" className="title-l row"><Icon name="notifications" /> Hinweisbanner</h2>
         {cur.data ? <span className={`chip ${cur.data.active ? 'tone-success' : 'tone-neutral'}`}>{cur.data.active ? 'wird angezeigt' : 'aus'}</span> : null}
       </div>
-      <p className="body-m muted">Erscheint für alle angemeldeten Personen über jeder Seite – z. B. Wartungsfenster oder bekannte Störungen. „Information“ und „Warnung“ können ausgeblendet werden (bis der Text geändert wird), „Störung“ nicht.</p>
+      <p className="body-m muted">Banner über jeder Seite für alle Angemeldeten, z. B. bei einer Störung.</p>
+      <Help>„Information“ und „Warnung“ können Nutzende ausblenden, bis der Text geändert wird; „Störung“ bleibt immer sichtbar.</Help>
       <ErrorBanner error={cur.error ?? s.error} />
       <div className="field">
         <label htmlFor="ann-text">Text</label>
@@ -636,7 +585,8 @@ function WorkflowAdmin() {
           ))}
         </div>
       </div>
-      <p className="body-m muted">Zeile = Ausgangsstatus, Spalte = Zielstatus. Die Rolle „Mitarbeitende“ gilt nur für eigene Tickets. Alle Übergänge werden serverseitig erzwungen und im Audit-Log protokolliert.</p>
+      <p className="body-m muted">Wer darf ein Ticket von welchem Status in welchen setzen? Zeile = von, Spalte = nach.</p>
+      <Help>Die Rolle „Mitarbeitende“ gilt nur für eigene Tickets. Alle Übergänge werden serverseitig erzwungen und im Audit-Log protokolliert.</Help>
       <div className="table-wrap"><table className="data">
         <thead><tr><th>von \ nach</th>{st.map((x) => <th key={x.code}>{x.label}</th>)}</tr></thead>
         <tbody>{st.map((from) => (
@@ -687,7 +637,8 @@ function SlaAdmin() {
       <ErrorBanner error={sla.error ?? s.error} />
       <ServiceHoursAdmin />
       <h2 className="headline-s">SLA-Fristen</h2>
-      <p className="body-m muted">Zeiten in Minuten. „Nur Geschäftszeiten“ zählt nur die oben eingetragenen Servicezeiten. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</p>
+      <p className="body-m muted">Fristen je Priorität in Minuten.</p>
+      <Help>„Nur Geschäftszeiten“ zählt nur die oben eingetragenen Servicezeiten. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</Help>
       <div className="table-wrap"><table className="data">
         <thead><tr><th>Priorität</th><th>Bezeichnung</th><th>Reaktion (min)</th><th>Lösung (min)</th><th>Nur Geschäftszeiten</th><th /></tr></thead>
         <tbody>{rows.map((r) => (
@@ -765,7 +716,8 @@ function ServiceHoursAdmin() {
         <h2 id="hours-title" className="headline-s">Servicezeiten</h2>
         {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : hours.data.closedToday ? `heute geschlossen (${hours.data.closedToday})` : 'jetzt geschlossen'}</span> : null}
       </div>
-      <p className="body-m muted">Je Tag ein oder mehrere Zeitfenster – z. B. 07:30–12:00 und 13:00–16:00 für eine Mittagspause. Die Zeiten erscheinen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</p>
+      <p className="body-m muted">Wann der Service Desk erreichbar ist – je Tag ein oder mehrere Zeitfenster.</p>
+      <Help>Z. B. 07:30–12:00 und 13:00–16:00 für eine Mittagspause. Die Zeiten stehen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</Help>
       <ErrorBanner error={hours.error ?? s.error} />
       {hours.loading ? <ListSkeleton rows={3} /> : (
         <>
@@ -870,7 +822,8 @@ function SolutionsAdmin() {
           <button className="btn filled" onClick={() => setEdit({ id: '', category_id: null, title: '', body: '', active: true, self_service: false, keywords: '' })}><Icon name="add" /> Neu</button>
         </div>
       </div>
-      <p className="body-m muted">Textbausteine nutzt der Support beim Lösen von Tickets. Als <strong>Selbsthilfe</strong> freigegebene Artikel schlägt zusätzlich der Assistent den Mitarbeitenden vor – formulieren Sie diese als Anleitung zum Selbermachen. Änderungen wirken im Assistenten nach spätestens einer Minute.</p>
+      <p className="body-m muted">Textbausteine zum Lösen von Tickets; als Selbsthilfe markierte schlägt auch der Hilfe-Assistent vor.</p>
+      <Help>Selbsthilfe-Artikel als Anleitung zum Selbermachen formulieren. Änderungen wirken im Assistenten nach spätestens einer Minute.</Help>
       <ErrorBanner error={sol.error} />
       {sol.loading ? <ListSkeleton /> : shown.length ? (
         <div className="grid cols-2">{shown.map((x) => (
@@ -927,7 +880,8 @@ function ReplyTemplatesAdmin() {
         <h2 className="headline-s">Antwortvorlagen</h2>
         <button className="btn filled" onClick={() => { s.setError(null); setEdit({ title: '', body: 'Hallo {Name},\n\n\n\nViele Grüße\n{Bearbeiter}', active: true, sort_order: 0 }); }}><Icon name="add" /> Neu</button>
       </div>
-      <p className="body-m muted">Der Support fügt Vorlagen im Ticket über „Antwortvorlage einfügen …“ in das Nachrichtenfeld ein und passt sie vor dem Senden an. Platzhalter: {PLACEHOLDER_HELP}. Standardlösungen unterstützen dieselben Platzhalter.</p>
+      <p className="body-m muted">Fertige Antworten, die der Support im Ticket über „Vorlage einfügen“ übernimmt.</p>
+      <Help>Platzhalter: {PLACEHOLDER_HELP}. Standardlösungen unterstützen dieselben Platzhalter.</Help>
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton /> : list.data?.items.length ? (
         <div className="grid cols-2">{list.data.items.map((x) => (
@@ -1460,46 +1414,74 @@ function AuditAdmin() {
 }
 
 /* =============================================================== Rahmen */
-const TABS = [
-  { to: '/admin', label: 'Übersicht', icon: 'dns', end: true },
-  { to: '/admin/golive', label: 'Go-live', icon: 'check' },
-  { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat' },
-  { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category' },
-  { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history' },
-  { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule' },
-  { to: '/admin/loesungen', label: 'Lösungen & Selbsthilfe', icon: 'lightbulb' },
-  { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group' },
-  { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock' },
-  { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified' },
-  { to: '/admin/audit', label: 'Audit-Log', icon: 'verified' },
+interface Section { to: string; label: string; icon: string; desc: string; end?: boolean }
+const GROUPS: { title: string; items: Section[] }[] = [
+  { title: 'Betrieb', items: [
+    { to: '/admin', label: 'Übersicht', icon: 'dns', end: true, desc: 'Kennzahlen und Systemzustand auf einen Blick.' },
+    { to: '/admin/zugang', label: 'Zugang & Wartung', icon: 'lock', desc: 'Portal für Mitarbeitende sperren oder eine Wartung planen.' },
+    { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.' },
+    { to: '/admin/golive', label: 'Go-live', icon: 'check', desc: 'Checkliste vor dem Start für alle.' },
+    { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat', desc: 'Pilotgruppe verwalten und Rückmeldungen auswerten.' },
+  ] },
+  { title: 'Service', items: [
+    { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category', desc: 'Kategorien, Anträge und ihre Formularfelder.' },
+    { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
+    { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
+    { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
+  ] },
+  { title: 'Konten & Sicherheit', items: [
+    { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
+    { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
+    { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
+    { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
+  ] },
 ];
+const SECTIONS = GROUPS.flatMap((g) => g.items);
 
 export default function Admin() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const cur = [...SECTIONS].sort((a, b) => b.to.length - a.to.length).find((x) => (x.end ? pathname === x.to || pathname === `${x.to}/` : pathname.startsWith(x.to))) ?? SECTIONS[0]!;
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="display-s">Administration</h1>
-          <p className="muted body-l">Katalog, Workflows, SLA, Benutzer & Rollen, Zertifikat und Audit – alle Änderungen werden revisionssicher protokolliert.</p>
-        </div>
-      </div>
-      <nav className="tabs" aria-label="Admin-Bereiche">
-        {TABS.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="tab"><Icon name={t.icon} size={18} />{t.label}</NavLink>)}
+    <div className="admin-layout">
+      <nav className="admin-nav" aria-label="Admin-Bereiche">
+        <h1 className="title-l admin-nav-title">Administration</h1>
+        {GROUPS.map((g) => (
+          <div key={g.title} className="admin-nav-group">
+            <span className="label-m muted">{g.title}</span>
+            {g.items.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="admin-nav-item"><Icon name={t.icon} size={18} />{t.label}</NavLink>)}
+          </div>
+        ))}
       </nav>
-      <Routes>
-        <Route index element={<Overview />} />
-        <Route path="katalog" element={<CatalogAdmin />} />
-        <Route path="workflow" element={<WorkflowAdmin />} />
-        <Route path="sla" element={<SlaAdmin />} />
-        <Route path="golive" element={<GoLiveAdmin />} />
-        <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
-        <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
-        <Route path="rollen" element={<UsersAdmin />} />
-        <Route path="zertifikat" element={<CertificateAdmin />} />
-        <Route path="sicherheit" element={<SecurityAdmin />} />
-        <Route path="audit" element={<AuditAdmin />} />
-      </Routes>
-    </>
+      <div className="admin-main">
+        <div className="admin-mobile-nav">
+          <span className="title-l" aria-hidden="true">Administration</span>
+          <label htmlFor="admin-section" className="label-m muted">Bereich</label>
+          <select id="admin-section" className="select" value={cur.to} onChange={(e) => navigate(e.target.value)}>
+            {GROUPS.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((t) => <option key={t.to} value={t.to}>{t.label}</option>)}</optgroup>)}
+          </select>
+        </div>
+        <header className="admin-head">
+          <h2 className="headline-m">{cur.label}</h2>
+          <p className="muted body-m">{cur.desc}</p>
+        </header>
+        <Routes>
+          <Route index element={<Overview />} />
+          <Route path="zugang" element={<div className="stack"><AccessLockAdmin /><MaintenanceAdmin /></div>} />
+          <Route path="mitteilungen" element={<div className="stack"><AnnouncementAdmin /><ChangelogAdmin /><PrivacyAdmin /></div>} />
+          <Route path="katalog" element={<CatalogAdmin />} />
+          <Route path="workflow" element={<WorkflowAdmin />} />
+          <Route path="sla" element={<SlaAdmin />} />
+          <Route path="golive" element={<GoLiveAdmin />} />
+          <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
+          <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
+          <Route path="rollen" element={<UsersAdmin />} />
+          <Route path="zertifikat" element={<CertificateAdmin />} />
+          <Route path="sicherheit" element={<SecurityAdmin />} />
+          <Route path="audit" element={<AuditAdmin />} />
+        </Routes>
+      </div>
+    </div>
   );
 }
 

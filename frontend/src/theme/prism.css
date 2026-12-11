@@ -1,5 +1,5 @@
 /* =============================================================================
-   Stil „Prism“ (Standard; im Benutzermenü umschaltbar)
+   Stil „Standard“ (intern „prism“; im Benutzermenü umschaltbar)
    Ruhige Graustufen mit einem Indigo-Akzent, Haarlinien statt Schatten, große Radien, Inter.
    Bedienbarkeit: breite Seitenleiste mit Text, Suchleiste mit Strg+K, Fortschrittsleiste je Ticket,
    wartende Aufgaben als hervorgehobene Karte, Kontraste nach WCAG AA, deutlicher Fokusrahmen.
@@ -144,12 +144,7 @@
 :root[data-look='prism'] .list-item:hover { background: var(--prism-hover); }
 :root[data-look='prism'] .list-item .avatar { border-radius: 10px; }
 
-/* Fortschritt je Ticket */
-:root[data-look='prism'] .t-progress { display: flex; gap: 3px; width: min(260px, 100%); margin-top: 8px; }
-:root[data-look='prism'] .t-progress > span { flex: 1; height: 4px; border-radius: 4px; background: var(--prism-line); }
-:root[data-look='prism'] .t-progress > span.done { background: var(--md-sys-color-primary); }
-:root[data-look='prism'] .t-progress.waiting > span.current { background: var(--md-ext-color-warning, var(--md-sys-color-tertiary)); }
-@media (forced-colors: active) { :root[data-look='prism'] .t-progress > span { border: 1px solid CanvasText; } :root[data-look='prism'] .t-progress > span.done { background: CanvasText; } }
+/* Fortschritt je Ticket: Grundregeln in app.css */
 
 /* ---------------- Bedienelemente ---------------- */
 :root[data-look='prism'] .btn { border-radius: 10px; font-weight: 600; letter-spacing: 0; }
@@ -216,3 +211,37 @@
 
 /* Fußzeile mit Systeminfos */
 :root[data-look='prism'] .system-footer { border-top: 1px solid var(--prism-line); }
+
+/* Nachrichten: Karte mit Haarlinie, Eingabe als ruhiges Feld */
+:root[data-look='prism'] .msg-bubble { background: var(--md-sys-color-surface-container-low); box-shadow: inset 0 0 0 1px var(--prism-line); }
+:root[data-look='prism'] .msg.mine .msg-bubble { box-shadow: none; }
+:root[data-look='prism'] .composer { background: var(--prism-card); border-radius: 14px; }
+:root[data-look='prism'] .details-card { border-radius: 18px; }
+
+/* ---------------- Statistiken: Farbreihen passend zum Standard-Design ----------------
+   Kategorisch geprüft (Farbfehlsichtigkeit, Helligkeit) mit Indigo als erster Reihe; Mengen als Indigo-Abstufung. */
+:root[data-look='prism'] .viz {
+  --c1: #4f46e5; --c2: #14b8a6; --c3: #ea580c; --c4: #9333ea; --c5: #65a30d; --c6: #0ea5e9; --c7: #db2777; --c8: #f59e0b;
+  --o1: #c7d2fe; --o2: #818cf8; --o3: #4f46e5; --o4: #312e81;
+  --viz-grid: color-mix(in srgb, var(--md-sys-color-outline-variant) 80%, transparent);
+  --viz-good: #16a34a; --viz-warning: #d97706; --viz-critical: #dc2626;
+}
+:root[data-look='prism'][data-theme='dark'] .viz {
+  --c1: #818cf8; --c2: #0d9488; --c3: #ea580c; --c4: #a855f7; --c5: #65a30d; --c6: #0ea5e9; --c7: #ec4899; --c8: #d97706;
+  --o1: #312e81; --o2: #4f46e5; --o3: #818cf8; --o4: #c7d2fe;
+  --viz-good: #22c55e; --viz-warning: #f59e0b; --viz-critical: #f87171;
+}
+:root[data-look='prism'] .viz-hbar { border-radius: 4px; }
+:root[data-look='prism'] .viz-seg { gap: 2px; }
+:root[data-look='prism'] .viz-seg-part { border-radius: 4px; }
+:root[data-look='prism'] .viz-heat-cell { border-radius: 4px; }
+:root[data-look='prism'] .viz-head .title-m { font-size: 15px; }
+:root[data-look='prism'] .viz-stat > :first-child { color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
+
+/* Startseite: Aufgaben und Schnellzugriff */
+:root[data-look='prism'] .todo-card { background: color-mix(in srgb, var(--md-sys-color-primary) 6%, var(--prism-card)); box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary); }
+:root[data-look='prism'] .quick-link { background: var(--prism-card); border-color: var(--prism-line); }
+
+/* Administration */
+:root[data-look='prism'] .admin-nav { border-right-color: var(--prism-line); }
+:root[data-look='prism'] .admin-nav-item[aria-current='page'] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }

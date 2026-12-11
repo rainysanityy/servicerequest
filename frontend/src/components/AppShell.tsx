@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
-import { OMARCHY_PALETTES, SEEDS, useTheme, type Look, type SchemeVariant, type ThemeMode } from '../theme/ThemeProvider';
+import { OMARCHY_PALETTES, useTheme, type Look, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
@@ -31,15 +31,15 @@ function useNav(): NavEntry[] {
   const items: NavEntry[] = [
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
-    { to: '/tickets', label: 'Meine Tickets', icon: 'list' },
+    { to: '/tickets', label: 'Meine Tickets', icon: 'ticket' },
     { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
-  if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'verified', badge: approvals });
+  if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
-    items.push({ to: '/konten', label: 'Konten', icon: 'key', badge: approverRequests });
+    items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
   }
-  if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'admin' });
+  if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'settings' });
   return items;
 }
 
@@ -62,15 +62,8 @@ const MODES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'dark', label: 'Dunkel', icon: 'dark' },
   { value: 'system', label: 'System', icon: 'auto' },
 ];
-const VARIANTS: { value: SchemeVariant; label: string }[] = [
-  { value: 'vibrant', label: 'Lebendig' },
-  { value: 'expressive', label: 'Expressiv' },
-  { value: 'tonal', label: 'Ruhig' },
-];
-
 const LOOKS: { value: Look; label: string }[] = [
-  { value: 'prism', label: 'Prism' },
-  { value: 'material', label: 'Material 3' },
+  { value: 'prism', label: 'Standard' },
   { value: 'omarchy', label: 'Omarchy' },
   { value: 'nothing', label: 'Nothing' },
 ];
@@ -90,7 +83,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
-  const { mode, setMode, resolved, seed, setSeed, variant, setVariant, look, setLook, palette, setPalette } = useTheme();
+  const { mode, setMode, resolved, look, setLook, palette, setPalette } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -146,24 +139,8 @@ function UserMenu() {
                   })}
                 </div>
               </>
-            ) : look === 'material' ? (
-              <>
-                <div className="label-m muted">Farbpalette</div>
-                <div className="row" role="group" aria-label="Farbpalette">
-                  {SEEDS.map((s) => (
-                    <button key={s.id} type="button" className={`swatch swatch-${s.id}`} aria-pressed={seed === s.hex}
-                      aria-label={s.label} title={s.label} onClick={() => setSeed(s.hex)} />
-                  ))}
-                </div>
-                <div className="label-m muted">Farbschema</div>
-                <div className="segmented" role="group" aria-label="Farbschema">
-                  {VARIANTS.map((v) => (
-                    <button key={v.value} type="button" aria-pressed={variant === v.value} onClick={() => setVariant(v.value)}>{v.label}</button>
-                  ))}
-                </div>
-              </>
             ) : look === 'prism' ? (
-              <p className="body-s muted">Standard: ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
+              <p className="body-s muted">Ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
             ) : (
               <p className="body-s muted">Schwarz-Weiß mit rotem Akzent und Punktmatrix-Schrift – hell oder dunkel nach „Darstellung“.</p>
             )}

@@ -161,7 +161,7 @@ const PROGRESS_STEP: Record<string, number> = {
   new: 1, in_progress: 2, waiting_for_user: 2, waiting_for_approval: 2, resolved: 3, closed: 4, rejected: 4,
 };
 const PROGRESS_LABELS = ['Eingegangen', 'In Bearbeitung', 'Gelöst', 'Geschlossen'];
-/** Fortschritt in vier Schritten (sichtbar im Stil Prism, sonst ausgeblendet; Status steht zusätzlich als Text daneben). */
+/** Fortschritt in vier Schritten (Status steht zusätzlich als Text daneben). */
 export function TicketProgress({ status }: { status: string }) {
   const step = PROGRESS_STEP[status] ?? 1;
   const waiting = status === 'waiting_for_user' || status === 'waiting_for_approval';
@@ -170,6 +170,25 @@ export function TicketProgress({ status }: { status: string }) {
       aria-label={`Fortschritt: Schritt ${step} von 4 (${PROGRESS_LABELS[step - 1]})`}>
       {PROGRESS_LABELS.map((l, i) => <span key={l} className={i < step - 1 ? 'done' : i === step - 1 ? 'done current' : ''} />)}
     </span>
+  );
+}
+
+/** Fortschritt mit Beschriftung für die Ticketseite. */
+export function TicketSteps({ status }: { status: string }) {
+  const step = PROGRESS_STEP[status] ?? 1;
+  const waiting = status === 'waiting_for_user' || status === 'waiting_for_approval';
+  return (
+    <ol className={`t-steps${waiting ? ' waiting' : ''}`} aria-label="Fortschritt">
+      {PROGRESS_LABELS.map((l, i) => {
+        const state = i < step - 1 ? 'done' : i === step - 1 ? 'current' : 'todo';
+        return (
+          <li key={l} className={state} aria-current={state === 'current' ? 'step' : undefined}>
+            <span className="t-steps-bar" aria-hidden="true" />
+            <span className="t-steps-label">{state === 'current' && waiting ? (status === 'waiting_for_user' ? 'Wartet auf Sie' : 'Wartet auf Freigabe') : l}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

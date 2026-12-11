@@ -68,38 +68,9 @@ if systemctl list-unit-files aide-check.service >/dev/null 2>&1; then
   esac
 fi
 
-# --- Portal-Updates (Administration → Übersicht) ---------------------------------
-# Holt als Eigentümer des Portal-Ordners (srp) den Stand von GitHub und vergleicht – nur lesend:
-# Es wird nichts eingespielt. Das Update selbst bleibt: git pull && ./scripts/prod-setup.sh (als srp).
-APP_DIR="${APP_DIR:-/srv/srp/app}"
-update_json='null'
-if [[ -d "$APP_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
-  owner=$(stat -c %U "$APP_DIR")
-  asown() { if [[ "$owner" == root ]]; then "$@"; else runuser -u "$owner" -- "$@"; fi; }
-  gitp() { asown git -c safe.directory="$APP_DIR" -C "$APP_DIR" "$@"; }
-  clean() { tr -d '\000-\037' | cut -c1-200; }
-  # Proxy wie in der Anmeldeumgebung des Dienstkontos (http(s)_proxy aus /etc/environment bzw. Profil)
-  fetch_err=""
-  if ! fetch_out=$(runuser -l "$owner" -c "timeout 60 git -C '$APP_DIR' fetch -q 2>&1" 2>&1); then
-    fetch_err=$(printf '%s\n' "$fetch_out" | { grep -m1 -iE 'fatal|error|could not|unable' || printf '%s\n' "$fetch_out" | head -1; } | clean)
-  fi
-  up=$(gitp rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || up=origin/main
-  head=$(gitp rev-parse --short HEAD 2>/dev/null)
-  headdate=$(gitp log -1 --format=%cI HEAD 2>/dev/null)
-  remote=$(gitp rev-parse --short "$up" 2>/dev/null)
-  behind=$(gitp rev-list --count "HEAD..$up" 2>/dev/null) || behind=0
-  hostscripts=false
-  [[ -n "$(gitp diff --name-only "HEAD...$up" -- fedora-hardening 2>/dev/null)" ]] && hostscripts=true
-  commits=$(gitp log --no-merges -20 --format='%h%x1f%cI%x1f%s' "HEAD..$up" 2>/dev/null | while IFS=$'\x1f' read -r h d subj; do
-    printf '{"hash":"%s","date":"%s","subject":"%s"},' "$(jesc "$h")" "$(jesc "$d")" "$(jesc "$(printf '%s' "$subj" | clean)")"
-  done)
-  update_json=$(printf '{"checkedAt":"%s","branch":"%s","current":"%s","currentDate":"%s","remote":"%s","behind":%d,"hostScripts":%s,"fetchError":"%s","commits":[%s]}' \
-    "$(date -Is)" "$(jesc "$up")" "$(jesc "$head")" "$(jesc "$headdate")" "$(jesc "$remote")" "${behind:-0}" "$hostscripts" "$(jesc "$fetch_err")" "${commits%,}")
-fi
-
 # --- Bericht schreiben (atomar) -----------------------------------------------
 {
-  printf '{"generatedAt":"%s","hostname":"%s","update":%s,"checks":[' "$(date -Is)" "$(jesc "$(hostname -f 2>/dev/null || hostname)")" "$update_json"
+  printf '{"generatedAt":"%s","hostname":"%s","checks":[' "$(date -Is)" "$(jesc "$(hostname -f 2>/dev/null || hostname)")"
   paste -sd, "$tmp"
   printf ']}\n'
 } > "$tmp.json"

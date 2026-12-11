@@ -34,12 +34,12 @@ export function PilotAdmin() {
           {mode === 'pilot' ? 'aktiv – nur Pilotgruppe' : mode === 'locked' ? 'Portal ganz gesperrt' : 'Portal für alle offen'}</span> : null}
       </div>
       <p className="body-m muted">Für den Test mit einer begrenzten Nutzerzahl: Hier eingetragene Personalnummern kommen ins Portal, obwohl der Zugang für Mitarbeitende gesperrt ist.
-        Aktiv ist das nur, wenn unter <Link to="/admin#zugang">Übersicht → Zugang für Mitarbeitende</Link> „gesperrt, Pilotgruppe zugelassen“ eingestellt ist. UHD und Administration haben immer Zugang.
+        Aktiv ist das nur, wenn unter <Link to="/admin/zugang">Zugang &amp; Wartung</Link> „gesperrt, Pilotgruppe zugelassen“ eingestellt ist. UHD und Administration haben immer Zugang.
         Konten der Pilotgruppe registrieren sich wie gewohnt; die Personalnummer kann schon vorher eingetragen werden.</p>
       {mode && mode !== 'pilot' ? (
         <div className="banner tone-info"><Icon name="info" />
           <div>{mode === 'open' ? 'Das Portal ist derzeit für alle Mitarbeitenden offen – die Liste wirkt erst bei gesperrtem Zugang.' : 'Der Zugang ist voll gesperrt – auch die Pilotgruppe kommt nicht hinein.'}{' '}
-            <Link to="/admin#zugang">Einstellung ändern</Link></div>
+            <Link to="/admin/zugang">Einstellung ändern</Link></div>
         </div>
       ) : null}
       <ErrorBanner error={list.error ?? s.error} />

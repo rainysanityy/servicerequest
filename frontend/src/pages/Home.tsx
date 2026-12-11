@@ -9,6 +9,8 @@ import { CATEGORY_TONE } from '../util/format';
 
 interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string; approvals_pending?: string }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 function greeting(): string {
   const h = new Date().getHours();
   if (h < 11) return 'Guten Morgen';
@@ -33,18 +35,27 @@ export default function Home() {
   const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 5 }), []);
 
   const firstName = me.name.split(' ')[0];
+  const approvals = Number(summary.data?.approvals_pending ?? 0);
+  const waitingTickets = (recent.data?.items ?? []).filter((t) => t.status === 'waiting_for_user').slice(0, 3);
+  const popular = (catalog.data?.categories ?? []).flatMap((c) => c.items).filter((i) => i.popular).slice(0, 5);
 
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
         <div>
-          <p className="title-m mt-0">{greeting()}, {firstName}!</p>
+          <p className="title-m mt-0">{greeting()}, {firstName}</p>
           <h1 id="hero-title" className="display-m">Wobei können wir helfen?</h1>
           <p className="body-l">Hardware, Software, Telefonie, Zugänge, VMs oder Zertifikate – stellen Sie Ihre Anfrage in wenigen Schritten.</p>
           <div className="hero-actions">
             <Link to="/katalog" className="btn filled large"><Icon name="add" /> Neue Anfrage</Link>
-            <Link to="/tickets" className="btn tonal large"><Icon name="list" /> Meine Tickets</Link>
+            <Link to="/tickets" className="btn tonal large"><Icon name="ticket" /> Meine Tickets</Link>
           </div>
+          {popular.length ? (
+            <div className="quick-links" aria-label="Häufig gebraucht">
+              <span className="body-s muted">Häufig gebraucht:</span>
+              {popular.map((i) => <Link key={i.id} to={`/anfrage/${i.id}`} className="quick-link">{i.name}</Link>)}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -55,22 +66,47 @@ export default function Home() {
           <Link to="/admin/rollen" className="btn tonal small">Zur Kontoverwaltung</Link>
         </div>
       ) : null}
-      {summary.data && Number(summary.data.approvals_pending ?? 0) > 0 ? (
-        <div className="banner tone-secondary" role="status">
-          <Icon name="verified" />
-          <div><strong>{summary.data.approvals_pending}</strong> Anfrage(n) Ihrer Mitarbeitenden warten auf Ihre Freigabe.</div>
-          <Link to="/freigaben" className="btn tonal small">Zu den Freigaben</Link>
-        </div>
+      {waitingTickets.length > 0 || Number(summary.data?.waiting_for_me ?? 0) > 0 || approvals > 0 ? (
+        <section className="todo" aria-labelledby="todo-title">
+          <h2 id="todo-title" className="sr-only">Wartet auf Sie</h2>
+          {waitingTickets.map((t) => (
+            <div key={t.id} className="todo-card">
+              <Icon name="message_question" />
+              <div className="todo-text"><strong>Rückfrage zu {t.number} · {t.title}</strong><span className="body-s muted">Der Service Desk braucht noch eine Angabe von Ihnen.</span></div>
+              <Link to={`/tickets/${t.id}`} className="btn filled small">Antworten</Link>
+            </div>
+          ))}
+          {waitingTickets.length === 0 && Number(summary.data?.waiting_for_me ?? 0) > 0 ? (
+            <div className="todo-card">
+              <Icon name="message_question" />
+              <div className="todo-text"><strong>{plural(Number(summary.data!.waiting_for_me), 'Ticket wartet', 'Tickets warten')} auf Ihre Antwort</strong></div>
+              <Link to="/tickets?filter=open" className="btn filled small">Ansehen</Link>
+            </div>
+          ) : null}
+          {approvals > 0 ? (
+            <div className="todo-card">
+              <Icon name="approvals" />
+              <div className="todo-text"><strong>{plural(approvals, 'Anfrage wartet', 'Anfragen warten')} auf Ihre Freigabe</strong><span className="body-s muted">Von Ihren Mitarbeitenden – mit einem Klick genehmigen oder ablehnen.</span></div>
+              <Link to="/freigaben" className="btn filled small">Entscheiden</Link>
+            </div>
+          ) : null}
+        </section>
       ) : null}
-      {summary.data && Number(summary.data.waiting_for_me) > 0 ? (
-        <div className="banner tone-warning" role="status">
-          <Icon name="info" />
-          <div>
-            {Number(summary.data.waiting_for_me) > 0 ? <div><strong>{summary.data.waiting_for_me}</strong> Ticket(s) warten auf Ihre Antwort.</div> : null}
-            <Link to="/tickets?filter=open">Jetzt ansehen</Link>
-          </div>
+
+      <section aria-labelledby="recent-title">
+        <div className="section-title">
+          <h2 id="recent-title" className="headline-s">Meine offenen Tickets</h2>
+          {recent.data && recent.data.total > recent.data.items.length ? <Link to="/tickets?filter=open" className="btn text">Alle {recent.data.total} anzeigen <Icon name="chevron" size={18} /></Link> : null}
         </div>
-      ) : null}
+        <ErrorBanner error={recent.error} />
+        {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
+          <div className="list">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
+        ) : (
+          <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
+            <p className="muted">Alles erledigt. Neue Anfragen stellen Sie über „Neue Anfrage“.</p>
+          </EmptyState></div>
+        )}
+      </section>
 
       <div className="section-title">
         <h2 className="headline-s">Kategorien</h2>
@@ -89,20 +125,6 @@ export default function Home() {
             ))}
       </div>
 
-      <section aria-labelledby="recent-title">
-        <div className="section-title">
-          <h2 id="recent-title" className="headline-s">Meine offenen Tickets</h2>
-          {summary.data ? <span className="chip tone-secondary">{summary.data.open} offen</span> : null}
-        </div>
-        <ErrorBanner error={recent.error} />
-        {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
-          <div className="list">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
-        ) : (
-          <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
-            <p className="muted">Alles erledigt. Neue Anfragen erstellen Sie über den Katalog.</p>
-          </EmptyState></div>
-        )}
-      </section>
 
       <div className="card filled stack quick-help">
         <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>

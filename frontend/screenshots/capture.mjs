@@ -411,6 +411,10 @@ try {
   });
   await shot(anna, '/tickets?filter=all', '07-meine-tickets');
   await shot(anna, `/tickets/${SR_DETAIL.id}`, '08-ticket-detail');
+  await shot(anna, `/tickets/${SR_DETAIL.id}`, '28-ticket-nachrichten', async (page) => {
+    await page.locator('.conv').scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+  });
   await shot(anna, '/statistik', '25-statistik-mitarbeitende', async (page) => {
     const bar = await page.$('.viz-plot svg rect[fill=transparent]:nth-of-type(1)');
     const box = await page.locator('.viz-plot').first().boundingBox();
@@ -425,6 +429,11 @@ try {
   const uwe = await newContext(browser, P.uwe, { dark: true });
   await shot(uwe, '/support', '09-support-queue');
   await shot(uwe, `/support/tickets/${SR_DETAIL.id}`, '10-support-bearbeitung');
+  await shot(uwe, `/support/tickets/${SR_DETAIL.id}`, '29-support-nachrichten', async (page) => {
+    await page.locator('.composer').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Interne Notiz' }).click();
+    await page.fill('#comment', 'Rückruf vereinbart, Dockingstation liegt bereit.');
+  });
   await uwe.close();
 
   const alex = await newContext(browser, P.alex, { dark: true });
@@ -432,6 +441,7 @@ try {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.35));
   });
   await shot(alex, '/admin/workflow', '12-admin-workflow');
+  await shot(alex, '/admin', '30-admin-uebersicht');
   await shot(alex, '/admin/audit', '13-admin-audit');
   await shot(alex, '/admin/rollen', '16-admin-benutzer-rollen');
   await shot(alex, '/admin/zertifikat', '26-admin-zertifikat', async (page) => {

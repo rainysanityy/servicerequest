@@ -118,3 +118,9 @@
 :root[data-theme='light'] .swatch-omarchy-nord { background: linear-gradient(135deg, #eceff4 50%, #5e81ac 50%); }
 :root[data-theme='light'] .swatch-omarchy-everforest { background: linear-gradient(135deg, #fdf6e3 50%, #8da101 50%); }
 :root[data-theme='light'] .swatch-omarchy-rosepine { background: linear-gradient(135deg, #faf4ed 50%, #286983 50%); }
+
+/* Nachrichten im Ticket (Conversation): eckig, Akzentkante */
+:root[data-look='omarchy'] .msg-bubble, :root[data-look='omarchy'] .msg.mine .msg-bubble { border-radius: 0; border-left: 2px solid var(--md-sys-color-outline); }
+:root[data-look='omarchy'] .msg.mine .msg-bubble { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); border-left-color: var(--md-sys-color-primary); }
+:root[data-look='omarchy'] .msg.internal .msg-bubble { border-left-color: var(--md-ext-color-warning); }
+:root[data-look='omarchy'] .msg-avatar, :root[data-look='omarchy'] .composer, :root[data-look='omarchy'] .t-steps-bar, :root[data-look='omarchy'] .t-progress > span { border-radius: 0; }

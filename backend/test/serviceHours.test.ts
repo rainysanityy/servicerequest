@@ -50,16 +50,3 @@ describe('Feiertage und Schließtage', () => {
     expect(upcoming(days, false, [], new Date(2026, 9, 3, 9)).closedToday).toBeNull();
   });
 });
-
-describe('Update-Hinweis', () => {
-  it('begrenzt Felder aus dem Server-Bericht', async () => {
-    const { sanitizeUpdate } = await import('../src/routes/security.js');
-    expect(sanitizeUpdate(null)).toBeNull();
-    const u = sanitizeUpdate({ behind: '3', hostScripts: 'yes', commits: [{ hash: 'abc', subject: 'x'.repeat(500) }, null], extra: 1 })!;
-    expect(u.behind).toBe(3);
-    expect(u.hostScripts).toBe(false);
-    expect(u.commits).toHaveLength(2);
-    expect(u.commits[0]!.subject).toHaveLength(200);
-    expect(u.commits[1]).toEqual({ hash: '', date: '', subject: '' });
-  });
-});

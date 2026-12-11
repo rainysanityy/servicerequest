@@ -28,7 +28,7 @@ function AccessLockNotice() {
         {lock.since ? ` seit ${new Date(lock.since).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         {lock.byName ? ` (${lock.byName})` : ''} – nur UHD und Administration können arbeiten.
       </div>
-      {hasRole('admin') ? <Link className="btn text small" to="/admin#zugang">Freigeben …</Link> : null}
+      {hasRole('admin') ? <Link className="btn text small" to="/admin/zugang">Freigeben …</Link> : null}
     </div>
   );
 }

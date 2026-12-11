@@ -4,10 +4,9 @@
 (function () {
   try {
     var p = JSON.parse(window.localStorage.getItem('srp.theme.v1') || '{}') || {};
-    // Standard ist Prism – auch ohne gespeicherte Wahl (erster Besuch). Material 3 nur, wenn ausdrücklich
-    // gewählt (gespeichert ab Version 2; ältere Einträge „material“ waren nur der damalige Standard).
-    if (!(p.look === 'omarchy' || p.look === 'nothing' || (p.look === 'material' && p.v === 2))) p.look = 'prism';
-    if (p.look !== 'material') {
+    // Standard ist Prism – auch ohne gespeicherte Wahl (erster Besuch) und für den entfallenen Stil „Material 3“.
+    if (!(p.look === 'omarchy' || p.look === 'nothing')) p.look = 'prism';
+    {
       var ids = ['tokyo', 'catppuccin', 'gruvbox', 'nord', 'everforest', 'rosepine'];
       document.documentElement.setAttribute('data-look', p.look);
       if (p.look === 'omarchy') document.documentElement.setAttribute('data-palette', ids.indexOf(p.palette) >= 0 ? p.palette : 'tokyo');

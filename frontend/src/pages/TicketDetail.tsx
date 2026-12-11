@@ -1,33 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { DuplicatesPanel } from '../components/Duplicates';
-import { FeedbackCard, fmtSnooze, SnoozeControl, useReplyTemplates } from '../components/TicketExtras';
-import { fillPlaceholders } from '../util/placeholders';
+import { FeedbackCard, SnoozeControl, useReplyTemplates } from '../components/TicketExtras';
+import { Conversation } from '../components/Conversation';
 import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { useNotifications } from '../components/Notifications';
-import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, useApi, useSnackbar } from '../components/ui';
-import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
+import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, TicketSteps, useApi, useSnackbar } from '../components/ui';
+import { fmtDate, fmtDateTime, PRIORITY_LABEL } from '../util/format';
 
 const USER_ACTION_LABEL: Record<string, { label: string; icon: string; style: string }> = {
   withdrawn: { label: 'Anfrage zurückziehen', icon: 'undo', style: 'outlined' },
   in_progress: { label: 'Nicht gelöst – erneut öffnen', icon: 'refresh', style: 'tonal' },
-};
-
-const EVENT_TEXT: Record<string, (e: { from_value: string | null; to_value: string | null }, label: (c: string | null) => string) => string> = {
-  created: () => 'Ticket erstellt',
-  status: (e, l) => `Status: ${l(e.from_value)} → ${l(e.to_value)}`,
-  priority: (e) => `Priorität: ${PRIORITY_LABEL[e.from_value ?? ''] ?? e.from_value} → ${PRIORITY_LABEL[e.to_value ?? ''] ?? e.to_value}`,
-  assigned: (e) => (e.to_value ? 'Ticket zugewiesen' : 'Zuweisung aufgehoben'),
-  withdrawn: () => 'Anfrage zurückgezogen',
-  solution: (e) => `Standardlösung angewendet: ${e.to_value ?? ''}`,
-  approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
-  beneficiary: (e) => `Gruppenantrag: ${e.to_value ?? ''} umgesetzt`,
-  merged: (e) => (e.from_value ? `Duplikat ${e.from_value} hierher zusammengeführt` : `Zusammengeführt mit ${e.to_value ?? ''}`),
-  snoozed: (e) => (e.to_value ? `Wiedervorlage bis ${fmtSnooze(e.to_value)}` : e.from_value === 'due' ? 'Wiedervorlage fällig – zurück in der Queue' : 'Wiedervorlage aufgehoben'),
 };
 
 export function renderValue(f: FieldDef, v: unknown): string {
@@ -52,16 +39,12 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
     [isSupport, catId],
   );
 
-  const [comment, setComment] = useState('');
-  const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const [pending, setPending] = useState<{ code: string; label: string } | null>(null);
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
   const templates = useReplyTemplates(isSupport);
-  // zuletzt eingefügte Vorlage: unverändert → eine andere Vorlage ersetzt sie statt sie anzuhängen
-  const lastTemplate = useRef<string | null>(null);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
   // etwas Neues hinzu (z. B. Antwort des Supports), wird das Ticket neu geladen.
@@ -91,40 +74,44 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const isBeneficiaryView = viewer === 'beneficiary';
   const showSupportPanel = isSupport && (supportView || !isRequester);
 
-  const run = async (fn: () => Promise<unknown>, okMsg: string) => {
+  const run = async (fn: () => Promise<unknown>, okMsg: string): Promise<boolean> => {
     setBusy(true);
     setActionError(null);
     try {
       await fn();
       snack(okMsg);
       detail.reload();
+      return true;
     } catch (e) {
       setActionError(e);
       if (e instanceof ApiError && e.status === 409) detail.reload();
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const sendComment = (e: FormEvent) => {
-    e.preventDefault();
-    if (!comment.trim()) return;
-    void run(async () => {
-      await api.post(`/api/tickets/${t.id}/comments`, { body: comment.trim(), internal });
-      setComment(''); lastTemplate.current = null;
-      setInternal(false);
-    }, internal ? 'Interne Notiz gespeichert' : 'Nachricht gesendet');
-  };
+  const sendComment = (body: string, internal: boolean) =>
+    run(() => api.post(`/api/tickets/${t.id}/comments`, { body, internal }), internal ? 'Interne Notiz gespeichert' : 'Nachricht gesendet');
 
   const doTransition = (code: string, withComment?: string) =>
     run(() => api.post(`/api/tickets/${t.id}/transition`, { to: code, version: t.version, ...(withComment ? { comment: withComment } : {}) }),
       `Status geändert: ${labelOf(code)}`);
 
-  // Zeitleiste aus Kommentaren und Ereignissen
-  const timeline = [
-    ...comments.map((c) => ({ kind: 'c' as const, at: c.created_at, c })),
-    ...events.filter((e) => e.event_type !== 'comment').map((e) => ({ kind: 'e' as const, at: e.created_at, e })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
+  /** Angaben aus dem Formular – beim Support offen, für Anfragende eingeklappt unter dem Verlauf */
+  const detailsCard = (open: boolean) => isBeneficiaryView ? null : (
+    <details className="card details-card" open={open || comments.length === 0}>
+      <summary><h2 className="title-l">Angaben zur Anfrage</h2><Icon name="chevron" size={20} /></summary>
+      {t.anonymized ? <p className="muted">Dieses Ticket wurde gemäß Löschkonzept anonymisiert.</p> : (
+        <dl className="kv">
+          {(t.form_schema?.fields ?? []).filter((f) => !f.when || t.form_data[f.name] !== undefined).filter((f) => !(t.form_schema?.requireOneOf?.includes(f.name) && !t.form_data[f.name])).map((f) => (
+            <div key={f.name} className="kv-row"><dt>{f.label}</dt><dd>{renderValue(f, t.form_data[f.name])}</dd></div>
+          ))}
+          {t.description ? <div className="kv-row"><dt>Weitere Hinweise</dt><dd className="pre">{t.description}</dd></div> : null}
+        </dl>
+      )}
+    </details>
+  );
 
   const userActions = allowedTransitions.filter((a) => isRequester && USER_ACTION_LABEL[a.code]);
   const backTo = supportView ? '/support' : '/tickets';
@@ -147,6 +134,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
           <span className="muted body-m">{t.category_name}{t.item_name ? ` · ${t.item_name}` : ''} · erstellt {fmtDateTime(t.created_at)}</span>
         </div>
       </header>
+      {t.merged_into || t.status === 'withdrawn' || t.status === 'rejected' ? null : <TicketSteps status={t.status} />}
 
       {t.merged_into_number ? (
         <div className="banner tone-info" role="status"><Icon name="info" />
@@ -197,80 +185,16 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
               ownView={isBeneficiaryView} onChanged={detail.reload} />
           ) : null}
 
-          {isBeneficiaryView ? null : <section className="card stack" aria-labelledby="details-title">
-            <h2 id="details-title" className="title-l">Angaben zur Anfrage</h2>
-            {t.anonymized ? <p className="muted">Dieses Ticket wurde gemäß Löschkonzept anonymisiert.</p> : (
-              <dl className="kv">
-                {(t.form_schema?.fields ?? []).filter((f) => !f.when || t.form_data[f.name] !== undefined).filter((f) => !(t.form_schema?.requireOneOf?.includes(f.name) && !t.form_data[f.name])).map((f) => (
-                  <div key={f.name} className="kv-row"><dt>{f.label}</dt><dd>{renderValue(f, t.form_data[f.name])}</dd></div>
-                ))}
-                {t.description ? <div className="kv-row"><dt>Weitere Hinweise</dt><dd className="pre">{t.description}</dd></div> : null}
-              </dl>
-            )}
-          </section>}
-
-          <section className="card stack" aria-labelledby="conv-title">
-            <h2 id="conv-title" className="title-l">Verlauf & Kommunikation</h2>
-            <div className="timeline" aria-live="polite">
-              {timeline.map((item, idx) => item.kind === 'c' ? (
-                <div key={`c${item.c.id}`} className={`bubble ${item.c.mine ? 'mine' : ''} ${item.c.internal ? 'internal' : ''}`}>
-                  <div className="who">
-                    {item.c.author_name} · {ROLE_LABEL[item.c.author_role] ?? item.c.author_role}
-                    {item.c.internal ? ' · INTERNE NOTIZ' : ''} · <time dateTime={item.c.created_at} title={fmtDateTime(item.c.created_at)}>{fmtRelative(item.c.created_at)}</time>
-                  </div>
-                  {item.c.body}
-                </div>
-              ) : (
-                <div key={`e${idx}`} className="event">
-                  {(EVENT_TEXT[item.e.event_type] ?? (() => item.e.event_type))(item.e, labelOf)}
-                  {item.e.actor_name ? ` · ${item.e.actor_name}` : ''} · {fmtDateTime(item.e.created_at)}
-                </div>
-              ))}
-            </div>
-            {canComment ? (
-              <form onSubmit={sendComment} className="stack">
-                {canInternalComment && (templates.data?.items.length ?? 0) > 0 ? (
-                  <div className="row wrap">
-                    <select className="select" aria-label="Antwortvorlage einfügen" value=""
-                      onChange={(e) => {
-                        const tpl = templates.data?.items.find((x) => x.id === e.target.value);
-                        if (!tpl) return;
-                        const filled = fillPlaceholders(tpl.body, {
-                          name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label,
-                          agent: me.name, item: t.item_name,
-                        });
-                        // Vergleich mit dem aktuellen Text VOR dem Merken der neuen Vorlage (kein State-Updater:
-                        // der liefe erst beim nächsten Rendern, wenn lastTemplate schon überschrieben ist)
-                        const prev = lastTemplate.current;
-                        const replace = !comment.trim() || (prev !== null && comment.trim() === prev.trim());
-                        setComment(replace ? filled : `${comment.trimEnd()}\n\n${filled}`);
-                        lastTemplate.current = filled;
-                        setInternal(false);
-                      }}>
-                      <option value="">Antwortvorlage einfügen …</option>
-                      {templates.data!.items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-                    </select>
-                    <span className="body-s muted">Platzhalter werden ausgefüllt – vor dem Senden anpassen. Eine andere Vorlage ersetzt die unveränderte vorige.</span>
-                    {comment && lastTemplate.current !== null && comment.trim() === lastTemplate.current.trim() ? (
-                      <button type="button" className="btn text small" onClick={() => { setComment(''); lastTemplate.current = null; }}>Vorlage entfernen</button>
-                    ) : null}
-                  </div>
-                ) : null}
-                <div className="field">
-                  <label htmlFor="comment">{isRequester && t.status === 'waiting_for_user' ? 'Ihre Antwort' : 'Nachricht'}</label>
-                  <textarea id="comment" className="textarea" maxLength={5000} value={comment} onChange={(e) => setComment(e.target.value)}
-                    placeholder={internal ? 'Interne Notiz – nur für den Support sichtbar' : 'Nachricht schreiben …'} />
-                </div>
-                <div className="row between">
-                  {canInternalComment ? (
-                    <label className="checkbox"><input type="checkbox" className="switch" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Interne Notiz</label>
-                  ) : <span />}
-                  <button className="btn filled" type="submit" disabled={busy || !comment.trim()}><Icon name="send" size={18} /> Senden</button>
-                </div>
-              </form>
-            ) : isBeneficiaryView ? null
-              : <p className="muted">Das Ticket ist abgeschlossen. Für neue Anliegen erstellen Sie bitte eine neue Anfrage.</p>}
-          </section>
+          {showSupportPanel ? detailsCard(true) : null}
+          <Conversation comments={comments} events={events} labelOf={labelOf}
+            canComment={canComment} canInternalComment={canInternalComment}
+            replyHighlight={isRequester && t.status === 'waiting_for_user'}
+            closedHint={isBeneficiaryView ? null : 'Das Ticket ist abgeschlossen. Für ein neues Anliegen stellen Sie bitte eine neue Anfrage.'}
+            requesterFirstName={t.requester_name.split(' ')[0] ?? t.requester_name}
+            busy={busy} onSend={sendComment}
+            templates={canInternalComment ? templates.data?.items : undefined}
+            placeholders={{ name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label, agent: me.name, item: t.item_name }} />
+          {showSupportPanel ? null : detailsCard(false)}
         </div>
 
         <aside className="stack sticky-side" aria-label="Ticketinformationen">
@@ -338,8 +262,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
               <div className="kv-row"><dt>Priorität</dt><dd>{PRIORITY_LABEL[t.priority]}</dd></div>
               <div className="kv-row"><dt>Angefragt von</dt><dd>{t.requester_name}{t.requester_email ? <><br /><span className="body-s muted">{t.requester_email}</span></> : null}</dd></div>
               <div className="kv-row"><dt>Bearbeitung</dt><dd>{t.assignee_name ?? 'Noch nicht zugewiesen'}</dd></div>
-              <div className="kv-row"><dt>Reaktion bis</dt><dd>{fmtDateTime(t.response_due_at)}{t.first_response_at ? ' ✓' : ''}</dd></div>
-              <div className="kv-row"><dt>Lösung bis</dt><dd className={t.overdue ? 'overdue' : ''}>{fmtDateTime(t.due_at)}</dd></div>
+              {showSupportPanel ? <div className="kv-row"><dt>Reaktion bis</dt><dd>{fmtDateTime(t.response_due_at)}{t.first_response_at ? ' ✓' : ''}</dd></div> : null}
+              {t.is_final || t.status === 'resolved' ? null : <div className="kv-row"><dt>{showSupportPanel ? 'Lösung bis' : 'Zieltermin'}</dt><dd className={t.overdue ? 'overdue' : ''}>{fmtDateTime(t.due_at)}</dd></div>}
               {!t.is_final && t.status !== 'resolved' ? <TicketEta itemId={t.catalog_item_id} createdAt={t.created_at} /> : null}
               {t.resolved_at ? <div className="kv-row"><dt>Gelöst am</dt><dd>{fmtDateTime(t.resolved_at)}</dd></div> : null}
               {t.closed_at ? <div className="kv-row"><dt>Abgeschlossen</dt><dd>{fmtDateTime(t.closed_at)}</dd></div> : null}
