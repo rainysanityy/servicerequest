@@ -265,6 +265,7 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/stats') return statsFixture(persona);
   if (p === '/api/support/sla-risk') return { items: {} };
   if (p === '/api/approvers') return { items: [] };
+  if (p === '/api/support/reply-templates') return { items: [{ id: 'r1', title: 'Abholung bereit', body: 'Ihr Gerät liegt zur Abholung bereit.' }] };
   if (p === '/api/approvers/me') return { verification: null };
   if (p.startsWith('/api/support/tickets/') && p.endsWith('/similar')) return { items: [] };
   if (p === '/api/forecast') return forecastFixture();
