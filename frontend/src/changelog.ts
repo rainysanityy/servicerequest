@@ -10,6 +10,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-12',
     items: [
+      { text: 'Support-Übersicht aufgeräumt: Die Kennzahlen oben sind jetzt die Schnellfilter, seltene Filter stehen eingeklappt darunter.', for: 'support' },
+      { text: 'Statistik im neuen Look: Abschnitte und Diagramme mit Symbolen, Ampelfarben bei Zielwerten.', for: 'support' },
       { text: 'Startseite und Katalog sind kompakter – alles Wichtige ohne langes Scrollen. Der Stil „Nothing“ ist entfallen.' },
       { text: 'Nachrichten im Ticket sind jetzt ein übersichtlicher Chat: nach Tagen getrennt, Ihre Nachrichten rechts, Statusänderungen dezent dazwischen. Strg+Enter sendet.' },
       { text: 'Auf der Startseite sehen Sie oben, was auf Sie wartet – mit einem Knopf direkt zum Antworten oder Entscheiden – und darunter häufig gebrauchte Anträge.' },

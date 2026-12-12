@@ -49,14 +49,28 @@ function Tip({ x, y, children }: { x: number; y: number; children: ReactNode }) 
 /* ------------------------------------------------------------------ Karte */
 export interface TableSpec { columns: string[]; rows: (string | number)[][] }
 
-export function ChartCard({ title, subtitle, table, children, wide }: {
-  title: string; subtitle?: string; table: TableSpec; children: ReactNode; wide?: boolean;
+/** Abschnitt der Statistikseite: Symbol, Titel und ein Satz zur Einordnung. */
+export function VizSection({ icon, title, desc }: { icon: string; title: string; desc?: string }) {
+  return (
+    <header className="viz-section">
+      <span className="viz-section-icon" aria-hidden="true"><Icon name={icon} size={22} /></span>
+      <div>
+        <h2 className="title-l mt-0 mb-0">{title}</h2>
+        {desc ? <p className="body-s muted mt-0 mb-0">{desc}</p> : null}
+      </div>
+    </header>
+  );
+}
+
+export function ChartCard({ title, subtitle, table, children, wide, icon }: {
+  title: string; subtitle?: string; table: TableSpec; children: ReactNode; wide?: boolean; icon?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
     <section className={`card viz ${wide ? 'viz-wide' : ''}`} aria-label={title}>
       <header className="viz-head">
-        <div>
+        {icon ? <span className="viz-head-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
+        <div className="viz-head-text">
           <h3 className="title-m mt-0 mb-0">{title}</h3>
           {subtitle ? <p className="body-s muted mt-0 mb-0">{subtitle}</p> : null}
         </div>
@@ -263,12 +277,15 @@ function Seg({ grow, color, text, onEnter, onLeave, active }: {
 }
 
 /* ------------------------------------------------------------------ Kennzahl */
-export function StatTile({ label, value, hint, status }: {
-  label: string; value: string; hint?: string; status?: 'good' | 'warning' | 'critical';
+export function StatTile({ label, value, hint, status, icon }: {
+  label: string; value: string; hint?: string; status?: 'good' | 'warning' | 'critical'; icon?: string;
 }) {
   return (
-    <div className="viz-stat">
-      <span className="label-l muted">{label}</span>
+    <div className={`viz-stat${status ? ` is-${status}` : ''}`}>
+      <span className="viz-stat-top">
+        <span className="label-l muted">{label}</span>
+        {icon ? <span className="viz-stat-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
+      </span>
       <span className="viz-stat-value">{value}</span>
       {status ? (
         <span className={`viz-status ${status}`}>

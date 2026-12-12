@@ -49,27 +49,26 @@ Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/
 
 Den Arbeitsbereich öffnen Sie über **Support** in der Navigation.
 
-**Kennzahlen (oben):**
+**Kennzahlen = Schnellfilter (oben):** Jede Kachel zeigt eine Zahl und filtert per Klick die Liste darunter; ein zweiter Klick hebt den Filter auf. Kacheln mit 0 sind grau.
 
 | Kachel | Bedeutung |
 |---|---|
 | Neu | Tickets im Status *Neu* |
 | Nicht zugewiesen | Neue Tickets ohne Bearbeiter/in |
 | Mir zugewiesen | Ihre offenen Tickets |
-| SLA überschritten | Offene Tickets, deren Lösungsfrist abgelaufen ist |
-| Kritisch offen | Offene Tickets mit Priorität *Kritisch* |
-| Gelöst (7 Tage) | In den letzten 7 Tagen gelöste Tickets |
+| SLA überschritten | Offene Tickets, deren Lösungsfrist abgelaufen ist (rot) |
+| Kritisch | Offene Tickets mit Priorität *Kritisch* |
 
-**Schnellfilter:** *Nicht zugewiesen*, *Mir zugewiesen*, *SLA überschritten* (erneutes Klicken hebt den Filter auf).
+Die Zahl der in den letzten 7 Tagen gelösten Tickets steht unter der Überschrift.
 
 **Erste Reaktion:** Als Reaktion zählt die erste Nachricht, Statusänderung, Übernahme („Mir zuweisen“ bei einem neuen Ticket) oder Lösung durch den Support – nicht Aktionen der anfragenden Person selbst.
 
 **SLA-Ampel:** Jedes offene Ticket zeigt die Restzeit bis zur nächsten Frist – bis zur ersten Reaktion „Reaktion noch 1 h 20 min“, danach „Lösung noch …“. Grün: weniger als die Hälfte der Zeit verbraucht, gelb: ab 50 %, rot: ab 80 % oder „überfällig seit …“. Die Anzeige aktualisiert sich jede Minute; der Tooltip nennt Fälligkeit und verbrauchten Anteil. Dieselbe Ampel steht im Ticket neben dem Status.
 
-**Werkzeugleiste:** Ansicht (*Offen / Abgeschlossen / Alle*), Suche (Ticketnummer, Titel, Name der anfragenden Person), Filter nach Priorität, Kategorie und Bearbeiter/in, Sortierung (*Priorität*, *SLA-Fälligkeit*, *Neueste*, *Älteste*, *Zuletzt aktualisiert*).
+**Werkzeugleiste:** Ansicht (*Offen / Abgeschlossen / Alle*), Suche (Ticketnummer, Titel, Name der anfragenden Person), *Zurückgestellt*, *Mehrere auswählen* und – sobald etwas gefiltert ist – *Filter zurücksetzen*. Unter **Weitere Filter und Sortierung** (eingeklappt; die Zahl zeigt aktive Filter) stehen Priorität, Kategorie, Bearbeiter/in und Sortierung (*Priorität*, *SLA-Fälligkeit*, *Neueste*, *Älteste*, *Zuletzt aktualisiert*).
 
 ::: tip
-Empfohlene Arbeitsweise zu Schichtbeginn: Sortierung **„Nach SLA-Fälligkeit“**, Schnellfilter **„Nicht zugewiesen“** – so werden die dringendsten Tickets zuerst sichtbar. Filter bleiben in der Adresszeile erhalten und können als Lesezeichen gespeichert werden.
+Empfohlene Arbeitsweise zu Schichtbeginn: unter *Weitere Filter* Sortierung **„Nach SLA-Fälligkeit“**, dann Kachel **„Nicht zugewiesen“** – so werden die dringendsten Tickets zuerst sichtbar. Filter bleiben in der Adresszeile erhalten und können als Lesezeichen gespeichert werden.
 :::
 
 ## Bearbeitungsablauf

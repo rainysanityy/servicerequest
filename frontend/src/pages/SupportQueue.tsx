@@ -4,18 +4,22 @@ import { api } from '../api/client';
 import type { Agent, Category, Paged, Solution, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
-import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, Skeleton, TicketRow, useApi, type SlaRisk } from '../components/ui';
+import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 
 interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string; snoozed?: string }
 
 type View = 'open' | 'all' | 'final';
 
-const QUICK = [
-  { key: 'unassigned', label: 'Nicht zugewiesen', icon: 'inbox', patch: { assignee: 'unassigned', overdue: null } },
-  { key: 'mine', label: 'Mir zugewiesen', icon: 'person', patch: { assignee: 'me', overdue: null } },
-  { key: 'overdue', label: 'SLA überschritten', icon: 'schedule', patch: { overdue: 'true', assignee: null } },
+/** Kennzahlen sind zugleich Schnellfilter: Klick filtert die Liste, erneuter Klick hebt den Filter auf. */
+const QUEUES = [
+  { key: 'new', label: 'Neu', icon: 'inbox', param: 'status', value: 'new', tone: 'primary' },
+  { key: 'unassigned', label: 'Nicht zugewiesen', icon: 'user_off', param: 'assignee', value: 'unassigned', tone: 'primary' },
+  { key: 'mine', label: 'Mir zugewiesen', icon: 'person', param: 'assignee', value: 'me', tone: 'primary' },
+  { key: 'overdue', label: 'SLA überschritten', icon: 'alarm', param: 'overdue', value: 'true', tone: 'critical' },
+  { key: 'critical', label: 'Kritisch', icon: 'flame', param: 'priority', value: 'critical', tone: 'warning' },
 ] as const;
+const QUICK_PARAMS: Record<string, string | null> = { status: null, assignee: null, overdue: null, priority: null };
 
 type BulkAction = 'me' | 'assign' | 'priority' | 'solution' | 'snooze';
 
@@ -76,53 +80,52 @@ export default function SupportQueue() {
     } catch (e) { setBulkError(e); } finally { setBulkBusy(false); }
   };
 
-  const kpis: { label: string; value?: string; tone: string }[] = [
-    { label: 'Neu', value: stats.data?.new, tone: 'tone-primary' },
-    { label: 'Nicht zugewiesen', value: stats.data?.unassigned, tone: 'tone-secondary' },
-    { label: 'Mir zugewiesen', value: stats.data?.mine, tone: 'tone-tertiary' },
-    { label: 'SLA überschritten', value: stats.data?.overdue, tone: 'tone-error' },
-    { label: 'Kritisch offen', value: stats.data?.critical, tone: 'tone-warning' },
-    { label: 'Gelöst (7 Tage)', value: stats.data?.resolved_7d, tone: 'tone-success' },
-  ];
   const snoozedOnly = get('snoozed') === 'only';
+  const extraFilters = ['priority', 'category', 'assignee'].filter((k) => get(k) && !QUEUES.some((x) => x.param === k && x.value === get(k))).length
+    + (get('sort') && get('sort') !== 'priority' ? 1 : 0);
+  const anyFilter = ['status', 'assignee', 'overdue', 'priority', 'category', 'q', 'snoozed'].some((k) => get(k));
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head compact">
         <div>
-          <h1 className="display-s">Support-Arbeitsbereich</h1>
-          <p className="muted body-l">First-Level-Support: sichten, priorisieren, zuweisen und lösen.</p>
+          <h1 className="headline-l">Support</h1>
+          <p className="muted body-m">{stats.data ? `${stats.data.resolved_7d} Tickets in den letzten 7 Tagen gelöst.` : 'Tickets sichten, zuweisen und lösen.'}</p>
         </div>
-        <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" /> Aktualisieren</button>
+        <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" size={20} /> Aktualisieren</button>
       </div>
 
-      <div className="kpi-row" aria-label="Kennzahlen">
-        {kpis.map((k) => (
-          <div key={k.label} className={`stat ${k.tone}`}>
-            <span className="label-l">{k.label}</span>
-            {k.value === undefined ? <Skeleton height={40} width={60} /> : <span className="value">{k.value}</span>}
-          </div>
-        ))}
-      </div>
-
-      <div className="row" role="group" aria-label="Schnellfilter">
-        {QUICK.map((f) => {
-          const active = f.key === 'overdue' ? get('overdue') === 'true' : get('assignee') === f.patch.assignee;
+      <div className="queue-tiles" role="group" aria-label="Kennzahlen und Schnellfilter">
+        {QUEUES.map((k) => {
+          const active = get(k.param) === k.value;
+          const value = stats.data?.[k.key as keyof Stats];
           return (
-            <button key={f.key} className="chip filter" aria-pressed={active}
-              onClick={() => update(active ? { assignee: null, overdue: null } : { ...f.patch })}>
-              <Icon name={active ? 'check' : f.icon} size={18} /> {f.label}
+            <button key={k.key} type="button" className={`queue-tile tone-${k.tone}${active ? ' active' : ''}${value && value !== '0' ? '' : ' empty'}`} aria-pressed={active}
+              onClick={() => update(active ? QUICK_PARAMS : { ...QUICK_PARAMS, [k.param]: k.value, view: null })}>
+              <span className="queue-tile-icon" aria-hidden="true"><Icon name={k.icon} size={18} /></span>
+              <span className="queue-tile-value">{value === undefined ? '–' : value}</span>
+              <span className="queue-tile-label">{k.label}</span>
             </button>
           );
         })}
+      </div>
+
+      <div className="queue-toolbar">
+        <Segmented<View> label="Ansicht" value={view} onChange={(v) => update({ view: v })}
+          options={[{ value: 'open', label: 'Offen' }, { value: 'final', label: 'Abgeschlossen' }, { value: 'all', label: 'Alle' }]} />
+        <div className="search">
+          <Icon name="search" />
+          <label htmlFor="sq" className="sr-only">Tickets suchen</label>
+          <input id="sq" className="input" type="search" placeholder="Nummer, Titel oder Person" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
+        </div>
         <button className="chip filter" aria-pressed={snoozedOnly} title="Tickets mit Wiedervorlage (in „Offen“ sonst ausgeblendet)"
           onClick={() => update({ snoozed: snoozedOnly ? null : 'only' })}>
-          <Icon name={snoozedOnly ? 'check' : 'history'} size={18} /> Zurückgestellt{stats.data?.snoozed && stats.data.snoozed !== '0' ? ` (${stats.data.snoozed})` : ''}
+          <Icon name="history" size={16} /> Zurückgestellt{stats.data?.snoozed && stats.data.snoozed !== '0' ? ` (${stats.data.snoozed})` : ''}
         </button>
-        <span className="grow" />
         <button className="chip filter" aria-pressed={selecting} onClick={() => { setSelecting((x) => !x); setSelected(new Set()); }}>
-          <Icon name={selecting ? 'close' : 'done_all'} size={18} /> {selecting ? 'Auswahl beenden' : 'Mehrere auswählen'}
+          <Icon name={selecting ? 'close' : 'done_all'} size={16} /> {selecting ? 'Auswahl beenden' : 'Mehrere auswählen'}
         </button>
+        {anyFilter ? <button className="btn text small" onClick={() => { setQ(''); update({ ...QUICK_PARAMS, category: null, q: null, snoozed: null, sort: null }); }}>Filter zurücksetzen</button> : null}
       </div>
 
       {selecting ? (
@@ -160,14 +163,10 @@ export default function SupportQueue() {
         </div>
       ) : null}
 
-      <div className="toolbar">
-        <Segmented<View> label="Ansicht" value={view} onChange={(v) => update({ view: v })}
-          options={[{ value: 'open', label: 'Offen' }, { value: 'final', label: 'Abgeschlossen' }, { value: 'all', label: 'Alle' }]} />
-        <div className="search">
-          <Icon name="search" />
-          <label htmlFor="sq" className="sr-only">Tickets suchen</label>
-          <input id="sq" className="input" type="search" placeholder="Nummer, Titel oder Person" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
-        </div>
+      <details className="queue-more" open={extraFilters > 0}>
+        <summary><Icon name="filter" size={16} /> Weitere Filter und Sortierung{extraFilters ? <span className="count">{extraFilters}</span> : null}</summary>
+        <div className="queue-more-body">
+
         <label className="sr-only" htmlFor="f-prio">Priorität</label>
         <select id="f-prio" className="select" value={get('priority')} onChange={(e) => update({ priority: e.target.value || null })}>
           <option value="">Alle Prioritäten</option>
@@ -193,7 +192,8 @@ export default function SupportQueue() {
           <option value="oldest">Älteste zuerst</option>
           <option value="updated">Zuletzt aktualisiert</option>
         </select>
-      </div>
+        </div>
+      </details>
 
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
