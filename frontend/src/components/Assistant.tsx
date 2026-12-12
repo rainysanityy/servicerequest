@@ -35,6 +35,11 @@ const bot = (body: ReactNode): Msg => ({ id: ++seq, from: 'bot', body });
 const user = (body: ReactNode): Msg => ({ id: ++seq, from: 'user', body });
 
 const OPEN_EVENT = 'srp:assistant-open';
+/** Kleine Eastereggs – nur bei genau dieser Eingabe, alles andere läuft normal weiter. */
+const EGGS: Record<string, string> = {
+  '42': 'Die Antwort auf die Frage nach dem Leben, dem Universum und dem ganzen Rest. Für alles andere: einfach Ihr Anliegen beschreiben. 🙂',
+  'kaffee': '☕ Fehler 418: Ich bin eine Teekanne. Kaffee kann ich leider (noch) nicht beantragen – aber fast alles andere.',
+};
 /** Öffnet den Hilfe-Assistenten und setzt den Cursor ins Eingabefeld (Kopfleiste, Strg+K). */
 export function openAssistant() { window.dispatchEvent(new Event(OPEN_EVENT)); }
 
@@ -108,6 +113,8 @@ export function Assistant() {
     const q = text.trim();
     if (!q || busyRef.current) return;
     if (!silent && !afterArticle) { push(user(q)); lastQuery.current = q; }
+    const egg = EGGS[q.toLowerCase().replace(/[!?.\s]+$/u, '')];
+    if (egg && !silent && !afterArticle) { push(bot(egg)); return; }
     busyRef.current = true; setBusy(true);
     try {
       const r = await api.get<Answer>('/api/assistant', { q: q.slice(0, 500) });

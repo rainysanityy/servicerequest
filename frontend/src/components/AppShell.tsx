@@ -10,6 +10,7 @@ import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
 import { Assistant, openAssistant } from './Assistant';
+import { EasterEgg } from './EasterEgg';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -232,6 +233,7 @@ function Shell({ children }: { children: ReactNode }) {
         <NavItems items={items} />
       </nav>
       <Assistant />
+      <EasterEgg />
     </div>
   );
 }

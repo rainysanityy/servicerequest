@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Kleines Easteregg (bewusst nicht im Benutzerhandbuch): Konami-Code im Portal sowie „42“ und „Kaffee“ im Hilfe-Assistenten – rein im Browser, nichts wird gespeichert; respektiert „Bewegung reduzieren“
 - **DSGVO-Auskunft (Art. 15):** Admins exportieren unter *Benutzer & Rollen* alle Daten zu einer Person als Datei – lesbare Übersicht (HTML, druckbar als PDF) oder JSON; Vorgang Pflicht, Audit `admin.user.data_export`, Handelnde Dritte nur als Rolle, interne Notizen nur auf Auswahl; ersetzt den SQL-Export im Betriebskonzept
 
 ### Geändert

@@ -1042,3 +1042,8 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .cat-tag.pop { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .cat-tag.appr { background: color-mix(in srgb, var(--md-ext-color-warning, #b45309) 16%, transparent); color: var(--md-ext-color-warning, #b45309); }
 @media (max-width: 600px) { .cat-sections { grid-template-columns: minmax(0, 1fr); } .cat-tiles, .cat-sections.single .cat-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* Easteregg (Konami-Code): Logo dreht eine Runde */
+@keyframes egg-roll { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.egg-roll .brand-mark { display: inline-grid; animation: egg-roll 1.2s cubic-bezier(.3, 1.4, .5, 1); }
+@media (prefers-reduced-motion: reduce) { .egg-roll .brand-mark { animation: none; } }
