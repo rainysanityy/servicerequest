@@ -35,6 +35,49 @@ function actorLabel(sub: string | null, self: string, roles: string[] | null | u
   if (roles?.includes('first-level')) return ROLE_NAME['first-level']!;
   return 'Andere Person';
 }
+const PRIO: Record<string, string> = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', critical: 'Kritisch' };
+const APPROVAL: Record<string, string> = { pending: 'offen', requested: 'angefragt', approved: 'genehmigt', rejected: 'abgelehnt' };
+const VIA: Record<string, string> = { approver: 'Freigabeperson', support: 'IT-Support' };
+const EVENT: Record<string, string> = {
+  created: 'Erstellt', status: 'Status geändert', priority: 'Priorität geändert', assigned: 'Zuständigkeit geändert',
+  comment: 'Nachricht', withdrawn: 'Zurückgezogen', solution: 'Lösung', approval: 'Freigabe', beneficiary: 'Personen erledigt',
+  merged: 'Zusammengeführt', snoozed: 'Wiedervorlage',
+};
+const MOOD: Record<string, string> = { good: 'gut', neutral: 'neutral', bad: 'schlecht' };
+const VERIF: Record<string, string> = { requested: 'beantragt', approved: 'freigeschaltet', rejected: 'abgelehnt', revoked: 'aufgehoben' };
+interface FormField { name: string; label: string; type?: string; options?: { value: string; label: string }[] }
+/** Formularangaben mit den Feldbeschriftungen des Formulars statt technischer Feldnamen. */
+function readableForm(data: unknown, schema: unknown): Record<string, unknown> {
+  const values = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const fields = ((schema as { fields?: FormField[] } | null)?.fields ?? []);
+  const out: Record<string, unknown> = {};
+  const used = new Set<string>(['_test']);
+  for (const f of fields) {
+    if (!(f.name in values)) continue;
+    used.add(f.name);
+    const v = values[f.name];
+    out[f.label] = f.type === 'select' ? f.options?.find((o) => o.value === v)?.label ?? v : v;
+  }
+  for (const [k, v] of Object.entries(values)) if (!used.has(k)) out[k] = v;
+  return out;
+}
+const OUTCOME: Record<string, string> = { success: 'erfolgreich', denied: 'verweigert', failure: 'fehlgeschlagen' };
+/** Protokolldetails als eine Textzeile (Tabelle statt verschachtelter Blöcke). */
+function compact(x: unknown): string | null {
+  if (!x || typeof x !== 'object' || Object.keys(x).length === 0) return null;
+  return Object.entries(x as Record<string, unknown>)
+    .map(([k, v]) => `${k}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}`).join('; ').slice(0, 2000);
+}
+const tr = (m: Record<string, string>, v: unknown) => (v === null || v === undefined ? null : m[String(v)] ?? v);
+/** Werte im Ticketverlauf lesbar machen; Kennungen von Personen nie ausgeben. */
+function eventValue(type: unknown, v: unknown, self: string, statuses: Map<string, string>): unknown {
+  if (v === null || v === undefined) return null;
+  if (type === 'assigned') return v === self ? 'Sie' : 'IT-Support';
+  if (type === 'status' || type === 'created' || type === 'withdrawn') return statuses.get(String(v)) ?? v;
+  if (type === 'priority') return tr(PRIO, v);
+  if (type === 'approval') return tr(APPROVAL, v);
+  return v;
+}
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ?? null);
 
 async function q<T extends Row>(db: pg.Pool | pg.PoolClient, sql: string, params: unknown[]): Promise<{ rows: T[]; truncated: boolean }> {
@@ -53,10 +96,12 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   const truncated: string[] = [];
   const note = (name: string, t: boolean) => { if (t) truncated.push(name); };
 
+  const statuses = new Map((await db.query<{ code: string; label: string }>('SELECT code, label FROM ticket_statuses')).rows.map((r) => [r.code, r.label]));
+
   // ---------------------------------------------------------------- eigene Tickets
   const tk = await q<Row>(db,
     `SELECT t.id, t.number, t.title, t.description, t.form_data, s.label AS status, t.priority,
-            c.name AS category, ci.name AS catalog_item, t.beneficiary_mode,
+            c.name AS category, ci.name AS catalog_item, ci.form_schema, t.beneficiary_mode,
             t.requester_sub = $1 AS is_requester, t.created_by_sub = $1 AS created_by_me,
             t.created_at, t.updated_at, t.due_at, t.resolved_at, t.closed_at, t.anonymized,
             m.number AS merged_into
@@ -102,9 +147,9 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       nummer: t['number'],
       titel: t['title'],
       beschreibung: t['description'],
-      formularangaben: t['form_data'],
+      formularangaben: readableForm(t['form_data'], t['form_schema']),
       status: t['status'],
-      prioritaet: t['priority'],
+      prioritaet: tr(PRIO, t['priority']),
       kategorie: t['category'],
       katalogeintrag: t['catalog_item'] ?? null,
       ihre_rolle: !t['is_requester'] ? 'von Ihnen im Auftrag einer anderen Person angelegt'
@@ -121,7 +166,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
         e_mail: b['email'] ?? null, anzahl: b['member_count'] ?? null, notiz: b['note'] ?? null, erledigt_am: iso(b['done_at']),
       })),
       freigabe: a ? {
-        freigabeperson_e_mail: a['approver_email'], ergebnis: a['state'], entschieden_ueber: a['decided_via'] ?? null,
+        freigabeperson_e_mail: a['approver_email'], ergebnis: tr(APPROVAL, a['state']), entschieden_ueber: tr(VIA, a['decided_via']),
         kommentar: a['comment'] ?? null, angefragt_am: iso(a['created_at']), entschieden_am: iso(a['decided_at']),
       } : null,
       bewertung: f ? { sterne: f['rating'], kommentar: f['comment'] ?? null, am: iso(f['created_at']) } : null,
@@ -132,8 +177,10 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
         text: c['body'],
       })),
       verlauf: (eBy.get(id) ?? []).map((e) => ({
-        am: iso(e['created_at']), ereignis: e['event_type'], von: e['from_value'] ?? null, nach: e['to_value'] ?? null,
-        durch: actorLabel(e['actor_sub'] as string | null, sub, e['roles'] as string[] | null),
+        am: iso(e['created_at']), ereignis: tr(EVENT, e['event_type']),
+        von: eventValue(e['event_type'], e['from_value'], sub, statuses), nach: eventValue(e['event_type'], e['to_value'], sub, statuses),
+        durch: ((l) => (l === 'Andere Person' && e['event_type'] === 'approval' ? 'Freigabeperson' : l))(
+          actorLabel(e['actor_sub'] as string | null, sub, e['roles'] as string[] | null)),
       })),
     };
   });
@@ -179,6 +226,23 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   note('freigaben', approverOf.truncated); note('benachrichtigungen', notifications.truncated);
   note('portal_feedback', portalFeedback.truncated); note('protokoll', audit.truncated);
 
+  // Kennungen anderer Personen in Protokolldetails unkenntlich machen (Art. 15 Abs. 4 DSGVO)
+  const strings = new Set<string>();
+  const walk = (x: unknown) => {
+    if (typeof x === 'string' && x.length <= 255) strings.add(x);
+    else if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === 'object') Object.values(x).forEach(walk);
+  };
+  audit.rows.forEach((r) => walk(r['details']));
+  const others = new Set(strings.size ? (await db.query<{ sub: string }>(
+    'SELECT sub FROM user_profiles WHERE sub = ANY($1) AND sub <> $2', [[...strings], sub])).rows.map((r) => r.sub) : []);
+  const scrub = (x: unknown): unknown => {
+    if (typeof x === 'string') return others.has(x) ? '[andere Person]' : x === sub ? '[Sie]' : x;
+    if (Array.isArray(x)) return x.map(scrub);
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, val]) => [k, scrub(val)]));
+    return x;
+  };
+
   const notice = (await db.query<{ version: number; body: string }>(
     'SELECT version, body FROM privacy_notices ORDER BY version DESC LIMIT 1')).rows[0] ?? null;
 
@@ -223,11 +287,11 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     })),
     freigaben: {
       als_freigabeperson: approverOf.rows.map((a) => ({
-        ticket: a['number'], ergebnis: a['state'], entschieden_ueber: a['decided_via'] ?? null, kommentar: a['comment'] ?? null,
+        ticket: a['number'], ergebnis: tr(APPROVAL, a['state']), entschieden_ueber: tr(VIA, a['decided_via']), kommentar: a['comment'] ?? null,
         angefragt_am: iso(a['created_at']), entschieden_am: iso(a['decided_at']), von_ihnen_entschieden: a['decided_by_me'] ?? false,
       })),
       freischaltung_abteilungsleitung: v ? {
-        status: v['state'], abteilung: v['department'], notiz: v['note'] ?? null, beantragt_am: iso(v['requested_at']),
+        status: tr(VERIF, v['state']), abteilung: v['department'], notiz: v['note'] ?? null, beantragt_am: iso(v['requested_at']),
         entschieden_am: iso(v['decided_at']), begruendung: v['decision_comment'] ?? null,
       } : null,
       vertretungen: delegations.rows.map((d) => ({
@@ -240,16 +304,17 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     },
     eigene_beitraege_in_anderen_tickets: {
       nachrichten: ownComments.rows.map((c) => ({ ticket: c['number'], am: iso(c['created_at']), intern: c['internal'], text: c['body'] })),
-      aktionen: ownActions.rows.map((e) => ({ ticket: e['number'], am: iso(e['created_at']), ereignis: e['event_type'], von: e['from_value'] ?? null, nach: e['to_value'] ?? null })),
+      aktionen: ownActions.rows.map((e) => ({ ticket: e['number'], am: iso(e['created_at']), ereignis: tr(EVENT, e['event_type']),
+        von: eventValue(e['event_type'], e['from_value'], sub, statuses), nach: eventValue(e['event_type'], e['to_value'], sub, statuses) })),
       ihnen_zugewiesene_tickets: assigned.rows.map((t) => ({ ticket: t['number'], status: t['status'], erstellt_am: iso(t['created_at']) })),
     },
-    benachrichtigungen: notifications.rows.map((n) => ({ am: iso(n['created_at']), art: n['kind'], text: n['message'], ticket: n['number'] ?? null, gelesen_am: iso(n['read_at']) })),
-    portal_feedback: portalFeedback.rows.map((f) => ({ am: iso(f['created_at']), stimmung: f['mood'], text: f['message'], seite: f['page'] ?? null, erledigt_am: iso(f['done_at']) })),
+    benachrichtigungen: notifications.rows.map((n) => ({ am: iso(n['created_at']), text: n['message'], ticket: n['number'] ?? null, gelesen_am: iso(n['read_at']) })),
+    portal_feedback: portalFeedback.rows.map((f) => ({ am: iso(f['created_at']), stimmung: tr(MOOD, f['mood']), text: f['message'], seite: f['page'] ?? null, erledigt_am: iso(f['done_at']) })),
     protokoll: audit.rows.map((a) => ({
       zeit: iso(a['ts']), aktion: a['action'], objekt: `${a['entity_type']}${a['entity_id'] ? ` ${a['entity_id']}` : ''}`,
-      ergebnis: a['outcome'], ip_adresse: a['ip'] ?? null,
+      ergebnis: tr(OUTCOME, a['outcome']), ip_adresse: a['ip'] ?? null,
       durch: actorLabel(a['actor_sub'] as string | null, sub, a['actor_roles'] as string[] | null),
-      details: a['details'],
+      details: compact(scrub(a['details'])),
     })),
   };
 }
@@ -261,13 +326,14 @@ const LABEL: Record<string, string> = {
   freigaben: 'Freigaben', eigene_beitraege_in_anderen_tickets: 'Ihre Beiträge in Tickets anderer Personen',
   benachrichtigungen: 'Benachrichtigungen', portal_feedback: 'Feedback zum Portal', protokoll: 'Protokoll (Audit-Log)',
   e_mail: 'E-Mail', e_mail_bestaetigt: 'E-Mail bestätigt', prioritaet: 'Priorität', faellig_am: 'Fällig am', geloest_am: 'Gelöst am',
-  zusammengefuehrt_mit: 'Zusammengeführt mit', freigabeperson_e_mail: 'Freigabeperson (E-Mail)', entschieden_ueber: 'Entschieden über',
+  freigabeperson_e_mail: 'Freigabeperson (E-Mail)', entschieden_ueber: 'Entschieden über',
   ip_adresse: 'IP-Adresse', datenschutzerklaerung: 'Datenschutzerklärung', datenschutzerklaerung_bestaetigt: 'Datenschutzerklärung bestätigt',
   empfaenger: 'Empfänger', speicherdauer: 'Speicherdauer', herkunft_der_daten: 'Herkunft der Daten', nicht_enthalten: 'Nicht enthalten',
   abgeschnittene_listen: 'Abgekürzte Listen', interne_notizen_enthalten: 'Interne Notizen enthalten', fuer_personen: 'Für Personen',
   wegen_inaktivitaet_gesperrt_am: 'Wegen Inaktivität gesperrt am', von_ihnen_entschieden: 'Von Ihnen entschieden',
   begruendung: 'Begründung', ihnen_zugewiesene_tickets: 'Ihnen zugewiesene Tickets', andere_person_e_mail: 'Andere Person (E-Mail)',
-  formularangaben: 'Formularangaben',
+  formularangaben: 'Formularangaben', ihre_rolle: 'Ihre Rolle', zuletzt_geaendert: 'Zuletzt geändert', erstellt_durch: 'Erstellt durch',
+  rolle_im_portal: 'Rolle im Portal', anmeldeverfahren: 'Anmeldeverfahren', eingerichtet_am: 'Eingerichtet am', zusammengefuehrt_mit: 'Zusammengeführt mit',
 };
 const label = (k: string) => LABEL[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -322,7 +388,7 @@ export function personalDataHtml(data: Record<string, unknown>, title: string): 
   dl { display: grid; grid-template-columns: minmax(180px, 30%) 1fr; gap: 4px 16px; margin: 0; }
   dt { color: #5b5b6e; } dd { margin: 0; overflow-wrap: anywhere; }
   table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 14px; }
-  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #ececf2; overflow-wrap: anywhere; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #ececf2; overflow-wrap: break-word; }
   th { background: #f1f1f7; font-weight: 600; }
   .none { color: #8a8a9a; }
   .meta { color: #5b5b6e; margin: 0; }
