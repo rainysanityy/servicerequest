@@ -1007,10 +1007,11 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .row-actions { display: grid; grid-template-columns: repeat(3, 36px); gap: 2px; justify-content: end; }
 .row-actions .icon-btn { width: 36px; height: 36px; }
 
-/* Hilfe-Assistent: Einstieg über die Suche in der Kopfleiste (Strg+K) – kein schwebender Knopf über Inhalten */
-.assist-launcher { display: none !important; }
-.assist-panel { bottom: 24px; }
+/* Hilfe-Assistent: kleiner runder Knopf unten rechts (nur Symbol), verdeckt kaum Inhalte; mobil über Lupe und Menü */
+.assist-launcher { width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 50%; }
+.assist-launcher .assist-launcher-label { display: none; }
 @media (max-width: 840px) {
+  .assist-launcher { display: none; }
   .assist-panel { bottom: 88px; }
   /* Platz für den Knopf „Neue Anfrage“ über der unteren Leiste, damit nichts verdeckt bleibt */
   .content { padding-bottom: 176px; }
