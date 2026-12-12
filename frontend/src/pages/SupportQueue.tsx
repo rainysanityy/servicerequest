@@ -198,7 +198,7 @@ export default function SupportQueue() {
       <ErrorBanner error={list.error} />
       {list.loading ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
         <div className="stack">
-          <div className="list">{list.data.items.map((t) => selecting ? (
+          <div className="list compact">{list.data.items.map((t) => selecting ? (
             <div key={t.id} className={`select-row${selected.has(t.id) ? ' selected' : ''}`}>
               <input type="checkbox" aria-label={`${t.number} auswählen`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} />
               <TicketRow t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />
