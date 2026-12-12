@@ -994,3 +994,4 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .notif-kind.warn { background: color-mix(in srgb, var(--md-ext-color-warning) 16%, transparent); color: var(--md-ext-color-warning); }
 .notif-kind.info { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .notif-kind .notif-dot { position: absolute; top: -2px; right: -2px; margin: 0; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--md-sys-color-surface); }
+.notif-item:not(.unread) .notif-kind .notif-dot { display: none; }
