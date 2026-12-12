@@ -929,3 +929,11 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .home-cats .quick-link { height: 30px; font-size: 13px; padding: 0 12px; }
 .quick-help { padding: 16px; gap: 6px; }
 .quick-help h2 { margin: 0; }
+/* Dichte Ticketzeilen (Startseite) */
+.list.compact .list-item { padding: 9px 14px; }
+.list.compact .list-item > .stack { gap: 2px; }
+.list.compact .list-item .title-m { font-size: 14.5px; line-height: 20px; }
+.list.compact .list-item .meta { font-size: 12.5px; gap: 4px 12px; }
+.list.compact .list-item .avatar { width: 32px; height: 32px; }
+.list.compact .t-progress { margin-top: 5px; height: 3px; width: min(200px, 100%); }
+.list.compact .t-progress > span { height: 3px; }
