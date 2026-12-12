@@ -998,3 +998,7 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .notif-kind.info { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .notif-kind .notif-dot { position: absolute; top: -2px; right: -2px; margin: 0; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--md-sys-color-surface); }
 .notif-item:not(.unread) .notif-kind .notif-dot { display: none; }
+
+/* DSGVO-Auskunft: Formatauswahl */
+fieldset.field { border: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }

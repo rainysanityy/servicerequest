@@ -526,6 +526,15 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen mit eingerichteter Zwei-Faktor-Authentisierung. Prüfen Sie bei selbst registrierten Konten vor einer Rollenvergabe, dass E-Mail-Adresse und Person zusammenpassen.
 :::
 
+**DSGVO-Auskunft (Art. 15):** Das **Download-Symbol** in der Zeile der Person erstellt eine Datei mit allen im Portal gespeicherten Daten zu ihr: Konto und Profil, eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Tickets, in denen sie als begünstigte Person steht, Freigaben und Vertretungen, Benachrichtigungen, Feedback und Protokolleinträge.
+
+1. **Vorgang / Aktenzeichen** eintragen (Pflicht, steht im Audit-Log als `admin.user.data_export`) – vorher die Identität der anfragenden Person prüfen.
+2. Format wählen: **Lesbare Übersicht (HTML)** für die Person – im Browser öffnen und bei Bedarf als PDF drucken – oder **maschinenlesbar (JSON)**.
+3. **Interne Notizen** nur einbeziehen, wenn die/der DSB das nach Prüfung der Rechte Dritter freigegeben hat (Art. 15 Abs. 4 DSGVO).
+4. Die Datei nur auf sicherem Weg übergeben (persönlich, geschütztes Laufwerk oder verschlüsselt) und nicht per unverschlüsselter E-Mail.
+
+Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nur als Rolle. Passwörter und Zwei-Faktor-Schlüssel speichert das Portal nicht. Die Auskunft ist innerhalb eines Monats zu erteilen.
+
 **Quartalsweise Rezertifizierung:** Filtern Sie die Liste nach UHD- und Admin-Konten, lassen Sie die Zuordnung von den Führungskräften bestätigen und stufen Sie nicht mehr benötigte Konten herab. Dokumentieren Sie den Abschluss als Ticket.
 
 ### Selbstregistrierung

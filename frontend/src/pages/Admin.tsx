@@ -1113,6 +1113,57 @@ const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
 ];
 const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
 
+/** Auskunft nach Art. 15 DSGVO: alle Daten zur Person als Datei herunterladen. */
+function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const [format, setFormat] = useState<'html' | 'json'>('html');
+  const [internal, setInternal] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState(false);
+  const run = async () => {
+    setBusy(true); setError(null);
+    try {
+      await api.downloadPost(`/api/admin/users/${user.id}/data-export`, { reason, format, includeInternal: internal },
+        `dsgvo-auskunft-${user.username}.${format}`);
+      setDone(true);
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open title="DSGVO-Auskunft exportieren" onClose={onClose}
+      actions={<>
+        <button className="btn text" onClick={onClose}>{done ? 'Schließen' : 'Abbrechen'}</button>
+        <button className="btn filled" disabled={busy || reason.trim().length < 3} onClick={() => void run()}>
+          <Icon name="download" size={18} />{busy ? 'Erstelle …' : done ? 'Erneut herunterladen' : 'Datei herunterladen'}
+        </button>
+      </>}>
+      <div className="stack">
+        <ErrorBanner error={error} />
+        {done ? <div className="banner tone-success" role="status"><Icon name="check" />Die Datei wurde erstellt. Der Export steht im Audit-Log.</div> : null}
+        <p className="body-m">Alle im Portal gespeicherten Daten zu <strong>{user.name}</strong> (<span className="mono">{user.username}</span>): Konto, Profil,
+          eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback und Protokolleinträge.
+          Passwörter und Zwei-Faktor-Schlüssel sind nicht enthalten.</p>
+        <div className="field">
+          <label htmlFor="x-reason">Vorgang / Aktenzeichen (Pflicht, wird im Audit-Log gespeichert)</label>
+          <input id="x-reason" className="input" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)}
+            placeholder="z. B. DS-2026-014, Identität per Rückruf geprüft" />
+        </div>
+        <fieldset className="field">
+          <legend>Format</legend>
+          <label className="row"><input type="radio" name="x-format" checked={format === 'html'} onChange={() => setFormat('html')} />
+            Lesbare Übersicht (HTML, zum Lesen und Drucken als PDF)</label>
+          <label className="row"><input type="radio" name="x-format" checked={format === 'json'} onChange={() => setFormat('json')} />
+            Maschinenlesbar (JSON)</label>
+        </fieldset>
+        <label className="row"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+          Interne Notizen des IT-Supports einbeziehen</label>
+        <p className="body-s muted">Interne Notizen können Angaben über andere Personen enthalten. Vor der Herausgabe prüfen (Art. 15 Abs. 4 DSGVO) und
+          die Datei nur auf sicherem Weg übergeben – persönlich, über ein geschütztes Laufwerk oder verschlüsselt. Die Auskunft ist innerhalb eines Monats zu erteilen.</p>
+      </div>
+    </Dialog>
+  );
+}
+
 function UsersAdmin() {
   const { me } = useAuth();
   const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
@@ -1131,6 +1182,7 @@ function UsersAdmin() {
   const [access, setAccess] = useState<KcUserRow | null>(null);
   const [del, setDel] = useState<KcUserRow | null>(null);
   const [confirmName, setConfirmName] = useState('');
+  const [exp, setExp] = useState<KcUserRow | null>(null);
   const s = useSaver();
 
   useEffect(() => {
@@ -1276,6 +1328,10 @@ function UsersAdmin() {
                           onClick={() => { setReason(''); setPending({ user: u, enable: !u.enabled }); }}>
                           <Icon name={u.enabled ? 'lock' : 'check'} size={16} />{u.enabled ? 'Sperren' : 'Entsperren'}
                         </button>
+                        <button className="icon-btn" disabled={s.busy} aria-label={`DSGVO-Auskunft für ${u.name} exportieren`}
+                          title="DSGVO-Auskunft: alle Daten zur Person als Datei" onClick={() => setExp(u)}>
+                          <Icon name="download" size={20} />
+                        </button>
                         <button className="icon-btn danger-text" disabled={s.busy || u.id === me.sub} aria-label={`${u.name} löschen`}
                           title={u.id === me.sub ? 'Eigenes Konto kann nicht gelöscht werden' : 'Konto löschen'}
                           onClick={() => { setReason(''); setConfirmName(''); setDel(u); }}>
@@ -1293,6 +1349,7 @@ function UsersAdmin() {
       ) : null}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
+      {exp ? <DataExportDialog user={exp} onClose={() => setExp(null)} /> : null}
 
       <Dialog open={!!del} title="Konto löschen" onClose={() => setDel(null)}
         actions={<>

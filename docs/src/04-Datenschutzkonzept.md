@@ -180,7 +180,7 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 | Recht | Umsetzung |
 |---|---|
 | Information (Art. 13) | Datenschutzhinweis im Intranet und im Benutzerhandbuch (Muster im Anhang) |
-| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Vollständige Auskunft (inkl. Audit-Einträge) erstellt die Administration auf Anforderung der/des DSB über einen SQL-Export (siehe Betriebskonzept, Anhang) |
+| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets inkl. Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback und Protokolleinträgen – lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`). |
 | Berichtigung (Art. 16) | Name/E-Mail im zentralen Verzeichnis bzw. Keycloak; Ticketinhalte über Kommentar oder Korrektur durch Administration |
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung/Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe (Art. 17 Abs. 3 lit. b, e) entgegenstehen |
 | Einschränkung (Art. 18) | Kennzeichnung durch Administration, Ausschluss aus Löschlauf nach Abstimmung mit DSB |

@@ -422,29 +422,9 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 
 ## A. Auskunft nach Art. 15 DSGVO (Export einer Person)
 
-```sql
--- Aufruf: docker compose exec -T db psql -U postgres -d portal -v sub="'<keycloak-sub>'" -f - < export.sql
-SET search_path = portal;
-\pset format unaligned
-\pset tuples_only on
-SELECT json_build_object(
-  'profil',    (SELECT row_to_json(p) FROM user_profiles p WHERE p.sub = :sub),
-  'abteilungsleitung', (SELECT row_to_json(v) FROM (SELECT state, department, note, requested_at, decided_at, decision_comment
-                  FROM approver_verifications WHERE sub = :sub) v),
-  'tickets',   (SELECT coalesce(json_agg(t), '[]') FROM (
-                  SELECT number, title, description, form_data, status, priority, created_at, closed_at
-                    FROM tickets WHERE requester_sub = :sub) t),
-  'kommentare',(SELECT coalesce(json_agg(c), '[]') FROM (
-                  SELECT tk.number, c.body, c.created_at FROM ticket_comments c
-                    JOIN tickets tk ON tk.id = c.ticket_id
-                   WHERE c.author_sub = :sub AND NOT c.internal) c),
-  'audit',     (SELECT coalesce(json_agg(a), '[]') FROM (
-                  SELECT ts, action, entity_type, entity_id, outcome, host(client_ip) AS ip
-                    FROM audit_log WHERE actor_sub = :sub ORDER BY ts) a)
-);
-```
+Die Auskunft erstellt die Administration im Portal: *Admin → Benutzer & Rollen*, Download-Symbol in der Zeile der Person (Ablauf im Support- und Admin-Handbuch). Die Datei gibt es als lesbare Übersicht (HTML) und maschinenlesbar (JSON). Sie funktioniert auch, wenn die Benutzerverwaltung nicht angebunden ist; dann fehlen nur die Kontodaten aus Keycloak.
 
-Interne Notizen sind vor Herausgabe durch die/den DSB auf Rechte Dritter zu prüfen (Art. 15 Abs. 4 DSGVO).
+Interne Notizen sind vor Herausgabe durch die/den DSB auf Rechte Dritter zu prüfen (Art. 15 Abs. 4 DSGVO) und werden nur auf ausdrückliche Auswahl aufgenommen.
 
 ## B. Prüfliste vor Produktivsetzung
 
@@ -468,4 +448,5 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.0 | November 2026 | Erstfassung |
 | 1.2 | Dezember 2026 | Personalnummer als Anmeldename und 2FA-Texte (Keycloak-Theme; bei bestehenden Installationen Image neu bauen und `keycloak-setup.sh` erneut ausführen), 2FA-Warnung und -Anforderung in der Kontoverwaltung |
 | 1.3 | Dezember 2026 | Grafana in Abnahme, Kapazität und Secrets; Hintergrundjobs; Pilotbetrieb, Zugangssperre und Wartung; weitere `.env`-Variablen (`AUTO_CLOSE_DAYS`, Freigabe-Erinnerung, Inaktivität, Prebuilt); Runbooks |
+| 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A) |
 | 1.1 | November 2026 | Geführte Produktiv-Einrichtung (`prod-setup.sh`, `prod-preflight.sh`, `update.sh`), Zwei-Faktor-Pflicht per Skript, Zertifikatstausch über die Admin-Oberfläche, WSL2-Hinweise |

@@ -6,6 +6,7 @@ import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
+import { collectPersonalData, personalDataHtml } from '../dataExport.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -45,6 +46,9 @@ const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).defaul
 const IdParam = z.object({ id: uuid }).strict();
 // Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
 const ResetBody = z.object({ reason: text(3, 300) }).strict();
+// DSGVO-Auskunft: Vorgang/Aktenzeichen Pflicht (Nachweis der Identitätsprüfung im Audit-Log)
+const ExportBody = z.object({ reason: text(3, 300), format: z.enum(['json', 'html']).default('html'), includeInternal: z.boolean().default(false) }).strict();
+const SubParam = z.object({ id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/) }).strict();
 const DeleteBody = z.object({ reason: text(3, 300), confirmUsername: z.string().max(255) }).strict();
 
 const RANK: Record<PortalRole, number> = { user: 0, 'first-level': 1, admin: 2 };
@@ -254,6 +258,43 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       details: { reason: body.reason, role, email: target.email ?? null, openTickets: Number(open.rows[0]?.n ?? 0) },
     });
     return { deleted: true, openTickets: Number(open.rows[0]?.n ?? 0) };
+  });
+
+  // Auskunft nach Art. 15 DSGVO: alle Daten zur Person als Datei (HTML zum Lesen, JSON maschinenlesbar).
+  // Funktioniert auch ohne Benutzerverwaltung oder für bereits gelöschte Konten (dann nur die Portaldaten).
+  app.post('/api/admin/users/:id/data-export', { preHandler: admin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { id } = SubParam.parse(req.params);
+    const body = ExportBody.parse(req.body);
+    let kcUser: KcUser | null = null;
+    let creds: { type: string; createdDate?: number }[] | null = null;
+    let role: PortalRole | null = null;
+    if (kc) {
+      try {
+        kcUser = await kc.getUser(id);
+        const [c, admins, uhd] = await Promise.all([
+          kc.credentials(id).catch(() => null),
+          kc.groupMemberIds(PORTAL_GROUPS.admin), kc.groupMemberIds(PORTAL_GROUPS['first-level'])]);
+        creds = c ? c.map((x) => ({ type: x.type, createdDate: x.createdDate })) : null;
+        role = roleFromGroups(id, admins, uhd);
+      } catch { kcUser = null; }
+    }
+    const known = await pool.query('SELECT 1 FROM user_profiles WHERE sub = $1', [id]);
+    if (!kcUser && known.rowCount === 0) throw new HttpError(404, 'Zu diesem Konto sind keine Daten gespeichert', 'not_found');
+    const data = await collectPersonalData(pool, { sub: id, reason: body.reason, includeInternal: body.includeInternal, kcUser, kcCredentials: creds, role });
+    const username = String((data['profil'] as { benutzername?: string } | null)?.benutzername ?? kcUser?.username ?? id);
+    await writeAudit(pool, req, {
+      action: 'admin.user.data_export', entityType: 'user', entityId: username,
+      details: { reason: body.reason, format: body.format, includeInternal: body.includeInternal, tickets: (data['tickets'] as unknown[]).length },
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const file = `dsgvo-auskunft-${username.replace(/[^A-Za-z0-9._-]/g, '_')}-${stamp}.${body.format}`;
+    reply.header('Content-Disposition', `attachment; filename="${file}"`).header('Cache-Control', 'no-store');
+    if (body.format === 'json') {
+      reply.header('Content-Type', 'application/json; charset=utf-8');
+      return JSON.stringify(data, null, 2);
+    }
+    reply.header('Content-Type', 'text/html; charset=utf-8');
+    return personalDataHtml(data, `Auskunft nach Art. 15 DSGVO – ${username}`);
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)

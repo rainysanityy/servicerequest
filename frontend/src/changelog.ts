@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-12',
     items: [
+      { text: 'DSGVO-Auskunft: Unter Benutzer & Rollen exportiert das Download-Symbol alle Daten zu einer Person als Datei – lesbar (HTML) oder als JSON.', for: 'admin' },
       { text: 'Die Glocke zeigt jetzt mit Symbol und Farbe, was passiert ist – gelöst, abgelehnt, abgeschlossen oder eine Rückfrage. Tipp: Unten in der Glocke Desktop-Hinweise einschalten.' },
       { text: 'Die Anmeldeseite hat das neue Aussehen – mit kurzer Erklärung des Portals und Symbolen in den Feldern.' },
       { text: 'Support-Übersicht aufgeräumt: Die Kennzahlen oben sind jetzt die Schnellfilter, seltene Filter stehen eingeklappt darunter.', for: 'support' },

@@ -620,4 +620,35 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const audit = await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'user.privacy_accept' AND actor_sub = $1", [dave.sub]);
     expect(audit.rows[0].n).toBe(1);
   });
+
+  it('DSGVO-Auskunft: alle Daten zur Person, nur für Admins, interne Notizen nur auf Wunsch', async () => {
+    const ada: U = mk('ada', ['admin']);
+    await call(ada, 'GET', '/api/me');
+    await pool.query(`INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1, $2, 'first-level', $3, TRUE)`,
+      [ticketId, udo.sub, `Interne Notiz ${run}`]);
+    const url = `/api/admin/users/${anna.sub}/data-export`;
+    expect((await call(udo, 'POST', url, { reason: 'DS-1', format: 'json' })).status).toBe(403);
+    expect((await call(ada, 'POST', url, { reason: '', format: 'json' })).status).toBe(400);
+    const j = await call(ada, 'POST', url, { reason: 'DS-2026-001', format: 'json' });
+    expect(j.status, j.text).toBe(200);
+    expect(String(j.headers['content-disposition'])).toMatch(/attachment; filename="dsgvo-auskunft-anna-/);
+    const data = JSON.parse(j.text) as Record<string, any>;
+    expect(data['profil']['e_mail']).toBe(anna.email);
+    expect(data['auskunft']['vorgang']).toBe('DS-2026-001');
+    expect(data['tickets'].length).toBeGreaterThan(0);
+    expect(data['tickets'].some((t: any) => t['nachrichten'].length > 0 || t['verlauf'].length > 0)).toBe(true);
+    expect(j.text).not.toContain(`Interne Notiz ${run}`);
+    expect(j.text).not.toContain(udo.sub); // Handelnde nur als Rolle, keine Kennungen Dritter
+    const withInternal = await call(ada, 'POST', url, { reason: 'DS-2026-001', format: 'json', includeInternal: true });
+    expect(withInternal.text).toContain(`Interne Notiz ${run}`);
+    const h = await call(ada, 'POST', url, { reason: 'DS-2026-001', format: 'html' });
+    expect(h.status).toBe(200);
+    expect(String(h.headers['content-type'])).toContain('text/html');
+    expect(h.text).toContain('Auskunft nach Art. 15 DSGVO');
+    expect(h.text).toContain(anna.email);
+    expect(h.text).not.toContain('<script');
+    expect((await call(ada, 'POST', '/api/admin/users/unbekannt-123/data-export', { reason: 'DS-3' })).status).toBe(404);
+    const audit = await pool.query(`SELECT details FROM audit_log WHERE action = 'admin.user.data_export' AND actor_sub = $1`, [ada.sub]);
+    expect(audit.rowCount).toBe(3);
+  });
 });

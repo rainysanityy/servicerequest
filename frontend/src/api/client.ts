@@ -55,9 +55,14 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
 }
 
 /** Datei herunterladen (mit Anmeldung) – z. B. den XML-Export der Statistik. */
-async function download(path: string, query: Query | undefined, fallbackName: string): Promise<void> {
+async function download(path: string, query: Query | undefined, fallbackName: string, body?: unknown): Promise<void> {
   const token = await getAccessToken();
-  const res = await fetch(buildUrl(path, query), { credentials: 'omit', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: '*/*' } });
+  const res = await fetch(buildUrl(path, query), {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'omit', cache: 'no-store',
+    headers: { Authorization: `Bearer ${token}`, Accept: '*/*', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
     throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, [], data.error ?? null);
@@ -72,6 +77,8 @@ async function download(path: string, query: Query | undefined, fallbackName: st
 
 export const api = {
   download,
+  /** Datei per POST erzeugen und herunterladen (Angaben im Body statt in der Adresse) */
+  downloadPost: (path: string, body: unknown, fallbackName: string) => download(path, undefined, fallbackName, body),
   get: <T>(path: string, query?: Query) => request<T>('GET', path, undefined, query),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),

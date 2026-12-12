@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **DSGVO-Auskunft (Art. 15):** Admins exportieren unter *Benutzer & Rollen* alle Daten zu einer Person als Datei – lesbare Übersicht (HTML, druckbar als PDF) oder JSON; Vorgang Pflicht, Audit `admin.user.data_export`, Handelnde Dritte nur als Rolle, interne Notizen nur auf Auswahl; ersetzt den SQL-Export im Betriebskonzept
+
 ### Geändert
 - **Statistik:** Liniengrafiken als weiche Kurven (monoton, ohne Überschwinger) mit dezenter Fläche darunter statt eckiger Linienzüge
 - **„Nicht gelöst – erneut öffnen“** erscheint nur noch, wenn der UHD das Ticket gelöst hat – bei einer Rückfrage antwortet die Person über die Nachrichten (bisher stand der Knopf auch dort)
