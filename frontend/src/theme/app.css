@@ -873,3 +873,9 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .conv-head .segmented button { flex: 1; justify-content: center; }
   .hero-actions .btn.large { flex: 1 1 140px; }
 }
+/* Symbole in Hinweisen nicht stauchen */
+.banner > svg { flex: none; }
+@media (max-width: 600px) {
+  .todo-text { flex: 1 1 calc(100% - 40px); }
+  .todo-card > .btn { flex: 1 1 100%; }
+}
