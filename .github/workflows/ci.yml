@@ -98,6 +98,28 @@ jobs:
             SELECT count(*) FROM (
               SELECT id, row_hash, prev_hash, lag(row_hash) OVER (ORDER BY id) AS lag_hash FROM portal.audit_log) x
             WHERE prev_hash <> coalesce(lag_hash, 'GENESIS')" | grep -qx 0
+      - name: Test-Tickets (scripts/test-tickets.sql) – alle Status, Nachrichten, Freigabe, Entfernen
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -v req=anna.mueller -v sup=uwe.helpdesk -v appr= -f scripts/test-tickets.sql
+          q() { psql -v ON_ERROR_STOP=1 -qtAX -c "$1"; }
+          test "$(q "SELECT count(*) FROM portal.tickets WHERE form_data ? '_test'")" = 16
+          test "$(q "SELECT count(DISTINCT status) FROM portal.tickets WHERE form_data ? '_test'")" = 8
+          test "$(q "SELECT count(*) FROM portal.ticket_approvals a JOIN portal.tickets t ON t.id = a.ticket_id WHERE t.form_data ? '_test' AND a.state = 'pending'")" = 2
+          test "$(q "SELECT count(*) FROM portal.ticket_comments c JOIN portal.tickets t ON t.id = c.ticket_id WHERE t.form_data ? '_test' AND c.internal")" -ge 3
+          test "$(q "SELECT count(*) FROM portal.tickets WHERE form_data ? '_test' AND due_at < now() AND status IN ('new','in_progress')")" -ge 1
+          q "SELECT count(*) FROM portal.notifications n JOIN portal.tickets t ON t.id = n.ticket_id WHERE t.form_data ? '_test'" | grep -qx 0
+          # Entfernen wie in load-test-tickets.sh --remove
+          q "DELETE FROM portal.tickets WHERE form_data ? '_test'"
+          test "$(q "SELECT count(*) FROM portal.tickets WHERE form_data ? '_test'")" = 0
+          # Statusmeldungen an die anfragende Person: gelöst, abgelehnt, abgeschlossen (je eine Meldung)
+          tid=$(q "INSERT INTO portal.tickets (requester_sub, category_id, title) VALUES ('a1000000-0000-4000-8000-000000000001','general','Benachrichtigungstest') RETURNING id")
+          for st in resolved closed; do
+            q "INSERT INTO portal.ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ('$tid','a1000000-0000-4000-8000-000000000002','status','in_progress','$st')"
+          done
+          tid2=$(q "INSERT INTO portal.tickets (requester_sub, category_id, title) VALUES ('a1000000-0000-4000-8000-000000000001','general','Ablehnungstest') RETURNING id")
+          q "INSERT INTO portal.ticket_events (ticket_id, actor_sub, event_type, from_value, to_value) VALUES ('$tid2','a1000000-0000-4000-8000-000000000002','status','new','rejected')"
+          test "$(q "SELECT string_agg(kind, ',' ORDER BY kind) FROM portal.notifications WHERE recipient_sub = 'a1000000-0000-4000-8000-000000000001' AND ticket_id IN ('$tid','$tid2')")" = "status_closed,status_rejected,status_resolved"
+          q "DELETE FROM portal.tickets WHERE id IN ('$tid','$tid2')"
       - name: Freigaben (Tabelle, Trigger, Rechte der App-Rolle)
         run: |
           export PGUSER=portal_app PGPASSWORD=apppw

@@ -115,6 +115,10 @@ if ! $STATIC; then
     if [[ "$demo" == 0 ]]; then ok "keine Demo-Daten in der Datenbank"
     elif [[ -n "$demo" ]]; then err "$demo Demo-Profile in der Datenbank (Demo-Daten geladen – Datenbank neu aufsetzen)"
     else warn "Datenbank nicht abfragbar"; fi
+    testt=$(docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "${dbn:-portal}" -tAc \
+      "SELECT count(*) FROM portal.tickets WHERE form_data ? '_test'" 2>/dev/null | tr -d '[:space:]')
+    if [[ "$testt" == 0 ]]; then ok "keine Test-Tickets (load-test-tickets.sh)"
+    elif [[ -n "$testt" ]]; then err "$testt Test-Tickets vorhanden – entfernen mit ./scripts/load-test-tickets.sh --remove"; fi
     realm=$(getenv KEYCLOAK_REALM); realm=${realm:-itportal}
     issuer="https://${host}/auth/realms/${realm}"
     port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}

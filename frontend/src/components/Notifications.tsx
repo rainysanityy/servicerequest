@@ -147,6 +147,23 @@ function DesktopToggle() {
   );
 }
 
+/** Symbol und Tönung je Art der Meldung – Abschluss, Ablehnung, Rückfrage usw. auf einen Blick. */
+function kindIcon(kind: string): { icon: string; tone: string } {
+  if (kind === 'status_resolved' || kind === 'solution') return { icon: 'check', tone: 'good' };
+  if (kind === 'status_closed') return { icon: 'lock', tone: 'neutral' };
+  if (kind === 'status_rejected' || kind === 'approval_rejected' || kind.endsWith('_rejected') || kind.endsWith('_revoked')) return { icon: 'close', tone: 'bad' };
+  if (kind === 'status_waiting_for_user') return { icon: 'message_question', tone: 'warn' };
+  if (kind === 'status_withdrawn' || kind.endsWith('_withdrawn')) return { icon: 'undo', tone: 'neutral' };
+  if (kind.startsWith('approval_') || kind.startsWith('approver_')) return { icon: 'approvals', tone: kind.endsWith('approved') ? 'good' : 'info' };
+  if (kind === 'comment' || kind === 'internal_note') return { icon: 'chat', tone: 'info' };
+  if (kind === 'assigned' || kind === 'taken') return { icon: 'person', tone: 'info' };
+  if (kind === 'new_urgent') return { icon: 'flame', tone: 'warn' };
+  if (kind === 'merged') return { icon: 'copy', tone: 'neutral' };
+  if (kind.startsWith('delegation_')) return { icon: 'group', tone: 'info' };
+  if (kind.startsWith('status_')) return { icon: 'refresh', tone: 'info' };
+  return { icon: 'notifications', tone: 'info' };
+}
+
 /** Zweite Zeile für Meldungen ohne Ticket. */
 function accountTopic(kind: string): string {
   if (kind.startsWith('approver_')) return 'Abteilungsleitung';
@@ -203,13 +220,13 @@ export function NotificationBell() {
             </span>
           </div>
           {items.length === 0 ? (
-            <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel, Freigaben, neue Nachrichten zu Ihren Tickets sowie Neuigkeiten zu Ihrer Freischaltung als Abteilungsleitung und zu Vertretungen.</p>
+            <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel (gelöst, abgelehnt, abgeschlossen …), Freigaben, neue Nachrichten zu Ihren Tickets sowie Neuigkeiten zu Ihrer Freischaltung als Abteilungsleitung und zu Vertretungen.</p>
           ) : (
             <ul className="notif-list">
               {items.map((n) => (
                 <li key={n.id} className="notif-row">
                   <button className={`notif-item ${n.read_at ? '' : 'unread'}`} onClick={() => openItem(n)}>
-                    <span className="notif-dot" aria-hidden="true" />
+                    <span className={`notif-kind ${kindIcon(n.kind).tone}`} aria-hidden="true"><Icon name={kindIcon(n.kind).icon} size={16} /><span className="notif-dot" /></span>
                     <span className="stack gap-xs">
                       <span className="body-m notif-msg">{n.read_at ? null : <span className="sr-only">Ungelesen: </span>}{n.message}</span>
                       {n.ticket_id

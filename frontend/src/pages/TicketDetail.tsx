@@ -113,7 +113,10 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
     </details>
   );
 
-  const userActions = allowedTransitions.filter((a) => isRequester && USER_ACTION_LABEL[a.code]);
+  // „Nicht gelöst – erneut öffnen“ nur nach einer Lösung durch den UHD; bei einer Rückfrage antwortet die Person
+  // über die Nachrichten (das Ticket geht dann automatisch zurück in die Bearbeitung).
+  const userActions = allowedTransitions.filter((a) => isRequester && USER_ACTION_LABEL[a.code]
+    && (a.code !== 'in_progress' || t.status === 'resolved'));
   const backTo = supportView ? '/support' : '/tickets';
 
   return (
