@@ -58,7 +58,7 @@ export default function Catalog() {
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general">allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <div className="cat-sections">
+        <div className={`cat-sections${categories.length === 1 ? ' single' : ''}`}>
           {categories.map((c) => (
             <section key={c.id} className="cat-section" aria-labelledby={`cat-${c.id}`}>
               <div className="cat-section-head">

@@ -1017,7 +1017,10 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 }
 
 /* ---------------- Katalog: Abschnitte je Kategorie mit großen, gut lesbaren Kacheln ---------------- */
-.cat-sections { display: flex; flex-direction: column; gap: 32px; }
+.cat-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 28px 24px; align-items: start; }
+.cat-sections .cat-tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cat-sections.single { grid-template-columns: minmax(0, 1fr); }
+.cat-sections.single .cat-tiles { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .cat-section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .cat-section-head .tile-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; }
 .cat-section-title h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
@@ -1026,7 +1029,7 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .cat-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .cat-tiles > li { display: flex; }
 .cat-tile {
-  position: relative; flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 18px 48px 18px 20px; min-height: 112px;
+  position: relative; flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 16px 48px 16px 20px;
   color: var(--md-sys-color-on-surface); text-decoration: none; transition: border-color .15s, background-color .15s, transform .15s;
 }
 .cat-tile:hover, .cat-tile:focus-visible { border-color: var(--md-sys-color-primary); transform: translateY(-1px); }
@@ -1038,4 +1041,4 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .cat-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
 .cat-tag.pop { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .cat-tag.appr { background: color-mix(in srgb, var(--md-ext-color-warning, #b45309) 16%, transparent); color: var(--md-ext-color-warning, #b45309); }
-@media (max-width: 600px) { .cat-tiles { grid-template-columns: minmax(0, 1fr); } .cat-tile { min-height: 0; } }
+@media (max-width: 600px) { .cat-sections { grid-template-columns: minmax(0, 1fr); } .cat-tiles, .cat-sections.single .cat-tiles { grid-template-columns: minmax(0, 1fr); } }
