@@ -937,3 +937,9 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .list.compact .list-item .avatar { width: 32px; height: 32px; }
 .list.compact .t-progress { margin-top: 5px; height: 3px; width: min(200px, 100%); }
 .list.compact .t-progress > span { height: 3px; }
+@media (max-width: 600px) {
+  .list-item { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; }
+  .list-item > .avatar { display: none; }
+  .list-item > .row > svg:last-child { display: none; }
+  .home-main .section-title.compact h2 { font-size: 18px; }
+}
