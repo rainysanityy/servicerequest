@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-12',
     items: [
+      { text: 'Die Anmeldeseite hat das neue Aussehen – mit kurzer Erklärung des Portals und Symbolen in den Feldern.' },
       { text: 'Support-Übersicht aufgeräumt: Die Kennzahlen oben sind jetzt die Schnellfilter, seltene Filter stehen eingeklappt darunter.', for: 'support' },
       { text: 'Statistik im neuen Look: Abschnitte und Diagramme mit Symbolen, Ampelfarben bei Zielwerten.', for: 'support' },
       { text: 'Startseite und Katalog sind kompakter – alles Wichtige ohne langes Scrollen. Der Stil „Nothing“ ist entfallen.' },

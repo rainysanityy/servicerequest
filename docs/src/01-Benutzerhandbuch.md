@@ -156,7 +156,7 @@ Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** und **Omarchy*
 | Everforest | Everforest | Everforest Light |
 | Rosé Pine | Rosé Pine | Rosé Pine Dawn |
 
-Die Anmeldeseite erscheint im Stil Standard und übernimmt Omarchy, sobald Sie den Stil in diesem Browser einmal gewählt haben. Die früheren Stile „Material 3“ und „Nothing“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard. Funktionen und Inhalte sind in allen Stilen gleich.
+Die Anmeldeseite erscheint im Stil Standard (am Desktop links eine kurze Erklärung des Portals, rechts das Formular) und übernimmt Omarchy, sobald Sie den Stil in diesem Browser einmal gewählt haben. Die früheren Stile „Material 3“ und „Nothing“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard. Funktionen und Inhalte sind in allen Stilen gleich.
 
 ## Barrierefreiheit
 

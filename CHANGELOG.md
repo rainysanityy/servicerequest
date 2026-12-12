@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Anmeldeseite im Standard-Design:** am Desktop zweispaltig – links Portalname, kurzer Satz und drei Punkte mit Tabler-Symbolen (`js/look.js` fügt den Bereich ein), rechts das Formular; Symbole in den Feldern Personalnummer, Passwort und E-Mail; am Handy unverändert einspaltig
 - **Statistik im Standard-Design:** Abschnitte mit Symbol und einem Satz zur Einordnung (Service-Überblick, Support-Betrieb, Prognosen, Administration), jede Diagrammkarte und jede Kennzahl mit passendem Tabler-Symbol, Kennzahl-Symbole in Ampelfarbe bei Zielwerten (SLA, Zufriedenheit), Datenschutzhinweis als dezente Zeile statt Banner, kompakter Seitenkopf
 - **Support-Arbeitsbereich vereinfacht:** Kennzahlen und Schnellfilter zusammengelegt – fünf Kacheln (*Neu*, *Nicht zugewiesen*, *Mir zugewiesen*, *SLA überschritten*, *Kritisch*) filtern per Klick; Werkzeugleiste mit Ansicht, Suche, *Zurückgestellt*, *Mehrere auswählen* und *Filter zurücksetzen*; Priorität, Kategorie, Bearbeiter/in und Sortierung eingeklappt unter *Weitere Filter und Sortierung*; „Gelöst (7 Tage)“ als Satz unter der Überschrift
 - **Startseite kompakter:** kleiner Kopf mit Begrüßung und den Knöpfen in einer Zeile; zweispaltig – links *Meine offenen Tickets* (dichtere Zeilen, Zähler, „Alle Tickets“), rechts *Anfrage stellen* (Kategorien als kurze Liste in zwei Spalten, *Häufig gebraucht*) und der Service-Desk-Kontakt
