@@ -229,6 +229,18 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/admin/catalog-items') return allItems;
   if (p === '/api/admin/categories') return CATS.map(([id, name, description, icon], i) => ({ id, name, description, icon, sort_order: (i + 1) * 10, active: true }));
   if (p === '/api/statuses') return statuses;
+  if (p === '/api/notifications' && persona.username === 'anna.mueller') {
+    const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
+    const n = (id, kind, message, number, title, m, read) => ({ id: String(id), ticket_id: `t${id}`, link: null, kind, message, number, title, created_at: ago(m), read_at: read ? ago(m - 1) : null });
+    const items = [
+      n(1, 'status_resolved', 'Ihr Ticket wurde gelöst – bitte bestätigen', 'SR-1042', 'Drucker im 2. OG druckt nicht', 12, false),
+      n(2, 'comment', 'Neue Nachricht vom Service-Desk', 'SR-1051', 'VPN-Zugang für Homeoffice', 45, false),
+      n(3, 'status_rejected', 'Ihr Ticket wurde abgelehnt', 'SR-1037', 'Zweiter Monitor', 180, true),
+      n(4, 'status_closed', 'Ihr Ticket wurde abgeschlossen', 'SR-1029', 'Neues Passwort SAP', 1500, true),
+      n(5, 'status_waiting_for_user', 'Rückfrage zu Ihrem Ticket', 'SR-1055', 'Laptop-Tausch', 2900, true),
+    ];
+    return { items, unread: 2, unreadTicketIds: ['t1', 't2'] };
+  }
   if (p === '/api/tickets/summary') return { open: '5', waiting_for_me: '1', to_confirm: '1', closed: '1' };
   if (p === '/api/tickets') {
     const open = path.includes('state=open');
@@ -417,6 +429,10 @@ try {
   await shot(anna, `/tickets/${SR_DETAIL.id}`, '28-ticket-nachrichten', async (page) => {
     await page.locator('.conv').scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, -80));
+  });
+  await shot(anna, '/', '31-benachrichtigungen', async (page) => {
+    await page.locator('button[aria-label^="Benachrichtigungen"]').first().click();
+    await page.locator('.notif-pop').waitFor({ timeout: 5000 });
   });
   await shot(anna, '/statistik', '25-statistik-mitarbeitende', async (page) => {
     const bar = await page.$('.viz-plot svg rect[fill=transparent]:nth-of-type(1)');
