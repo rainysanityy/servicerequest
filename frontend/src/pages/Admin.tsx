@@ -1114,6 +1114,8 @@ const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
 const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
 
 /** Auskunft nach Art. 15 DSGVO: alle Daten zur Person als Datei herunterladen. */
+const OUTCOME_LABEL: Record<string, string> = { success: 'erfolgreich', denied: 'verweigert', failure: 'fehlgeschlagen' };
+
 function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const [format, setFormat] = useState<'html' | 'json'>('html');
@@ -1276,12 +1278,11 @@ function UsersAdmin() {
           {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
             <>
               <div className="table-wrap"><table className="data">
-                <thead><tr><th>Person</th><th>Benutzername</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle im Portal</th><th /></tr></thead>
+                <thead><tr><th>Person</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle im Portal</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
                 <tbody>{list.data.items.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
-                      <span className="body-s muted">{u.email ?? '–'}{u.createdAt && Date.now() - new Date(u.createdAt).getTime() < 7 * 86_400_000 ? ' · neu registriert' : ''}</span></td>
-                    <td className="mono">{u.username}</td>
+                      <span className="body-s muted"><span className="mono">{u.username}</span> · {u.email ?? '–'}{u.createdAt && Date.now() - new Date(u.createdAt).getTime() < 7 * 86_400_000 ? ' · neu registriert' : ''}</span></td>
                     <td>{u.lastLoginAt
                       ? <span title={fmtDateTime(u.lastLoginAt)}>{fmtDateTime(u.lastLoginAt)}<br /><span className="body-s muted">{fmtRelative(u.lastLoginAt)}</span></span>
                       : <span className="muted">noch nie</span>}</td>
@@ -1308,25 +1309,27 @@ function UsersAdmin() {
                       </div>
                     </td>
                     <td>
-                      <div className="row">
-                        <button className="btn small tonal" disabled={s.busy || u.id === me.sub} onClick={() => setAccess(u)}
-                          title={u.id === me.sub ? 'Eigenes Passwort über Ihr Konto ändern' : undefined}>
-                          <Icon name="key" size={16} />Passwort &amp; 2FA
+                      <div className="row-actions">
+                        <button className="icon-btn" disabled={s.busy || u.id === me.sub} onClick={() => setAccess(u)}
+                          aria-label={`Passwort und Zwei-Faktor für ${u.name}`}
+                          title={u.id === me.sub ? 'Eigenes Passwort über Ihr Konto ändern' : 'Passwort & 2FA'}>
+                          <Icon name="key" size={20} />
                         </button>
                         {u.otp === false && !u.otpPending && u.role !== 'user' ? (
-                          <button className="btn small tonal" disabled={s.busy || !u.enabled}
-                            title="Person wird abgemeldet und muss beim nächsten Login eine Zwei-Faktor-App einrichten"
+                          <button className="icon-btn danger-text" disabled={s.busy || !u.enabled} aria-label={`Zwei-Faktor für ${u.name} erzwingen`}
+                            title="2FA erzwingen: Person wird abgemeldet und muss beim nächsten Login eine Zwei-Faktor-App einrichten"
                             onClick={() => void s.save(
                               () => api.post(`/api/admin/users/${u.id}/require-otp`, { reason: 'Zwei-Faktor durch Administration erzwungen' }),
                               `2FA für ${u.name} angefordert – Einrichtung beim nächsten Login`,
                               () => { list.reload(); info.reload(); },
                             )}>
-                            <Icon name="verified" size={16} />2FA erzwingen
+                            <Icon name="verified" size={20} />
                           </button>
                         ) : null}
-                        <button className={`btn small ${u.enabled ? 'outlined' : 'tonal'}`} disabled={s.busy || u.id === me.sub}
+                        <button className="icon-btn" disabled={s.busy || u.id === me.sub}
+                          aria-label={`${u.name} ${u.enabled ? 'sperren' : 'entsperren'}`} title={u.enabled ? 'Sperren' : 'Entsperren'}
                           onClick={() => { setReason(''); setPending({ user: u, enable: !u.enabled }); }}>
-                          <Icon name={u.enabled ? 'lock' : 'check'} size={16} />{u.enabled ? 'Sperren' : 'Entsperren'}
+                          <Icon name={u.enabled ? 'lock' : 'check'} size={20} />
                         </button>
                         <button className="icon-btn" disabled={s.busy} aria-label={`DSGVO-Auskunft für ${u.name} exportieren`}
                           title="DSGVO-Auskunft: alle Daten zur Person als Datei" onClick={() => setExp(u)}>
@@ -1458,7 +1461,7 @@ function AuditAdmin() {
                 <td>{r.actor_name ?? 'System'}<br /><span className="body-s muted">{r.actor_roles.join(', ')}</span></td>
                 <td className="mono">{r.action}</td>
                 <td>{r.entity_type}<br /><span className="mono">{r.entity_id}</span></td>
-                <td><span className={`chip ${r.outcome === 'success' ? 'tone-success' : r.outcome === 'denied' ? 'tone-warning' : 'tone-error'}`}>{r.outcome}</span></td>
+                <td><span className={`chip ${r.outcome === 'success' ? 'tone-success' : r.outcome === 'denied' ? 'tone-warning' : 'tone-error'}`}>{OUTCOME_LABEL[r.outcome] ?? r.outcome}</span></td>
                 <td><pre className="json">{JSON.stringify(r.details, null, 1)}</pre></td>
               </tr>
             ))}</tbody>

@@ -8,6 +8,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **DSGVO-Auskunft (Art. 15):** Admins exportieren unter *Benutzer & Rollen* alle Daten zu einer Person als Datei – lesbare Übersicht (HTML, druckbar als PDF) oder JSON; Vorgang Pflicht, Audit `admin.user.data_export`, Handelnde Dritte nur als Rolle, interne Notizen nur auf Auswahl; ersetzt den SQL-Export im Betriebskonzept
 
 ### Geändert
+- **Hilfe-Assistent** öffnet nur noch über das Suchfeld in der Kopfleiste (mobil die Lupe) bzw. Strg+K – der schwebende Knopf unten rechts verdeckte Inhalte (u. a. die Service-Desk-Nummer auf der Startseite); mobil mehr Platz unter dem Knopf „Neue Anfrage“
+- **Benutzer & Rollen:** Benutzername unter dem Namen, Aktionen als Symbolleiste – vorher rutschten sie bei üblicher Fensterbreite aus dem sichtbaren Bereich
+- **Audit-Log:** Ergebnis auf Deutsch (erfolgreich, verweigert, fehlgeschlagen)
 - **Statistik:** Liniengrafiken als weiche Kurven (monoton, ohne Überschwinger) mit dezenter Fläche darunter statt eckiger Linienzüge
 - **„Nicht gelöst – erneut öffnen“** erscheint nur noch, wenn der UHD das Ticket gelöst hat – bei einer Rückfrage antwortet die Person über die Nachrichten (bisher stand der Knopf auch dort)
 - **Glocke:** jede Meldung mit Symbol und Farbe je Ereignis (gelöst grün, abgelehnt rot, abgeschlossen Schloss, Rückfrage gelb, Nachricht, Zuweisung …); Statusmeldungen an die anfragende Person (gelöst, abgelehnt, abgeschlossen) in der CI geprüft
