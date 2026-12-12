@@ -41,21 +41,14 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero" aria-labelledby="hero-title">
+      <section className="home-hero" aria-labelledby="hero-title">
         <div>
-          <p className="title-m mt-0">{greeting()}, {firstName}</p>
-          <h1 id="hero-title" className="display-m">Wobei können wir helfen?</h1>
-          <p className="body-l">Hardware, Software, Telefonie, Zugänge, VMs oder Zertifikate – stellen Sie Ihre Anfrage in wenigen Schritten.</p>
-          <div className="hero-actions">
-            <Link to="/katalog" className="btn filled large"><Icon name="add" /> Neue Anfrage</Link>
-            <Link to="/tickets" className="btn tonal large"><Icon name="ticket" /> Meine Tickets</Link>
-          </div>
-          {popular.length ? (
-            <div className="quick-links" aria-label="Häufig gebraucht">
-              <span className="body-s muted">Häufig gebraucht:</span>
-              {popular.map((i) => <Link key={i.id} to={`/anfrage/${i.id}`} className="quick-link">{i.name}</Link>)}
-            </div>
-          ) : null}
+          <p className="body-m muted mt-0">{greeting()}, {firstName}</p>
+          <h1 id="hero-title" className="headline-l">Wobei können wir helfen?</h1>
+        </div>
+        <div className="hero-actions">
+          <Link to="/katalog" className="btn filled"><Icon name="add" size={20} /> Neue Anfrage</Link>
+          <Link to="/tickets" className="btn tonal"><Icon name="ticket" size={20} /> Meine Tickets</Link>
         </div>
       </section>
 
@@ -66,6 +59,7 @@ export default function Home() {
           <Link to="/admin/rollen" className="btn tonal small">Zur Kontoverwaltung</Link>
         </div>
       ) : null}
+
       {waitingTickets.length > 0 || Number(summary.data?.waiting_for_me ?? 0) > 0 || approvals > 0 ? (
         <section className="todo" aria-labelledby="todo-title">
           <h2 id="todo-title" className="sr-only">Wartet auf Sie</h2>
@@ -93,48 +87,60 @@ export default function Home() {
         </section>
       ) : null}
 
-      <section aria-labelledby="recent-title">
-        <div className="section-title">
-          <h2 id="recent-title" className="headline-s">Meine offenen Tickets</h2>
-          {recent.data && recent.data.total > recent.data.items.length ? <Link to="/tickets?filter=open" className="btn text">Alle {recent.data.total} anzeigen <Icon name="chevron" size={18} /></Link> : null}
-        </div>
-        <ErrorBanner error={recent.error} />
-        {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
-          <div className="list">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
-        ) : (
-          <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
-            <p className="muted">Alles erledigt. Neue Anfragen stellen Sie über „Neue Anfrage“.</p>
-          </EmptyState></div>
-        )}
-      </section>
+      <div className="home-grid">
+        <section aria-labelledby="recent-title" className="home-main">
+          <div className="section-title compact">
+            <h2 id="recent-title" className="title-l">Meine offenen Tickets{summary.data ? <span className="count">{summary.data.open}</span> : null}</h2>
+            <Link to="/tickets" className="btn text small">Alle Tickets <Icon name="chevron" size={18} /></Link>
+          </div>
+          <ErrorBanner error={recent.error} />
+          {recent.loading ? <ListSkeleton rows={3} /> : recent.data && recent.data.items.length > 0 ? (
+            <div className="list compact">{recent.data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
+          ) : (
+            <div className="card"><EmptyState icon="check" title="Keine offenen Tickets">
+              <p className="muted">Alles erledigt. Neue Anfragen stellen Sie über „Neue Anfrage“.</p>
+            </EmptyState></div>
+          )}
+        </section>
 
-      <div className="section-title">
-        <h2 className="headline-s">Kategorien</h2>
-        <Link to="/katalog" className="btn text">Gesamter Katalog <Icon name="chevron" size={18} /></Link>
-      </div>
-      <ErrorBanner error={catalog.error} />
-      <div className="grid cols-4">
-        {catalog.loading
-          ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={196} radius={28} />)
-          : catalog.data?.categories.map((c) => (
-              <Link key={c.id} to={`/katalog/${c.id}`} className="card interactive category-tile">
-                <span className={`tile-icon ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={32} /></span>
-                <span className="title-l">{c.name}</span>
-                <span className="body-m muted">{c.description}</span>
-              </Link>
-            ))}
-      </div>
+        <aside className="home-side" aria-label="Anfrage stellen und Kontakt">
+          <section className="card home-cats" aria-labelledby="cats-title">
+            <div className="section-title compact">
+              <h2 id="cats-title" className="title-l">Anfrage stellen</h2>
+              <Link to="/katalog" className="btn text small">Katalog <Icon name="chevron" size={18} /></Link>
+            </div>
+            <ErrorBanner error={catalog.error} />
+            {catalog.loading ? <Skeleton height={220} radius={14} /> : (
+              <ul className="home-cat-list">
+                {catalog.data?.categories.map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/katalog/${c.id}`} className="home-cat">
+                      <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>
+                      <span>{c.name}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {popular.length ? (
+              <div className="quick-links" aria-label="Häufig gebraucht">
+                <span className="body-s muted">Häufig gebraucht:</span>
+                {popular.map((i) => <Link key={i.id} to={`/anfrage/${i.id}`} className="quick-link">{i.name}</Link>)}
+              </div>
+            ) : null}
+          </section>
 
-
-      <div className="card filled stack quick-help">
-        <span className="row"><Icon name="support" /><strong>Dringende Störung?</strong></span>
-        <span className="body-m">Bei Betriebsunterbrechungen erreichen Sie den Service Desk telefonisch unter <strong>{cfg?.supportPhone ?? '—'}</strong>
-          {' '}({hours.data?.summary ?? cfg?.supportHours ?? 'Servicezeiten'}).
-          {hours.data ? <span className={`chip chip-inline ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt erreichbar' : hours.data.closedToday ? `heute geschlossen – ${hours.data.closedToday}` : 'derzeit geschlossen'}</span> : null}</span>
-        {soon.length ? (
-          <span className="body-s">Geschlossen: {soon.map((c) => `${new Date(`${c.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} (${c.label})`).join(', ')}</span>
-        ) : null}
-        {hours.data?.note ? <span className="body-s muted">{hours.data.note}</span> : null}
+          <section className="card filled stack quick-help" aria-labelledby="help-title">
+            <h2 id="help-title" className="title-m row"><Icon name="call" size={20} /> Dringende Störung?</h2>
+            <span className="body-m">Service Desk: <strong>{cfg?.supportPhone ?? '—'}</strong></span>
+            <span className="row body-s">{hours.data?.summary ?? cfg?.supportHours ?? 'Servicezeiten'}
+              {hours.data ? <span className={`chip chip-inline ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt erreichbar' : hours.data.closedToday ? `heute geschlossen – ${hours.data.closedToday}` : 'derzeit geschlossen'}</span> : null}</span>
+            {soon.length ? (
+              <span className="body-s">Geschlossen: {soon.map((c) => `${new Date(`${c.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} (${c.label})`).join(', ')}</span>
+            ) : null}
+            {hours.data?.note ? <span className="body-s muted">{hours.data.note}</span> : null}
+          </section>
+        </aside>
       </div>
 
       <SystemFooter />

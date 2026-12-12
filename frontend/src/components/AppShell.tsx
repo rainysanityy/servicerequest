@@ -65,7 +65,6 @@ const MODES: { value: ThemeMode; label: string; icon: string }[] = [
 const LOOKS: { value: Look; label: string }[] = [
   { value: 'prism', label: 'Standard' },
   { value: 'omarchy', label: 'Omarchy' },
-  { value: 'nothing', label: 'Nothing' },
 ];
 
 function ThemeToggle() {
@@ -139,10 +138,8 @@ function UserMenu() {
                   })}
                 </div>
               </>
-            ) : look === 'prism' ? (
-              <p className="body-s muted">Ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
             ) : (
-              <p className="body-s muted">Schwarz-Weiß mit rotem Akzent und Punktmatrix-Schrift – hell oder dunkel nach „Darstellung“.</p>
+              <p className="body-s muted">Ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
             )}
           </div>
           <hr />

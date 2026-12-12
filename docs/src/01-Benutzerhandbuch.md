@@ -108,7 +108,7 @@ Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 # Die Oberfläche im Überblick
 
-Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Akzent, feine Linien statt Schatten, klare Linien-Symbole, eine breite Seitenleiste mit Beschriftung und ein Suchfeld oben. Wer möchte, wählt im Benutzermenü die Stile **Omarchy** oder **Nothing** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
+Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Akzent, feine Linien statt Schatten, klare Linien-Symbole, eine breite Seitenleiste mit Beschriftung und ein Suchfeld oben. Wer möchte, wählt im Benutzermenü den Stil **Omarchy** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
 
 | Bereich | Beschreibung |
 |---|---|
@@ -121,13 +121,13 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 
 Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals, seit wann es läuft – hilfreich bei Rückfragen an den Service Desk – und der Link zur **Datenschutzerklärung**.
 
-Die Startseite zeigt Ihnen auf einen Blick:
+Die Startseite passt auf einen Bildschirm und zeigt auf einen Blick:
 
-* **Was auf Sie wartet** – ganz oben: je Rückfrage des Service Desks eine Karte mit Knopf **Antworten**, für Abteilungsleitungen offene Freigaben mit Knopf **Entscheiden**; dazu Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
-* **Häufig gebraucht** – direkte Links zu oft genutzten Anträgen unter den Knöpfen „Neue Anfrage“ und „Meine Tickets“,
-* die **Kategorien** Onboarding, Hardware, Arbeitsplatz & Netzwerk, Software, Telefonie, Berechtigungen & VPN, Server & VMs, Zertifikate und Allgemeine IT-Anfrage,
-* **Meine offenen Tickets** (die fünf zuletzt aktualisierten) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
-* die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
+* oben Begrüßung und die Knöpfe **Neue Anfrage** und **Meine Tickets**,
+* **Was auf Sie wartet** – je Rückfrage des Service Desks eine Karte mit Knopf **Antworten**, für Abteilungsleitungen offene Freigaben mit Knopf **Entscheiden**; dazu Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
+* links **Meine offenen Tickets** (die fünf zuletzt aktualisierten) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
+* rechts **Anfrage stellen** mit allen Kategorien als kurze Liste und darunter **Häufig gebraucht** (direkte Links zu oft genutzten Anträgen),
+* darunter die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
 
 **Neuigkeiten** unten in der Seitenleiste (auf dem Smartphone im Kontomenü) zeigt, was sich im Portal zuletzt geändert hat, neueste oben; ein roter Punkt zeigt Neues seit dem letzten Öffnen. Ältere Einträge blendet das Portal nach einiger Zeit aus. Das Fenster schließen Sie mit **✕** oben rechts, mit `Esc` oder per Klick daneben.
 
@@ -143,9 +143,9 @@ Das Portal unterstützt einen **hellen** und einen **dunklen** Modus sowie die a
 Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebssystems – etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-### Stile: Standard, Omarchy, Nothing
+### Stile: Standard und Omarchy
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard**, **Omarchy** und **Nothing**. **Standard** ist bewusst ruhig: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet; Diagramme nutzen eine darauf abgestimmte, für Farbfehlsichtigkeit geprüfte Farbreihe. **Nothing** ist schwarz-weiß mit rotem Akzent, mit großen Überschriften und Zahlen in Punktmatrix-Schrift, Diagrammen aus Punkten, Beschriftungen in Schreibmaschinen-Versalien, einem feinen Punktraster im Hintergrund und runden Knöpfen; hell oder dunkel nach **Darstellung**. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
+Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** und **Omarchy**. **Standard** ist bewusst ruhig: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet; Diagramme nutzen eine darauf abgestimmte, für Farbfehlsichtigkeit geprüfte Farbreihe. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
 
 | Thema | Dunkel | Hell |
 |---|---|---|
@@ -156,7 +156,7 @@ Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard**, **Omarchy** u
 | Everforest | Everforest | Everforest Light |
 | Rosé Pine | Rosé Pine | Rosé Pine Dawn |
 
-Die Anmeldeseite erscheint im Stil Standard und übernimmt Omarchy oder Nothing, sobald Sie den Stil in diesem Browser einmal gewählt haben. Der frühere Stil „Material 3“ ist seit Dezember 2026 entfallen; wer ihn genutzt hat, sieht automatisch den Stil Standard. Funktionen und Inhalte sind in allen Stilen gleich.
+Die Anmeldeseite erscheint im Stil Standard und übernimmt Omarchy, sobald Sie den Stil in diesem Browser einmal gewählt haben. Die früheren Stile „Material 3“ und „Nothing“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard. Funktionen und Inhalte sind in allen Stilen gleich.
 
 ## Barrierefreiheit
 
@@ -185,7 +185,7 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 
 1. Klicken Sie auf **„Neue Anfrage“** oder öffnen Sie den **Katalog**.
 2. Wählen Sie eine **Kategorie** oder nutzen Sie das **Suchfeld** (z. B. „Monitor“, „Lizenz“, „Laufwerk“).
-3. Wählen Sie den passenden **Katalogeintrag**. Die Karte zeigt, ob eine **Freigabe erforderlich** ist.
+3. Wählen Sie den passenden **Katalogeintrag**. Der Katalog zeigt alle Kategorien nebeneinander als Karten mit ihren Anträgen; oben suchen Sie per Stichwort oder filtern nach Kategorie. Ein Schild-Symbol neben dem Antrag bedeutet: **Freigabe durch Vorgesetzte nötig**; „häufig“ markiert oft genutzte Anträge.
 4. Füllen Sie das Formular aus:
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.

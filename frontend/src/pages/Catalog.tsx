@@ -26,60 +26,64 @@ export default function Catalog() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head compact">
         <div>
-          <h1 className="display-s">{active ? active.name : 'Service-Katalog'}</h1>
-          <p className="muted body-l">{active ? active.description : 'Wählen Sie die passende Anfrage – wir führen Sie durch das Formular.'}</p>
+          <h1 className="headline-l">{active ? active.name : 'Service-Katalog'}</h1>
+          <p className="muted body-m">{active ? active.description : 'Passende Anfrage wählen – das Formular führt Sie durch alle Angaben.'}</p>
         </div>
       </div>
 
-      <div className="toolbar">
+      <div className="cat-toolbar">
         <div className="search">
           <Icon name="search" />
           <label className="sr-only" htmlFor="cat-search">Katalog durchsuchen</label>
-          <input id="cat-search" className="input" type="search" placeholder="Katalog durchsuchen (z. B. Monitor, Lizenz, Laufwerk)"
-            value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} />
+          <input id="cat-search" className="input" type="search" placeholder="Suchen, z. B. Monitor, Lizenz, Laufwerk"
+            value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} autoFocus={!categoryId} />
         </div>
+        <span className="cat-legend body-s muted"><Icon name="verified" size={16} /> = Freigabe durch Vorgesetzte nötig</span>
       </div>
-      <div className="row" role="group" aria-label="Kategorie filtern">
+      <nav className="cat-chips" aria-label="Kategorie filtern">
         <Link to="/katalog" className="chip filter" aria-pressed={!categoryId}>Alle</Link>
         {data?.categories.map((c) => (
           <Link key={c.id} to={`/katalog/${c.id}`} className="chip filter" aria-pressed={c.id === categoryId}>
-            <Icon name={c.icon} size={18} /> {c.name}
+            <Icon name={c.icon} size={16} /> {c.name}
           </Link>
         ))}
-      </div>
+      </nav>
 
       <ErrorBanner error={error} />
       {loading ? (
-        <div className="grid cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={160} radius={28} />)}</div>
+        <div className="cat-grid">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={180} radius={18} />)}</div>
       ) : categories.length === 0 ? (
         <EmptyState icon="search" title="Keine passenden Einträge">
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general">allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        categories.map((c) => (
-          <section key={c.id} aria-labelledby={`cat-${c.id}`}>
-            <div className="section-title">
-              <h2 id={`cat-${c.id}`} className="headline-s row"><span className={`avatar ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={20} /></span>{c.name}</h2>
-            </div>
-            <div className="grid cols-3">
-              {c.items.map((i) => (
-                <Link key={i.id} to={`/anfrage/${i.id}`} className="card interactive stack">
-                  <span className="row between">
-                    <span className="title-l">{i.name}</span>
-                    <Icon name="chevron" />
-                  </span>
-                  <span className="body-m muted">{i.description}</span>
-                  <span className="row">
-                    {i.requires_approval ? <span className="chip tone-warning"><Icon name="verified" size={16} /> Freigabe erforderlich</span> : <span className="chip tone-success"><Icon name="bolt" size={16} /> Ohne Freigabe</span>}
-                    {i.popular ? <span className="chip tone-tertiary">Häufig genutzt</span> : null}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ))
+        <div className="cat-grid">
+          {categories.map((c) => (
+            <section key={c.id} className="card cat-card" aria-labelledby={`cat-${c.id}`}>
+              <h2 id={`cat-${c.id}`} className="cat-card-head">
+                <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>
+                <span className="title-m">{c.name}</span>
+                <span className="body-s muted">{c.items.length}</span>
+              </h2>
+              <ul className="cat-items">
+                {c.items.map((i) => (
+                  <li key={i.id}>
+                    <Link to={`/anfrage/${i.id}`} className="cat-item">
+                      <span className="cat-item-text">
+                        <span className="cat-item-name">{i.name}{i.popular ? <span className="cat-pop">häufig</span> : null}</span>
+                        <span className="cat-item-desc">{i.description}</span>
+                      </span>
+                      {i.requires_approval ? <span className="cat-appr" title="Freigabe durch Vorgesetzte nötig"><Icon name="verified" size={16} title="Freigabe nötig" /></span> : null}
+                      <Icon name="chevron" size={18} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </>
   );

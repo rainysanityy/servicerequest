@@ -14,7 +14,7 @@ Dieses Handbuch beschreibt die Arbeit mit den geschützten Bereichen des IT-Serv
 * **Teil A – Support-Arbeitsbereich** für Mitarbeitende des First-Level-Supports / User Help Desk (Rolle `first-level`),
 * **Teil B – Administration** für Portal-Administratorinnen und -Administratoren (Rolle `admin`).
 
-Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, die Stile Standard, Omarchy und Nothing, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
+Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, die Stile Standard und Omarchy, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
 
 ## Rollen und Rechte
 

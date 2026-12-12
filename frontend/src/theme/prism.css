@@ -247,3 +247,7 @@
 /* Administration */
 :root[data-look='prism'] .admin-nav { border-right-color: var(--prism-line); }
 :root[data-look='prism'] .admin-nav-item[aria-current='page'] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+:root[data-look='prism'] .home-hero .btn.filled { --btn-bg: var(--md-sys-color-on-surface); --btn-fg: var(--md-sys-color-surface); }
+:root[data-look='prism'] .home-hero .btn.tonal { --btn-bg: var(--prism-card); --btn-fg: var(--md-sys-color-on-surface); box-shadow: inset 0 0 0 1px var(--prism-line); }
+:root[data-look='prism'] .home-cats, :root[data-look='prism'] .cat-card { border-radius: 18px; }
+:root[data-look='prism'] .quick-help { background: var(--md-sys-color-surface-container-low); }

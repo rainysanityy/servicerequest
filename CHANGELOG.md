@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Startseite kompakter:** kleiner Kopf mit Begrüßung und den Knöpfen in einer Zeile; zweispaltig – links *Meine offenen Tickets* (dichtere Zeilen, Zähler, „Alle Tickets“), rechts *Anfrage stellen* (Kategorien als kurze Liste in zwei Spalten, *Häufig gebraucht*) und der Service-Desk-Kontakt
+- **Katalog kompakter:** Kategorien nebeneinander als Karten mit einzeiligen Antragszeilen (Name, Kurzbeschreibung, Schild-Symbol bei Freigabe, „häufig“), Suche mit Legende in einer Zeile, Kategorie-Filter als waagerecht scrollbare Leiste – der ganze Katalog passt auf etwa einen Bildschirm
 - **Stil „Material 3“ entfernt**; der bisherige Stil „Prism“ heißt im Benutzermenü jetzt **„Standard“** (intern weiter `prism`). Gespeicherte Einstellungen „material“ werden zu Standard, auch auf der Anmeldeseite. Dynamische Farbschemata (`@material/material-color-utilities`) werden nicht mehr verwendet; Farben werden vor dem ersten Zeichnen gesetzt (kein Aufblitzen)
 - **Icons:** durchgehend Tabler Icons (Outline, MIT, lokal eingebettet in `frontend/src/components/tabler-icons.ts`) statt Material-Symbolen; Navigation mit Ticket-, Häkchen- und Zahnrad-Symbol
 - **Nachrichten im Ticket** (`components/Conversation.tsx`): Chat mit Tagestrennern („Heute“, „Gestern“), Kürzel, Name und Uhrzeit, eigene Nachrichten rechts als „Sie“, Folgenachrichten zusammengefasst, Statusereignisse als schmale Zeile mit Symbol, Filter *Nur Nachrichten*, ältere Einträge eingeklappt (ab 12), mitwachsendes Eingabefeld mit `Strg`+`Enter`; Support wählt *Antwort an Vorname* oder *Interne Notiz* (gelber Rahmen, „Notiz speichern“), Vorlagen in der Eingabeleiste
@@ -15,6 +17,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Handy: Portalname in der Kopfzeile ausgeblendet (nur Logo), „Neue Anfrage“ als runder Knopf, Umschalter im Nachrichtenbereich auf voller Breite
 
 ### Entfernt
+- **Stil „Nothing“** (Portal und Anmeldeseite) samt Palette, Punktmatrix-Diagrammen und Schriften Doto/Space Mono; gespeicherte Wahl „nothing“ wird zu Standard
 - **Portal-Updates** (Prüfung gegen GitHub in *Administration → Übersicht*): Karte, `GET /api/admin/update-status` und der stündliche `git fetch` im Server-Sicherheitsbericht (`security-report.sh`) entfallen
 - **Neuer Standardstil „Prism“ (heute „Standard“)** (Portal und Anmeldeseite): ruhige Graustufen mit Indigo-Akzent, Inter, Haarlinien statt Schatten, große Radien; breite Seitenleiste mit Beschriftung und „Neue Anfrage“; Ticketlisten als ein Block mit Trennlinien und **Fortschrittsleiste** in vier Schritten (gelb, wenn das Ticket wartet); wartende Aufgaben (Rückfragen, Freigaben) als Karte mit Akzentrahmen; Eingaben mit Fokusring; hell und dunkel (Kontraste nach WCAG AA). `frontend/src/theme/prism.css`, `prism-palette.json`, `keycloak/.../css/prism.css`; Login-Farben aus `scripts/gen-login-omarchy-css.py`. Gespeicherte Einstellungen tragen jetzt `v: 2`: ältere Einträge mit „material“ (bisheriger Standard) wechseln einmalig auf Prism, Material 3 bleibt im Benutzermenü wählbar
 - **Suchfeld in der Kopfleiste** (alle Stile): „Suchen oder Problem beschreiben“ öffnet den Hilfe-Assistenten mit Cursor im Eingabefeld, auch per `Strg`+`K` / `⌘`+`K`

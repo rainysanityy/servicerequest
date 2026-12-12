@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-12',
     items: [
+      { text: 'Startseite und Katalog sind kompakter – alles Wichtige ohne langes Scrollen. Der Stil „Nothing“ ist entfallen.' },
       { text: 'Nachrichten im Ticket sind jetzt ein übersichtlicher Chat: nach Tagen getrennt, Ihre Nachrichten rechts, Statusänderungen dezent dazwischen. Strg+Enter sendet.' },
       { text: 'Auf der Startseite sehen Sie oben, was auf Sie wartet – mit einem Knopf direkt zum Antworten oder Entscheiden – und darunter häufig gebrauchte Anträge.' },
       { text: 'Neue, klarere Symbole im ganzen Portal. Das Aussehen „Material 3“ gibt es nicht mehr; das neue Aussehen heißt „Standard“.' },

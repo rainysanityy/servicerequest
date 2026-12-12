@@ -1,13 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import palettes from './omarchy-palettes.json';
-import nothingPalette from './nothing-palette.json';
 import prismPalette from './prism-palette.json';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-/** Gesamtstil: Prism (Standard, prism.css), Omarchy (Tiling-/Terminal-Look) oder Nothing.
- *  Der frühere Stil „Material 3“ ist entfallen – gespeicherte Einträge „material“ werden zu Prism. */
-export type Look = 'prism' | 'omarchy' | 'nothing';
-const LOOKS: Look[] = ['prism', 'omarchy', 'nothing'];
+/** Gesamtstil: Standard (intern „prism“, prism.css) oder Omarchy (Tiling-/Terminal-Look).
+ *  Die früheren Stile „Material 3“ und „Nothing“ sind entfallen – gespeicherte Einträge werden zu Standard. */
+export type Look = 'prism' | 'omarchy';
+const LOOKS: Look[] = ['prism', 'omarchy'];
 const PREFS_VERSION = 3;
 
 interface OmarchyColors {
@@ -67,8 +66,6 @@ function mix(a: string, b: string, weightA: number): string {
   return '#' + pa.map((v, i) => Math.round(v * weightA + pb[i]! * (1 - weightA)).toString(16).padStart(2, '0')).join('');
 }
 
-/** Stil „Nothing“ (nothing.css): feste Schwarz-Weiß-Palette mit rotem Akzent (tertiary), hell und dunkel. */
-const NOTHING = nothingPalette as { dark: OmarchyColors; light: OmarchyColors };
 /** Stil „Prism“ (prism.css, Standard): ruhige Graustufen mit Indigo-Akzent, hell und dunkel. */
 const PRISM = prismPalette as { dark: OmarchyColors; light: OmarchyColors };
 
@@ -77,7 +74,7 @@ function applyOmarchy(id: string, dark: boolean) {
   applyColors(dark ? pal.dark : pal.light, dark);
 }
 
-/** Setzt eine feste Palette (Prism, Omarchy-Thema oder Nothing) auf die Farb-Tokens (--md-sys-color-*). */
+/** Setzt eine feste Palette (Standard oder Omarchy-Thema) auf die Farb-Tokens (--md-sys-color-*). */
 function applyColors(p: OmarchyColors, dark: boolean) {
   const root = document.documentElement;
   const role = (name: string, color: string, prefix = 'sys') => {
@@ -131,9 +128,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset['theme'] = resolved;
     root.dataset['look'] = look;
-    if (look === 'nothing') {
-      applyColors(resolved === 'dark' ? NOTHING.dark : NOTHING.light, resolved === 'dark');
-    } else if (look === 'omarchy') {
+    if (look === 'omarchy') {
       applyOmarchy(palette, resolved === 'dark');
     } else {
       applyColors(resolved === 'dark' ? PRISM.dark : PRISM.light, resolved === 'dark');

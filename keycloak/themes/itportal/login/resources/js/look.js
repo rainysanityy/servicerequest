@@ -4,8 +4,8 @@
 (function () {
   try {
     var p = JSON.parse(window.localStorage.getItem('srp.theme.v1') || '{}') || {};
-    // Standard ist Prism – auch ohne gespeicherte Wahl (erster Besuch) und für den entfallenen Stil „Material 3“.
-    if (!(p.look === 'omarchy' || p.look === 'nothing')) p.look = 'prism';
+    // Standard (intern „prism“) – auch ohne gespeicherte Wahl und für die entfallenen Stile „Material 3“ und „Nothing“.
+    if (p.look !== 'omarchy') p.look = 'prism';
     {
       var ids = ['tokyo', 'catppuccin', 'gruvbox', 'nord', 'everforest', 'rosepine'];
       document.documentElement.setAttribute('data-look', p.look);

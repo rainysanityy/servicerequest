@@ -468,9 +468,9 @@ jobs:
           test -n "$js" && test -n "$css"
           "${C[@]}" "https://$H:$P$js" | grep -q 'srp.theme.v1'
           "${C[@]}" "https://$H:$P$css" | grep -q "data-mode='light'\]\[data-palette='tokyo'\]"
-          ncss=$(echo "$lp" | grep -o '/auth/resources/[^"]*/css/nothing.css' | head -1); test -n "$ncss"
-          "${C[@]}" "https://$H:$P$ncss" | grep -q "Doto Portal"
-          "${C[@]}" "https://$H:$P${ncss%css/nothing.css}fonts/doto-800.woff" -o /dev/null -w '%{http_code}' | grep -q 200
+          pcss=$(echo "$lp" | grep -o '/auth/resources/[^"]*/css/prism.css' | head -1); test -n "$pcss"
+          "${C[@]}" "https://$H:$P$pcss" | grep -q "Inter Portal"
+          "${C[@]}" "https://$H:$P${pcss%css/prism.css}fonts/inter-regular.woff" -o /dev/null -w '%{http_code}' | grep -q 200
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-auswertung")" = 401
           # Zugang: echte Anmeldung über den Grafana-Flow – Mitarbeitende abgewiesen, UHD kommt durch
           KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
