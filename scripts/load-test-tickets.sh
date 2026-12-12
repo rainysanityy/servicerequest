@@ -67,4 +67,4 @@ fi
 [[ -n "$user" ]] || { echo "Bitte --user <Benutzername> angeben (bekannte Konten: --list)."; exit 1; }
 
 psqlc -v req="$user" -v sup="$support" -v appr="$approver" < scripts/test-tickets.sql
-echo "✓ Fertig. Ansehen unter „Meine Tickets“ (anfragende Person) und „Support“ (Bearbeitung). Entfernen: $0 --remove"
+echo "✓ Fertig. Ansehen unter 'Meine Tickets' (anfragende Person) und 'Support' (Bearbeitung). Entfernen: $0 --remove"
