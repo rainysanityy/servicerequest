@@ -69,3 +69,32 @@ html[data-look='prism'] #kc-registration-container, html[data-look='prism'] #kc-
 html[data-look='prism'] #kc-info-wrapper .login-pf-signup { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
 html[data-look='prism'] #kc-social-providers a { border-radius: 12px !important; }
 html[data-look='prism'] #kc-totp-secret-qr-code { border-radius: 14px; }
+
+/* ---------------- Zweispaltig am Desktop: Markenbereich links, Formular rechts ---------------- */
+html[data-look='prism'] #srp-brand { display: none; }
+@media (min-width: 960px) {
+  html[data-look='prism'] .login-pf-page {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) 440px; column-gap: 72px; align-items: center; align-content: center;
+    max-width: 1120px; margin: 0 auto; min-height: 100vh; padding: 48px 40px !important;
+  }
+  html[data-look='prism'] .login-pf-page > * { grid-column: 2; }
+  html[data-look='prism'] #kc-header { display: none; }
+  html[data-look='prism'] #srp-brand { display: flex; flex-direction: column; gap: 14px; grid-column: 1; grid-row: 1 / span 6; align-self: center; }
+}
+html[data-look='prism'] .srp-mark { width: 44px; height: 44px; border-radius: 13px; background: var(--md-primary); }
+html[data-look='prism'] .srp-title { margin: 6px 0 0; font-size: 40px; line-height: 46px; font-weight: 600; letter-spacing: -0.035em; color: var(--md-on-surface); }
+html[data-look='prism'] .srp-lead { margin: 0; font-size: 17px; line-height: 26px; color: var(--md-on-surface-variant); max-width: 460px; }
+html[data-look='prism'] #srp-brand ul { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+html[data-look='prism'] #srp-brand li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--md-on-surface); }
+html[data-look='prism'] #srp-brand li svg { flex: none; width: 36px; height: 36px; padding: 8px; box-sizing: border-box; border-radius: 10px;
+  fill: none; stroke: var(--md-primary); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+  background: color-mix(in srgb, var(--md-primary) 12%, transparent); }
+
+/* Symbole in den Eingabefeldern (Personalnummer/Benutzername, Passwort, E-Mail) */
+html[data-look='prism'] #username, html[data-look='prism'] #password, html[data-look='prism'] #password-confirm, html[data-look='prism'] #email,
+html[data-look='prism'] #password-new, html[data-look='prism'] #password-confirm {
+  padding-left: 42px !important; background-repeat: no-repeat !important; background-position: 13px center !important; background-size: 18px 18px !important;
+}
+html[data-look='prism'] #username { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%207a4%204%200%201%200%208%200a4%204%200%200%200%20-8%200%22/%3E%3Cpath%20d%3D%22M6%2021v-2a4%204%200%200%201%204%20-4h4a4%204%200%200%201%204%204v2%22/%3E%3C/svg%3E") !important; }
+html[data-look='prism'] #password, html[data-look='prism'] #password-new, html[data-look='prism'] #password-confirm { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2013a2%202%200%200%201%202%20-2h10a2%202%200%200%201%202%202v6a2%202%200%200%201%20-2%202h-10a2%202%200%200%201%20-2%20-2v-6%22/%3E%3Cpath%20d%3D%22M11%2016a1%201%200%201%200%202%200a1%201%200%200%200%20-2%200%22/%3E%3Cpath%20d%3D%22M8%2011v-4a4%204%200%201%201%208%200v4%22/%3E%3C/svg%3E") !important; }
+html[data-look='prism'] #email { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%207a2%202%200%200%201%202%20-2h14a2%202%200%200%201%202%202v10a2%202%200%200%201%20-2%202h-14a2%202%200%200%201%20-2%20-2v-10%22/%3E%3Cpath%20d%3D%22M3%207l9%206l9%20-6%22/%3E%3C/svg%3E") !important; }
