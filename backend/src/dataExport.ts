@@ -115,7 +115,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   note('tickets', tk.truncated);
   const ids = tk.rows.map((r) => r['id'] as string);
 
-  const [comments, events, approvals, feedback, benef] = ids.length ? await Promise.all([
+  // ANY('{}') liefert keine Zeilen – die Abfragen laufen also auch ohne eigene Tickets
+  const [comments, events, approvals, feedback, benef] = await Promise.all([
     db.query<Row>(
       `SELECT c.ticket_id, c.created_at, c.author_sub, c.author_role, c.internal, c.body, p.display_name
          FROM ticket_comments c LEFT JOIN user_profiles p ON p.sub = c.author_sub
@@ -130,7 +131,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     db.query<Row>(
       `SELECT ticket_id, position, kind, name, personnel_no, email, member_count, include_future, note, done_at
          FROM ticket_beneficiaries WHERE ticket_id = ANY($1) ORDER BY ticket_id, position`, [ids]),
-  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }] as { rows: Row[] }[];
+  ]);
 
   const by = <T extends Row>(rows: T[]) => {
     const m = new Map<string, T[]>();
