@@ -50,8 +50,12 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/10-support-bearbeitung.png" alt="Ticketbearbeitung"><br><sub><b>Bearbeitung</b> – Zuweisung, Priorität, Workflow, interne Notizen</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/28-ticket-nachrichten.png" alt="Nachrichten im Ticket"><br><sub><b>Nachrichten</b> – Chat mit Tagestrennern, Status dezent dazwischen</sub></td>
+    <td width="50%"><img src="docs/screenshots/29-support-nachrichten.png" alt="Interne Notiz"><br><sub><b>Support</b> – Antwort oder interne Notiz, Vorlagen</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/30-admin-uebersicht.png" alt="Admin: Übersicht"><br><sub><b>Administration</b> – Bereiche gruppiert, Übersicht</sub></td>
     <td width="50%"><img src="docs/screenshots/11-admin-katalog.png" alt="Admin: Katalog"><br><sub><b>Administration</b> – Katalog & Formulare</sub></td>
-    <td width="50%"><img src="docs/screenshots/12-admin-workflow.png" alt="Admin: Workflow"><br><sub><b>Administration</b> – Status & Workflow</sub></td>
   </tr>
 </table>
 
