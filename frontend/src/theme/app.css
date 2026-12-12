@@ -1004,7 +1004,8 @@ fieldset.field { border: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 
 /* Benutzerliste: Aktionen als kompakte Symbolleiste, bleibt in einer Zeile */
-.row-actions { display: flex; gap: 2px; flex-wrap: nowrap; justify-content: flex-end; }
+.row-actions { display: grid; grid-template-columns: repeat(3, 36px); gap: 2px; justify-content: end; }
+.row-actions .icon-btn { width: 36px; height: 36px; }
 
 /* Hilfe-Assistent: Einstieg über die Suche in der Kopfleiste (Strg+K) – kein schwebender Knopf über Inhalten */
 .assist-launcher { display: none !important; }
