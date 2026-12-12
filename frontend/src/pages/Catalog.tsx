@@ -40,7 +40,6 @@ export default function Catalog() {
           <input id="cat-search" className="input" type="search" placeholder="Suchen, z. B. Monitor, Lizenz, Laufwerk"
             value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} autoFocus={!categoryId} />
         </div>
-        <span className="cat-legend body-s muted"><Icon name="verified" size={16} /> = Freigabe durch Vorgesetzte nötig</span>
       </div>
       <nav className="cat-chips" aria-label="Kategorie filtern">
         <Link to="/katalog" className="chip filter" aria-pressed={!categoryId}>Alle</Link>
@@ -53,30 +52,35 @@ export default function Catalog() {
 
       <ErrorBanner error={error} />
       {loading ? (
-        <div className="cat-grid">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={180} radius={18} />)}</div>
+        <div className="cat-tiles">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={120} radius={16} />)}</div>
       ) : categories.length === 0 ? (
         <EmptyState icon="search" title="Keine passenden Einträge">
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general">allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <div className="cat-grid">
+        <div className="cat-sections">
           {categories.map((c) => (
-            <section key={c.id} className="card cat-card" aria-labelledby={`cat-${c.id}`}>
-              <h2 id={`cat-${c.id}`} className="cat-card-head">
-                <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>
-                <span className="title-m">{c.name}</span>
-                <span className="body-s muted">{c.items.length}</span>
-              </h2>
-              <ul className="cat-items">
+            <section key={c.id} className="cat-section" aria-labelledby={`cat-${c.id}`}>
+              <div className="cat-section-head">
+                <span className={`tile-icon ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={22} /></span>
+                <div className="cat-section-title">
+                  <h2 id={`cat-${c.id}`} className="title-l">{c.name} <span className="cat-count">{c.items.length}</span></h2>
+                  {c.description ? <p className="body-m muted">{c.description}</p> : null}
+                </div>
+              </div>
+              <ul className="cat-tiles">
                 {c.items.map((i) => (
                   <li key={i.id}>
-                    <Link to={`/anfrage/${i.id}`} className="cat-item">
-                      <span className="cat-item-text">
-                        <span className="cat-item-name">{i.name}{i.popular ? <span className="cat-pop">häufig</span> : null}</span>
-                        <span className="cat-item-desc">{i.description}</span>
-                      </span>
-                      {i.requires_approval ? <span className="cat-appr" title="Freigabe durch Vorgesetzte nötig"><Icon name="verified" size={16} title="Freigabe nötig" /></span> : null}
-                      <Icon name="chevron" size={18} />
+                    <Link to={`/anfrage/${i.id}`} className="card cat-tile">
+                      <span className="cat-tile-name">{i.name}</span>
+                      <span className="cat-tile-desc">{i.description}</span>
+                      {i.popular || i.requires_approval ? (
+                        <span className="cat-tile-tags">
+                          {i.popular ? <span className="cat-tag pop"><Icon name="star" size={14} />Häufig gebraucht</span> : null}
+                          {i.requires_approval ? <span className="cat-tag appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
+                        </span>
+                      ) : null}
+                      <Icon name="chevron" size={20} />
                     </Link>
                   </li>
                 ))}
