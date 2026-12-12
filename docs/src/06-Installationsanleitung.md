@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf einem Fedora Server – Schritt für Schritt"
-version: "1.3"
+version: "1.4"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -234,8 +234,10 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 
 | Aufgabe | Vorgehen |
 |---|---|
-| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh`; alternativ `./scripts/update.sh origin/main` mit automatischem Backup und Funktionstest. Ausstehende Updates zeigt *Administration → Übersicht* |
+| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh`; alternativ `./scripts/update.sh origin/main` mit automatischem Backup und Funktionstest. |
 | Pilotbetrieb | *Administration → Pilot & Feedback* (Personalnummern), dann *Zugang & Wartung → Zugang für Mitarbeitende* sperren mit „Pilotgruppe trotz Sperre zulassen“ |
+| Test-Tickets | als `srp`: `./scripts/load-test-tickets.sh --list`, dann `--user <Personalnummer>` (16 Tickets in allen Status); entfernen mit `--remove` – vor dem Go-live prüft `prod-preflight.sh`, dass keine mehr da sind |
+| DSGVO-Auskunft | Portal → *Administration → Benutzer & Rollen* → Download-Symbol in der Zeile der Person |
 | Zertifikat erneuern | Portal → *Administration → Zertifikat* → `.p12` hochladen, prüfen, aktivieren |
 | Status | als `srp`: `docker compose ps` |
 | Protokolle | als `srp`: `docker compose logs -f backend proxy` |

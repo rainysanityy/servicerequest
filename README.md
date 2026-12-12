@@ -57,6 +57,10 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/30-admin-uebersicht.png" alt="Admin: Übersicht"><br><sub><b>Administration</b> – Bereiche gruppiert, Übersicht</sub></td>
     <td width="50%"><img src="docs/screenshots/11-admin-katalog.png" alt="Admin: Katalog"><br><sub><b>Administration</b> – Katalog & Formulare</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/31-benachrichtigungen.png" alt="Benachrichtigungen mit Symbolen"><br><sub><b>Benachrichtigungen</b> – Symbol und Farbe je Ereignis</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-admin-workflow.png" alt="Admin: Status und Workflow"><br><sub><b>Administration</b> – Status & Workflow</sub></td>
+  </tr>
 </table>
 
 <table>
@@ -94,10 +98,10 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 ## Funktionen
 
 **Für Mitarbeitende**
-- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Material-3-Theme (Dark/Light), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
+- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Theme (Stil Standard oder Omarchy, hell/dunkel; am Desktop mit kurzer Erklärung des Portals), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
 - Startseite mit Kategorien, Schnellzugriff und Hinweisen auf offene Rückfragen
 - **Hilfe-Assistent** ohne KI: Selbsthilfe-Artikel, passender Antrag vorausgefüllt, Ticketstatus per Nummer – läuft komplett im Haus, Eingaben werden nicht gespeichert
-- **Benachrichtigungen** (Glocke): Rückfragen, Status, Freigaben, Freischaltung als Abteilungsleitung, Vertretung, automatischer Abschluss u. v. m.; einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
+- **Benachrichtigungen** (Glocke, mit Symbol und Farbe je Ereignis): Rückfragen, Status (gelöst, abgelehnt, abgeschlossen …), Freigaben, Freischaltung als Abteilungsleitung, Vertretung, automatischer Abschluss u. v. m.; einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
 - Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder; Personalnummer, E-Mail – vorbelegt – und Abteilung in jedem Formular):
 
   | Kategorie | Katalogeinträge |
@@ -114,7 +118,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 
 - **Ähnliche Anfragen** werden beim Antrag erkannt; **Erfahrungswert** zur Dauer und „voraussichtlich erledigt“ im Ticket
 - **Gruppenanträge** für mehrere Personen (bis 200) oder eine ganze Abteilung
-- „Meine Tickets“ mit Filter, Suche, Statusverfolgung, Verlauf, Rückfragen beantworten, erneut öffnen; gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
+- „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
 - **Zwei Stile:** Standard (Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat), und Omarchy (Terminal-Look, sechs Themes) – jeweils hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
@@ -129,7 +133,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen, **Antwortvorlagen** mit Platzhaltern
 - **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
 - *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
-- **Statistik Support-Betrieb** mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
+- **Statistik Support-Betrieb** (weiche Verlaufskurven, Kennzahlen mit Symbolen) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
@@ -140,8 +144,10 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Zwei-Faktor-Pflicht** (TOTP mit KeePass/KeePassXC oder Aegis) für UHD und Admins, erzwungen in Keycloak – auch nach Rollenwechsel; Konten ohne zweiten Faktor zeigt das Portal Admins als Warnung (Startseite, *Benutzer & Rollen*) mit **„2FA anfordern“**
 - **Pilotbetrieb**: Zugangssperre für Mitarbeitende mit Ausnahme für eine Pilotgruppe, Feedback-Auswertung; **Wartung planen** mit Banner und automatischer Sperre; **Hinweisbanner**
 - **Servicezeiten** je Wochentag mit mehreren Zeitfenstern, Feier- und Schließtage, SLA-Fristen
-- **Go-live-Checkliste**, **Sicherheits-Audit** (Portal live + stündlicher Server-Bericht), Update-Hinweis aus GitHub, Inaktive Konten (Sperre 90, Löschung 180 Tage)
+- **Go-live-Checkliste**, **Sicherheits-Audit** (Portal live + stündlicher Server-Bericht), Inaktive Konten (Sperre 90, Löschung 180 Tage)
 - Audit-Log mit Filter und Integritätsprüfung (Hash-Kette), Systemsicht
+- **DSGVO-Auskunft** (Art. 15): alle Daten zu einer Person als Datei – lesbar (HTML) oder JSON, mit Vorgangsnummer im Audit-Log
+- **Test-Tickets** für Vorführung und Pilot: `scripts/load-test-tickets.sh` legt Tickets in allen Status an und entfernt sie wieder
 
 ## Architektur
 

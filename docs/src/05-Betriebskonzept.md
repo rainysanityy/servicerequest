@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.3"
+version: "1.4"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -446,7 +446,7 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | Version | Datum | Änderung |
 |---|---|---|
 | 1.0 | November 2026 | Erstfassung |
+| 1.1 | November 2026 | Geführte Produktiv-Einrichtung (`prod-setup.sh`, `prod-preflight.sh`, `update.sh`), Zwei-Faktor-Pflicht per Skript, Zertifikatstausch über die Admin-Oberfläche, WSL2-Hinweise |
 | 1.2 | Dezember 2026 | Personalnummer als Anmeldename und 2FA-Texte (Keycloak-Theme; bei bestehenden Installationen Image neu bauen und `keycloak-setup.sh` erneut ausführen), 2FA-Warnung und -Anforderung in der Kontoverwaltung |
 | 1.3 | Dezember 2026 | Grafana in Abnahme, Kapazität und Secrets; Hintergrundjobs; Pilotbetrieb, Zugangssperre und Wartung; weitere `.env`-Variablen (`AUTO_CLOSE_DAYS`, Freigabe-Erinnerung, Inaktivität, Prebuilt); Runbooks |
-| 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A) |
-| 1.1 | November 2026 | Geführte Produktiv-Einrichtung (`prod-setup.sh`, `prod-preflight.sh`, `update.sh`), Zwei-Faktor-Pflicht per Skript, Zertifikatstausch über die Admin-Oberfläche, WSL2-Hinweise |
+| 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A); Test-Tickets (`load-test-tickets.sh`) und Prüfung im Preflight; GitHub-Update-Prüfung entfallen |
