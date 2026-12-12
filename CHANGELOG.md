@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **DSGVO-Auskunft (Art. 15):** Admins exportieren unter *Benutzer & Rollen* alle Daten zu einer Person als Datei – lesbare Übersicht (HTML, druckbar als PDF) oder JSON; Vorgang Pflicht, Audit `admin.user.data_export`, Handelnde Dritte nur als Rolle, interne Notizen nur auf Auswahl; ersetzt den SQL-Export im Betriebskonzept
 
 ### Geändert
-- **Hilfe-Assistent** öffnet nur noch über das Suchfeld in der Kopfleiste (mobil die Lupe) bzw. Strg+K – der schwebende Knopf unten rechts verdeckte Inhalte (u. a. die Service-Desk-Nummer auf der Startseite); mobil mehr Platz unter dem Knopf „Neue Anfrage“
+- **Hilfe-Assistent** hat einen festen Eintrag in der Seitenleiste (über „Neuigkeiten“, mobil im Benutzermenü) und öffnet weiter über das Suchfeld bzw. Strg+K – der schwebende Knopf unten rechts verdeckte Inhalte (u. a. die Service-Desk-Nummer auf der Startseite) und entfällt; mobil mehr Platz unter dem Knopf „Neue Anfrage“
 - **Benutzer & Rollen:** Benutzername unter dem Namen, Aktionen als Symbolleiste – vorher rutschten sie bei üblicher Fensterbreite aus dem sichtbaren Bereich
 - **Audit-Log:** Ergebnis auf Deutsch (erfolgreich, verweigert, fehlgeschlagen)
 - **Katalog:** übersichtlicher – Kategorien als Abschnitte mit Beschreibung, jeder Antrag als große Kachel (Name, zweizeilige Beschreibung, Markierungen „Häufig gebraucht“ und „Freigabe nötig“ in Klartext statt Symbol-Legende)

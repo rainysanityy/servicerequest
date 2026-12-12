@@ -10,6 +10,7 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     date: '2026-12-12',
     items: [
+      { text: 'Den Hilfe-Assistenten finden Sie jetzt links in der Seitenleiste – oder wie gewohnt über das Suchfeld oben bzw. Strg+K.' },
       { text: 'Der Katalog ist übersichtlicher: jeder Antrag als eigene Kachel mit Beschreibung, „Freigabe nötig“ steht direkt dabei.' },
       { text: 'DSGVO-Auskunft: Unter Benutzer & Rollen exportiert das Download-Symbol alle Daten zu einer Person als Datei – lesbar (HTML) oder als JSON.', for: 'admin' },
       { text: 'Die Glocke zeigt jetzt mit Symbol und Farbe, was passiert ist – gelöst, abgelehnt, abgeschlossen oder eine Rückfrage. Tipp: Unten in der Glocke Desktop-Hinweise einschalten.' },

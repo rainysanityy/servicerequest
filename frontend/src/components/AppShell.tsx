@@ -144,6 +144,9 @@ function UserMenu() {
             )}
           </div>
           <hr />
+          <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">
+            <Icon name="assistant" /> Hilfe-Assistent
+          </button>
           <WhatsNew variant="menu" />
           <PortalFeedback variant="menu" />
           <Link className="menu-item" role="menuitem" to="/freigaben" onClick={() => setOpen(false)}>
@@ -206,6 +209,11 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <NavItems items={items} />
         <div className="nav-spacer" />
+        <button type="button" className="nav-item whats-new-rail assist-rail no-print" onClick={openAssistant} aria-haspopup="dialog"
+          title="Hilfe-Assistent: Anleitungen und passender Antrag (Strg+K)">
+          <span className="indicator"><Icon name="assistant" size={18} /></span>
+          <span>Hilfe-Assistent</span>
+        </button>
         <WhatsNew variant="rail" />
         <PortalFeedback variant="rail" />
       </nav>
