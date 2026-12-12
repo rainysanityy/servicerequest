@@ -165,6 +165,31 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
 }
 
 /* ------------------------------------------------------------------ Linien */
+/** Weiche Kurve durch alle Punkte (monoton wie d3 curveMonotoneX): keine Überschwinger unter 0 oder über Spitzen. */
+export function smoothPath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n === 0) return '';
+  if (n < 3) return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join(' ');
+  const sl: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = pts[i + 1]![0] - pts[i]![0];
+    sl.push(dx === 0 ? 0 : (pts[i + 1]![1] - pts[i]![1]) / dx);
+  }
+  const t: number[] = [sl[0]!];
+  for (let i = 1; i < n - 1; i++) {
+    const s0 = sl[i - 1]!, s1 = sl[i]!;
+    t.push(s0 * s1 <= 0 ? 0 : (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs((s0 + s1) / 2)));
+  }
+  t.push(sl[n - 2]!);
+  let d = `M${pts[0]![0]},${pts[0]![1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i]!, [x1, y1] = pts[i + 1]!;
+    const h = (x1 - x0) / 3;
+    d += ` C${x0 + h},${y0 + t[i]! * h} ${x1 - h},${y1 - t[i + 1]! * h} ${x1},${y1}`;
+  }
+  return d;
+}
+
 export function LineChart({ labels, series, height = 240, label }: {
   labels: string[]; series: { name: string; values: number[]; color: string }[]; height?: number; label: string;
 }) {
@@ -198,8 +223,11 @@ export function LineChart({ labels, series, height = 240, label }: {
         {labels.map((l, i) => (i % every === 0 ? <text key={l + i} x={x(i)} y={height - 8} className="viz-tick" textAnchor="middle">{l}</text> : null))}
         {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ph} className="viz-cross" /> : null}
         {series.map((s) => (
-          <polyline key={s.name} className={`viz-line ${s.color}`} fill="none"
-            points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+          <g key={s.name}>
+            <path className={`viz-area ${s.color}`}
+              d={`${smoothPath(s.values.map((v, i) => [x(i), y(v)]))} L${x(n - 1)},${T + ph} L${x(0)},${T + ph} Z`} />
+            <path className={`viz-line ${s.color}`} fill="none" d={smoothPath(s.values.map((v, i) => [x(i), y(v)]))} />
+          </g>
         ))}
         {hover !== null ? series.map((s) => (
           <circle key={s.name} cx={x(hover)} cy={y(s.values[hover] ?? 0)} r={4.5} className={`viz-dot ${s.color}`} />

@@ -452,7 +452,10 @@ line.viz-gridline { stroke: var(--viz-grid); stroke-width: 1; }
 line.viz-base { stroke: var(--viz-base); stroke-width: 1; }
 .viz-tick { font-size: 11px; fill: var(--md-sys-color-on-surface-variant); font-variant-numeric: tabular-nums; }
 .viz-endlabel { font-size: 12px; font-weight: 600; fill: var(--md-sys-color-on-surface); }
-.viz-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-line { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+/* weiche Fläche unter Linien */
+.viz-area { fill-opacity: 0.08; stroke: none; pointer-events: none; }
+.viz-area.c1 { fill: var(--c1); } .viz-area.c2 { fill: var(--c2); } .viz-area.c3 { fill: var(--c3); } .viz-area.c4 { fill: var(--c4); } .viz-area.c5 { fill: var(--c5); } .viz-area.c6 { fill: var(--c6); } .viz-area.c7 { fill: var(--c7); } .viz-area.c8 { fill: var(--c8); } .viz-area.o1 { fill: var(--o1); } .viz-area.o2 { fill: var(--o2); } .viz-area.o3 { fill: var(--o3); } .viz-area.o4 { fill: var(--o4); }
 .viz-dot { stroke: var(--md-sys-color-surface-container-low); stroke-width: 2; }
 .viz-cross { stroke: var(--md-sys-color-outline); stroke-width: 1; stroke-dasharray: 3 3; }
 .viz-hoverband { fill: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }

@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Statistik:** Liniengrafiken als weiche Kurven (monoton, ohne Überschwinger) mit dezenter Fläche darunter statt eckiger Linienzüge
 - **„Nicht gelöst – erneut öffnen“** erscheint nur noch, wenn der UHD das Ticket gelöst hat – bei einer Rückfrage antwortet die Person über die Nachrichten (bisher stand der Knopf auch dort)
 - **Glocke:** jede Meldung mit Symbol und Farbe je Ereignis (gelöst grün, abgelehnt rot, abgeschlossen Schloss, Rückfrage gelb, Nachricht, Zuweisung …); Statusmeldungen an die anfragende Person (gelöst, abgelehnt, abgeschlossen) in der CI geprüft
 - **Anmeldeseite im Standard-Design:** am Desktop zweispaltig – links Portalname, kurzer Satz und drei Punkte mit Tabler-Symbolen (`js/look.js` fügt den Bereich ein), rechts das Formular; Symbole in den Feldern Personalnummer, Passwort und E-Mail; am Handy unverändert einspaltig
