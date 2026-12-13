@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Frontend-Tests** mit Vitest und React Testing Library (`frontend/test/`, `npm test`): Service-Katalog (Anzeige, Suche, Kategorie), Antragsformular (Vorbelegung, Pflichtfelder, Freigabe-E-Mail, Senden, Serverfehler am Feld) und Freigaben (Angaben, Genehmigen, Ablehnen mit Begründung, Fehler, ohne Freischaltung); laufen in der CI vor dem Build
 - Kleines Easteregg (bewusst nicht im Benutzerhandbuch): Konami-Code im Portal sowie „42“ und „Kaffee“ im Hilfe-Assistenten – rein im Browser, nichts wird gespeichert; respektiert „Bewegung reduzieren“
 - **DSGVO-Auskunft (Art. 15):** Admins exportieren unter *Benutzer & Rollen* alle Daten zu einer Person als Datei – lesbare Übersicht (HTML, druckbar als PDF) oder JSON; Vorgang Pflicht, Audit `admin.user.data_export`, Handelnde Dritte nur als Rolle, interne Notizen nur auf Auswahl; ersetzt den SQL-Export im Betriebskonzept
 
@@ -121,6 +122,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Tests prüfen alle Formulare der Migration gegen das Meta-Schema und typische Eingaben
 
 ### Behoben
+- **Dialoge** erhalten eine eigene Überschriften-ID – auf der Seite *Freigaben* las ein Screenreader den Dialog „Anfrage genehmigen/ablehnen“ bisher als „Vertretung bei Abwesenheit“ vor (doppelte ID, von den neuen Tests gefunden)
 - Server-Prüfung: Sicherheitsupdates über `dnf check-upgrade --security` (vorher wurden Kopfzeilen mitgezählt, „5 offen“ obwohl keine Updates), Paketnamen im Hinweis; SSH-Prüfungen werten bei fehlgeschlagenem `sshd -T` die Konfigurationsdateien aus (vorher fälschlich „nicht erfüllt“ im Timer)
 - Lange Hinweise im Sicherheits-Audit werden umbrochen statt abgeschnitten
 - Druckansicht (Sicherheits-Audit): ohne Schaltfläche „Neue Anfrage“ und Navigation, kein abgeschnittener Text mehr an Seitenumbrüchen (Firefox), Statusfarben bleiben erhalten

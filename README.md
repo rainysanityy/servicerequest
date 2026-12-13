@@ -264,7 +264,7 @@ Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `.
 .
 ├── backend/              Fastify-API (TypeScript), Tests (vitest)
 │   └── migrations/       SQL-Schema & Stammdaten
-├── frontend/             React-SPA, Stile in src/theme/ (prism.css = Standard, omarchy.css)
+├── frontend/             React-SPA, Stile in src/theme/ (prism.css = Standard, omarchy.css), Tests in test/ (vitest)
 ├── db/init/              PostgreSQL-Rollen (Migrator / App)
 ├── keycloak/             Image, Realm-Import, Login-Theme (Standard, Omarchy), Demo-Benutzer
 ├── grafana/              Provisionierung (Datenquelle, Dashboards), Abfrageprüfung
@@ -289,6 +289,7 @@ npm run dev              # benötigt Umgebungsvariablen, siehe src/config.ts
 # Frontend
 cd frontend && npm install
 npm run dev              # Vite-Dev-Server, Proxy auf https://localhost:8443 (laufender Stack)
+npm test                 # Komponententests (Katalog, Antragsformular, Freigaben) – jsdom, API und Keycloak simuliert
 npm run build
 ```
 
