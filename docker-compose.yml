@@ -39,7 +39,7 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
-    image: srp/proxy:${PORTAL_VERSION:-1.1.0}
+    image: srp/proxy:${PORTAL_VERSION:-1.2.0}
     ports:
       # Rootless: hohe Ports; firewalld leitet 443->8443 und 80->8080 weiter
       - "${PROXY_HTTPS_PORT:-8443}:8443"
@@ -95,7 +95,7 @@ services:
       # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
       secrets:
         - build_ca
-    image: srp/frontend:${PORTAL_VERSION:-1.1.0}
+    image: srp/frontend:${PORTAL_VERSION:-1.2.0}
     tmpfs:
       - /tmp:size=32m,mode=1777
       - /var/cache/nginx:size=32m,uid=101
@@ -129,7 +129,7 @@ services:
       # CA-Bündel des Hosts (für Proxys mit TLS-Inspektion), nur während des Builds
       secrets:
         - build_ca
-    image: srp/backend:${PORTAL_VERSION:-1.1.0}
+    image: srp/backend:${PORTAL_VERSION:-1.2.0}
     environment:
       NODE_ENV: production
       TZ: Europe/Berlin
@@ -198,7 +198,7 @@ services:
   migrate:
     <<: *hardening
     restart: "no"
-    image: srp/backend:${PORTAL_VERSION:-1.1.0}
+    image: srp/backend:${PORTAL_VERSION:-1.2.0}
     command: ["dist/migrate.js"]
     environment:
       NODE_ENV: production
@@ -277,7 +277,7 @@ services:
         NO_PROXY: ${NO_PROXY:-}
         KEYCLOAK_VERSION: ${KEYCLOAK_VERSION:-26.4}
         KEYCLOAK_IMAGE: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak}
-    image: srp/keycloak:${PORTAL_VERSION:-1.1.0}
+    image: srp/keycloak:${PORTAL_VERSION:-1.2.0}
     # vorgebautes (kc.sh build) Image -> --optimized, read-only rootfs möglich
     command: ["start", "--optimized", "--import-realm"]
     environment:
