@@ -1,5 +1,5 @@
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
@@ -260,6 +260,8 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
   closeOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Eigene ID je Dialog: mehrere Dialoge (oder eine gleichnamige Überschrift) auf einer Seite sonst mit falschem Namen
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -277,10 +279,10 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="dlg-title" tabIndex={-1} onClose={onClose} onCancel={onClose}
+    <dialog ref={ref} className="dialog" aria-labelledby={titleId} tabIndex={-1} onClose={onClose} onCancel={onClose}
       onClick={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}>
       <div className="dialog-head">
-        <h2 id="dlg-title" className="headline-s">{title}</h2>
+        <h2 id={titleId} className="headline-s">{title}</h2>
         <button type="button" className="icon-btn dialog-close" onClick={onClose} aria-label="Schließen" title="Schließen (Esc)">
           <Icon name="close" size={20} />
         </button>

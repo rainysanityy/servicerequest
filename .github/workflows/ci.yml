@@ -35,7 +35,7 @@ jobs:
         continue-on-error: true
 
   frontend:
-    name: Frontend – Typecheck & Build
+    name: Frontend – Typecheck, Tests, Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -47,6 +47,9 @@ jobs:
           node-version: 22
       - name: Abhängigkeiten installieren
         run: if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install --ignore-scripts --no-audit; fi
+      - run: npm run typecheck
+      - name: Komponententests (Vitest + React Testing Library)
+        run: npm test
       - run: npm run build
       - name: Abhängigkeiten prüfen (npm audit)
         run: npm audit --omit=dev --audit-level=high

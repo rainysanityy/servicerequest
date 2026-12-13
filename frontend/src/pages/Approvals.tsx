@@ -47,8 +47,8 @@ function DelegationCard() {
     try { await api.post('/api/approvals/delegation/delete'); snack('Vertretung beendet'); info.reload(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
   return (
-    <section className="card stack" aria-labelledby="dlg-title">
-      <h2 id="dlg-title" className="title-m row"><Icon name="group" /> Vertretung bei Abwesenheit</h2>
+    <section className="card stack" aria-labelledby="deleg-title">
+      <h2 id="deleg-title" className="title-m row"><Icon name="group" /> Vertretung bei Abwesenheit</h2>
       {info.data?.forOthers.length ? (
         <div className="banner tone-info"><Icon name="info" />
           <div>Sie vertreten {info.data.forOthers.map((o) => `${o.approver_name ?? o.approver_email} (${o.active ? 'aktiv' : `ab ${fmtD(o.from_date)}`}${o.until_date ? ` bis ${fmtD(o.until_date)}` : ''})`).join(', ')} – deren Freigaben erscheinen unten mit Hinweis.</div>
