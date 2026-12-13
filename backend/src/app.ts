@@ -27,6 +27,8 @@ import { userRoutes } from './routes/users.js';
 import { statsRoutes } from './routes/stats.js';
 import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
+import { werkbankRoutes } from './routes/werkbank.js';
+import type { WerkbankClient } from './werkbank.js';
 import { notificationRoutes } from './routes/notifications.js';
 
 export interface BuildOptions {
@@ -36,6 +38,8 @@ export interface BuildOptions {
   logLevel?: string;
   rateLimitMax?: number;
   kc?: KeycloakAdmin | null;
+  /** Kopplung mit der Admin-Werkbank (null = aus) */
+  werkbank?: WerkbankClient | null;
   tls?: { dir: string; proxyAddr: string };
   /** Inaktive Konten: Sperre/Löschung nach n Tagen (0 = aus) – nur zur Anzeige in der Verwaltung */
   lifecycle?: { lockDays: number; deleteDays: number };
@@ -166,6 +170,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(goLiveRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit, pnPattern: opts.personnelNoPattern ?? '^[169][0-9]{7}$' });
   }
   await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
+  await app.register(werkbankRoutes, { pool: opts.pool, wb: opts.werkbank ?? null });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }
   await app.register(tlsRoutes, {

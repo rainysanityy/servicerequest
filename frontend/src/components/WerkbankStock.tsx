@@ -1,0 +1,89 @@
+/**
+ * Lager der Admin-Werkbank im Portal (nur UHD/Admin, nur wenn die Kopplung eingerichtet ist).
+ * - StockAlert: Hinweis, welche Artikel leer oder unter Mindestbestand sind.
+ * - StockIssueCard: Gerät oder Menge direkt aus dem Ticket ausbuchen.
+ */
+import { useMemo, useState } from 'react';
+import { api } from '../api/client';
+import { Icon } from './Icon';
+import { ErrorBanner, useApi, useSnackbar } from './ui';
+
+export interface StockArticle { id: string; category: string; manufacturer: string; name: string; serialized: boolean; min_quantity: number; in_stock: number; low: boolean; empty: boolean }
+interface StockState { enabled: boolean; articles: StockArticle[]; error?: string }
+interface StockDevice { id: string; serial_no: string; asset_tag: string }
+
+const title = (a: StockArticle) => (a.manufacturer ? `${a.manufacturer} ${a.name}` : a.name);
+
+export function useStock(enabled: boolean) {
+  return useApi(() => (enabled ? api.get<StockState>('/api/support/stock') : Promise.resolve({ enabled: false, articles: [] } as StockState)), [enabled]);
+}
+
+export function StockAlert({ state, compact = false }: { state: StockState | null; compact?: boolean }) {
+  if (!state?.enabled) return null;
+  if (state.error) return <div className="banner tone-neutral" role="status"><Icon name="warning" /><div>Lager der Werkbank gerade nicht erreichbar.</div></div>;
+  const empty = state.articles.filter((a) => a.empty);
+  const low = state.articles.filter((a) => !a.empty && a.low);
+  if (!empty.length && !low.length) return null;
+  return (
+    <div className={`banner ${empty.length ? 'tone-error' : 'tone-warning'}`} role="status"><Icon name="warning" />
+      <div>
+        {empty.length ? <><strong>Nicht mehr auf Lager:</strong> {empty.map(title).join(', ')}.{' '}</> : null}
+        {low.length && !compact ? <><strong>Fast leer:</strong> {low.map((a) => `${title(a)} (${a.in_stock}/${a.min_quantity})`).join(', ')}.</> : null}
+        {compact && low.length ? <>{low.length} weitere Artikel unter Mindestbestand.</> : null}
+      </div>
+    </div>
+  );
+}
+
+export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { ticketId: string; requesterName: string; state: StockState | null; onIssued: () => void }) {
+  const snack = useSnackbar();
+  const [articleId, setArticleId] = useState('');
+  const [deviceId, setDeviceId] = useState('');
+  const [qty, setQty] = useState(1);
+  const [person, setPerson] = useState(requesterName);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const article = useMemo(() => state?.articles.find((a) => a.id === articleId) ?? null, [state, articleId]);
+  const devices = useApi(() => (article?.serialized ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`) : Promise.resolve([])), [article?.id]);
+  if (!state?.enabled || state.error) return null;
+  const submit = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ text: string; duplicate: boolean }>(`/api/support/tickets/${ticketId}/stock-issue`, {
+        articleId, deviceId: article?.serialized ? deviceId : undefined, quantity: article?.serialized ? 1 : qty, person, note, positionId: crypto.randomUUID(),
+      });
+      snack(`Ausgebucht: ${r.text}`);
+      setArticleId(''); setDeviceId(''); setQty(1); setNote('');
+      onIssued();
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card stack" aria-label="Aus dem Lager ausgeben">
+      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager ausgeben</strong></div>
+      <ErrorBanner error={error} />
+      <div className="field"><label htmlFor="st-art">Artikel</label>
+        <select id="st-art" className="select" value={articleId} onChange={(e) => { setArticleId(e.target.value); setDeviceId(''); }}>
+          <option value="">Bitte wählen</option>
+          {state.articles.map((a) => <option key={a.id} value={a.id} disabled={a.in_stock === 0}>{title(a)} – {a.in_stock === 0 ? 'nicht auf Lager' : `${a.in_stock} verfügbar`}</option>)}
+        </select></div>
+      {article?.serialized ? (
+        <div className="field"><label htmlFor="st-dev">Gerät (Seriennummer)</label>
+          <select id="st-dev" className="select" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+            <option value="">Bitte wählen</option>
+            {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.serial_no}{d.asset_tag ? ` · ${d.asset_tag}` : ''}</option>)}
+          </select></div>
+      ) : article ? (
+        <div className="field"><label htmlFor="st-qty">Menge</label>
+          <input id="st-qty" className="input" type="number" min={1} max={article.in_stock} value={qty} onChange={(e) => setQty(Math.max(1, Math.trunc(Number(e.target.value) || 1)))} /></div>
+      ) : null}
+      <div className="field"><label htmlFor="st-person">Ausgegeben an</label>
+        <input id="st-person" className="input" value={person} onChange={(e) => setPerson(e.target.value)} /></div>
+      <div className="field"><label htmlFor="st-note">Notiz (optional)</label>
+        <input id="st-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <button className="btn filled" disabled={busy || !article || !person.trim() || (article.serialized && !deviceId)} onClick={() => void submit()}>
+        <Icon name="check" size={18} /> Ausbuchen</button>
+      <p className="body-s muted mt-0">Bucht in der Werkbank aus (Journal mit Ticketnummer) und vermerkt es hier als interne Notiz.</p>
+    </section>
+  );
+}

@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { Agent, Category, Paged, Solution, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
+import { StockAlert, useStock } from '../components/WerkbankStock';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 
@@ -27,6 +28,8 @@ export default function SupportQueue() {
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
+  // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt)
+  const stock = useStock(true);
   const view = (['open', 'all', 'final'].includes(get('view')) ? get('view') : 'open') as View;
   const page = Math.max(1, Number(get('page')) || 1);
   const [q, setQ] = useState(get('q'));
@@ -94,6 +97,8 @@ export default function SupportQueue() {
         </div>
         <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" size={20} /> Aktualisieren</button>
       </div>
+
+      <StockAlert state={stock.data} />
 
       <div className="queue-tiles" role="group" aria-label="Kennzahlen und Schnellfilter">
         {QUEUES.map((k) => {

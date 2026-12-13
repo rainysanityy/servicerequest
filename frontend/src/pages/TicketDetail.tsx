@@ -8,6 +8,7 @@ import { FeedbackCard, SnoozeControl, useReplyTemplates } from '../components/Ti
 import { Conversation } from '../components/Conversation';
 import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
+import { StockAlert, StockIssueCard, useStock } from '../components/WerkbankStock';
 import { useNotifications } from '../components/Notifications';
 import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, TicketSteps, useApi, useSnackbar } from '../components/ui';
 import { fmtDate, fmtDateTime, PRIORITY_LABEL } from '../util/format';
@@ -45,6 +46,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
   const templates = useReplyTemplates(isSupport);
+  // Lager der Admin-Werkbank (nur wenn gekoppelt; sonst enabled=false und nichts wird angezeigt)
+  const stock = useStock(isSupport);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
   // etwas Neues hinzu (z. B. Antwort des Supports), wird das Ticket neu geladen.
@@ -188,7 +191,9 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
               ownView={isBeneficiaryView} onChanged={detail.reload} />
           ) : null}
 
+          {showSupportPanel ? <StockAlert state={stock.data} compact /> : null}
           {showSupportPanel ? detailsCard(true) : null}
+          {showSupportPanel && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} state={stock.data} onIssued={() => { stock.reload(); detail.reload(); }} /> : null}
           <Conversation comments={comments} events={events} labelOf={labelOf}
             canComment={canComment} canInternalComment={canInternalComment}
             replyHighlight={isRequester && t.status === 'waiting_for_user'}
