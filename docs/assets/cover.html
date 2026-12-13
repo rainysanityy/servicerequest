@@ -8,7 +8,7 @@
   .blob2 { position: absolute; left: -120px; bottom: 120px; width: 380px; }
   .band { position: absolute; left: 60px; right: 60px; top: 300px; padding: 46px 52px; border-radius: 48px; background: #EADDFF; }
   .kicker { font-size: 17px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #6750A4; }
-  h1 { font-size: 58px; line-height: 1.08; margin: 14px 0 12px; color: #21005D; font-weight: 600; letter-spacing: -1px; }
+  h1 { font-size: 54px; line-height: 1.08; margin: 14px 0 12px; color: #21005D; font-weight: 600; letter-spacing: -1px; hyphens: manual; overflow-wrap: break-word; }
   .sub { font-size: 22px; color: #4A4458; }
   .meta { position: absolute; left: 60px; right: 60px; bottom: 90px; }
   table { border-collapse: collapse; font-size: 16px; color: #1D1B20; }
@@ -21,7 +21,7 @@
   <svg class="blob2" viewBox="0 0 1 1"><polygon fill="#FFD8E4" points="$blob2$"/></svg>
   <div class="band">
     <div class="kicker">IT-Service-Request-Portal</div>
-    <h1>$title$</h1>
+    <h1>$if(covertitle)$$covertitle$$else$$title$$endif$</h1>
     <div class="sub">$subtitle$</div>
   </div>
   <div class="meta">
@@ -30,7 +30,7 @@
       <tr><td class="k">Version</td><td>$version$</td></tr>
       <tr><td class="k">Stand</td><td>$date$</td></tr>
       <tr><td class="k">Zielgruppe</td><td>$audience$</td></tr>
-      <tr><td class="k">Gültig für</td><td>Portal-Release 1.0.0 · Keycloak 26 · Fedora Server ≥ 41</td></tr>
+      <tr><td class="k">Gültig für</td><td>Portal-Release $release$ · Keycloak 26 · Fedora Server ≥ 41</td></tr>
     </table>
   </div>
 </div></body></html>

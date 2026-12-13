@@ -194,7 +194,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 * **Dynamische Formulare:** Admin-definierte Formulare werden gegen ein Meta-Schema geprüft; reguläre Ausdrücke mit verschachtelten Quantoren (ReDoS) werden abgelehnt. Nutzereingaben werden serverseitig gegen das Formular validiert (Typ, Pflicht, Länge, Muster, Optionen, Pflichtbestätigungen). Bedingte Felder (`when`) werden serverseitig ausgewertet: Werte inaktiver Felder werden verworfen, Pflichtangaben nur bei erfüllter Bedingung gefordert; Bundles erzwingen mindestens eine Position (`requireOneOf`).
 * **XSS:** React escaped alle Ausgaben; kein `dangerouslySetInnerHTML`. CSP: `default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. Theme-Farben werden per CSSOM gesetzt (CSP-konform).
 * **CSRF:** Die API authentisiert ausschließlich über den `Authorization: Bearer`-Header (keine Cookies) – klassisches CSRF ist damit nicht möglich. Zusätzlich prüft das Backend den `Origin`-Header bei schreibenden Methoden.
-* **Path Traversal:** Die API bietet keine Dateioperationen; statische Dateien liefert nginx aus einem festen Verzeichnis, versteckte Dateien sind gesperrt. Datei-Uploads sind in Release 1.0 bewusst nicht implementiert.
+* **Path Traversal:** Die API liest Dateien nur aus festen Listen – die Dokumentation unter *Admin → Dokumente* über eine feste Kennung (kein Pfad aus der Anfrage), das TLS-Zertifikat aus einem eigenen Volume; statische Dateien liefert nginx aus einem festen Verzeichnis, versteckte Dateien sind gesperrt. Einziger Datei-Upload ist das TLS-Zertifikat (.p12) für Admins, mit Prüfung vor der Übernahme; Anhänge an Tickets gibt es bewusst nicht.
 * **Fehlerbehandlung:** Einheitliche Fehlerantworten ohne Stacktraces; interne Fehler nur mit Request-ID.
 * **Rate Limiting:** nginx (20 req/s API, 10 req/min Login je IP) und Fastify (300 req/min global, 20 Ticket-Erstellungen/min).
 
@@ -341,4 +341,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.0 | November 2026 | Erstfassung zur Produktivsetzung | ISB (ausstehend) |
 | 1.2 | Dezember 2026 | 2FA-Erzwingung bei Rollenwechsel, 2FA-Status und -Anforderung in der Kontoverwaltung, dienstliche TOTP-Apps (KeePass/Aegis) | ISB (ausstehend) |
 | 1.3 | Dezember 2026 | Grafana (S6, R24), Freischaltung von Abteilungsleitungen (R2), Ticket im Auftrag (R25), Zugangssperre/Pilotgruppe (R26) | ISB (ausstehend) |
-| 1.4 | Dezember 2026 | DSGVO-Auskunft nur für die Administration mit Pflicht-Vorgangsnummer und Audit (`admin.user.data_export`); GitHub-Update-Prüfung des Servers entfallen | ISB (ausstehend) |
+| 1.4 | Dezember 2026 | DSGVO-Auskunft nur für die Administration mit Pflicht-Vorgangsnummer und Audit (`admin.user.data_export`); GitHub-Update-Prüfung des Servers entfallen; *Admin → Dokumente* (PDFs nur über feste Kennungen, nur Admin) | ISB (ausstehend) |

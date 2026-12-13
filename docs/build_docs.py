@@ -15,6 +15,7 @@ from __future__ import annotations
 import html
 import logging
 import math
+import json
 import re
 import shutil
 import subprocess
@@ -32,6 +33,22 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 ASSETS = ROOT / "assets"
 OUT = ROOT / "pdf"
+
+
+# Release für das Deckblatt („Gültig für“) aus backend/package.json – bleibt so automatisch aktuell
+RELEASE = json.loads((Path(__file__).resolve().parent.parent / "backend" / "package.json").read_text(encoding="utf-8"))["version"]
+
+
+# Lange zusammengesetzte Wörter auf dem Deckblatt an den Wortfugen trennbar machen (weiches Trennzeichen),
+# sonst läuft z. B. „Informationssicherheitskonzept“ über den Rand.
+FUGEN = ("Informations", "sicherheits", "Installations", "Datenschutz", "Betriebs", "Benutzer")
+
+
+def cover_title(title: str) -> str:
+    out = title
+    for f in FUGEN:
+        out = re.sub(rf"({f})(?=[a-zäöü]{{4,}})", "\\1\u00ad", out)
+    return out
 
 
 def blob(lobes: int, depth: float) -> str:
@@ -105,7 +122,9 @@ def build(md_path: Path, browser) -> Path:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         # ---- Deckblatt ------------------------------------------------------
-        pandoc([str(md_path), f"--template={ASSETS / 'cover.html'}", "-V", f"blob1={blob(9, 0.06)}",
+        pandoc([str(md_path), f"--template={ASSETS / 'cover.html'}", "-V", f"covertitle={cover_title(title)}",
+                "-V", f"release={RELEASE}",
+                "-V", f"blob1={blob(9, 0.06)}",
                 "-V", f"blob2={blob(6, 0.09)}", "-o", str(tmp / "cover.html")])
         # ---- Inhalt ---------------------------------------------------------
         pandoc([str(md_path), "--from=markdown+fenced_divs+pipe_tables+implicit_figures",
