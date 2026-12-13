@@ -9,7 +9,7 @@
 
 Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, zwei wählbaren Stilen (**Standard** und **Omarchy** – jeweils hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
 
-> **Projektstatus:** Release 1.1.0 plus unveröffentlichte Änderungen auf `main` (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
+> **Projektstatus:** Release 1.2.0 (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
 
 ---
 

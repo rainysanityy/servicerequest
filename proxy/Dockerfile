@@ -1,5 +1,5 @@
 FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine
-LABEL org.opencontainers.image.title="srp-proxy" org.opencontainers.image.version="1.1.0"
+LABEL org.opencontainers.image.title="srp-proxy" org.opencontainers.image.version="1.2.0"
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY snippets/ /etc/nginx/snippets/
 # envsubst-Templates (vom Entry-Point nach /etc/nginx/conf.d gerendert; conf.d ist tmpfs)

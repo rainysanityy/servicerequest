@@ -18,7 +18,7 @@ RUN if [ -f prebuilt.tar.gz ]; then tar -xzf prebuilt.tar.gz && test -f dist/ind
 
 # -------- Stage 2: Runtime (nginx unprivileged, UID 101) ------------------
 FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine
-LABEL org.opencontainers.image.title="srp-frontend" org.opencontainers.image.version="1.1.0"
+LABEL org.opencontainers.image.title="srp-frontend" org.opencontainers.image.version="1.2.0"
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 USER 101
