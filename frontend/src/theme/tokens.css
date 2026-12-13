@@ -8,8 +8,8 @@
 
 /* =============================================================================
    Material 3 Expressive – Design Tokens
-   Statische Fallback-Farben (Seed #6750A4). Zur Laufzeit überschreibt
-   ThemeProvider die --md-sys-color-* Variablen dynamisch (material-color-utilities).
+   Statische Fallback-Farben (Seed #6750A4). Der Standardstil setzt seine
+   Farben über ThemeProvider (prism-palette.json).
    ========================================================================== */
 :root {
   color-scheme: light;
