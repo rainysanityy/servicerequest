@@ -303,7 +303,7 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 
 | Gruppe | Bereiche |
 |---|---|
-| **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback |
+| **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
 | **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
 | **Konten & Sicherheit** | Benutzer & Rollen · Zertifikat · Sicherheit · Audit-Log |
 
@@ -316,6 +316,8 @@ Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträ
 **Pilotbetrieb mit begrenzter Nutzerzahl:** Unter **Pilot & Feedback** tragen Sie die Personalnummern der Pilotgruppe ein (auch mehrere auf einmal, auch vor der Registrierung). Unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren Sie den Zugang mit **Pilotgruppe trotz Sperre zulassen** – dann kommen nur die Pilotgruppe sowie UHD und Administration hinein; alle anderen sehen den Hinweistext. Ein Wartungsfenster sperrt vorübergehend auch die Pilotgruppe und stellt danach den Pilotmodus wieder her. Audit `admin.pilot.add`/`.remove`, `admin.access_lock.*` mit `pilot`.
 
 **Feedback zum Portal:** Rückmeldungen über den Knopf *Feedback* erscheinen unter **Pilot & Feedback** (mit Stimmung, Text, Seite und – wenn nicht anonym – Name); neue Einträge melden sich in der Glocke. Mit **Erledigt** abhaken; erledigtes Feedback wird nach 365 Tagen gelöscht.
+
+**Dokumente:** Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhandbuch, Support- und Admin-Handbuch, Informationssicherheits-, Datenschutz- und Betriebskonzept sowie die Installationsanleitung – mit Version und Stand. **Lesen** öffnet das PDF in einem neuen Tab, **Herunterladen** speichert es. Es ist immer genau die Fassung, die mit dem installierten Portal-Stand ausgeliefert wurde; nach `git pull && ./scripts/prod-setup.sh` (bzw. `update.sh`) erscheinen automatisch die neuen Versionen.
 
 **Datenschutzerklärung** (Bereich *Mitteilungen*): Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
 

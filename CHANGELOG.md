@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
+
 ## [1.2.0] – 2026-12-13
 
 ### Hinzugefügt

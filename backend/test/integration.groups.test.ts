@@ -69,6 +69,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
         publicOrigin: ORIGIN, proxyAddr: '127.0.0.1:9', hostReportFile: '/nonexistent/report.json', allowedEmailDomains: ['firma.de'],
         lockDays: 90, deleteDays: 180, rateLimitMax: 10_000, retentionTicketDays: 365, retentionAuditDays: 730,
       },
+      docsDir: new URL('../../docs', import.meta.url).pathname,
     });
     await app.ready();
 
@@ -650,5 +651,25 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(ada, 'POST', '/api/admin/users/unbekannt-123/data-export', { reason: 'DS-3' })).status).toBe(404);
     const audit = await pool.query(`SELECT details FROM audit_log WHERE action = 'admin.user.data_export' AND actor_sub = $1`, [ada.sub]);
     expect(audit.rowCount).toBe(3);
+  });
+
+  it('Admin → Dokumente: Liste mit Version, PDF lesen/herunterladen, nur für Admins', async () => {
+    const ada: U = mk('ada', ['admin']);
+    await call(ada, 'GET', '/api/me');
+    expect((await call(udo, 'GET', '/api/admin/documents')).status).toBe(403);
+    const list = await call(ada, 'GET', '/api/admin/documents');
+    expect(list.status, list.text).toBe(200);
+    const items = (JSON.parse(list.text) as { items: { id: string; title: string; version: string | null; available: boolean }[] }).items;
+    expect(items.map((i) => i.id)).toEqual(['benutzerhandbuch', 'support-admin', 'infosicherheit', 'datenschutz', 'betrieb', 'installation']);
+    expect(items.every((i) => i.available && /^\d+\.\d+$/.test(i.version ?? ''))).toBe(true);
+    expect(items.find((i) => i.id === 'datenschutz')!.title).toBe('Datenschutzkonzept');
+    const pdf = await app.inject({ method: 'GET', url: '/api/admin/documents/datenschutz', headers: { authorization: `Bearer ${await sign(ada)}`, origin: ORIGIN } });
+    expect(pdf.statusCode).toBe(200);
+    expect(String(pdf.headers['content-type'])).toBe('application/pdf');
+    expect(String(pdf.headers['content-disposition'])).toBe('inline; filename="Datenschutzkonzept.pdf"');
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const dl = await app.inject({ method: 'GET', url: '/api/admin/documents/betrieb?download=1', headers: { authorization: `Bearer ${await sign(ada)}`, origin: ORIGIN } });
+    expect(String(dl.headers['content-disposition'])).toBe('attachment; filename="Betriebskonzept.pdf"');
+    expect((await call(ada, 'GET', '/api/admin/documents/..%2F..%2Fetc%2Fpasswd')).status).toBe(400);
   });
 });

@@ -8,6 +8,12 @@ export interface ChangeEntry { date: string; items: { text: string; for?: Audien
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-12-13',
+    items: [
+      { text: 'Neu unter Administration → Dokumente: alle Handbücher und Konzepte als PDF zum Lesen und Herunterladen – immer in der aktuell installierten Fassung.', for: 'admin' },
+    ],
+  },
+  {
     date: '2026-12-12',
     items: [
       { text: 'Den Hilfe-Assistenten öffnen Sie über den runden Knopf unten rechts – oder über das Suchfeld oben bzw. Strg+K.' },

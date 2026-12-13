@@ -117,6 +117,9 @@ services:
     <<: *hardening
     build:
       context: ./backend
+      # Dokumentation für Admin → Dokumente (PDFs in der Fassung dieses Code-Stands)
+      additional_contexts:
+        docs: ./docs
       # distroless (Standard, gcr.io) oder alpine (Docker Hub), siehe backend/Dockerfile
       target: ${BACKEND_RUNTIME:-distroless}
       args:

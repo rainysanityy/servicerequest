@@ -75,8 +75,25 @@ async function download(path: string, query: Query | undefined, fallbackName: st
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Datei holen und in einem neuen Tab anzeigen (z. B. PDF). Der Tab wird vorab geöffnet, damit kein Pop-up-Blocker greift. */
+async function openInTab(path: string): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const token = await getAccessToken();
+    const res = await fetch(buildUrl(path), { credentials: 'omit', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: '*/*' } });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, [], data.error ?? null);
+    }
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url; else window.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  } catch (e) { tab?.close(); throw e; }
+}
+
 export const api = {
   download,
+  openInTab,
   /** Datei per POST erzeugen und herunterladen (Angaben im Body statt in der Adresse) */
   downloadPost: (path: string, body: unknown, fallbackName: string) => download(path, undefined, fallbackName, body),
   get: <T>(path: string, query?: Query) => request<T>('GET', path, undefined, query),

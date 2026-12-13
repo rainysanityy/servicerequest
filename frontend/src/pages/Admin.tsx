@@ -1114,6 +1114,63 @@ const ROLE_OPTIONS: { value: PortalRole; label: string; icon: string }[] = [
 const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
 
 /** Auskunft nach Art. 15 DSGVO: alle Daten zur Person als Datei herunterladen. */
+interface DocItem { id: string; file: string; title: string; subtitle: string | null; version: string | null; date: string | null;
+  classification: string | null; audience: string | null; available: boolean; size: number | null }
+
+/** Handbücher und Konzepte in der Fassung, die mit diesem Portal-Stand installiert ist. */
+function DocumentsAdmin() {
+  const { data, error, loading } = useApi(() => api.get<{ items: DocItem[] }>('/api/admin/documents'), []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const act = async (d: DocItem, mode: 'read' | 'download') => {
+    setBusy(`${d.id}:${mode}`); setErr(null);
+    try {
+      if (mode === 'read') await api.openInTab(`/api/admin/documents/${d.id}`);
+      else await api.download(`/api/admin/documents/${d.id}`, { download: '1' }, d.file);
+    } catch (e) { setErr(e); } finally { setBusy(null); }
+  };
+  return (
+    <section className="card stack">
+      <div>
+        <h2 className="title-l">Dokumente</h2>
+        <p className="body-m muted">Handbücher und Konzepte als PDF – immer in der Fassung, die mit diesem Portal-Stand installiert wurde.
+          Nach einem Update stehen hier automatisch die neuen Versionen.</p>
+      </div>
+      <ErrorBanner error={error ?? err} />
+      {loading && !data ? <ListSkeleton rows={6} /> : (
+        <ul className="doc-list">
+          {(data?.items ?? []).map((d) => (
+            <li key={d.id} className="doc-item">
+              <span className="doc-icon" aria-hidden="true"><Icon name="certificate" size={24} /></span>
+              <div className="doc-text">
+                <span className="title-s">{d.title}</span>
+                {d.subtitle ? <span className="body-s muted">{d.subtitle}</span> : null}
+                <span className="doc-meta body-s">
+                  {d.version ? <span className="chip">Version {d.version}</span> : null}
+                  {d.date ? <span>{d.date}</span> : null}
+                  {d.classification ? <span>· {d.classification}</span> : null}
+                  {d.size ? <span>· {(d.size / 1024 / 1024).toFixed(1).replace('.', ',')} MB</span> : null}
+                </span>
+                {d.audience ? <span className="body-s muted">Für: {d.audience}</span> : null}
+              </div>
+              <div className="doc-actions">
+                {d.available ? <>
+                  <button className="btn tonal small" disabled={busy !== null} onClick={() => void act(d, 'read')}>
+                    <Icon name="external" size={16} />{busy === `${d.id}:read` ? 'Öffne …' : 'Lesen'}
+                  </button>
+                  <button className="btn outlined small" disabled={busy !== null} onClick={() => void act(d, 'download')}>
+                    <Icon name="download" size={16} />{busy === `${d.id}:download` ? 'Lade …' : 'Herunterladen'}
+                  </button>
+                </> : <span className="chip tone-warning">nicht im Image enthalten</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 const OUTCOME_LABEL: Record<string, string> = { success: 'erfolgreich', denied: 'verweigert', failure: 'fehlgeschlagen' };
 
 function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => void }) {
@@ -1482,6 +1539,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.' },
     { to: '/admin/golive', label: 'Go-live', icon: 'check', desc: 'Checkliste vor dem Start für alle.' },
     { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat', desc: 'Pilotgruppe verwalten und Rückmeldungen auswerten.' },
+    { to: '/admin/dokumente', label: 'Dokumente', icon: 'certificate', desc: 'Handbücher und Konzepte in der installierten Fassung.' },
   ] },
   { title: 'Service', items: [
     { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category', desc: 'Kategorien, Anträge und ihre Formularfelder.' },
@@ -1533,6 +1591,7 @@ export default function Admin() {
           <Route path="workflow" element={<WorkflowAdmin />} />
           <Route path="sla" element={<SlaAdmin />} />
           <Route path="golive" element={<GoLiveAdmin />} />
+          <Route path="dokumente" element={<DocumentsAdmin />} />
           <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />

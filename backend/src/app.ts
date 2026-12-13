@@ -13,6 +13,7 @@ import { approverRoutes } from './routes/approvers.js';
 import { portalFeedbackRoutes } from './routes/portalFeedback.js';
 import { privacyRoutes } from './routes/privacy.js';
 import { securityRoutes } from './routes/security.js';
+import { documentRoutes } from './routes/documents.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
 import { announcementRoutes } from './routes/announcement.js';
@@ -40,6 +41,8 @@ export interface BuildOptions {
   lifecycle?: { lockDays: number; deleteDays: number };
   /** Sicherheits-Audit (Administration → Sicherheit) */
   securityAudit?: AuditOptions;
+  /** Ablage der Dokumentation (pdf/ und src/); Standard: DOCS_DIR bzw. ./docs */
+  docsDir?: string;
   personnelNoPattern?: string;
 }
 
@@ -156,6 +159,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
+  await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });
   await app.register(qolRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
   if (opts.securityAudit) {
     await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });

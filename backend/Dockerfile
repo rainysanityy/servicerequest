@@ -43,6 +43,10 @@ ENV NODE_ENV=production NODE_OPTIONS="--disable-proto=delete"
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# Dokumentation (Admin → Dokumente): PDFs und Markdown-Köpfe aus dem Repository, Build-Kontext "docs"
+# (docker-compose: additional_contexts; docker build: --build-context docs=./docs)
+COPY --from=docs pdf ./docs/pdf
+COPY --from=docs src ./docs/src
 COPY migrations ./migrations
 COPY --from=build --chown=65532:101 /out/tls /tls
 USER 65532:65532
@@ -62,6 +66,10 @@ ENV NODE_ENV=production NODE_OPTIONS="--disable-proto=delete"
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# Dokumentation (Admin → Dokumente): PDFs und Markdown-Köpfe aus dem Repository, Build-Kontext "docs"
+# (docker-compose: additional_contexts; docker build: --build-context docs=./docs)
+COPY --from=docs pdf ./docs/pdf
+COPY --from=docs src ./docs/src
 COPY migrations ./migrations
 COPY --from=build --chown=65532:101 /out/tls /tls
 USER 65532:65532

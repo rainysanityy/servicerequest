@@ -276,6 +276,17 @@ function apiResponse(path, persona, method = "GET") {
   }
   if (p === '/api/stats') return statsFixture(persona);
   if (p === '/api/support/sla-risk') return { items: {} };
+  if (p === '/api/admin/documents') {
+    const d = (id, file, title, subtitle, version, classification, audience, mb) => ({ id, file, title, subtitle, version, date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
+    return { items: [
+      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.4', 'Intern', 'Alle Mitarbeitenden', 2.1),
+      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.4', 'Intern', 'UHD, Administration', 3.4),
+      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.4', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
+      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.5', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
+      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.4', 'Intern', 'Betrieb, IT-Leitung', 1.1),
+      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf Fedora Server', '1.4', 'Intern', 'Betrieb', 1.0),
+    ] };
+  }
   if (p === '/api/admin/system') return { version: '1.4.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
     migrations: Array.from({ length: 21 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
     counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 30 } };
@@ -463,6 +474,7 @@ try {
   await shot(alex, '/admin', '30-admin-uebersicht');
   await shot(alex, '/admin/audit', '13-admin-audit');
   await shot(alex, '/admin/rollen', '16-admin-benutzer-rollen');
+  await shot(alex, '/admin/dokumente', '32-admin-dokumente');
   await shot(alex, '/admin/zertifikat', '26-admin-zertifikat', async (page) => {
     await page.setInputFiles('#p12-file', { name: 'servicedesk.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from('MIIDemo-nur-Screenshot') });
     await page.fill('#p12-pw', 'geheim-geheim');
