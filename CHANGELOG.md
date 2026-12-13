@@ -31,6 +31,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - Handy: Portalname in der Kopfzeile ausgeblendet (nur Logo), „Neue Anfrage“ als runder Knopf, Umschalter im Nachrichtenbereich auf voller Breite
 
 ### Entfernt
+- **Abhängigkeit `@material/material-color-utilities`** (Frontend): seit dem Wegfall von „Material 3“ ungenutzt
 - **Stil „Nothing“** (Portal und Anmeldeseite) samt Palette, Punktmatrix-Diagrammen und Schriften Doto/Space Mono; gespeicherte Wahl „nothing“ wird zu Standard
 - **Portal-Updates** (Prüfung gegen GitHub in *Administration → Übersicht*): Karte, `GET /api/admin/update-status` und der stündliche `git fetch` im Server-Sicherheitsbericht (`security-report.sh`) entfallen
 - **Neuer Standardstil „Prism“ (heute „Standard“)** (Portal und Anmeldeseite): ruhige Graustufen mit Indigo-Akzent, Inter, Haarlinien statt Schatten, große Radien; breite Seitenleiste mit Beschriftung und „Neue Anfrage“; Ticketlisten als ein Block mit Trennlinien und **Fortschrittsleiste** in vier Schritten (gelb, wenn das Ticket wartet); wartende Aufgaben (Rückfragen, Freigaben) als Karte mit Akzentrahmen; Eingaben mit Fokusring; hell und dunkel (Kontraste nach WCAG AA). `frontend/src/theme/prism.css`, `prism-palette.json`, `keycloak/.../css/prism.css`; Login-Farben aus `scripts/gen-login-omarchy-css.py`. Gespeicherte Einstellungen tragen jetzt `v: 2`: ältere Einträge mit „material“ (bisheriger Standard) wechseln einmalig auf Prism, Material 3 bleibt im Benutzermenü wählbar
