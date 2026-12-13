@@ -1132,7 +1132,6 @@ function DocumentsAdmin() {
   return (
     <section className="card stack">
       <div>
-        <h2 className="title-l">Dokumente</h2>
         <p className="body-m muted">Handbücher und Konzepte als PDF – immer in der Fassung, die mit diesem Portal-Stand installiert wurde.
           Nach einem Update stehen hier automatisch die neuen Versionen.</p>
       </div>
