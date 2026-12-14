@@ -408,7 +408,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 |---|---|---|
 | Startseite lädt, Login-Schleife | Uhrzeit abweichend, falsche `PORTAL_HOSTNAME`/Redirect-URI | `chronyc tracking`; `.env` und Client-Redirect-URIs prüfen |
 | „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `docker compose logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal` |
-| 502/504 vom Proxy | Upstream nicht healthy | `docker compose ps`, Logs des Dienstes, ggf. `restart` |
+| 502/504 vom Proxy | Upstream nicht healthy (Proxy löst Containernamen seit 1.2.1 laufend neu auf) | `docker compose ps`, Logs des Dienstes, ggf. `restart`; bei älteren Ständen nach Server-Neustart `docker compose restart proxy` |
 | Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `docker compose logs migrate`; Secrets prüfen |
 | Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health |
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
