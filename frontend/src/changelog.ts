@@ -8,6 +8,12 @@ export interface ChangeEntry { date: string; items: { text: string; for?: Audien
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-12-14',
+    items: [
+      { text: 'Konten lassen sich jetzt auch unter „Konten“ löschen (Knopf „Löschen“, nur Administration) – nicht mehr nur unter Administration → Benutzer & Rollen.', for: 'admin' },
+    ],
+  },
+  {
     date: '2026-12-13',
     items: [
       { text: 'Neu unter Administration → Dokumente: alle Handbücher und Konzepte als PDF zum Lesen und Herunterladen – immer in der aktuell installierten Fassung.', for: 'admin' },

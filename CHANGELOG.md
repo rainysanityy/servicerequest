@@ -8,6 +8,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
 ### Behoben
+- **Konten löschen als Admin:** Unter *Konten* (dort, wo Admins Konten im Alltag verwalten) fehlte die Löschaktion – es gab sie nur versteckt unter *Administration → Benutzer & Rollen*. Admins sehen jetzt auch unter *Konten* den Knopf **Löschen** (gleicher Dialog mit Begründung und Namenseingabe, gemeinsame Komponente `DeleteAccountDialog`)
+- **Rechte des Dienst-Clients `portal-admin-api`:** `scripts/keycloak-setup.mjs` (läuft mit `prod-setup.sh`) zieht jetzt auch `query-users`, `view-users`, `query-groups` und `manage-users` nach – der Realm-Import greift nur bei neuen Installationen. Fehlt ein Recht, meldet das Portal das klar („Der Benutzerverwaltung fehlen Rechte in Keycloak …“) statt „Benutzerverwaltung antwortet mit Fehler 403“
 - **PDF-Deckblätter:** lange Titel (z. B. „Informationssicherheitskonzept“) liefen über den Rand – jetzt Trennung an den Wortfugen; „Gültig für Portal-Release“ kommt automatisch aus `backend/package.json` (stand noch auf 1.0.0)
 - **Informationssicherheitskonzept:** Abschnitt Path Traversal an Zertifikats-Upload und Admin → Dokumente angepasst
 
