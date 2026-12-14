@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Paged } from '../api/types';
 import { AccessDialog } from '../components/AccessDialog';
+import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { ApproverVerifications } from '../components/Approvers';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
@@ -23,6 +24,7 @@ export default function SupportUsers() {
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
   const [access, setAccess] = useState<Row | null>(null);
+  const [del, setDel] = useState<Row | null>(null);
   const list = useApi(() => api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }), [applied, page, filter]);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function SupportUsers() {
       <div className="page-head">
         <div>
           <h1 className="display-s">Konten</h1>
-          <p className="muted body-l">Abteilungsleitungen freischalten oder die Rolle entziehen; bei vergessenem Passwort oder neuem Handy temporäres Passwort erzeugen bzw. Zwei-Faktor-App zurücksetzen.</p>
+          <p className="muted body-l">Abteilungsleitungen freischalten oder die Rolle entziehen; bei vergessenem Passwort oder neuem Handy temporäres Passwort erzeugen bzw. Zwei-Faktor-App zurücksetzen.{isAdmin ? ' Als Administration können Sie Konten hier auch endgültig löschen.' : ''}</p>
         </div>
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
@@ -76,11 +78,18 @@ export default function SupportUsers() {
                   <td className="mono">{u.username}</td>
                   <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
                   <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
-                  <td>
+                  <td><div className="row">
                     <button className="btn small tonal" disabled={!!why} title={why ?? undefined} onClick={() => setAccess(u)}>
                       <Icon name="key" size={16} />Passwort &amp; 2FA
                     </button>
-                  </td>
+                    {isAdmin ? (
+                      <button className="btn small text danger-text" disabled={u.id === me.sub}
+                        title={u.id === me.sub ? 'Eigenes Konto kann nicht gelöscht werden' : 'Konto endgültig löschen'}
+                        aria-label={`${u.name} löschen`} onClick={() => setDel(u)}>
+                        <Icon name="delete" size={16} />Löschen
+                      </button>
+                    ) : null}
+                  </div></td>
                 </tr>
               );
             })}</tbody>
@@ -90,6 +99,7 @@ export default function SupportUsers() {
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
+      {del ? <DeleteAccountDialog user={del} onClose={() => setDel(null)} onDeleted={() => { setDel(null); list.reload(); }} /> : null}
     </>
   );
 }

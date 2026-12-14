@@ -165,15 +165,16 @@ async function setupMfa(realmName, role, what) {
   }
 }
 
-// ------------------------------------------------------- 0c. Rechte für den Sicherheits-Audit
-// Das Backend liest für Administration → Sicherheit die Realm-Einstellungen und Anmeldefehler:
-// nur lesende Rollen view-realm und view-events für den Dienst-Client portal-admin-api.
+// ------------------------------------------------------- 0c. Rechte des Dienst-Clients portal-admin-api
+// Benutzerverwaltung (suchen, Rollen, Sperren, Passwort/2FA, Konto löschen): query-users, view-users,
+// query-groups, manage-users. Administration → Sicherheit liest Realm-Einstellungen und Anmeldefehler:
+// view-realm, view-events. Der Realm-Import läuft nur bei neuen Installationen – hier für bestehende nachziehen.
 {
   const [svc] = await api('GET', '/clients?clientId=portal-admin-api');
   const [rm] = await api('GET', '/clients?clientId=realm-management');
   if (svc && rm) {
     const want = [];
-    for (const name of ['view-realm', 'view-events']) want.push(await api('GET', `/clients/${rm.id}/roles/${name}`));
+    for (const name of ['query-users', 'view-users', 'query-groups', 'manage-users', 'view-realm', 'view-events']) want.push(await api('GET', `/clients/${rm.id}/roles/${name}`));
     const saUser = await api('GET', `/clients/${svc.id}/service-account-user`);
     const have = new Set((await api('GET', `/users/${saUser.id}/role-mappings/clients/${rm.id}`)).map((r) => r.name));
     const missing = want.filter((r) => !have.has(r.name));
@@ -181,7 +182,9 @@ async function setupMfa(realmName, role, what) {
     const scoped = new Set((await api('GET', `/clients/${svc.id}/scope-mappings/clients/${rm.id}`)).map((r) => r.name));
     const missingScope = want.filter((r) => !scoped.has(r.name));
     if (missingScope.length) await api('POST', `/clients/${svc.id}/scope-mappings/clients/${rm.id}`, missingScope.map(({ id, name }) => ({ id, name })));
-    log(missing.length || missingScope.length ? '✓ Sicherheits-Audit: Leserechte view-realm/view-events ergänzt' : '✓ Sicherheits-Audit: Leserechte vorhanden');
+    log(missing.length || missingScope.length
+      ? `✓ Dienst-Client portal-admin-api: Rechte ergänzt (${[...new Set([...missing, ...missingScope].map((r) => r.name))].join(', ')})`
+      : '✓ Dienst-Client portal-admin-api: Rechte vorhanden');
   }
 }
 

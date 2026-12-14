@@ -80,6 +80,10 @@ export class KeycloakAdmin {
       signal: AbortSignal.timeout(8000),
     });
     if (res.status === 404) throw new HttpError(404, 'Benutzer nicht gefunden', 'not_found');
+    // Dienstkonto portal-admin-api ohne nötige Rolle (z. B. manage-users fehlt in einer älteren Installation)
+    if (res.status === 403) {
+      throw new HttpError(502, 'Der Benutzerverwaltung fehlen Rechte in Keycloak (Dienstkonto portal-admin-api, Rolle manage-users). Bitte ./scripts/prod-setup.sh ausführen.', 'idp_forbidden');
+    }
     if (!res.ok) throw new HttpError(502, `Benutzerverwaltung antwortet mit Fehler ${res.status}`, 'idp_error');
     if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
     const text = await res.text();
