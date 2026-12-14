@@ -102,13 +102,13 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 * **Konto & Sicherheit (Keycloak)** – Passwort ändern, Zwei-Faktor-Authentisierung (falls für Sie eingerichtet) verwalten, aktive Sitzungen einsehen.
-* **Darstellung** und **Stil** – siehe unten.
+* **Darstellung** (Hell, Dunkel, System) – siehe unten.
 * **Freigaben & Vertretung** – für Abteilungsleitungen.
 * **Abmelden** – beendet die Sitzung im Portal und bei Keycloak.
 
 # Die Oberfläche im Überblick
 
-Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Akzent, feine Linien statt Schatten, klare Linien-Symbole, eine breite Seitenleiste mit Beschriftung und ein Suchfeld oben. Wer möchte, wählt im Benutzermenü den Stil **Omarchy** (siehe *Stile*). Funktionen und Bedienung bleiben überall gleich.
+Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Akzent, feine Linien statt Schatten, klare Linien-Symbole, eine breite Seitenleiste mit Beschriftung und ein Suchfeld oben.
 
 | Bereich | Beschreibung |
 |---|---|
@@ -143,20 +143,11 @@ Das Portal unterstützt einen **hellen** und einen **dunklen** Modus sowie die a
 Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebssystems – etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-### Stile: Standard und Omarchy
+### Stil Standard
 
-Im Benutzermenü unter **Stil** wählen Sie zwischen **Standard** und **Omarchy**. **Standard** ist bewusst ruhig: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet; Diagramme nutzen eine darauf abgestimmte, für Farbfehlsichtigkeit geprüfte Farbreihe. Omarchy hat eckige Kacheln, dünne Rahmen und eine Schreibmaschinenschrift und ist an die gleichnamige Linux-Oberfläche angelehnt. Darunter wählen Sie eines von sechs Farbthemen. **Hell, Dunkel und System** gelten auch hier – jedes Thema hat eine helle und eine dunkle Fassung:
+Das Portal ist bewusst ruhig gestaltet: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet; Diagramme nutzen eine darauf abgestimmte, für Farbfehlsichtigkeit geprüfte Farbreihe.
 
-| Thema | Dunkel | Hell |
-|---|---|---|
-| Tokyo Night | Tokyo Night | Tokyo Night Day |
-| Catppuccin | Mocha | Latte |
-| Gruvbox | Gruvbox | Gruvbox Light |
-| Nord | Nord | Nord Light |
-| Everforest | Everforest | Everforest Light |
-| Rosé Pine | Rosé Pine | Rosé Pine Dawn |
-
-Die Anmeldeseite erscheint im Stil Standard (am Desktop links eine kurze Erklärung des Portals, rechts das Formular) und übernimmt Omarchy, sobald Sie den Stil in diesem Browser einmal gewählt haben. Die früheren Stile „Material 3“ und „Nothing“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard. Funktionen und Inhalte sind in allen Stilen gleich.
+Die Anmeldeseite erscheint im selben Stil (am Desktop links eine kurze Erklärung des Portals, rechts das Formular) und übernimmt Hell/Dunkel aus dem Portal. Die früheren Stile „Material 3“, „Nothing“ und „Omarchy“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard.
 
 ## Barrierefreiheit
 

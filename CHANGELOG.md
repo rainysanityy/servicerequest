@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Entfernt
+- **Stil „Omarchy“** im Portal und auf der Anmeldeseite (Paletten `omarchy-palettes.json`, `omarchy.css`, JetBrains-Mono-Schrift, Stil-Auswahl im Benutzermenü). Es gibt nur noch den Stil Standard; ein im Browser gespeichertes „Omarchy“ wird ignoriert, Hell/Dunkel bleibt erhalten. Die Palette der Anmeldeseite steht jetzt in `css/prism.css` (erzeugt von `scripts/gen-login-palette-css.py`, vorher `gen-login-omarchy-css.py`).
+- **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
+
 ### Hinzugefügt
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
