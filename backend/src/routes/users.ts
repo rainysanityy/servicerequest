@@ -154,7 +154,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     if (id === me.sub && RANK[body.role] < RANK.admin) {
       throw new HttpError(422, 'Sie können sich die eigene Administratorrolle nicht selbst entziehen', 'self_demotion');
     }
-    if (current === 'admin' && body.role !== 'admin' && admins.size <= 1) {
+    if (current === 'admin' && body.role !== 'admin' && (await k.effectiveAdminIds()).size <= 1) {
       throw new HttpError(422, 'Der letzte Administrator kann nicht herabgestuft werden', 'last_admin');
     }
     if (current === body.role) return { role: current, changed: false };
@@ -222,7 +222,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     if (id === me.sub && !body.enabled) throw new HttpError(422, 'Sie können Ihr eigenes Konto nicht sperren', 'self_disable');
     const target = await k.getUser(id);
     if (!body.enabled) {
-      const admins = await k.groupMemberIds(PORTAL_GROUPS.admin);
+      const admins = await k.effectiveAdminIds();
       if (admins.has(id) && admins.size <= 1) throw new HttpError(422, 'Der letzte Administrator kann nicht gesperrt werden', 'last_admin');
     }
     await k.setEnabled(id, body.enabled);
@@ -248,7 +248,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     }
     const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
     const role = roleFromGroups(id, admins, uhd);
-    if (role === 'admin' && admins.size <= 1) throw new HttpError(422, 'Der letzte Administrator kann nicht gelöscht werden', 'last_admin');
+    if (role === 'admin' && (await k.effectiveAdminIds()).size <= 1) throw new HttpError(422, 'Der letzte Administrator kann nicht gelöscht werden', 'last_admin');
     const open = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.requester_sub = $1 AND NOT s.is_final`, [id]);
     await k.logout(id).catch(() => undefined);

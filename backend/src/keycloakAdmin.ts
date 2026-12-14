@@ -127,6 +127,23 @@ export class KeycloakAdmin {
     return ids;
   }
 
+  /**
+   * Alle Admins, die sich anmelden können: Mitglieder der Admin-Gruppe und Konten, denen die Realm-Rolle
+   * "admin" direkt in Keycloak zugewiesen wurde (das Portal erkennt beide am Token). Für den Schutz
+   * "letzter Administrator" – sonst blockiert ein direkt berechtigter zweiter Admin das Löschen des ersten.
+   */
+  async effectiveAdminIds(): Promise<Set<string>> {
+    const ids = await this.groupMemberIds(PORTAL_GROUPS.admin);
+    try {
+      for (let first = 0; first < 10_000; first += 500) {
+        const page = await this.call<KcUser[]>('GET', `/roles/admin/users?first=${first}&max=500&briefRepresentation=true`);
+        page.filter((u) => u.enabled !== false).forEach((u) => ids.add(u.id));
+        if (page.length < 500) break;
+      }
+    } catch { /* ohne Leserecht auf Rollen: nur die Gruppe zählen */ }
+    return ids;
+  }
+
   async addToGroup(userId: string, path: string): Promise<void> {
     await this.call('PUT', `/users/${encodeURIComponent(userId)}/groups/${encodeURIComponent(await this.groupId(path))}`);
   }
