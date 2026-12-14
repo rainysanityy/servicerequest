@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
-import { OMARCHY_PALETTES, useTheme, type Look, type ThemeMode } from '../theme/ThemeProvider';
+import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
@@ -63,10 +63,6 @@ const MODES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'dark', label: 'Dunkel', icon: 'dark' },
   { value: 'system', label: 'System', icon: 'auto' },
 ];
-const LOOKS: { value: Look; label: string }[] = [
-  { value: 'prism', label: 'Standard' },
-  { value: 'omarchy', label: 'Omarchy' },
-];
 
 function ThemeToggle() {
   const { mode, setMode, resolved } = useTheme();
@@ -83,7 +79,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
-  const { mode, setMode, resolved, look, setLook, palette, setPalette } = useTheme();
+  const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -112,12 +108,6 @@ function UserMenu() {
           </div>
           <hr />
           <div className="menu-section">
-            <div className="label-m muted">Stil</div>
-            <div className="segmented" role="group" aria-label="Stil">
-              {LOOKS.map((l) => (
-                <button key={l.value} type="button" aria-pressed={look === l.value} onClick={() => setLook(l.value)}>{l.label}</button>
-              ))}
-            </div>
             <div className="label-m muted">Darstellung</div>
             <div className="segmented" role="group" aria-label="Farbmodus">
               {MODES.map((m) => (
@@ -126,22 +116,6 @@ function UserMenu() {
                 </button>
               ))}
             </div>
-            {look === 'omarchy' ? (
-              <>
-                <div className="label-m muted">Omarchy-Theme</div>
-                <div className="row" role="group" aria-label="Omarchy-Theme">
-                  {OMARCHY_PALETTES.map((p) => {
-                    const label = `${p.dark.label} / ${p.light.label}`;
-                    return (
-                      <button key={p.id} type="button" className={`swatch swatch-omarchy-${p.id}`} aria-pressed={palette === p.id}
-                        aria-label={resolved === 'dark' ? p.dark.label : p.light.label} title={label} onClick={() => setPalette(p.id)} />
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <p className="body-s muted">Ruhige Graustufen mit Indigo-Akzent – hell oder dunkel nach „Darstellung“.</p>
-            )}
           </div>
           <hr />
           <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">

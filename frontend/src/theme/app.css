@@ -344,8 +344,6 @@ dialog.dialog .dialog-actions {
 .menu-pop .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .menu-pop .menu-item:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
 .menu-pop hr { border: none; border-top: 1px solid var(--md-sys-color-outline-variant); margin: 8px 0; }
-.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.swatch[aria-pressed='true'] { border-color: var(--md-sys-color-on-surface); box-shadow: 0 0 0 2px var(--md-sys-color-surface) inset; }
 pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-mono); font-size: 12px; max-height: 200px; overflow: auto; }
 
 /* ---------------- Ergänzungen: Menü, Marke, Paletten ---------------------- */

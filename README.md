@@ -7,7 +7,7 @@
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Fedora Server](https://img.shields.io/badge/Fedora-Server-51A2DA?logo=fedora&logoColor=white)
 
-Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, zwei wählbaren Stilen (**Standard** und **Omarchy** – jeweils hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
+Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, einheitlichem Stil (**Standard**, hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
 
 > **Projektstatus:** Release 1.2.0 (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
 
@@ -98,7 +98,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 ## Funktionen
 
 **Für Mitarbeitende**
-- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Theme (Stil Standard oder Omarchy, hell/dunkel; am Desktop mit kurzer Erklärung des Portals), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
+- Anmeldung und **Selbstregistrierung** über Keycloak im eigenen Theme (Stil Standard, hell/dunkel; am Desktop mit kurzer Erklärung des Portals), mit **Personalnummer als Anmeldename**, ohne Mailserver; Zugriff nur mit geschäftlicher E-Mail-Domain (`ALLOWED_EMAIL_DOMAINS`), neue Konten werden im Admin-Bereich gesichtet
 - Startseite mit Kategorien, Schnellzugriff und Hinweisen auf offene Rückfragen
 - **Hilfe-Assistent** ohne KI: Selbsthilfe-Artikel, passender Antrag vorausgefüllt, Ticketstatus per Nummer – läuft komplett im Haus, Eingaben werden nicht gespeichert
 - **Benachrichtigungen** (Glocke, mit Symbol und Farbe je Ereignis): Rückfragen, Status (gelöst, abgelehnt, abgeschlossen …), Freigaben, Freischaltung als Abteilungsleitung, Vertretung, automatischer Abschluss u. v. m.; einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
@@ -121,7 +121,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
-- **Zwei Stile:** Standard (Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat), und Omarchy (Terminal-Look, sechs Themes) – jeweils hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
+- **Stil Standard:** Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat – hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
 
 **Für Abteilungsleitungen**
 - **Freigaben** im Portal mit einem Klick (Kommentar, Ablehnung mit Begründung), Erinnerung nach 2 Tagen
@@ -156,7 +156,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 | Dienst | Technologie | Aufgabe |
 |---|---|---|
 | `proxy` | nginx-unprivileged | TLS (BSI TR-02102-2), Security-Header/CSP, Rate Limiting, Admin-Konsole optional auf ein Admin-Netz beschränkbar |
-| `frontend` | React 18, TypeScript, Vite | Single-Page-App mit zwei Stilen (Standard, Omarchy), keycloak-js (PKCE S256) |
+| `frontend` | React 18, TypeScript, Vite | Single-Page-App im Stil Standard (hell/dunkel), keycloak-js (PKCE S256) |
 | `backend` | Node.js 22, Fastify 5, Zod, distroless | REST-API, JWT-Prüfung via JWKS, RBAC je Endpunkt, Audit-Log |
 | `migrate` | wie Backend (einmaliger Job) | Schema-Migrationen mit Prüfsummen als separate DB-Rolle |
 | `db` | PostgreSQL 17 | Portal-Daten, getrennte Rollen `portal_migrator` / `portal_app` |
@@ -264,9 +264,9 @@ Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `.
 .
 ├── backend/              Fastify-API (TypeScript), Tests (vitest)
 │   └── migrations/       SQL-Schema & Stammdaten
-├── frontend/             React-SPA, Stile in src/theme/ (prism.css = Standard, omarchy.css), Tests in test/ (vitest)
+├── frontend/             React-SPA, Stil in src/theme/ (prism.css = Standard), Tests in test/ (vitest)
 ├── db/init/              PostgreSQL-Rollen (Migrator / App)
-├── keycloak/             Image, Realm-Import, Login-Theme (Standard, Omarchy), Demo-Benutzer
+├── keycloak/             Image, Realm-Import, Login-Theme (Standard), Demo-Benutzer
 ├── grafana/              Provisionierung (Datenquelle, Dashboards), Abfrageprüfung
 ├── proxy/                nginx-Konfiguration, Templates, Security-Header
 ├── scripts/              Secrets, Zertifikat, Backup/Restore, Smoke-Test

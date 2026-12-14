@@ -1,11 +1,34 @@
 /* =============================================================================
-   Stil „Prism“ für die Anmeldeseite – Standard, und wenn im Portal Stil = Prism gewählt ist
-   (js/look.js setzt <html data-look="prism" data-mode="dark|light">; Farben in omarchy.css, aus
+   Stil „Standard“ (intern „Prism“) für die Anmeldeseite – der einzige Stil
+   (js/look.js setzt <html data-look="prism" data-mode="dark|light">; Farben unten, aus
    frontend/src/theme/prism-palette.json erzeugt). Ruhige Graustufen, Indigo-Akzent, Haarlinien.
    ========================================================================== */
 @font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-medium.woff') format('woff'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'Inter Portal'; src: url('../fonts/inter-semibold.woff') format('woff'); font-weight: 600 800; font-display: swap; }
+
+/* PALETTEN:START – erzeugt von scripts/gen-login-palette-css.py, nicht von Hand ändern */
+html[data-look='prism'][data-mode='dark'] { /* Prism dunkel */
+  --md-primary: #818cf8; --md-on-primary: #09090c; --md-primary-container: #262845; --md-on-primary-container: #b3bafb;
+  --md-secondary-container: #2d2d35; --md-on-secondary-container: #c7c7d3; --md-tertiary-container: #352746;
+  --md-error: #f87171; --md-error-container: #422224; --md-on-error-container: #fbaaaa;
+  --md-success-container: #193c28; --md-on-success-container: #92ebb3;
+  --md-warning-container: #433512; --md-on-warning-container: #fdd97c;
+  --md-surface: #09090c; --md-on-surface: #ededf2; --md-on-surface-variant: #a1a1b5;
+  --md-surface-container-low: #0f0f14; --md-surface-container: #121217; --md-surface-container-high: #1a1a21;
+  --md-outline: #70707f; --md-outline-variant: #26262f; --prism-card: #121217; color-scheme: dark;
+}
+html[data-look='prism'][data-mode='light'] { /* Prism hell */
+  --md-primary: #4f46e5; --md-on-primary: #ffffff; --md-primary-container: #dbdaf7; --md-on-primary-container: #2f2a89;
+  --md-secondary-container: #dadce1; --md-on-secondary-container: #2b333f; --md-tertiary-container: #e7d6f8;
+  --md-error: #dc2626; --md-error-container: #f5d4d5; --md-on-error-container: #841717;
+  --md-success-container: #d1e4d9; --md-on-success-container: #0d4d25;
+  --md-warning-container: #eddccf; --md-on-warning-container: #6c3205;
+  --md-surface: #fafafb; --md-on-surface: #0b0b0f; --md-on-surface-variant: #55556a;
+  --md-surface-container-low: #f4f4f7; --md-surface-container: #efeff3; --md-surface-container-high: #e8e8ee;
+  --md-outline: #8b8ba0; --md-outline-variant: #e3e3ea; --prism-card: #ffffff; color-scheme: light;
+}
+/* PALETTEN:END */
 
 html[data-look='prism'] { --md-shadow: 0 1px 2px rgb(15 15 30 / .04), 0 12px 32px rgb(15 15 30 / .06); --spring: cubic-bezier(.2, .8, .2, 1); --prism-ring: color-mix(in srgb, var(--md-primary) 28%, transparent); }
 html[data-look='prism'][data-mode='dark'] { --md-shadow: 0 16px 40px rgb(0 0 0 / .45); }
