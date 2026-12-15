@@ -44,6 +44,9 @@ SRP_USER="${SRP_USER:-srp}"
 APP_DIR="${APP_DIR:-/srv/srp/app}"
 INSTALL_DOCKER="${INSTALL_DOCKER:-yes}"
 SKIP_SSH="${SKIP_SSH:-no}"
+for s in ${NTP_SERVERS:-}; do
+  [[ "$s" =~ ^[A-Za-z0-9.-]+$ && ! "$s" =~ (deine|firma|example|beispiel) ]] || { echo "NTP_SERVERS: '${s}' ist kein echter Zeitserver (Beispielwert?)"; exit 1; }
+done
 LOG="/var/log/srp-hardening.log"
 
 [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
@@ -101,8 +104,21 @@ for s in avahi-daemon.service avahi-daemon.socket cups.service cups.socket bluet
     systemctl disable --now "$s" && ok "deaktiviert: $s"
   fi
 done
-systemctl mask --now ctrl-alt-del.target >/dev/null 2>&1 || true
+# Strg+Alt+Entf: ctrl-alt-del.target ist unter Fedora ein Alias auf reboot.target – "systemctl mask" lehnt
+# Aliase ab. Darum direkt auf /dev/null verlinken; zusätzlich 7x schnell hintereinander (Burst) wirkungslos.
+ln -sfn /dev/null /etc/systemd/system/ctrl-alt-del.target
+install -d -m 0755 /etc/systemd/system.conf.d
+printf '[Manager]\nCtrlAltDelBurstAction=none\n' > /etc/systemd/system.conf.d/90-bsi-ctrlaltdel.conf
+systemctl daemon-reload
+ok "Strg+Alt+Entf deaktiviert"
 install_file "${FILES}/modprobe/90-bsi-blacklist.conf" /etc/modprobe.d/90-bsi-blacklist.conf
+# Namensauflösung per Multicast (LLMNR Port 5355, mDNS 5353) abschalten – im Servernetz unnötig, Spoofing-Risiko
+if systemctl is-enabled systemd-resolved &>/dev/null; then
+  install -d -m 0755 /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nLLMNR=no\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/90-bsi.conf
+  chmod 0644 /etc/systemd/resolved.conf.d/90-bsi.conf
+  systemctl try-restart systemd-resolved && ok "LLMNR/mDNS deaktiviert (systemd-resolved)"
+fi
 
 # -----------------------------------------------------------------------------
 step "3. SELinux enforcing (SYS.1.3, AC-3)"
@@ -189,8 +205,18 @@ else
     fi
     install_file "${FILES}/misc/issue.net" /etc/issue.net
     install_file "${FILES}/ssh/00-bsi-hardening.conf" /etc/ssh/sshd_config.d/00-bsi-hardening.conf 0600
-    if sshd -t; then systemctl reload sshd; ok "sshd neu geladen (Key-only, kein Root, starke Algorithmen)"
-    else warn "sshd -t fehlgeschlagen – Konfiguration wird zurückgenommen"; rm -f /etc/ssh/sshd_config.d/00-bsi-hardening.conf; fi
+    if sshd_err="$(sshd -t 2>&1)"; then systemctl reload sshd; ok "sshd neu geladen (Key-only, kein Root, starke Algorithmen)"
+    else warn "sshd -t fehlgeschlagen – Konfiguration wird zurückgenommen: ${sshd_err}"; rm -f /etc/ssh/sshd_config.d/00-bsi-hardening.conf; fi
+    # Wirkt die Härtung wirklich? (z. B. fehlt in manchen sshd_config das "Include sshd_config.d")
+    if [[ -f /etc/ssh/sshd_config.d/00-bsi-hardening.conf ]] && ! sshd -T 2>/dev/null | grep -qix 'permitrootlogin no'; then
+      if ! grep -qiE '^\s*Include\s+/etc/ssh/sshd_config\.d/' /etc/ssh/sshd_config; then
+        sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
+        if sshd -t; then systemctl reload sshd; ok "sshd_config: Include für sshd_config.d ergänzt"
+        else sed -i '1{/^Include \/etc\/ssh\/sshd_config.d/d}' /etc/ssh/sshd_config; warn "Include für sshd_config.d nicht möglich (sshd -t)"; fi
+      else
+        warn "sshd übernimmt die Härtung nicht – prüfen mit: sudo sshd -T | grep -i permitrootlogin"
+      fi
+    fi
   fi
 fi
 

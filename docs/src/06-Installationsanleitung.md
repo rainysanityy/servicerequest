@@ -251,7 +251,8 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 | `Zertifikat gilt nicht für …` | Hostname und Zertifikatsname stimmen nicht überein – richtiges Zertifikat bzw. Hostnamen verwenden |
 | `Schlüssel passt nicht zum Zertifikat` | falsche Schlüsseldatei; bei `.p12` beide Dateien aus derselben Datei erzeugen |
 | `Zertifikat ist selbstsigniert` | Für den Produktivbetrieb ist ein Zertifikat der Unternehmens-PKI bzw. einer öffentlichen CA erforderlich |
-| `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – `harden.sh` mit `NTP_SERVERS="…"` erneut ausführen |
+| `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – `harden.sh` mit den echten internen Zeitservern (`NTP_SERVERS="dc01.… dc02.…"`, keine Beispielwerte) erneut ausführen; Kontrolle: `chronyc -n sources` zeigt `^*` |
+| `verify.sh`: alle SSH-Prüfungen FAIL, obwohl `sudo sshd -T` die gehärteten Werte zeigt | Prüfskript vor Dezember 2026 (las `sshd -T` nur in Kleinschreibung) – aktualisieren, `sudo fedora-hardening/scripts/install-security-report.sh` |
 | `verify.sh`: *Rootless Docker (srp) aktiv* FAIL | meist kein Internetzugang zu download.docker.com – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
 | `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |
 | `verify.sh`: *Audit-Regeln immutable* FAIL | Neustart nach der Härtung fehlt |

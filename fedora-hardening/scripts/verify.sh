@@ -22,12 +22,13 @@ chk()  { if eval "$2" &>/dev/null; then pass "$1"; else fail "$1"; fi; }
 chk_k() { if [[ $IS_WSL == yes ]]; then na "$1" "im WSL-Kernel nicht verfügbar"; else chk "$1" "$2"; fi; }
 # Wirksame SSH-Konfiguration: sshd -T; gelingt das nicht (z. B. im systemd-Timer ohne /run/sshd),
 # werden die Konfigurationsdateien ausgewertet – wie sshd: erster Treffer gilt, Drop-ins zuerst, bis zum ersten Match-Block.
-SSHD_T="$(sshd -T 2>/dev/null)"
-if [[ -z "$SSHD_T" ]]; then
+# Nur Zeilen "schlüssel wert" übernehmen, Schlüssel klein, ohne CR (neuere OpenSSH geben z. B. "PermitRootLogin" aus).
+SSHD_T="$(sshd -T 2>/dev/null | tr -d '\r' | awk 'NF>=2 && $1 ~ /^[A-Za-z][A-Za-z0-9]*$/ {$1=tolower($1); print}')"
+if ! grep -q '^permitrootlogin ' <<<"$SSHD_T"; then
   SSHD_T="$( { for f in /etc/ssh/sshd_config.d/*.conf; do [[ -r "$f" ]] && cat "$f"; done; cat /etc/ssh/sshd_config 2>/dev/null; } \
     | awk 'tolower($1)=="match"{exit} /^[[:space:]]*($|#)/{next} tolower($1)=="include"{next} {k=tolower($1); if(!(k in s)){s[k]=1; $1=k; if(NF==2) $2=tolower($2); print}}')"
 fi
-sshv() { awk -v k="$1" '$1==k{print $2; exit}' <<<"$SSHD_T"; }
+sshv() { awk -v k="$1" '$1==k{print tolower($2); exit}' <<<"$SSHD_T"; }
 
 echo "Härtungsprüfung $(hostname -f 2>/dev/null || cat /etc/hostname) – $(date -Is)$([[ $IS_WSL == yes ]] && echo ' – WSL2')"
 sec "SELinux"
