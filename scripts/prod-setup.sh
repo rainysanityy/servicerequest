@@ -54,6 +54,18 @@ AGE_RE='^(age1[0-9a-z]{58})?$'   # leer = Backups vorerst aus
 docker info >/dev/null 2>&1 || die "Docker nicht erreichbar. XDG_RUNTIME_DIR und DOCKER_HOST gesetzt? (siehe Kopf dieses Skripts)"
 docker compose version >/dev/null 2>&1 || die "docker compose fehlt."
 for c in openssl curl awk; do command -v "$c" >/dev/null || die "$c fehlt"; done
+# Schutz: ein frischer Klon ohne .env darf ein laufendes Portal nicht überschreiben – die Compose-Projekte heißen
+# überall "srp", "docker compose up" würde die laufenden Container mit neuen Secrets ersetzen.
+PROD_DIR="${PROD_DIR:-/srv/srp/app}"
+if [[ ! -f .env && "$(pwd -P)" != "$(cd "$PROD_DIR" 2>/dev/null && pwd -P)" ]]; then
+  running=$(docker ps -q --filter label=com.docker.compose.project=srp 2>/dev/null | wc -l)
+  if [[ -f "$PROD_DIR/.env" || "$running" -gt 0 ]]; then
+    die "Hier ($(pwd -P)) ist kein eingerichtetes Portal, aber in ${PROD_DIR} läuft bereits eines (${running} Container). Abgebrochen, nichts geändert.
+  Erneut einrichten/ändern:  cd ${PROD_DIR} && ./scripts/prod-setup.sh   (übernimmt die gespeicherten Werte als Vorgabe)
+  Aktualisieren:             cd ${PROD_DIR} && ./scripts/update.sh <Version oder Quellverzeichnis>
+  Nur Härtung:               sudo fedora-hardening/scripts/harden.sh bzw. verify.sh – fragt nichts ab"
+  fi
+fi
 
 # ------------------------------------------------------ 1. Secrets und .env
 say "1/7 Secrets und Grundkonfiguration"
