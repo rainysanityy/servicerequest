@@ -14,6 +14,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
 ### Behoben
+- **Cockpit → Aktualisierungen hinter Proxy:** PackageKit nutzt den Proxy aus `dnf.conf` nicht („Usable URL not found“). `harden.sh` legt mit `PROXY_URL` jetzt ein Drop-in `packagekit.service.d/90-proxy.conf` an.
 - **dnf5-automatic:** Lag noch `/etc/dnf/dnf5-plugins/automatic.conf` (alter Ablageort) vor, warnte dnf5 bei jedem Lauf „deprecated“ und las diese Datei statt `/etc/dnf/automatic.conf`. `harden.sh` legt sie jetzt als `.veraltet` beiseite.
 - **`install-security-report.sh`** empfahl danach `prod-setup.sh` (komplette, interaktive Einrichtung). Jetzt setzt es `SECURITY_REPORT_DIR` selbst in `/srv/srp/app/.env` (falls vorhanden) und nennt nur den Neustart des Backends.
 - **`prod-setup.sh` aus einem frischen Klon:** fragte die komplette Einrichtung neu ab und hätte am Ende das laufende Portal (Compose-Projekt `srp`) mit neuen Secrets ersetzt. Jetzt bricht es ab, wenn im aktuellen Verzeichnis keine `.env` liegt, aber in `/srv/srp/app` (`PROD_DIR`) bereits ein Portal eingerichtet ist oder läuft, und nennt den richtigen Befehl.
