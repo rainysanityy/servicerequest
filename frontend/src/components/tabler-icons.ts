@@ -3,6 +3,7 @@
 // Erzeugt aus @tabler/icons (tabler-nodes-outline.json); Zuordnung Portal-Name → Tabler-Name siehe Kommentar je Eintrag.
 type Node = [string, Record<string, string>];
 export const TABLER: Record<string, Node[]> = {
+  "inventory": [["path",{"d":"M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"}],["path",{"d":"M12 12l8 -4.5"}],["path",{"d":"M12 12l0 9"}],["path",{"d":"M12 12l-8 -4.5"}],["path",{"d":"M16 5.25l-8 4.5"}]], // package
   "home": [["path",{"d":"M5 12l-2 0l9 -9l9 9l-2 0"}],["path",{"d":"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"}],["path",{"d":"M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"}]], // home
   "add": [["path",{"d":"M12 5l0 14"}],["path",{"d":"M5 12l14 0"}]], // plus
   "laptop": [["path",{"d":"M3 19l18 0"}],["path",{"d":"M5 7a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -8"}]], // device-laptop

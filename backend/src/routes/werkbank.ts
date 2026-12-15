@@ -1,0 +1,94 @@
+import { createPrivateKey, randomUUID, X509Certificate } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger } from 'fastify';
+import type pg from 'pg';
+import { z } from 'zod';
+import { mustUser, requireRole } from '../auth.js';
+import { writeAudit } from '../audit.js';
+import { checkServerCertificate } from '../pkcs12.js';
+import { HttpError, line } from '../util.js';
+import type { WerkbankClient } from '../werkbank.js';
+import { installTlsFiles } from './tls.js';
+
+const IssueBody = z.object({
+  articleId: z.string().uuid(),
+  deviceId: z.string().uuid().optional(),
+  quantity: z.number().int().min(1).max(100).default(1),
+  person: line(1, 160),
+  note: line(0, 300).default(''),
+  // je Klick neu erzeugt; Wiederholungen derselben Position bucht die Werkbank nicht doppelt
+  positionId: z.string().uuid().default(() => randomUUID()),
+}).strict();
+
+/** Lager der Werkbank im Portal (nur UHD/Admin). Ohne Konfiguration: { enabled: false }. */
+export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
+  const { pool, wb } = opts;
+  const support = requireRole(pool, 'first-level', 'admin');
+
+  app.get('/api/support/stock', { preHandler: support }, async () => {
+    if (!wb) return { enabled: false, articles: [] };
+    try { return { enabled: true, articles: await wb.stock() }; }
+    catch (e) { return { enabled: true, articles: [], error: (e as Error).message }; }
+  });
+
+  app.get('/api/support/stock/:id/devices', { preHandler: support }, async (req) => {
+    if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
+    return wb.devices(z.string().uuid().parse((req.params as { id: string }).id));
+  });
+
+  app.post('/api/support/tickets/:id/stock-issue', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
+    const user = mustUser(req);
+    const id = z.string().uuid().parse((req.params as { id: string }).id);
+    const b = IssueBody.parse(req.body);
+    const { rows } = await pool.query<{ number: string; is_final: boolean }>(
+      `SELECT t.number, s.is_final FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.id = $1`, [id]);
+    const t = rows[0];
+    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
+    const r = await wb.issue({ ref: `${t.number}:${b.positionId}`, ticket: t.number, person: b.person, actor: user.username,
+      articleId: b.articleId, deviceId: b.deviceId, quantity: b.quantity, note: b.note });
+    const what = r.movement.serial_no ? `Gerät ${r.movement.serial_no}` : `${Math.abs(r.movement.quantity)} Stück`;
+    if (!r.duplicate) {
+      // Interne Notiz am Ticket, damit die Ausgabe im Verlauf steht
+      await pool.query('INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,true)',
+        [id, user.sub, 'first-level', `Aus dem Lager ausgebucht: ${what} an ${b.person}${b.note ? ` (${b.note})` : ''}.`]);
+    }
+    await writeAudit(pool, req, { action: 'ticket.stock_issue', entityType: 'ticket', entityId: t.number,
+      details: { article: b.articleId, device: b.deviceId ?? null, quantity: b.quantity, duplicate: r.duplicate } });
+    reply.code(r.duplicate ? 200 : 201);
+    return { ok: true, duplicate: r.duplicate, text: what };
+  });
+}
+
+/**
+ * TLS-Abgleich mit der Werkbank: neues Zertifikat → gleiche Prüfungen wie beim Upload → Ablage im Volume "tls".
+ * Bei jedem Fehler bleibt das aktive Zertifikat unverändert.
+ */
+export async function syncTlsFromWerkbank(pool: pg.Pool, wb: WerkbankClient, dir: string, hostname: string, log: FastifyBaseLogger): Promise<'unchanged' | 'installed' | 'rejected' | 'none'> {
+  const target = wb.o.certTarget;
+  if (!target) return 'none';
+  let current: string | null = null;
+  try { current = (JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8')) as { fingerprint256: string }).fingerprint256; } catch { current = null; }
+  let meta;
+  try { meta = await wb.certMeta(target); } catch (e) {
+    if (e instanceof HttpError && e.statusCode === 404) return 'none';
+    throw e;
+  }
+  if (!meta.sha256 || meta.sha256 === current) return 'unchanged';
+  const pkg = await wb.certFetch(target);
+  const certs = (pkg.certPem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? []).map((p) => new X509Certificate(p));
+  const result = checkServerCertificate({ keys: [createPrivateKey(pkg.keyPem)], certs }, hostname);
+  if (!result.ok) {
+    await writeAudit(pool, null, { action: 'admin.tls.install', entityType: 'tls', outcome: 'failure', details: { source: 'werkbank', errors: result.errors } });
+    log.warn({ errors: result.errors }, 'werkbank tls sync rejected');
+    return 'rejected';
+  }
+  await installTlsFiles(dir, result, 'werkbank-sync');
+  await writeAudit(pool, null, { action: 'admin.tls.install', entityType: 'tls', entityId: result.info!.fingerprint256.slice(0, 59),
+    details: { source: 'werkbank', subject: result.info!.subject, validTo: result.info!.validTo, warnings: result.warnings.length } });
+  log.info({ fingerprint: result.info!.fingerprint256 }, 'werkbank tls sync installed');
+  return 'installed';
+}

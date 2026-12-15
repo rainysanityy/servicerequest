@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
 
 ### Hinzugefügt
+- **Kopplung mit der Admin-Werkbank (vorbereitet, standardmäßig aus):** Lagerhinweis für den UHD (leere Artikel), Ausbuchen von Geräten und Zubehör direkt aus dem Ticket, automatische Übernahme des TLS-Zertifikats aus dem Tresor der Werkbank (gleiche Prüfungen wie beim Upload). Aktiv erst mit `WERKBANK_URL`.
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
 ### Behoben

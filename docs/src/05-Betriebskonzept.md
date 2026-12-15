@@ -382,6 +382,24 @@ cd /srv/srp/app
 | `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `docker compose up -d backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
 
+## Kopplung mit der Admin-Werkbank (vorbereitet, aus)
+
+Das Portal kann an die Admin-Werkbank gekoppelt werden. **Standardmäßig ist die Kopplung aus**: Ohne `WERKBANK_URL` zeigt das Portal nichts davon an und baut keine Verbindung auf.
+
+| Funktion | Ablauf |
+|---|---|
+| Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager der Werkbank leer oder unter Mindestbestand sind. |
+| Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: Artikel, Gerät (Seriennummer) bzw. Menge und Person wählen. Die Werkbank bucht mit Ticketnummer aus; im Ticket steht eine interne Notiz. Wiederholte Anfragen werden nicht doppelt gebucht. |
+| TLS-Zertifikat | Das Portal fragt alle 15 Minuten (`WERKBANK_CERT_SYNC_MINUTES`) in der Werkbank nach dem ihm zugewiesenen Zertifikat. Ist ein neues hinterlegt, wird es wie beim manuellen Upload geprüft (Schlüssel, Hostname, Laufzeit, Schlüsselstärke) und abgelegt; der Proxy übernimmt es nach `nginx -t`. Bei Fehlern bleibt das alte Zertifikat aktiv. |
+
+**Sicherheit:** eigene Verbindung pro Richtung gibt es nicht; nur das Portal ruft die Werkbank auf (Pull). Anmeldung per Client-Credentials (`servicerequest-werkbank`), das Dienstkonto darf in der Werkbank nur `/api/integration/*`, die Werkbank lässt diesen Pfad nur aus `INTEGRATION_ALLOW_CIDR` zu. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
+
+**Einschalten (nach Abnahme):**
+
+1. In der Werkbank: Keycloak-Skript mit `INTEGRATION=1`, dann `INTEGRATION_ENABLED=1` und `INTEGRATION_ALLOW_CIDR=<IP des Portal-Servers>/32`.
+2. Hier: Secret nach `secrets/werkbank/client_secret` (0600), interne CA nach `secrets/werkbank/ca.pem`, in `.env` `WERKBANK_URL`, `WERKBANK_CA_FILE=/run/werkbank/ca.pem` und optional `WERKBANK_CERT_TARGET=portal` setzen, Backend neu starten.
+3. In der Werkbank das Portal-Zertifikat im Tresor öffnen und *Automatisch ausrollen → Service-Portal* wählen.
+
 # Störungs- und Eskalationsmanagement
 
 ## Support-Ebenen

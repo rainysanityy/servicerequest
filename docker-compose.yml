@@ -168,6 +168,12 @@ services:
       RETENTION_IP_DAYS: ${RETENTION_IP_DAYS:-90}
       TLS_DIR: /tls
       PROXY_TLS_ADDR: proxy:8443
+      # Kopplung mit der Admin-Werkbank (Standard: aus – WERKBANK_URL leer lassen)
+      WERKBANK_URL: ${WERKBANK_URL:-}
+      WERKBANK_CLIENT_ID: ${WERKBANK_CLIENT_ID:-servicerequest-werkbank}
+      WERKBANK_CLIENT_SECRET_FILE: /run/werkbank/client_secret
+      WERKBANK_CA_FILE: ${WERKBANK_CA_FILE:-}
+      WERKBANK_CERT_TARGET: ${WERKBANK_CERT_TARGET:-}
     secrets:
       - portal_app_db_password
     tmpfs:
@@ -177,6 +183,8 @@ services:
       - tls:/tls
       # Bericht der Server-Prüfung (root-Timer auf dem Host, fedora-hardening/scripts/security-report.sh)
       - ${SECURITY_REPORT_DIR:-./security-report}:/host-report:ro
+      # Client-Secret für die Werkbank-Kopplung (Datei client_secret, 0600); leer = Kopplung aus
+      - ${WERKBANK_SECRET_DIR:-./secrets/werkbank}:/run/werkbank:ro,Z
     networks:
       - app
       - data
