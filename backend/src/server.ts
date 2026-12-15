@@ -7,7 +7,7 @@ import { pruneNotifications } from './routes/notifications.js';
 import { runAccountLifecycle } from './accountLifecycle.js';
 import { runFrequentJobs } from './scheduler.js';
 import { readFileSync } from 'node:fs';
-import { WerkbankClient } from './werkbank.js';
+import { errorDetail, WerkbankClient } from './werkbank.js';
 import { syncTlsFromWerkbank } from './routes/werkbank.js';
 
 const cfg = loadConfig();
@@ -120,7 +120,7 @@ if (werkbank && env.WERKBANK_CERT_TARGET && env.PUBLIC_ORIGIN) {
   const host = new URL(env.PUBLIC_ORIGIN).hostname;
   const runTlsSync = () => syncTlsFromWerkbank(pool, werkbank, env.TLS_DIR, host, app.log)
     .then((r) => { if (r !== 'unchanged') app.log.info({ werkbankTls: r }, 'werkbank tls sync'); })
-    .catch((err) => app.log.warn({ err: (err as Error).message }, 'werkbank tls sync failed'));
+    .catch((err) => app.log.warn({ err: errorDetail(err) }, 'werkbank tls sync failed'));
   tlsSyncTimer = setInterval(runTlsSync, env.WERKBANK_CERT_SYNC_MINUTES * 60 * 1000);
   tlsSyncTimer.unref();
   setTimeout(runTlsSync, 60_000).unref();
@@ -140,3 +140,12 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));
 
 await app.listen({ host: '0.0.0.0', port: env.PORT });
+
+// Kopplung prüfen (einmal nach dem Start): Zeile "werkbank coupling ok" wertet scripts/werkbank-kopplung.sh aus
+if (werkbank) {
+  setTimeout(() => {
+    werkbank.stock()
+      .then((a) => app.log.info({ articles: a.length }, 'werkbank coupling ok'))
+      .catch((err) => app.log.warn({ err: errorDetail(err) }, 'werkbank coupling failed'));
+  }, 5_000).unref();
+}

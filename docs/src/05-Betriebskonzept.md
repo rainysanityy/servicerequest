@@ -382,23 +382,29 @@ cd /srv/srp/app
 | `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `docker compose up -d backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
 
-## Kopplung mit der Admin-Werkbank (vorbereitet, aus)
+## Kopplung mit der Admin-Werkbank
 
-Das Portal kann an die Admin-Werkbank gekoppelt werden. **Standardmäßig ist die Kopplung aus**: Ohne `WERKBANK_URL` zeigt das Portal nichts davon an und baut keine Verbindung auf.
+Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist die Kopplung aus**: Ohne `WERKBANK_URL` zeigt das Portal nichts davon an und baut keine Verbindung auf.
 
 | Funktion | Ablauf |
 |---|---|
 | Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager der Werkbank leer oder unter Mindestbestand sind. |
 | Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: Artikel, Gerät (Seriennummer) bzw. Menge und Person wählen. Die Werkbank bucht mit Ticketnummer aus; im Ticket steht eine interne Notiz. Wiederholte Anfragen werden nicht doppelt gebucht. |
-| TLS-Zertifikat | Das Portal fragt alle 15 Minuten (`WERKBANK_CERT_SYNC_MINUTES`) in der Werkbank nach dem ihm zugewiesenen Zertifikat. Ist ein neues hinterlegt, wird es wie beim manuellen Upload geprüft (Schlüssel, Hostname, Laufzeit, Schlüsselstärke) und abgelegt; der Proxy übernimmt es nach `nginx -t`. Bei Fehlern bleibt das alte Zertifikat aktiv. |
+| TLS-Zertifikat (optional) | Das Portal fragt alle 15 Minuten (`WERKBANK_CERT_SYNC_MINUTES`) in der Werkbank nach dem ihm zugewiesenen Zertifikat. Ist ein neues hinterlegt, wird es wie beim manuellen Upload geprüft (Schlüssel, Hostname, Laufzeit, Schlüsselstärke) und abgelegt; der Proxy übernimmt es nach `nginx -t`. Bei Fehlern bleibt das alte Zertifikat aktiv. |
 
-**Sicherheit:** eigene Verbindung pro Richtung gibt es nicht; nur das Portal ruft die Werkbank auf (Pull). Anmeldung per Client-Credentials (`servicerequest-werkbank`), das Dienstkonto darf in der Werkbank nur `/api/integration/*`, die Werkbank lässt diesen Pfad nur aus `INTEGRATION_ALLOW_CIDR` zu. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
+**Sicherheit:** Nur das Portal ruft die Werkbank auf (Pull), nie umgekehrt. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
 
-**Einschalten (nach Abnahme):**
+**Einschalten:**
 
-1. In der Werkbank: Keycloak-Skript mit `INTEGRATION=1`, dann `INTEGRATION_ENABLED=1` und `INTEGRATION_ALLOW_CIDR=<IP des Portal-Servers>/32`.
-2. Hier: Secret nach `secrets/werkbank/client_secret` (0600), interne CA nach `secrets/werkbank/ca.pem`, in `.env` `WERKBANK_URL`, `WERKBANK_CA_FILE=/run/werkbank/ca.pem` und optional `WERKBANK_CERT_TARGET=portal` setzen, Backend neu starten.
-3. In der Werkbank das Portal-Zertifikat im Tresor öffnen und *Automatisch ausrollen → Service-Portal* wählen.
+1. **Werkbank** (als root): `sudo /srv/werkbank/app/install/portal-kopplung.sh` – fragt die IP des Portal-Servers, legt in Keycloak das Dienstkonto an (einmal Master-Admin-Kennwort), schaltet die Schnittstelle ein und zeigt das Client-Secret.
+2. **Portal** (als `srp` in `/srv/srp/app`, nach dem Update auf diesen Stand): `./scripts/werkbank-kopplung.sh` – fragt Werkbank-Adresse, Client-Secret (verdeckt) und CA-Datei (Vorschlag: Vertrauensspeicher des Servers), prüft die Verbindung, legt `secrets/werkbank/` an, ergänzt `.env` und startet das Backend neu. Am Ende steht „Backend erreicht die Werkbank: n Lagerartikel gelesen“.
+3. Optional TLS: in der Werkbank das Portal-Zertifikat im Tresor öffnen und *Automatisch ausrollen → portal* wählen (Portal-Skript: Frage nach dem TLS-Zertifikat mit *j* beantworten).
+
+| Befehl (Portal) | Wirkung |
+|---|---|
+| `./scripts/werkbank-kopplung.sh --test` | Backend neu starten und Verbindung prüfen |
+| `./scripts/werkbank-kopplung.sh --aus` | Kopplung abschalten (Hinweise und Ausbuchen verschwinden) |
+| `docker compose logs backend \| grep werkbank` | Fehlerursache (TLS, DNS, Token) |
 
 # Störungs- und Eskalationsmanagement
 

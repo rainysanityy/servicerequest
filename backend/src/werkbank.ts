@@ -12,6 +12,14 @@ import { request } from 'node:https';
 import { readFileSync } from 'node:fs';
 import { HttpError } from './util.js';
 
+/** Technische Ursache für das Log (nicht für die Oberfläche), z. B. TLS- oder DNS-Fehler. */
+export function errorDetail(e: unknown): string {
+  return (e as { detail?: string }).detail ?? (e as Error).message;
+}
+function detailed(e: HttpError, detail: string): HttpError {
+  return Object.assign(e, { detail });
+}
+
 export interface WerkbankOptions {
   baseUrl: string;          // z. B. https://werkbank.example.local
   tokenUrl: string;         // Keycloak-Token-Endpunkt des Realms
@@ -54,7 +62,7 @@ export class WerkbankClient {
       ? await this.raw('POST', url, { 'Content-Type': 'application/x-www-form-urlencoded' }, body)
       : await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(5000) })
         .then(async (r) => ({ status: r.status, text: await r.text() }));
-    if (res.status !== 200) throw new HttpError(502, 'Anmeldung an der Werkbank fehlgeschlagen', 'werkbank_unavailable');
+    if (res.status !== 200) throw detailed(new HttpError(502, 'Anmeldung an der Werkbank fehlgeschlagen', 'werkbank_unavailable'), `Keycloak-Token: HTTP ${res.status} ${res.text.slice(0, 200)}`);
     const data = JSON.parse(res.text) as { access_token: string; expires_in: number };
     this.token = { value: data.access_token, exp: Date.now() + data.expires_in * 1000 };
     return data.access_token;
@@ -70,13 +78,13 @@ export class WerkbankClient {
       }, body !== undefined ? JSON.stringify(body) : undefined);
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      throw new HttpError(502, 'Werkbank nicht erreichbar', 'werkbank_unavailable');
+      throw detailed(new HttpError(502, 'Werkbank nicht erreichbar', 'werkbank_unavailable'), (e as Error).message);
     }
     const data = res.text ? JSON.parse(res.text) as { message?: string; error?: string } : {};
     if (res.status >= 400) {
       // Fachliche Fehler der Werkbank (z. B. "nicht genug auf Lager") durchreichen, alles andere neutral
       if (res.status === 400 || res.status === 404 || res.status === 409) throw new HttpError(res.status, data.message ?? 'Fehler in der Werkbank', data.error ?? 'werkbank_error');
-      throw new HttpError(502, `Werkbank antwortet mit Fehler ${res.status}`, 'werkbank_error');
+      throw detailed(new HttpError(502, `Werkbank antwortet mit Fehler ${res.status}`, 'werkbank_error'), `HTTP ${res.status} ${res.text.slice(0, 200)}`);
     }
     return data as T;
   }

@@ -1,0 +1,20 @@
+# =============================================================================
+# Zusatz für die Kopplung mit der Admin-Werkbank (Lager, TLS-Zertifikat).
+# Wird über COMPOSE_FILE in .env eingebunden (scripts/werkbank-kopplung.sh macht das):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.werkbank.yml
+#
+# Das Backend hängt sonst nur an internen Netzen (app, data) und kommt nicht nach
+# außen. Für die Kopplung bekommt es ein eigenes ausgehendes Netz. Es veröffentlicht
+# keine Ports; die Werkbank lässt /api/integration/ nur von der IP dieses Servers zu
+# (INTEGRATION_ALLOW_CIDR) und nur mit dem Dienstkonto servicerequest-werkbank.
+# =============================================================================
+services:
+  backend:
+    networks:
+      - app
+      - data
+      - werkbank-egress
+
+networks:
+  werkbank-egress:
+    driver: bridge

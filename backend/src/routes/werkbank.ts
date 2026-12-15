@@ -9,7 +9,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { HttpError, line } from '../util.js';
-import type { WerkbankClient } from '../werkbank.js';
+import { errorDetail, type WerkbankClient } from '../werkbank.js';
 import { installTlsFiles } from './tls.js';
 
 const IssueBody = z.object({
@@ -27,10 +27,13 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
   const { pool, wb } = opts;
   const support = requireRole(pool, 'first-level', 'admin');
 
-  app.get('/api/support/stock', { preHandler: support }, async () => {
+  app.get('/api/support/stock', { preHandler: support }, async (req) => {
     if (!wb) return { enabled: false, articles: [] };
     try { return { enabled: true, articles: await wb.stock() }; }
-    catch (e) { return { enabled: true, articles: [], error: (e as Error).message }; }
+    catch (e) {
+      req.log.warn({ err: errorDetail(e) }, 'werkbank stock failed');
+      return { enabled: true, articles: [], error: (e as Error).message };
+    }
   });
 
   app.get('/api/support/stock/:id/devices', { preHandler: support }, async (req) => {

@@ -205,6 +205,15 @@ Die anfragende Person kann das Ticket **erneut öffnen** (→ *In Bearbeitung*);
 
 Status **Abgelehnt** mit verständlicher Begründung und ggf. Alternative (z. B. „Bitte Standardmodell beantragen“). Abgelehnte Tickets können nur Administratoren wieder öffnen.
 
+## Lager der Admin-Werkbank
+
+Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
+
+- **Lagerhinweis:** Über der Support-Queue steht, welche Artikel im Lager leer (rot) oder unter Mindestbestand (gelb) sind. Im Ticket erscheint der Hinweis in Kurzform.
+- **Aus dem Lager ausgeben:** Im offenen Ticket die Karte *Aus dem Lager ausgeben* nutzen: Artikel wählen, bei Geräten die Seriennummer, sonst die Menge, und die Person (vorbelegt mit der antragstellenden Person). *Ausbuchen* bucht in der Werkbank mit der Ticketnummer aus und vermerkt die Ausgabe als interne Notiz im Ticket. Ein versehentlicher Doppelklick bucht nicht doppelt.
+- Rückgaben, Korrekturen und Übernahmeprotokolle laufen weiter in der Werkbank (*Lager*).
+- Steht dort „Lager der Werkbank gerade nicht erreichbar“, funktioniert das Ticket normal weiter; Ausbuchen dann direkt in der Werkbank.
+
 ## Gleichzeitige Bearbeitung (Konflikte)
 
 Jedes Ticket besitzt eine Versionsnummer. Ändert eine andere Person das Ticket zwischen Ihrem Laden und Ihrer Aktion, erscheint die Meldung **„Der Datensatz wurde zwischenzeitlich geändert“** und die Ansicht wird neu geladen. Prüfen Sie den Verlauf und wiederholen Sie die Aktion bei Bedarf.
