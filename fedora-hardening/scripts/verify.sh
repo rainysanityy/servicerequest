@@ -54,6 +54,13 @@ else
   chk "SSH nur aus dem Admin-Netz"            'firewall-cmd --zone=srp --list-rich-rules | grep "service name=\"ssh\"" | grep -q "source address"'
 fi
 chk "Weiterleitung 443->8443"                 'firewall-cmd --zone=srp --list-forward-ports | grep -q "port=443:proto=tcp:toport=8443"'
+# Cockpit: nur wenn bewusst freigegeben (COCKPIT=yes in /etc/srp/hardening.env), dann nur per TLS
+if grep -q '^COCKPIT=yes' /etc/srp/hardening.env 2>/dev/null; then
+  chk "Cockpit (9090) freigegeben, nur TLS"   'systemctl is-active cockpit.socket && ! grep -qiE "^\s*AllowUnencrypted\s*=\s*true" /etc/cockpit/cockpit.conf 2>/dev/null' "bewusst freigegeben (COCKPIT=yes)"
+  chk "Cockpit: root-Anmeldung gesperrt"      'grep -qx root /etc/cockpit/disallowed-users'
+else
+  chk "Cockpit nicht von außen erreichbar"     '! firewall-cmd --zone=srp --list-services | grep -qw cockpit && ! firewall-cmd --zone=srp --list-rich-rules | grep -q "service name=\"cockpit\""'
+fi
 sec "Kernel"
 for kv in kernel.kptr_restrict=2 kernel.dmesg_restrict=1 kernel.randomize_va_space=2 fs.suid_dumpable=0 \
           net.ipv4.ip_forward=0 net.ipv4.conf.all.accept_redirects=0 net.ipv4.conf.all.send_redirects=0 \

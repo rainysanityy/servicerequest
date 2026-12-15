@@ -74,6 +74,8 @@ sudo ADMIN_USERS="<deinkonto>" PROXY_URL="http://<proxy>:<port>" \
 
 Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Docker (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
+**Cockpit (optional):** Mit `COCKPIT=yes` gibt `harden.sh` die Cockpit-Weboberfläche auf `https://<server>:9090` frei (nur TLS, Anmeldung mit dem lokalen Konto und Kennwort, `root` gesperrt, faillock). Ohne Angabe bleibt Cockpit aus und Port 9090 zu. Optional nur aus einem Netz: `COCKPIT_CIDR=10.10.0.0/24`. Die Einstellung steht in `/etc/srp/hardening.env`; `verify.sh` prüft dann TLS und die Root-Sperre statt „Cockpit nicht erreichbar“.
+
 Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit Docker ohne Root-Rechte ein. Am Ende erscheint eine Prüfübersicht.
 
 ::: warning

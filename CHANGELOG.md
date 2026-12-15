@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
 
 ### Hinzugefügt
+- **Cockpit freigeben (optional):** `harden.sh` mit `COCKPIT=yes` (optional `COCKPIT_CIDR`) öffnet Port 9090 in der Zone `srp`, lässt `cockpit.socket` an, erzwingt TLS und sperrt `root`; `verify.sh` prüft das statt „Cockpit nicht erreichbar“. Standard bleibt aus.
 - **Kopplung mit der Admin-Werkbank (standardmäßig aus):** Lagerhinweis für den UHD (leere Artikel), Ausbuchen von Geräten und Zubehör direkt aus dem Ticket, optional automatische Übernahme des TLS-Zertifikats aus dem Tresor der Werkbank (gleiche Prüfungen wie beim Upload). Einrichten mit `scripts/werkbank-kopplung.sh` (prüft die Verbindung, legt `secrets/werkbank/` an, bindet `docker-compose.werkbank.yml` ein: ausgehendes Netz nur für das Backend). Das Backend prüft die Verbindung nach dem Start und schreibt die Ursache von Fehlern ins Log.
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
