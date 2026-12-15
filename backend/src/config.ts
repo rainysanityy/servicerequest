@@ -5,6 +5,8 @@ import { z } from 'zod';
  * Zentrale, validierte Konfiguration. Die Anwendung startet nicht, wenn
  * Pflichtwerte fehlen oder ungültig sind (Fail-Secure).
  */
+const emptyToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('production'),
   PORT: z.coerce.number().int().min(1024).max(65535).default(3000),
@@ -36,10 +38,11 @@ const EnvSchema = z.object({
   KEYCLOAK_ADMIN_CLIENT_ID: z.string().min(1).default('portal-admin-api'),
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
   // Kopplung mit der Admin-Werkbank – ohne WERKBANK_URL komplett aus (Standard)
-  WERKBANK_URL: z.string().url().startsWith('https://').optional(),
+  // docker-compose reicht leere Werte durch (${WERKBANK_URL:-}) – leer = nicht gesetzt
+  WERKBANK_URL: z.preprocess(emptyToUndefined, z.string().url().startsWith('https://').optional()),
   WERKBANK_CLIENT_ID: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).default('servicerequest-werkbank'),
-  WERKBANK_CLIENT_SECRET_FILE: z.string().min(1).optional(),
-  WERKBANK_CA_FILE: z.string().min(1).optional(),
+  WERKBANK_CLIENT_SECRET_FILE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  WERKBANK_CA_FILE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   // Ziel-Name in der Werkbank für das automatische TLS-Zertifikat (leer = kein Abgleich)
   WERKBANK_CERT_TARGET: z.string().regex(/^[a-z0-9-]{0,40}$/).default(''),
   WERKBANK_CERT_SYNC_MINUTES: z.coerce.number().int().min(5).max(1440).default(15),

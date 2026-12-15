@@ -41,3 +41,18 @@ describe('TLS-Abgleich mit der Werkbank', () => {
     expect(await syncTlsFromWerkbank(pool, wb, '/nicht-da', 'portal.firma.de', log)).toBe('none');
   });
 });
+
+describe('Konfiguration der Kopplung', () => {
+  const base = { DB_USER: 'portal_app', DB_PASSWORD: 'x' };
+  it('leere Werte aus docker-compose bedeuten „aus“', async () => {
+    const { loadConfig } = await import('../src/config.js');
+    const { env } = loadConfig({ ...base, WERKBANK_URL: '', WERKBANK_CA_FILE: '', WERKBANK_CERT_TARGET: '', WERKBANK_CLIENT_SECRET_FILE: '/run/werkbank/client_secret' }, false);
+    expect(env.WERKBANK_URL).toBeUndefined();
+    expect(env.WERKBANK_CA_FILE).toBeUndefined();
+  });
+  it('nimmt nur https-Adressen', async () => {
+    const { loadConfig } = await import('../src/config.js');
+    expect(() => loadConfig({ ...base, WERKBANK_URL: 'http://tools.firma.local' }, false)).toThrow(/WERKBANK_URL/);
+    expect(loadConfig({ ...base, WERKBANK_URL: 'https://tools.firma.local' }, false).env.WERKBANK_URL).toBe('https://tools.firma.local');
+  });
+});

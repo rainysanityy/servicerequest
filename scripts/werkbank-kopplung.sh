@@ -47,8 +47,8 @@ compose_files() {
 
 # Wartet auf die Prüfzeile des Backends ("werkbank coupling ok/failed", 5 s nach dem Start)
 check_logs() {
-  local since="$1" i line
-  for i in $(seq 1 24); do
+  local since="$1" line
+  for _ in $(seq 1 24); do
     sleep 5
     line="$(docker compose logs --since "$since" backend 2>/dev/null | grep -E 'werkbank coupling (ok|failed)|Kopplung bleibt aus' | tail -1 || true)"
     if [[ "$line" == *"coupling ok"* ]]; then
@@ -151,7 +151,7 @@ docker compose up -d backend >/dev/null
 if check_logs "$since"; then
   echo
   echo "Fertig. Im Portal sehen UHD und Admins jetzt in der Support-Übersicht leere Lagerartikel"
-  echo "und im Ticket die Karte „Aus dem Lager ausgeben“."
+  echo "und im Ticket die Karte 'Aus dem Lager ausgeben'."
   [[ -n "$target" ]] && echo "TLS: In der Werkbank das Portal-Zertifikat im Tresor öffnen → Automatisch ausrollen → ${target}. Abgleich alle 15 Minuten."
 else
   echo "Die Einstellungen sind gespeichert. Nach der Fehlerbehebung: ./scripts/werkbank-kopplung.sh --test"
