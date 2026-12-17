@@ -7,13 +7,17 @@
 #     sudo ADMIN_USERS="max.admin" ./harden.sh                         # SSH aus allen Netzen
 #     sudo ADMIN_CIDR=10.10.0.0/24 ADMIN_USERS="max.admin" ./harden.sh # SSH nur aus dem Admin-Netz
 #
+#  Nur die Zeitserver setzen (ändert sonst nichts, keine weiteren Angaben nötig):
+#     sudo ./harden.sh --nur-zeitserver
+#
 #  Optionen (Umgebungsvariablen):
 #     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist; leer/"all" = alle Netze (Schlüssel-Login, Rate-Limit)
 #     ADMIN_USERS      Leerzeichen-getrennte Admin-Konten (müssen authorized_keys haben)
 #     SRP_USER         Dienstkonto für rootless Docker (Default: srp)
 #     APP_DIR          Installationsverzeichnis Portal (Default: /srv/srp/app)
 #     INSTALL_DOCKER   yes|no – Docker CE rootless installieren (Default: yes)
-#     NTP_SERVERS      Leerzeichen-getrennt (Default: aus files/misc/chrony-sources.conf)
+#     NTP_SERVERS      Leerzeichen-getrennt (Default: interne Zeitserver 11.192.113.138 158.32.128.47;
+#                      leer oder Beispielwerte = Default, "oeffentlich" = Fedora-Pool behalten)
 #     SKIP_SSH         yes – SSH-Härtung überspringen (z. B. bei fehlenden Keys)
 #     COCKPIT          yes – Cockpit-Weboberfläche auf Port 9090 freigeben (nur TLS; Default: no = aus)
 #     COCKPIT_CIDR     optional: Cockpit nur aus diesem Netz (Default: all)
@@ -53,9 +57,25 @@ COCKPIT_CIDR="${COCKPIT_CIDR:-all}"  # optional: nur aus diesem Netz (Default: a
 if [[ "$COCKPIT_CIDR" != all && ! "$COCKPIT_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
   echo "COCKPIT_CIDR muss ein IPv4-Netz (z. B. 10.10.0.0/24) oder 'all' sein"; exit 1
 fi
-for s in ${NTP_SERVERS:-}; do
-  [[ "$s" =~ ^[A-Za-z0-9.-]+$ && ! "$s" =~ (deine|firma|example|beispiel) ]] || { echo "NTP_SERVERS: '${s}' ist kein echter Zeitserver (Beispielwert?)"; exit 1; }
-done
+NUR_ZEIT=no
+case "${1:-}" in
+  --nur-zeitserver) NUR_ZEIT=yes ;;
+  "") ;;
+  *) echo "Unbekannte Option: $1 (nur --nur-zeitserver)"; exit 2 ;;
+esac
+# Interne Zeitserver (Standard für alle Server); leer oder nur Beispielwerte = diese
+DEFAULT_NTP_SERVERS="11.192.113.138 158.32.128.47"
+_ntp_ok=()
+if [[ "${NTP_SERVERS:-}" =~ ^[[:space:]]*(oeffentlich|öffentlich|public|fedora)[[:space:]]*$ ]]; then
+  NTP_SERVERS=""
+else
+  for s in ${NTP_SERVERS:-}; do
+    if [[ "$s" =~ ^[A-Za-z0-9.-]+$ && ! "$s" =~ (deine|firma|example|beispiel) ]]; then _ntp_ok+=("$s")
+    else echo "WARNUNG: NTP_SERVERS: '${s}' ist kein echter Zeitserver (Beispielwert?) – wird übergangen"; fi
+  done
+  NTP_SERVERS="${_ntp_ok[*]}"
+  [[ -n "$NTP_SERVERS" ]] || NTP_SERVERS="$DEFAULT_NTP_SERVERS"
+fi
 LOG="/var/log/srp-hardening.log"
 
 [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
@@ -69,6 +89,33 @@ install_file() { # src dest mode
   install -D -m "${3:-0644}" -o root -g root "$1" "$2"
   restorecon -F "$2" 2>/dev/null || true
 }
+
+zeitserver() {
+step "11. Zeitsynchronisation (chrony)"
+rpm -q chrony >/dev/null 2>&1 || dnf -y -q install chrony >/dev/null || warn "chrony konnte nicht installiert werden"
+install_file "${FILES}/misc/chrony-sources.conf" /etc/chrony.d/90-srp-sources.conf
+# Nicht jede chrony.conf bindet /etc/chrony.d ein – sicherstellen
+grep -qE '^\s*(confdir|include)\s+/etc/chrony\.d' /etc/chrony.conf || printf '\n# IT-Service-Portal: zusätzliche Zeitquellen\nconfdir /etc/chrony.d\n' >> /etc/chrony.conf
+if [[ -n "${NTP_SERVERS:-}" ]]; then
+  : > /etc/chrony.d/90-srp-sources.conf
+  for s in $NTP_SERVERS; do echo "server $s iburst" >> /etc/chrony.d/90-srp-sources.conf; done
+  # Interne Zeitquellen vorgegeben: öffentliche Pools abschalten (in abgeschotteten Netzen ohnehin unerreichbar)
+  sed -i -E 's/^(pool|server)\s/# \1 /' /etc/chrony.conf
+  ok "Zeitserver: ${NTP_SERVERS}"
+else
+  # NTP_SERVERS=oeffentlich: eigene Quellen leeren, Fedora-Pool wieder aktivieren
+  : > /etc/chrony.d/90-srp-sources.conf
+  sed -i -E 's/^# (pool|server)\s/\1 /' /etc/chrony.conf
+  ok "Zeitserver: öffentliche (Fedora-Pool)"
+fi
+if systemctl enable --now chronyd >/dev/null 2>&1 && systemctl restart chronyd; then ok "chrony aktiv: $(chronyc -n sources 2>/dev/null | grep -c '^\^') Zeitquelle(n)"; else warn "chrony konnte nicht gestartet werden"; fi
+}
+if [[ "$NUR_ZEIT" == yes ]]; then
+  zeitserver
+  sleep 10
+  chronyc -n sources 2>/dev/null || true
+  exit 0
+fi
 
 # -----------------------------------------------------------------------------
 # Proxy (optional) – zuerst, damit dnf/Docker/git den Internetzugang finden
@@ -326,17 +373,7 @@ fi
 ok "auditd & journald konfiguriert"
 
 # -----------------------------------------------------------------------------
-step "11. Zeitsynchronisation (chrony)"
-install_file "${FILES}/misc/chrony-sources.conf" /etc/chrony.d/90-srp-sources.conf
-# Nicht jede chrony.conf bindet /etc/chrony.d ein – sicherstellen
-grep -qE '^\s*(confdir|include)\s+/etc/chrony\.d' /etc/chrony.conf || printf '\n# IT-Service-Portal: zusätzliche Zeitquellen\nconfdir /etc/chrony.d\n' >> /etc/chrony.conf
-if [[ -n "${NTP_SERVERS:-}" ]]; then
-  : > /etc/chrony.d/90-srp-sources.conf
-  for s in $NTP_SERVERS; do echo "server $s iburst" >> /etc/chrony.d/90-srp-sources.conf; done
-  # Interne Zeitquellen vorgegeben: öffentliche Pools abschalten (in abgeschotteten Netzen ohnehin unerreichbar)
-  sed -i -E 's/^(pool|server)\s/# \1 /' /etc/chrony.conf
-fi
-if systemctl enable --now chronyd >/dev/null 2>&1 && systemctl restart chronyd; then ok "chrony aktiv: $(chronyc -n sources 2>/dev/null | grep -c '^\^') Zeitquelle(n)"; else warn "chrony konnte nicht gestartet werden"; fi
+zeitserver
 
 # -----------------------------------------------------------------------------
 step "12. Automatische Sicherheitsupdates (OPS.1.1.3, SI-2)"

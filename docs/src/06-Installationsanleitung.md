@@ -68,9 +68,10 @@ sudo ADMIN_USERS="<deinkonto>" fedora-hardening/scripts/harden.sh
 **Mit Proxy und/oder internen Zeitservern** ergänzen Sie die Variablen:
 
 ```bash
-sudo ADMIN_USERS="<deinkonto>" PROXY_URL="http://<proxy>:<port>" \
-     NTP_SERVERS="<ntp1> <ntp2>" fedora-hardening/scripts/harden.sh
+sudo ADMIN_USERS="<deinkonto>" PROXY_URL="http://<proxy>:<port>" fedora-hardening/scripts/harden.sh
 ```
+
+Zeitserver: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="<ntp1> <ntp2>"` davor.
 
 Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Docker (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
@@ -253,7 +254,7 @@ openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out
 | `Zertifikat gilt nicht für …` | Hostname und Zertifikatsname stimmen nicht überein – richtiges Zertifikat bzw. Hostnamen verwenden |
 | `Schlüssel passt nicht zum Zertifikat` | falsche Schlüsseldatei; bei `.p12` beide Dateien aus derselben Datei erzeugen |
 | `Zertifikat ist selbstsigniert` | Für den Produktivbetrieb ist ein Zertifikat der Unternehmens-PKI bzw. einer öffentlichen CA erforderlich |
-| `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – `harden.sh` mit den echten internen Zeitservern (`NTP_SERVERS="dc01.… dc02.…"`, keine Beispielwerte) erneut ausführen; Kontrolle: `chronyc -n sources` zeigt `^*` |
+| `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47` (UDP 123 muss erreichbar sein); nur Zeitserver neu setzen: `sudo fedora-hardening/scripts/harden.sh --nur-zeitserver` (andere: `NTP_SERVERS="…"` davor); Kontrolle: `chronyc -n sources` zeigt `^*` |
 | `verify.sh`: alle SSH-Prüfungen FAIL, obwohl `sudo sshd -T` die gehärteten Werte zeigt | Prüfskript vor Dezember 2026 (las `sshd -T` nur in Kleinschreibung) – aktualisieren, `sudo fedora-hardening/scripts/install-security-report.sh` |
 | `verify.sh`: *Rootless Docker (srp) aktiv* FAIL | meist kein Internetzugang zu download.docker.com – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
 | `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |

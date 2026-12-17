@@ -105,7 +105,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 
 ```bash
 sudo ADMIN_USERS="max.admin erika.ops" \
-     NTP_SERVERS="ntp1.example.local ntp2.example.local" \
+     NTP_SERVERS="11.192.113.138 158.32.128.47" \
      /pfad/zum/projekt/fedora-hardening/scripts/harden.sh
 sudo systemctl reboot
 sudo /srv/srp/app/fedora-hardening/scripts/verify.sh     # alle Prüfungen PASS
