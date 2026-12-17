@@ -1,9 +1,13 @@
 # Wird beim Containerstart per envsubst nach /etc/nginx/conf.d/portal.conf gerendert.
 # Variablen: ${PORTAL_HOSTNAME}, ${ADMIN_ALLOW_CIDR}, ${ADMIN_ALLOW_CIDR_EXTRA}
 
-upstream srp_frontend { server frontend:8080; keepalive 16; }
-upstream srp_backend  { server backend:3000;  keepalive 32; }
-upstream srp_keycloak { server keycloak:8080; keepalive 16; }
+# Docker-DNS laufend neu auflösen ("resolve"): Container bekommen nach einem Neustart
+# (Server-Reboot, Absturz, Update) oft eine neue IP. Ohne resolve hielte nginx die alte
+# Adresse fest und lieferte 502, bis der Proxy selbst neu gestartet wird.
+resolver 127.0.0.11 valid=10s ipv6=off;
+upstream srp_frontend { zone srp_frontend 64k; server frontend:8080 resolve; keepalive 16; }
+upstream srp_backend { zone srp_backend 64k; server backend:3000 resolve;  keepalive 32; }
+upstream srp_keycloak { zone srp_keycloak 64k; server keycloak:8080 resolve; keepalive 16; }
 
 # ---- HTTP: nur Redirect auf HTTPS + Healthcheck ------------------------------
 server {

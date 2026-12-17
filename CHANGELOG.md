@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **502 nach Server-Neustart oder Linux-Update:** Der Proxy hat die internen Adressen von Frontend, Backend und Keycloak nur beim eigenen Start aufgelöst. Startete ein Container danach neu (z. B. Backend vor der Datenbank bereit), bekam er eine neue IP und der Proxy lieferte dauerhaft 502. Die Upstreams lösen jetzt laufend über das Docker-DNS neu auf (`resolve`, alle 10 s).
+
 ### Entfernt
 - **Stil „Omarchy“** im Portal und auf der Anmeldeseite (Paletten `omarchy-palettes.json`, `omarchy.css`, JetBrains-Mono-Schrift, Stil-Auswahl im Benutzermenü). Es gibt nur noch den Stil Standard; ein im Browser gespeichertes „Omarchy“ wird ignoriert, Hell/Dunkel bleibt erhalten. Die Palette der Anmeldeseite steht jetzt in `css/prism.css` (erzeugt von `scripts/gen-login-palette-css.py`, vorher `gen-login-omarchy-css.py`).
 - **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
