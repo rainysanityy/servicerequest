@@ -63,6 +63,18 @@ server {
     proxy_pass http://srp_backend;
   }
 
+  # ---------------- Zertifikat von der Admin-Werkbank (Push, nur POST) ----------
+  # Anmeldung und IP-Prüfung im Backend (WERKBANK_PUSH_CLIENT_ID / WERKBANK_PUSH_ALLOW_CIDR); ohne Einstellung 404
+  location ^~ /api/integration/werkbank/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    limit_req zone=api burst=10 nodelay;
+    client_max_body_size 160k;
+    limit_except POST { deny all; }
+    proxy_read_timeout 30s;
+    proxy_pass http://srp_backend;
+  }
+
   # ---------------- API ------------------------------------------------------
   location /api/ {
     include /etc/nginx/snippets/security-headers.conf;

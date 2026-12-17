@@ -105,6 +105,8 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
     if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
     // einzige öffentliche Ressource: die Datenschutzerklärung als Text (Link auf der Anmeldeseite)
     if (req.url === '/api/public/privacy.txt') return;
+    // Zertifikats-Push der Werkbank: eigene Prüfung (Dienstkonto-Token, IP) in routes/werkbankPush.ts
+    if (req.url.startsWith('/api/integration/werkbank/')) return;
 
     const header = req.headers.authorization;
     if (!header || !/^Bearer [A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(header)) {

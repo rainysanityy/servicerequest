@@ -46,6 +46,9 @@ const EnvSchema = z.object({
   // Ziel-Name in der Werkbank für das automatische TLS-Zertifikat (leer = kein Abgleich)
   WERKBANK_CERT_TARGET: z.string().regex(/^[a-z0-9-]{0,40}$/).default(''),
   WERKBANK_CERT_SYNC_MINUTES: z.coerce.number().int().min(5).max(1440).default(15),
+  // Zertifikat von der Werkbank ausrollen lassen (Push): Keycloak-Client der Werkbank (leer = aus), optional nur deren IP
+  WERKBANK_PUSH_CLIENT_ID: z.string().regex(/^[A-Za-z0-9._-]{0,64}$/).default(''),
+  WERKBANK_PUSH_ALLOW_CIDR: z.string().regex(/^[0-9a-fA-F.:/, ]{0,300}$/).default(''),
   // TLS-Zertifikat per Admin-Oberfläche (Volume "tls", vom Proxy gelesen)
   TLS_DIR: z.string().min(1).default('/tls'),
   // Bericht der Server-Prüfung (vom Host stündlich erzeugt, nur lesend eingebunden)

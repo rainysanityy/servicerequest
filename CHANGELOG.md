@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **TLS-Zertifikat von der Admin-Werkbank ausrollen lassen (Push):** Neuer Empfang `POST /api/integration/werkbank/tls` – die Werkbank schickt ein neues Portal-Zertifikat aus ihrem Tresor selbst, statt dass das Portal es alle 15 Minuten abholt. Nur mit Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`) und nur von `WERKBANK_PUSH_ALLOW_CIDR`; gleiche Prüfungen wie beim Upload, ohne Einstellung 404. `scripts/werkbank-kopplung.sh` schaltet es ein (Standard *J*, oder nur `--zertifikat`), eigener Proxy-Pfad mit 160 KB. Die Abholung über `WERKBANK_CERT_TARGET` funktioniert weiter.
+
 ### Behoben
 - **502 nach Server-Neustart oder Linux-Update:** Der Proxy hat die internen Adressen von Frontend, Backend und Keycloak nur beim eigenen Start aufgelöst. Startete ein Container danach neu (z. B. Backend vor der Datenbank bereit), bekam er eine neue IP und der Proxy lieferte dauerhaft 502. Die Upstreams lösen jetzt laufend über das Docker-DNS neu auf (`resolve`, alle 10 s).
 

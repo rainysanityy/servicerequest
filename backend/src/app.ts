@@ -28,6 +28,7 @@ import { statsRoutes } from './routes/stats.js';
 import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
 import { werkbankRoutes } from './routes/werkbank.js';
+import { werkbankPushRoutes } from './routes/werkbankPush.js';
 import type { WerkbankClient } from './werkbank.js';
 import { notificationRoutes } from './routes/notifications.js';
 
@@ -41,6 +42,8 @@ export interface BuildOptions {
   /** Kopplung mit der Admin-Werkbank (null = aus) */
   werkbank?: WerkbankClient | null;
   tls?: { dir: string; proxyAddr: string };
+  /** Empfang des TLS-Zertifikats, das die Werkbank ausrollt (clientId leer = aus) */
+  werkbankPush?: { clientId: string; allowCidr: string };
   /** Inaktive Konten: Sperre/Löschung nach n Tagen (0 = aus) – nur zur Anzeige in der Verwaltung */
   lifecycle?: { lockDays: number; deleteDays: number };
   /** Sicherheits-Audit (Administration → Sicherheit) */
@@ -175,6 +178,10 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }
   await app.register(tlsRoutes, {
     pool: opts.pool, hostname: tlsHost, dir: opts.tls?.dir ?? '/tls', proxyAddr: opts.tls?.proxyAddr ?? 'proxy:8443',
+  });
+  await app.register(werkbankPushRoutes, {
+    pool: opts.pool, clientId: opts.werkbankPush?.clientId ?? '', allowCidr: opts.werkbankPush?.allowCidr ?? '',
+    issuer: opts.auth.issuer, jwks: opts.auth.jwks, dir: opts.tls?.dir ?? '/tls', hostname: tlsHost,
   });
 
 

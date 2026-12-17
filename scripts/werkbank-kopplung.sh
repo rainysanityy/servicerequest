@@ -5,6 +5,8 @@
 #   ./scripts/werkbank-kopplung.sh          # einrichten oder Angaben ändern (wiederholbar)
 #   ./scripts/werkbank-kopplung.sh --test   # nur Verbindung prüfen
 #   ./scripts/werkbank-kopplung.sh --aus    # Kopplung abschalten
+#   ./scripts/werkbank-kopplung.sh --zertifikat      # nur: Werkbank darf das TLS-Zertifikat ausrollen (Push)
+#   ./scripts/werkbank-kopplung.sh --zertifikat-aus  # Empfang wieder abschalten
 #
 # Vorher in der Werkbank (als root):  /srv/werkbank/app/install/portal-kopplung.sh
 #   → legt in Keycloak das Dienstkonto servicerequest-werkbank an, gibt /api/integration/
@@ -13,6 +15,10 @@
 # Das Skript fragt Werkbank-Adresse, Client-Secret (verdeckt) und CA-Datei ab, prüft die
 # Verbindung, legt secrets/werkbank/ an, ergänzt .env (WERKBANK_URL, COMPOSE_FILE mit
 # docker-compose.werkbank.yml = ausgehendes Netz nur fürs Backend) und startet das Backend neu.
+#
+# TLS-Zertifikat: Die Werkbank rollt das Portal-Zertifikat selbst aus, sobald im Tresor ein neues liegt
+# (Push an /api/integration/werkbank/tls, angemeldet mit ihrem Keycloak-Client werkbank-admin-api,
+# nur von der IP der Werkbank). Dafür braucht das Portal kein ausgehendes Netz.
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -68,10 +74,42 @@ check_logs() {
   warn "Keine Rückmeldung des Backends – docker compose logs backend | grep werkbank"; return 1
 }
 
+# Empfang des Zertifikats einschalten: Client der Werkbank + ihre IP (aus DNS oder Eingabe)
+enable_push() { # URL
+  local wb_host ip cur
+  wb_host="$(sed -E 's#^https://([^/:]+).*#\1#' <<< "$1")"
+  ip="$(getent ahostsv4 "$wb_host" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  cur="$(getenv WERKBANK_PUSH_ALLOW_CIDR)"; cur="${cur:-${ip:+$ip/32}}"
+  read -r -p "Zertifikat nur von dieser IP der Werkbank annehmen [${cur:-keine Einschränkung}]: " a
+  a="${a:-$cur}"; [[ -z "$a" || "$a" == */* ]] || a="$a/32"
+  [[ -z "$a" || "$a" =~ ^[0-9a-fA-F.:/,\ ]+$ ]] || die "Bitte IP oder Netz, z. B. 191.0.2.50/32"
+  set_env WERKBANK_PUSH_CLIENT_ID werkbank-admin-api
+  if [[ -n "$a" ]]; then set_env WERKBANK_PUSH_ALLOW_CIDR "$a"; else unset_env WERKBANK_PUSH_ALLOW_CIDR; fi
+  # Abholung (alt) nicht mehr nötig – die Werkbank liefert selbst
+  unset_env WERKBANK_CERT_TARGET
+  ok ".env: WERKBANK_PUSH_CLIENT_ID=werkbank-admin-api${a:+, WERKBANK_PUSH_ALLOW_CIDR=$a}"
+}
+
 case "${1:-}" in
+  --zertifikat)
+    say "Werkbank darf das TLS-Zertifikat des Portals ausrollen"
+    cur_url="$(getenv WERKBANK_URL)"; host="$(getenv PORTAL_HOSTNAME)"
+    read -r -p "Adresse der Werkbank [${cur_url:-https://tools.${host#*.}}]: " url
+    url="${url:-${cur_url:-https://tools.${host#*.}}}"; url="${url%/}"
+    [[ "$url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "Bitte in der Form https://tools.firma.local"
+    enable_push "$url"
+    docker compose up -d backend proxy >/dev/null
+    ok "Fertig. Neues Portal-Zertifikat in der Werkbank in den Tresor laden – sie erkennt den Hostnamen, rollt es aus und prüft es."
+    exit 0 ;;
+  --zertifikat-aus)
+    unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR
+    docker compose up -d backend >/dev/null
+    ok "Empfang aus. Die Werkbank meldet beim nächsten Ausrollen „Empfang nicht eingeschaltet“."
+    exit 0 ;;
   --aus)
     say "Kopplung abschalten"
     unset_env WERKBANK_URL; unset_env WERKBANK_CERT_TARGET; unset_env WERKBANK_CA_FILE
+    unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR
     compose_files remove
     docker compose up -d backend >/dev/null
     ok "Aus. Lagerhinweis und Ausbuchen sind im Portal ausgeblendet (secrets/werkbank/ bleibt liegen)."
@@ -82,7 +120,7 @@ case "${1:-}" in
     docker compose restart backend >/dev/null
     check_logs "$since"; exit $? ;;
   "") ;;
-  *) sed -n '2,16p' "$0"; exit 2 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac
 
 say "1/4 Angaben"
@@ -110,10 +148,8 @@ read -r -p "CA-Datei für das Zertifikat der Werkbank [${default_ca}]: " ca
 ca="${ca:-$default_ca}"
 [[ -r "$ca" ]] && grep -q 'BEGIN CERTIFICATE' "$ca" || die "$ca ist nicht lesbar oder kein PEM"
 
-cur_target="$(getenv WERKBANK_CERT_TARGET)"
-read -r -p "TLS-Zertifikat des Portals automatisch aus dem Tresor der Werkbank übernehmen? [$([[ -n "$cur_target" ]] && echo J/n || echo j/N)]: " a
-if [[ -n "$cur_target" ]]; then [[ "${a,,}" == n* ]] && target="" || target="$cur_target"
-else [[ "${a,,}" == j* ]] && target=portal || target=""; fi
+read -r -p "TLS-Zertifikat des Portals von der Werkbank ausrollen lassen (neues Zertifikat im Tresor → automatisch hier)? [J/n]: " a
+[[ "${a,,}" == n* ]] && push=0 || push=1
 
 say "2/4 Verbindung vom Server aus prüfen"
 code="$(curl -sS --noproxy '*' --max-time 10 --cacert "$ca" -o /dev/null -w '%{http_code}' "${url}/api/integration/stock" 2>/tmp/wb-curl.$$)" || {
@@ -141,18 +177,19 @@ chmod 0444 "$SECRET_DIR/client_secret" "$SECRET_DIR/ca.pem"
 unset secret
 set_env WERKBANK_URL "$url"
 set_env WERKBANK_CA_FILE /run/werkbank/ca.pem
-if [[ -n "$target" ]]; then set_env WERKBANK_CERT_TARGET "$target"; else unset_env WERKBANK_CERT_TARGET; fi
+if [[ $push == 1 ]]; then enable_push "$url"; else unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR; fi
 compose_files add
-ok ".env: WERKBANK_URL=${url}, COMPOSE_FILE=$(getenv COMPOSE_FILE)${target:+, WERKBANK_CERT_TARGET=$target}"
+ok ".env: WERKBANK_URL=${url}, COMPOSE_FILE=$(getenv COMPOSE_FILE)"
 
 say "4/4 Backend neu starten und Kopplung prüfen"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-docker compose up -d backend >/dev/null
+docker compose up -d backend proxy >/dev/null
 if check_logs "$since"; then
   echo
   echo "Fertig. Im Portal sehen UHD und Admins jetzt in der Support-Übersicht leere Lagerartikel"
   echo "und im Ticket die Karte 'Aus dem Lager ausgeben'."
-  [[ -n "$target" ]] && echo "TLS: In der Werkbank das Portal-Zertifikat im Tresor öffnen → Automatisch ausrollen → ${target}. Abgleich alle 15 Minuten."
+  [[ $push == 1 ]] && echo "TLS: Neues Portal-Zertifikat in der Werkbank in den Tresor laden – sie rollt es selbst aus und prüft es (Glocke)."
+
 else
   echo "Die Einstellungen sind gespeichert. Nach der Fehlerbehebung: ./scripts/werkbank-kopplung.sh --test"
   exit 1
