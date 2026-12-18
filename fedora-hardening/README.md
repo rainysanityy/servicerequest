@@ -86,3 +86,17 @@ davor warnt, in `%UserProfile%\.wslconfig` unter `[wsl2]` die Zeile `kernelComma
 ## Cockpit (optional)
 
 `COCKPIT=yes` gibt die Cockpit-Weboberfläche auf Port 9090 frei (nur TLS, Anmeldung per PAM mit lokalem Konto, `root` gesperrt, faillock). Standard ist aus: `cockpit.socket` wird deaktiviert, der Port bleibt zu. `COCKPIT_CIDR=10.10.0.0/24` beschränkt den Zugriff optional auf ein Netz. `verify.sh` liest die Einstellung aus `hardening.env`.
+
+## Zentraler Log-Server
+
+Das Portal schickt Journal, auditd und Container-Protokolle per TLS (gegenseitige Zertifikatsprüfung) an den zentralen Log-Server (eigenes Repo `logserver`, Anleitung dort im README). `scripts/werkbank-log-client.sh` ist eine identische Kopie aus `admin-werkbank` (`frontend/public/agent/`).
+
+```bash
+cd fedora-hardening/scripts
+sudo ./werkbank-log-client.sh --csr mchs6-adm-srq-3          # Antrag ausgeben
+#   auf dem Log-Server: sudo logserver-ctl client-signieren mchs6-adm-srq-3 <IP>, Block hier einfügen
+sudo LOG_SERVER=<log-server> ./harden.sh --nur-logserver      # merkt sich LOG_SERVER, ändert sonst nichts
+sudo ./werkbank-log-client.sh --test
+```
+
+`verify.sh` prüft die Weiterleitung („Weiterleitung an zentralen Log-Server“).

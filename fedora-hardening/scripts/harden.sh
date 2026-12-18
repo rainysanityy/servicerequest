@@ -10,6 +10,11 @@
 #  Nur die Zeitserver setzen (ändert sonst nichts, keine weiteren Angaben nötig):
 #     sudo ./harden.sh --nur-zeitserver
 #
+#  Nur die Weiterleitung an den zentralen Log-Server einrichten (Repo "logserver", ändert sonst nichts):
+#     sudo LOG_SERVER=mchs6-adm-log-01.firma.local ./harden.sh --nur-logserver
+#     (vorher Zertifikat: sudo ./werkbank-log-client.sh --csr <name>, auf dem Log-Server signieren,
+#      ausgegebenen Block einfügen – oder LOG_CLIENT_PAKET=/pfad/paket.tar.gz mitgeben)
+#
 #  Optionen (Umgebungsvariablen):
 #     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist; leer/"all" = alle Netze (Schlüssel-Login, Rate-Limit)
 #     ADMIN_USERS      Leerzeichen-getrennte Admin-Konten (müssen authorized_keys haben)
@@ -26,6 +31,9 @@
 #     NO_PROXY_EXTRA   zusätzliche Ausnahmen, kommagetrennt (z. B. .firma.local,10.0.0.0/8)
 #     CRYPTO_MIN_RSA   2048 = Ausnahme für Proxys mit SSL-Inspection und RSA-2048-Zertifikaten
 #                      (Standard: BSI-Richtlinie, RSA >= 3072)
+#     LOG_SERVER       zentraler Log-Server (host oder host:port, Standard-Port 6514, nur TLS mit Client-Zertifikat);
+#                      wird in /etc/srp/hardening.env gemerkt. leer = bisherige Einstellung behalten
+#     LOG_CLIENT_PAKET Zertifikatspaket vom Log-Server (logserver-ctl client-neu), optional
 #
 #  WSL2 (Fedora unter Windows) wird erkannt: alles, was der WSL-Kernel kann, wird
 #  wie auf einem echten Server umgesetzt. Nicht möglich sind SELinux und auditd
@@ -57,12 +65,18 @@ COCKPIT_CIDR="${COCKPIT_CIDR:-all}"  # optional: nur aus diesem Netz (Default: a
 if [[ "$COCKPIT_CIDR" != all && ! "$COCKPIT_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
   echo "COCKPIT_CIDR muss ein IPv4-Netz (z. B. 10.10.0.0/24) oder 'all' sein"; exit 1
 fi
-NUR_ZEIT=no
+NUR_ZEIT=no NUR_LOG=no
 case "${1:-}" in
   --nur-zeitserver) NUR_ZEIT=yes ;;
+  --nur-logserver) NUR_LOG=yes ;;
   "") ;;
-  *) echo "Unbekannte Option: $1 (nur --nur-zeitserver)"; exit 2 ;;
+  *) echo "Unbekannte Option: $1 (--nur-zeitserver oder --nur-logserver)"; exit 2 ;;
 esac
+# Zentraler Log-Server: leer = gemerkten Wert aus /etc/srp/hardening.env nehmen
+LOG_SERVER="${LOG_SERVER:-$(awk -F= '$1=="LOG_SERVER"{v=$2} END{print v}' /etc/srp/hardening.env 2>/dev/null)}"
+if [[ -n "$LOG_SERVER" && ( ! "$LOG_SERVER" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ || "$LOG_SERVER" =~ (deine|firma\.|example|beispiel) ) ]]; then
+  echo "WARNUNG: LOG_SERVER '${LOG_SERVER}' ist kein gültiger Log-Server (host oder host:port) – wird ignoriert"; LOG_SERVER=""
+fi
 # Interne Zeitserver (Standard für alle Server); leer oder nur Beispielwerte = diese
 DEFAULT_NTP_SERVERS="11.192.113.138 158.32.128.47"
 _ntp_ok=()
@@ -110,6 +124,27 @@ else
 fi
 if systemctl enable --now chronyd >/dev/null 2>&1 && systemctl restart chronyd; then ok "chrony aktiv: $(chronyc -n sources 2>/dev/null | grep -c '^\^') Zeitquelle(n)"; else warn "chrony konnte nicht gestartet werden"; fi
 }
+# Weiterleitung an den zentralen Log-Server (TLS, gegenseitige Zertifikatsprüfung) – gemeinsames Skript
+# mit der Werkbank (identische Kopie von frontend/public/agent/werkbank-log-client.sh aus admin-werkbank)
+logserver() {
+  if [[ -n "$LOG_SERVER" ]]; then
+    local lc=(--server "$LOG_SERVER"); [[ -n "${LOG_CLIENT_PAKET:-}" ]] && lc+=(--paket "$LOG_CLIENT_PAKET")
+    if bash "${HERE}/werkbank-log-client.sh" "${lc[@]}"; then ok "Protokolle gehen an ${LOG_SERVER} (TLS, Puffer 1 GB)"
+    else warn "Weiterleitung an ${LOG_SERVER} nicht eingerichtet (Zertifikatspaket fehlt?) – erst: sudo ${HERE}/werkbank-log-client.sh --csr \$(hostname -s | tr A-Z a-z)"; fi
+    install -d -m 0755 /etc/srp
+    if grep -qs '^LOG_SERVER=' /etc/srp/hardening.env; then sed -i "s|^LOG_SERVER=.*|LOG_SERVER=${LOG_SERVER}|" /etc/srp/hardening.env
+    else echo "LOG_SERVER=${LOG_SERVER}" >> /etc/srp/hardening.env; fi
+  elif grep -qs 'StreamDriverMode="1"' /etc/rsyslog.d/90-werkbank-remote.conf; then
+    ok "Log-Weiterleitung (werkbank-log-client.sh) bleibt bestehen"
+  else
+    warn "Kein LOG_SERVER – Protokolle bleiben lokal (versiegelt)"
+  fi
+}
+if [[ "$NUR_LOG" == yes ]]; then
+  [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
+  logserver
+  exit 0
+fi
 if [[ "$NUR_ZEIT" == yes ]]; then
   zeitserver
   sleep 10
@@ -502,6 +537,9 @@ fi
 sed "s/@SRP_UID@/${SRP_UID}/g" "${FILES}/systemd/srp-backup.service" > /etc/systemd/system/srp-backup.service
 install_file "${FILES}/systemd/srp-backup.timer" /etc/systemd/system/srp-backup.timer
 systemctl daemon-reload && systemctl enable srp-backup.timer >/dev/null && ok "Backup-Timer aktiviert (02:15)"
+
+# Zentrale Protokollierung (optional)
+logserver
 
 # -----------------------------------------------------------------------------
 step "15. Abschluss"

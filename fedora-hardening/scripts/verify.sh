@@ -83,6 +83,15 @@ chk_k "Audit-Regeln immutable"                'auditctl -s | grep -q "enabled 2"
 chk "Audit-Regeln hinterlegt"                 '[[ -s /etc/audit/rules.d/90-bsi.rules ]]'
 chk "journald persistent"                     '[[ -d /var/log/journal ]]'
 chk "journald Seal=yes"                       'grep -rq "^Seal=yes" /etc/systemd/journald.conf.d/'
+RFWD=/etc/rsyslog.d/90-werkbank-remote.conf
+if [[ -s "$RFWD" ]]; then
+  chk "Weiterleitung an zentralen Log-Server" 'systemctl is-active rsyslog && grep -q "StreamDriverMode=\"1\"" "$RFWD" && grep -q "x509/name" "$RFWD"' \
+    "$(sed -n 's/.*target="\([^"]*\)" port="\([0-9]*\)".*/\1:\2/p' "$RFWD" | head -1), TLS mit Zertifikatsprüfung"
+elif grep -qs '^LOG_SERVER=.' /etc/srp/hardening.env; then
+  fail "Weiterleitung an zentralen Log-Server" "LOG_SERVER gesetzt, aber nicht eingerichtet (Zertifikatspaket fehlt) – harden.sh --nur-logserver"
+else
+  skip "Weiterleitung an zentralen Log-Server" "Kein Log-Server angebunden (Repo logserver; sudo LOG_SERVER=<host> ./harden.sh --nur-logserver). Bis dahin: Protokolle lokal, versiegelt (journald FSS, auditd immutable)."
+fi
 sec "Updates & Integrität"
 chk "dnf-automatic Timer aktiv"               'systemctl is-active dnf5-automatic.timer || systemctl is-active dnf-automatic.timer'
 chk "AIDE-Datenbank vorhanden"                '[[ -f /var/lib/aide/aide.db.gz ]]'
