@@ -41,17 +41,37 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     return wb.devices(z.string().uuid().parse((req.params as { id: string }).id));
   });
 
+  // Lager im Ticket: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon hat
+  app.get('/api/support/tickets/:id/stock', { preHandler: support }, async (req) => {
+    if (!wb) return { enabled: false, ticket: [], person: [] };
+    const id = z.string().uuid().parse((req.params as { id: string }).id);
+    const { rows } = await pool.query<{ number: string; requester_sub: string }>('SELECT number, requester_sub FROM tickets WHERE id = $1', [id]);
+    const t = rows[0];
+    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    try {
+      const sub = /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? t.requester_sub : undefined;
+      return { enabled: true, ...(await wb.issued(t.number, sub)) };
+    } catch (e) {
+      req.log.warn({ err: errorDetail(e) }, 'werkbank issued failed');
+      return { enabled: true, ticket: [], person: [], error: (e as Error).message };
+    }
+  });
+
   app.post('/api/support/tickets/:id/stock-issue', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     const user = mustUser(req);
     const id = z.string().uuid().parse((req.params as { id: string }).id);
     const b = IssueBody.parse(req.body);
-    const { rows } = await pool.query<{ number: string; is_final: boolean }>(
-      `SELECT t.number, s.is_final FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.id = $1`, [id]);
+    const { rows } = await pool.query<{ number: string; is_final: boolean; requester_sub: string; username: string | null; display_name: string | null }>(
+      `SELECT t.number, s.is_final, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
+         LEFT JOIN user_profiles p ON p.sub = t.requester_sub WHERE t.id = $1`, [id]);
     const t = rows[0];
     if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
+    // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
+    const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();
     const r = await wb.issue({ ref: `${t.number}:${b.positionId}`, ticket: t.number, person: b.person, actor: user.username,
+      ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}),
       articleId: b.articleId, deviceId: b.deviceId, quantity: b.quantity, note: b.note });
     const what = r.movement.serial_no ? `Gerät ${r.movement.serial_no}` : `${Math.abs(r.movement.quantity)} Stück`;
     if (!r.duplicate) {

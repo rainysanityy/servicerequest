@@ -2,6 +2,7 @@
  * Lager der Admin-Werkbank im Portal (nur UHD/Admin, nur wenn die Kopplung eingerichtet ist).
  * - StockAlert: Hinweis, welche Artikel leer oder unter Mindestbestand sind.
  * - StockIssueCard: Gerät oder Menge direkt aus dem Ticket ausbuchen.
+ * - TicketStockCard: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon aus dem Lager hat.
  */
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
@@ -84,6 +85,49 @@ export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { t
       <button className="btn filled" disabled={busy || !article || !person.trim() || (article.serialized && !deviceId)} onClick={() => void submit()}>
         <Icon name="check" size={18} /> Ausbuchen</button>
       <p className="body-s muted mt-0">Bucht in der Werkbank aus (Journal mit Ticketnummer) und vermerkt es hier als interne Notiz.</p>
+    </section>
+  );
+}
+
+interface IssuedState {
+  enabled: boolean; error?: string;
+  ticket: { created_at: string; kind: 'out' | 'return'; article_name: string; serial_no: string; quantity: number; person: string; status_now: string | null; still_out: boolean | null }[];
+  person: { type: 'device' | 'transponder'; article_name: string; manufacturer: string; serial_no: string; since: string | null; ticket: string }[];
+}
+const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
+
+/** Lagerbezug im Ticket (nur UHD/Admin, nur mit Kopplung). version: nach einer Ausgabe hochzählen, damit neu geladen wird. */
+export function TicketStockCard({ ticketId, ticketNumber, requesterName, version }: { ticketId: string; ticketNumber: string; requesterName: string; version: number }) {
+  const { data } = useApi(() => api.get<IssuedState>(`/api/support/tickets/${ticketId}/stock`), [ticketId, version]);
+  if (!data?.enabled) return null;
+  if (data.error) return null;
+  const others = data.person.filter((p) => p.ticket.toLowerCase() !== ticketNumber.toLowerCase());
+  if (!data.ticket.length && !data.person.length) return null;
+  return (
+    <section className="card stack" aria-label="Lager zu diesem Ticket">
+      <div className="row"><Icon name="inventory" /><strong>Lager</strong></div>
+      {data.ticket.length ? (
+        <div className="stack gap-xs">
+          <span className="label-l">Zu diesem Ticket</span>
+          {data.ticket.map((l, i) => (
+            <div key={i} className="body-s">
+              <strong>{l.kind === 'out' ? 'Ausgegeben' : 'Zurück'}</strong> {fmtDay(l.created_at)}: {l.quantity > 1 ? `${l.quantity} × ` : ''}{l.article_name}
+              {l.serial_no ? <span className="mono"> {l.serial_no}</span> : null} an {l.person}
+              {l.kind === 'out' && l.serial_no ? <span className="muted"> · {l.still_out ? 'noch ausgegeben' : 'zurückgegeben'}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {data.person.length ? (
+        <div className="stack gap-xs">
+          <span className="label-l">{requesterName} hat aus dem Lager ({data.person.length})</span>
+          {data.person.map((p, i) => (
+            <div key={i} className="body-s">{p.manufacturer ? `${p.manufacturer} ` : ''}{p.article_name}{p.type === 'device' ? <span className="mono"> {p.serial_no}</span> : null}
+              {p.since ? <span className="muted"> · seit {fmtDay(p.since)}</span> : null}{p.ticket && others.includes(p) ? <span className="muted mono"> · {p.ticket}</span> : null}</div>
+          ))}
+        </div>
+      ) : null}
+      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur Geräte, die mit dem Konto der Person verknüpft sind.</p>
     </section>
   );
 }

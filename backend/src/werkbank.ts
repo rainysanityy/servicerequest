@@ -91,9 +91,18 @@ export class WerkbankClient {
 
   stock() { return this.call<StockArticle[]>('GET', '/api/integration/stock'); }
   devices(articleId: string) { return this.call<StockDevice[]>('GET', `/api/integration/stock/${encodeURIComponent(articleId)}/devices`); }
-  issue(b: { ref: string; ticket: string; person: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
+  issue(b: { ref: string; ticket: string; person: string; personSub?: string; personUsername?: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
     return this.call<{ duplicate: boolean; movement: { id: number; serial_no: string; quantity: number } }>('POST', '/api/integration/stock/issue', b);
+  }
+  /** Was zu einem Ticket ausgegeben wurde und was die Person (Keycloak-sub) gerade aus dem Lager hat */
+  issued(ticket: string, sub?: string) {
+    const q = new URLSearchParams({ ticket });
+    if (sub) q.set('sub', sub);
+    return this.call<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
   certMeta(target: string) { return this.call<{ sha256: string | null; notAfter: string | null; name: string }>('GET', `/api/integration/certs/${encodeURIComponent(target)}`); }
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
 }
+
+export interface IssuedTicketLine { created_at: string; kind: 'out' | 'return'; article_name: string; serial_no: string; quantity: number; person: string; status_now: string | null; still_out: boolean | null }
+export interface IssuedPersonLine { type: 'device' | 'transponder'; article_name: string; manufacturer: string; serial_no: string; since: string | null; ticket: string }
