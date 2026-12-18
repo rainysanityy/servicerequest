@@ -59,11 +59,13 @@ Nach der Härtung ist die Anmeldung per SSH **nur noch mit Schlüssel** möglich
 # Schritt 2 – Projekt holen und Server härten
 
 ```bash
-sudo dnf -y install git
-cd ~ && git clone https://github.com/rainysanityy/servicerequest.git
+sudo dnf -y install git nmap-ncat
+./github-zugang.sh klonen rainysanityy/servicerequest ~/servicerequest
 cd ~/servicerequest
 sudo ADMIN_USERS="<deinkonto>" fedora-hardening/scripts/harden.sh
 ```
+
+Das Repository ist privat. Der Server bekommt einen **Deploy-Key** (SSH-Schlüssel, in GitHub nur für `servicerequest` und nur lesend). `github-zugang.sh` (eine Datei aus `fedora-hardening/scripts/`, per `scp` vom Admin-PC kopieren) erzeugt ihn, zeigt ihn an – in GitHub unter *servicerequest → Settings → Deploy keys → Add deploy key* eintragen, „Allow write access“ **nicht** ankreuzen – und klont nach erfolgreichem Test über `ssh.github.com:443` (über den Proxy aus `/etc/dnf/dnf.conf`; ist noch keiner eingetragen: `--proxy http://<proxy>:<port>` vor `klonen`). Einzelheiten: `fedora-hardening/GITHUB-ZUGANG.md`.
 
 **Mit Proxy und/oder internen Zeitservern** ergänzen Sie die Variablen:
 
@@ -127,8 +129,11 @@ rm ~/backup.key
 # Schritt 5 – Portal für das Dienstkonto bereitstellen
 
 ```bash
-sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+sudo install -m 0755 ~/servicerequest/fedora-hardening/scripts/github-zugang.sh /usr/local/bin/
+sudo -u srp github-zugang.sh klonen rainysanityy/servicerequest /srv/srp/app
 ```
+
+Das Dienstkonto `srp` bekommt einen **eigenen** Deploy-Key (zweiter Eintrag im selben Repo, Titel z. B. `portal (srp)`); `git pull`, `scripts/update.sh` und `scripts/fetch-prebuilt.sh` nutzen ihn danach automatisch.
 
 # Schritt 6 – Geführte Einrichtung
 

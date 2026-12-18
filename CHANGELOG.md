@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **GitHub-Zugang per Deploy-Key:** `fedora-hardening/scripts/github-zugang.sh` richtet auf einem Server einen nur lesenden SSH-Deploy-Key für genau ein Repository ein (`~/.ssh/config`-Alias `github-<repo>`, `ssh.github.com:443` über den Proxy per `ncat`, GitHub-Host-Schlüssel fest hinterlegt), testet und stellt erst dann `origin` um (`einrichten`, `klonen`, `pruefen`). Anleitung in `fedora-hardening/GITHUB-ZUGANG.md`; identische Kopie in `admin-werkbank`, `logserver`, `keycloak`.
 - **Zentraler Log-Server:** `harden.sh --nur-logserver` (mit `LOG_SERVER=<host>`, gemerkt in `/etc/srp/hardening.env`) richtet die TLS-Weiterleitung von Journal, auditd und Container-Protokollen an den gehärteten Log-Server ein (Repo `logserver`); auch bei jedem vollen Lauf. `fedora-hardening/scripts/werkbank-log-client.sh` ist eine Kopie aus `admin-werkbank`. `verify.sh` prüft die Weiterleitung.
 - **Interne Zeitserver als Standard:** `harden.sh` (und Ansible) tragen ohne Angabe die internen Zeitserver `11.192.113.138` und `158.32.128.47` ein. Beispielwerte in `NTP_SERVERS` (z. B. `dc01.deine.domäne`) brechen nicht mehr ab, sondern werden übergangen; `NTP_SERVERS=oeffentlich` behält den Fedora-Pool. Neu: `sudo fedora-hardening/scripts/harden.sh --nur-zeitserver` setzt nur die Zeitserver, ohne die übrige Härtung erneut auszuführen.
 
