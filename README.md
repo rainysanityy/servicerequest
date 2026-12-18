@@ -182,7 +182,7 @@ danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Ke
 
 > Voraussetzungen: Fedora Server ≥ 41, Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der Unternehmens-PKI,
 > `age`-Schlüsselpaar für Backups. Vollständige Abnahme: [docs/GO-LIVE.md](docs/GO-LIVE.md).
-> Das Repository ist privat: Server holen es mit einem nur lesenden **Deploy-Key** – Einrichtung mit
+> Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key** –
 > `fedora-hardening/scripts/github-zugang.sh`, Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
 
 ```bash
