@@ -27,7 +27,8 @@ say()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m✓\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
-getenv() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2-; }
+# Ohne Treffer leer zurückgeben (sonst bricht set -e + pipefail das Skript still ab)
+getenv() { { grep -E "^$1=" .env 2>/dev/null || true; } | tail -1 | cut -d= -f2-; }
 set_env() { # KEY VALUE – ersetzt oder ergänzt
   local tmp; tmp=$(mktemp)
   awk -v k="$1" -v v="$2" 'BEGIN{d=0} $0 ~ "^"k"=" {print k"="v; d=1; next} {print} END{if(!d) print k"="v}' .env > "$tmp"
