@@ -69,9 +69,8 @@ if [[ -f "$ENVF" ]]; then
     tmp=$(mktemp)
     awk -v v="$OUT_DIR" 'BEGIN{d=0} /^SECURITY_REPORT_DIR=/{print "SECURITY_REPORT_DIR=" v; d=1; next} {print} END{if(!d) print "SECURITY_REPORT_DIR=" v}' "$ENVF" > "$tmp"
     cat "$tmp" > "$ENVF"; rm -f "$tmp"
-    u=$(stat -c %U "$ENVF"); uid=$(id -u "$u")
     echo "  Portal: SECURITY_REPORT_DIR in ${ENVF} gesetzt. Backend neu starten (keine Neueinrichtung nötig):"
-    echo "    cd $(dirname "$ENVF") && sudo -u ${u} XDG_RUNTIME_DIR=/run/user/${uid} DOCKER_HOST=unix:///run/user/${uid}/docker.sock docker compose up -d backend"
+    echo "    sudo srp-ctl restart backend"
   fi
 else
   echo "  Portal noch nicht eingerichtet: prod-setup.sh bindet den Bericht bei der Einrichtung automatisch ein."

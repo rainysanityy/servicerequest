@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  Befehle als Dienstkonto "srp" im Portal-Ordner ausführen.
+#  Das Dienstkonto hat keine Anmelde-Shell (Härtung), daher statt "sudo -iu srp" + exports:
+#
+#    sudo srp-ctl status                    # Zustand aller Dienste (quadlet-ctl ps)
+#    sudo srp-ctl logs [dienst …]           # Protokolle aus dem Journal
+#    sudo srp-ctl restart [dienst …]        # Dienste neu starten (systemd-Benutzerdienste srp-<dienst>.service)
+#    sudo srp-ctl ./scripts/update.sh       # beliebige Skripte des Portals
+#    sudo srp-ctl ./scripts/backup.sh
+#    sudo srp-ctl quadlet-ctl exec db psql -U postgres   # beliebige quadlet-ctl-Befehle
+#    sudo srp-ctl docker compose ps|logs|up -d|restart|exec …   # alte Befehle, werden übersetzt
+#    sudo srp-ctl                           # interaktive Shell als srp (exit zum Beenden)
+#
+#  Läuft der Server noch mit rootless Docker (vor dem Umzug auf AlmaLinux), gehen die Befehle
+#  unverändert an Docker.
+#
+#  Installiert nach /usr/local/sbin/srp-ctl (fedora-hardening/scripts/harden.sh).
+# =============================================================================
+set -euo pipefail
+SRP_USER="${SRP_USER:-srp}"
+APP_DIR="${APP_DIR:-/srv/srp/app}"
+[[ $EUID -eq 0 ]] || { echo "Bitte mit sudo ausführen: sudo $(basename "$0") $*"; exit 1; }
+id "$SRP_USER" &>/dev/null || { echo "Dienstkonto ${SRP_USER} fehlt"; exit 1; }
+SRP_UID="$(id -u "$SRP_USER")"
+SRP_HOME="$(getent passwd "$SRP_USER" | cut -d: -f6)"
+# Proxy wie für alle Konten (/etc/profile.d/90-proxy.sh der Härtung) – nötig für Builds und Pulls
+PROXY_ENV=()
+if [[ -r /etc/profile.d/90-proxy.sh ]]; then
+  while IFS='=' read -r k v; do
+    [[ "$k" =~ ^(http_proxy|https_proxy|no_proxy|HTTP_PROXY|HTTPS_PROXY|NO_PROXY)$ ]] && PROXY_ENV+=("${k}=${v//\"/}")
+  done < <(sed -n 's/^export[[:space:]]\+//p' /etc/profile.d/90-proxy.sh | tr ' ' '\n')
+fi
+[[ $# -gt 0 ]] || set -- bash --noprofile --norc -i
+QC="${APP_DIR}/scripts/quadlet-ctl"
+case "$1" in
+  status)  shift; set -- "$QC" ps "$@" ;;
+  logs)    shift; set -- "$QC" logs "$@" ;;
+  restart) shift
+           if (( $# == 0 )); then mapfile -t _r < <("$0" quadlet-ctl running); set -- "${_r[@]}"; fi
+           set -- "$QC" restart "$@" ;;
+  quadlet-ctl) shift; set -- "$QC" "$@" ;;
+  docker)
+    # alte Anleitungen: "docker compose …" über quadlet-ctl (mit Docker unverändert durchgereicht)
+    if [[ "${2:-}" == compose ]]; then shift 2; set -- "$QC" compose "$@"; fi ;;
+esac
+cd "$APP_DIR"
+exec runuser -u "$SRP_USER" -- env -i HOME="$SRP_HOME" USER="$SRP_USER" LOGNAME="$SRP_USER" TERM="${TERM:-xterm}" \
+  PATH="${APP_DIR}/scripts:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin" XDG_RUNTIME_DIR="/run/user/${SRP_UID}" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${SRP_UID}/bus" \
+  DOCKER_HOST="unix:///run/user/${SRP_UID}/docker.sock" PS1='srp:\w\$ ' "${PROXY_ENV[@]}" "$@"

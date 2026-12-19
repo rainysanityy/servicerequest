@@ -12,6 +12,8 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 target="${1:?Version (Git-Tag) oder Quellverzeichnis angeben}"
 getenv() { grep -E "^$1=" .env | head -1 | cut -d= -f2-; }
 say() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
@@ -56,15 +58,15 @@ if grep -qE '^USE_PREBUILT=1' .env; then ./scripts/fetch-prebuilt.sh; fi   # Net
 ./scripts/init-secrets.sh >/dev/null   # neue Secrets ergänzen (z. B. Grafana), vorhandene bleiben
 ./scripts/build-ca.sh
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
-docker compose build --pull   # Bezugsquellen aus .env (KEYCLOAK_IMAGE, BACKEND_RUNTIME)
+dc build --pull   # Bezugsquellen aus .env (KEYCLOAK_IMAGE, BACKEND_RUNTIME)
 # Code-Stand für die Anzeige im Portal (Startseite unten)
 PORTAL_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
 PORTAL_COMMIT_DATE="$(git log -1 --format=%cI 2>/dev/null || true)"
 export PORTAL_COMMIT PORTAL_COMMIT_DATE
-docker compose up -d --remove-orphans
+dc up -d --remove-orphans
 # nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
 # IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.
-docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || docker compose restart proxy
+dc exec -T proxy nginx -s reload >/dev/null 2>&1 || dc restart proxy
 ./scripts/grafana-db-role.sh
 host=$(getenv PORTAL_HOSTNAME); port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do

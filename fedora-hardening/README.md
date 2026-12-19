@@ -1,10 +1,12 @@
-# Fedora-Server-Härtung (BSI IT-Grundschutz / NIST SP 800-53)
+# Server-Härtung AlmaLinux 10 / Fedora (BSI IT-Grundschutz / NIST SP 800-53)
+
+Der Ordnername `fedora-hardening/` bleibt aus Kompatibilitätsgründen; Zielsystem ist **AlmaLinux 10** (RHEL-10-Familie, EPEL nur für `age`). Fedora 41+ wird übergangsweise weiter unterstützt, bis der Server umgezogen ist.
 
 Zwei gleichwertige Wege – **Ansible** (empfohlen für mehrere Server, wiederholbar, `--check`-fähig) oder **Bash** (Einzelserver). Beide verwenden dieselben Konfigurationsdateien aus `files/`.
 
 ## Voraussetzungen
 
-* Fedora Server 41 oder neuer, Minimalinstallation, Partitionierung mit **LUKS2-Verschlüsselung** für `/srv` (Daten, Backups) und separaten Mountpoints `/var/log`, `/var/log/audit`, `/home` (empfohlen, BSI SYS.1.3).
+* AlmaLinux 10 (Fedora Server 41+ übergangsweise), Minimalinstallation, Partitionierung mit **LUKS2-Verschlüsselung** für `/srv` (Daten, Backups) und separaten Mountpoints `/var/log`, `/var/log/audit`, `/home` (empfohlen, BSI SYS.1.3).
 * Mindestens **ein personalisiertes Admin-Konto mit hinterlegtem SSH-Public-Key** (`~/.ssh/authorized_keys`). Ohne Key wird die SSH-Härtung automatisch übersprungen (Aussperrschutz).
 * Konsolenzugang (iLO/iDRAC/VM-Konsole) für den Notfall.
 
@@ -44,7 +46,7 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 | Integrität | AIDE-Datenbank, Prüfung täglich und nach jedem Paketupdate; Abgleich übernimmt nur per `rpm -V` bestätigte Änderungen signierter Pakete (`aide-abgleich`, Protokoll `/var/log/aide-abgleich/`) | SYS.1.1, SYS.1.3, DER.1 | SI-7 |
 | Zeit | chrony mit internen Quellen | OPS.1.1.5 | AU-8 |
 | Kryptografie | systemweite Crypto-Policy `BSI` (falls verfügbar) sonst `DEFAULT:NO-SHA1` | CON.1 | SC-13 |
-| Container | Docker CE **rootless** unter Dienstkonto `srp` (nologin), rootful Daemon deaktiviert, Host-SELinux enforcing (Container-Labeling rootless aus: Datenverzeichnis liegt in /home), slirp4netns (echte Client-IP) | SYS.1.6 | CM-7, AC-6 |
+| Container | **rootless Podman** (AlmaLinux-Pakete, kein Daemon) unter Dienstkonto `srp` (nologin), jeder Container als systemd-Benutzerdienst (Quadlet, `srp-ctl`), kein rootful Podman-Socket, SELinux-Trennung der Container (`container_t`), pasta-Netz, Proxy-Ports per systemd-Socket (echte Client-IP), Protokolle ins Journal | SYS.1.6 | CM-7, AC-6 |
 | Backup | systemd-Timer 02:15, age-verschlüsselt, Rotation | CON.3 | CP-9, SC-28 |
 
 ## Wichtige Hinweise
@@ -52,20 +54,20 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 * **Audit-Regeln sind immutable** (`-e 2`): Änderungen werden erst nach Neustart wirksam.
 * **FSS-Schlüssel** des Journals liegt nach der Härtung in `/root/journal-fss-verification-key.txt` → offline sichern, dann Datei löschen.
 * **Cockpit** ist deaktiviert. Falls benötigt: nur aus dem Admin-Netz freigeben (Rich Rule) und MFA nutzen.
-* **Rootless Docker & Ports < 1024**: nicht über `ip_unprivileged_port_start` absenken, sondern firewalld-Forward-Ports nutzen (bereits konfiguriert).
+* **Rootless Podman & Ports < 1024**: nicht über `ip_unprivileged_port_start` absenken, sondern firewalld-Forward-Ports nutzen (bereits konfiguriert).
 * Ausnahmen/Abweichungen sind im Infosicherheitskonzept zu dokumentieren (Risikoakzeptanz).
 
 ## Proxy und Zeitserver
 
-Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.firma.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und den Docker-Daemon des Dienstkontos (Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="ntp1 ntp2"`, `NTP_SERVERS=oeffentlich` behält den Fedora-Pool. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
+Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.firma.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und Podman des Dienstkontos (`~/.config/environment.d/90-proxy.conf`, Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="ntp1 ntp2"`, `NTP_SERVERS=oeffentlich` behält den Pool der Distribution. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
 
-**SSL-Inspection:** Bricht der Proxy HTTPS auf und stellt dabei Zertifikate mit RSA 2048 aus, lehnt die BSI-Kryptorichtlinie (RSA ≥ 3072) sie ab („EE certificate key too weak“). Bevorzugt: Docker- und Paket-Quellen (download.docker.com, registry-1.docker.io, production.cloudflare.docker.com, quay.io, gcr.io, registry.npmjs.org, dl-cdn.alpinelinux.org) von der Inspection ausnehmen. Alternativ `CRYPTO_MIN_RSA=2048` – senkt nur die RSA-/DH-Mindestlänge (Unterrichtlinie `BSI:SRPRSA`) und ist als Abweichung zu dokumentieren.
+**SSL-Inspection:** Bricht der Proxy HTTPS auf und stellt dabei Zertifikate mit RSA 2048 aus, lehnt die BSI-Kryptorichtlinie (RSA ≥ 3072) sie ab („EE certificate key too weak“). Bevorzugt: Container- und Paket-Quellen (registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, quay.io, gcr.io, registry.npmjs.org, dl-cdn.alpinelinux.org) von der Inspection ausnehmen. Alternativ `CRYPTO_MIN_RSA=2048` – senkt nur die RSA-/DH-Mindestlänge (Unterrichtlinie `BSI:SRPRSA`) und ist als Abweichung zu dokumentieren.
 
 ## Betrieb unter WSL2 (Test-/Schulungsumgebung)
 
 `harden.sh` und `verify.sh` erkennen Fedora unter WSL2 automatisch. Alles, was der WSL-Kernel bereitstellt, wird wie auf
 einem echten Server umgesetzt (SSH, firewalld-Zone `srp`, sysctl, `/tmp`/`/dev/shm`, journald mit Seal, dnf-automatic,
-AIDE, chrony, Konten/sudo, rootless Docker unter `srp`).
+AIDE, chrony, Konten/sudo, rootless Podman unter `srp`).
 
 | Kontrolle | WSL2 |
 |---|---|

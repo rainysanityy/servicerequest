@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -21,7 +21,7 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 |---|---|
 | Portal-Anwendung (Frontend, Backend-API), Datenbank, Reverse Proxy | Endgeräte der Nutzenden (eigenes Client-Konzept) |
 | Keycloak-Instanz für den Realm `itportal` inkl. Datenbank | Unternehmensverzeichnis (AD/LDAP) als ggf. angebundene Quelle |
-| Fedora-Server (Host), Container-Laufzeit (rootless Docker) | Netzinfrastruktur außerhalb des Servers (Router, Core-Firewall) |
+| AlmaLinux-10-Server (Host), Container-Laufzeit (rootless Podman, Quadlet) | Netzinfrastruktur außerhalb des Servers (Router, Core-Firewall) |
 | Backups, Protokollierung, Betriebsprozesse des Portals | Nachgelagerte Fachsysteme (Inventar, Lizenz, IAM-Provisionierung) |
 
 ## Verantwortlichkeiten
@@ -41,7 +41,7 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 
 ![Architektur und Netzsegmentierung](img/architektur.svg)
 
-Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `migrate` und Grafana für Kennzahlen), die rootless unter dem Dienstkonto `srp` auf einem gehärteten Fedora Server laufen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Docker-Netzen ohne Außenverbindung (`internal: true`).
+Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `migrate` und Grafana für Kennzahlen), die rootless unter dem Dienstkonto `srp` auf einem gehärteten AlmaLinux-10-Server laufen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Docker-Netzen ohne Außenverbindung (`internal: true`).
 
 ## Zielobjekte
 
@@ -55,8 +55,8 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | S4 | Identity Provider | Keycloak 26 (OIDC), eigene PostgreSQL-Instanz |
 | S5 | Reverse Proxy | nginx-unprivileged, TLS-Terminierung, Security-Header |
 | S6 | Grafana | Grafana OSS 13 (UID 472) unter `/grafana/`, Anmeldung über Keycloak (Client `grafana`), liest nur anonymisierte Sichten mit eigener DB-Rolle `portal_grafana` |
-| H1 | Server | Fedora Server, SELinux enforcing, firewalld, auditd |
-| N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Docker) und Server-LAN |
+| H1 | Server | AlmaLinux 10, SELinux enforcing, firewalld, auditd |
+| N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Podman) und Server-LAN |
 | B1 | Datensicherung | age-verschlüsselte Dumps, Offline-Schlüssel |
 
 ## Kommunikationsbeziehungen
@@ -130,7 +130,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R9 | G 0.19 Offenlegung schützenswerter Informationen | Tokens/Passwörter in Logs | Log-Redaction (Authorization/Cookie), keine Query-Strings im Proxy-Log, Hinweis „keine Passwörter“ im UI | gering |
 | R10 | G 0.30 Unberechtigte Administration | Zugriff auf Keycloak-Admin-Konsole bzw. SSH aus dem gesamten Netz (wenn kein Admin-Netz festgelegt ist) | TOTP-Pflicht für Keycloak-Admins (Realm `master`), personalisierte Admins, Brute-Force-Schutz, SSH nur mit Schlüssel + Rate-Limit + faillock; optional Beschränkung auf `ADMIN_ALLOW_CIDR` / `ADMIN_CIDR` | gering |
 | R11 | G 0.45 Datenverlust | Defekt/Fehlbedienung/Ransomware | Tägliche, verschlüsselte Backups, Offline-Schlüssel, Restore-Tests, Rotation | gering |
-| R12 | G 0.21 Manipulation von Software | Container-Escape, Rechteausweitung auf dem Host | rootless Docker, non-root, `no-new-privileges`, `cap_drop: ALL`, read-only; Host per SELinux enforcing (Container-Labeling im rootless-Betrieb aus, siehe Abweichungen) | gering |
+| R12 | G 0.21 Manipulation von Software | Container-Escape, Rechteausweitung auf dem Host | rootless Podman, non-root, `no-new-privileges`, `cap_drop: ALL`, read-only; Host per SELinux enforcing (Container-Labeling im rootless-Betrieb aus, siehe Abweichungen) | gering |
 | R13 | G 0.18 Fehlplanung / fehlende Anpassung | Unsichere Konfigurationsänderung (z. B. Workflow, Formular-Regex) | Meta-Schema-Validierung, ReDoS-Schutz, Audit, Vier-Augen-Prinzip für Admin-Änderungen | gering |
 | R14 | G 0.37 Abstreiten von Handlungen | Bearbeiter/in bestreitet Statusänderung | Personenbezogenes Audit-Log mit Request-ID und Zeitstempel, Hash-Kette | gering |
 | R15 | G 0.29 Verstoß gegen Gesetze | Zu lange Speicherung personenbezogener Daten | Automatische Anonymisierung/Löschung (siehe Datenschutzkonzept) | gering |
@@ -178,7 +178,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Risiko | Maßnahme |
 |---|---|
 | A01 Broken Access Control | `requireRole` je Route, IDOR-Schutz, Workflow-Matrix, 404 statt 403 bei fremden Objekten |
-| A02 Cryptographic Failures | TLS-only, HSTS, keine Secrets im Code, Docker-Secrets, verschlüsselte Backups |
+| A02 Cryptographic Failures | TLS-only, HSTS, keine Secrets im Code, Container-Secrets, verschlüsselte Backups |
 | A03 Injection | Ausschließlich parametrisierte SQL-Statements; Sortierung über Allowlist; LIKE-Escaping; strikte Zod-Schemas |
 | A04 Insecure Design | Least Privilege (DB-Rollen, Container), Defense in Depth, optimistische Sperren gegen Race Conditions |
 | A05 Security Misconfiguration | Security-Header, gehärtete Images, Fail-Secure-Konfigurationsprüfung beim Start |
@@ -207,16 +207,16 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Systemweit | Crypto-Policy `BSI` (sofern verfügbar) bzw. `DEFAULT:NO-SHA1` |
 | Datenbank-Authentisierung | SCRAM-SHA-256 |
 | Zweiter Faktor (TOTP) | RFC 6238, HMAC-SHA-1, 6 Stellen, 30 s – gängige Authenticator-Apps unterstützen nur SHA-1; HMAC-SHA-1 ist (anders als SHA-1-Signaturen) nicht gebrochen |
-| Daten at rest | LUKS2-Volume für `/srv` (Docker-Volumes, Backups) |
+| Daten at rest | LUKS2-Volume für `/srv` (Container-Volumes, Backups) |
 | Backups | `age` (X25519/ChaCha20-Poly1305), privater Schlüssel offline im Tresor |
-| Secrets | Docker-Secrets (Dateien, 0444 in 0700-Verzeichnis), `.env` 0600, nicht im Repository |
+| Secrets | Container-Secrets (Dateien, 0444 in 0700-Verzeichnis), `.env` 0600, nicht im Repository |
 | Journal | Forward Secure Sealing (FSS) |
 
 ## Plattform- und Containerhärtung
 
 * **Heap-Härtung mit GrapheneOS hardened_malloc (Dezember 2026, NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, Keycloak, beide PostgreSQL) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*); die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
 * **Fedora Server:** Minimalinstallation, SELinux *enforcing*, firewalld Default DROP, sysctl-Härtung, Modul-Blacklist, `/tmp` und `/dev/shm` mit `noexec,nosuid,nodev`, Coredumps aus, AIDE, chrony, automatische Sicherheitsupdates, Root-Login gesperrt – automatisiert durch `fedora-hardening/` (Ansible/Bash) inkl. Prüfskript `verify.sh`.
-* **Container:** Docker **rootless** (kein privilegierter Daemon), alle Prozesse non-root, `read_only` Root-FS mit tmpfs, `cap_drop: ALL`, `no-new-privileges`, PID-/CPU-/Speicherlimits, Healthchecks, Multi-Stage-Builds, distroless Runtime für das Backend (keine Shell).
+* **Container:** Podman **rootless** (kein Daemon, jeder Container ein systemd-Dienst des Kontos `srp`, SELinux-Trennung je Container), alle Prozesse non-root, `read_only` Root-FS mit tmpfs, `cap_drop: ALL`, `no-new-privileges`, PID-/CPU-/Speicherlimits, Healthchecks, Multi-Stage-Builds, distroless Runtime für das Backend (keine Shell).
 * **Netze:** Nur `edge` hat Außenverbindung; `app`, `data`, `iam-data` sind `internal`. Datenbanken sind nicht vom Proxy erreichbar.
 * **Datenbank:** App-Rolle ohne DDL, Audit-Log ohne UPDATE/DELETE; `statement_timeout` 15 s; Löschfunktion als `SECURITY DEFINER` mit Mindestfristen.
 
@@ -259,7 +259,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 ## Phasen (angelehnt an NIST SP 800-61)
 
 1. **Vorbereitung:** Playbooks, Kontakte, Zugriff auf Logs/SIEM, Offline-Backups, Notfall-Admin-Konto (versiegelt).
-2. **Erkennung & Analyse:** SIEM-Alarm/Meldung → Triage, Beweissicherung (Logs exportieren, Snapshots, `docker compose logs`, Audit-Export, `ausearch`).
+2. **Erkennung & Analyse:** SIEM-Alarm/Meldung → Triage, Beweissicherung (Logs exportieren, Snapshots, `sudo srp-ctl logs`, Audit-Export, `ausearch`).
 3. **Eindämmung:** betroffene Konten sperren, Sitzungen beenden, Proxy-Wartungsmodus oder Netztrennung, Rotation kompromittierter Secrets.
 4. **Beseitigung:** Ursache beheben (Patch, Konfiguration), Images neu bauen, ggf. Server neu aufsetzen (Infrastructure as Code).
 5. **Wiederherstellung:** Restore aus geprüftem Backup, Integritätsprüfung (Audit-Kette, AIDE), Smoke-Test, Freigabe durch ISB.
@@ -281,7 +281,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 
 | Secret | Vorgehen |
 |---|---|
-| DB-Passwörter | neues Secret in `secrets/`, `ALTER ROLE … PASSWORD` als Superuser, `docker compose up -d` |
+| DB-Passwörter | neues Secret in `secrets/`, `ALTER ROLE … PASSWORD` als Superuser, `sudo srp-ctl quadlet-ctl up` |
 | Keycloak-DB-Passwort | `.env` + `ALTER ROLE` in keycloak-db, Neustart Keycloak |
 | Grafana-Secrets (`grafana_*`) | Datei in `secrets/` löschen, `./scripts/init-secrets.sh` erzeugt neu; DB-Passwort per `./scripts/grafana-db-role.sh` setzen, OIDC-Secret per `./scripts/keycloak-setup.sh` abgleichen, `docker compose up -d grafana` |
 | TLS-Schlüssel | neues Zertifikat aus PKI, Austausch in `proxy/certs`, Neustart Proxy, altes Zertifikat sperren |
@@ -344,3 +344,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.3 | Dezember 2026 | Grafana (S6, R24), Freischaltung von Abteilungsleitungen (R2), Ticket im Auftrag (R25), Zugangssperre/Pilotgruppe (R26) | ISB (ausstehend) |
 | 1.4 | Dezember 2026 | DSGVO-Auskunft nur für die Administration mit Pflicht-Vorgangsnummer und Audit (`admin.user.data_export`); GitHub-Update-Prüfung des Servers entfallen; *Admin → Dokumente* (PDFs nur über feste Kennungen, nur Admin) | ISB (ausstehend) |
 | 1.5 | Dezember 2026 | Heap-Härtung mit GrapheneOS hardened_malloc (Host-Dienste und Container) | ISB (ausstehend) |
+| 1.6 | Dezember 2026 | Plattform AlmaLinux 10, rootless Podman (Quadlet), SELinux-Trennung der Container, echte Client-IP per systemd-Socket | ISB (ausstehend) |

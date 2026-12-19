@@ -12,12 +12,14 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 [[ $EUID -ne 0 ]] || { echo "Als Dienstkonto srp ausführen, nicht als root."; exit 1; }
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
 
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(getenv PORTAL_DB_NAME)"; db="${db:-portal}"
-val() { docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -qtAX -c "$1" </dev/null; }
+val() { dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -qtAX -c "$1" </dev/null; }
 
 echo "WERKSZUSTAND – folgendes wird endgültig gelöscht:"
 echo "  • $(val 'SELECT count(*) FROM portal.tickets') Tickets mit Kommentaren, Verlauf, Freigaben und Gruppenanträgen"
@@ -29,7 +31,7 @@ read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans || ans=""
 [[ "$ans" == "WERKSZUSTAND" ]] || { echo "Abgebrochen."; exit 1; }
 
 echo "==> Datenbank"
-docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q <<'SQL'
+dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q <<'SQL'
 BEGIN;
 SET LOCAL search_path = portal, public;
 TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
@@ -52,12 +54,12 @@ if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
 fi
 KC_REALM="$(getenv KEYCLOAK_REALM)"; KC_REALM="${KC_REALM:-itportal}"
 export KC_ADMIN_USER KC_ADMIN_PASSWORD KC_REALM
-docker compose run --rm --no-deps -T -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
+dc run --rm --no-deps -T -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
   backend --input-type=module - < scripts/factory-reset.mjs
 
 # Zwischengespeicherte Profile/Sitzungen im Backend verwerfen
-docker compose restart backend >/dev/null </dev/null
-docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 </dev/null || true
+dc restart backend >/dev/null </dev/null
+dc exec -T proxy nginx -s reload >/dev/null 2>&1 </dev/null || true
 
 echo
 echo "==> Erstes Admin-Konto anlegen"

@@ -8,16 +8,18 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 
 [[ -s secrets/grafana_db_password ]] || { echo "✗ secrets/grafana_db_password fehlt – scripts/init-secrets.sh ausführen"; exit 1; }
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(grep -E '^PORTAL_DB_NAME=' .env 2>/dev/null | cut -d= -f2 || true)"; db="${db:-portal}"
 
 for _ in $(seq 1 30); do
-  docker compose exec -T db pg_isready -U postgres -d "$db" >/dev/null 2>&1 && break; sleep 2
+  dc exec -T db pg_isready -U postgres -d "$db" >/dev/null 2>&1 && break; sleep 2
 done
 
-docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
+dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
   -v grafana_pw="$(cat secrets/grafana_db_password)" -v dbname="$db" <<'SQL'
 SELECT format('CREATE ROLE portal_grafana LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 10')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'portal_grafana') \gexec

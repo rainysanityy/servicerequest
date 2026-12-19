@@ -2,6 +2,8 @@
 # Schneller Funktions- und Sicherheits-Check nach Deployment/Update.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 HOST="$(grep -E '^PORTAL_HOSTNAME=' .env | cut -d= -f2)"
 PORT="${PROXY_HTTPS_PORT:-8443}"
 BASE="https://${HOST}:${PORT}"
@@ -9,7 +11,7 @@ CURL=(curl --noproxy "*" -sk --resolve "${HOST}:${PORT}:127.0.0.1" -o /dev/null 
 fail=0
 check() { local name="$1" expect="$2" got="$3"; if [[ "$got" == "$expect" ]]; then echo "✓ $name ($got)"; else echo "✗ $name: erwartet $expect, erhalten $got"; fail=1; fi; }
 
-check "Container-Status" "0" "$(docker compose ps --format json | grep -c '"Health":"unhealthy"' || true)"
+check "Container-Status" "0" "$(dc_states | awk '$3 == "unhealthy"' | grep -c . || true)"
 check "SPA erreichbar"            200 "$("${CURL[@]}" "$BASE/")"
 check "API ohne Token -> 401"     401 "$("${CURL[@]}" "$BASE/api/me")"
 check "API Health"                200 "$("${CURL[@]}" "$BASE/api/health/ready")"

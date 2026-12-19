@@ -1,10 +1,11 @@
 # Wird beim Containerstart per envsubst nach /etc/nginx/conf.d/portal.conf gerendert.
 # Variablen: ${PORTAL_HOSTNAME}, ${ADMIN_ALLOW_CIDR}, ${ADMIN_ALLOW_CIDR_EXTRA}
 
-# Docker-DNS laufend neu auflösen ("resolve"): Container bekommen nach einem Neustart
+# Container-DNS laufend neu auflösen ("resolve"): Container bekommen nach einem Neustart
 # (Server-Reboot, Absturz, Update) oft eine neue IP. Ohne resolve hielte nginx die alte
 # Adresse fest und lieferte 502, bis der Proxy selbst neu gestartet wird.
-resolver 127.0.0.11 valid=10s ipv6=off;
+# Den Resolver (Podman: aardvark-dns je Netz, Docker: 127.0.0.11) schreibt
+# entrypoint/15-resolver.sh aus /etc/resolv.conf nach conf.d/00-resolver.conf.
 upstream srp_frontend { zone srp_frontend 64k; server frontend:8080 resolve; keepalive 16; }
 upstream srp_backend { zone srp_backend 64k; server backend:3000 resolve;  keepalive 32; }
 upstream srp_keycloak { zone srp_keycloak 64k; server keycloak:8080 resolve; keepalive 16; }
@@ -20,6 +21,9 @@ server {
 # ---- Fallback: unbekannte Hostnamen abweisen (Host-Header-Angriffe) ----------
 server {
   listen 8443 ssl default_server;
+  # 9443: nur im Container-Netz (Healthcheck, Zertifikatsprüfung des Backends). 8443/8080 kommen
+  # unter Podman als systemd-Socket vom Host (echte Client-IP) und sind im Container-Netz nicht offen.
+  listen 9443 ssl default_server;
   http2 on;
   server_name _;
   ssl_certificate     /etc/nginx/conf.d/tls/tls.crt;
@@ -31,6 +35,7 @@ server {
 # ---- HTTPS: Portal ------------------------------------------------------------
 server {
   listen 8443 ssl;
+  listen 9443 ssl;
   http2 on;
   server_name ${PORTAL_HOSTNAME};
 
@@ -128,11 +133,10 @@ server {
   location ^~ /auth/ { return 404; }
 
   # ---------------- Grafana (Kennzahlen, Anmeldung über Keycloak) -------------
-  # Upstream per Variable + Docker-DNS: der Proxy startet auch, wenn Grafana (noch) nicht läuft,
+  # Upstream per Variable + Container-DNS: der Proxy startet auch, wenn Grafana (noch) nicht läuft,
   # und findet einen neu erstellten Container ohne Reload. Grafana setzt eigene CSP-Header.
   location = /grafana { return 301 /grafana/; }
   location ^~ /grafana/ {
-    resolver 127.0.0.11 valid=30s ipv6=off;
     set $srp_grafana http://grafana:3000;
     include /etc/nginx/snippets/security-headers-idp.conf;
     add_header X-Content-Type-Options "nosniff" always;

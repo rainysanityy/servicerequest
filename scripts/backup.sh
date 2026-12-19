@@ -8,6 +8,8 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 set -a; source .env; set +a
 
 : "${BACKUP_DIR:?BACKUP_DIR fehlt}"
@@ -31,7 +33,7 @@ umask 077
 mkdir -p "$DEST"
 
 dump() { # $1=service $2=db $3=user
-  docker compose exec -T "$1" pg_dump -U "$3" -d "$2" --format=custom --compress=6 \
+  dc exec -T "$1" pg_dump -U "$3" -d "$2" --format=custom --compress=6 \
     | age -r "$BACKUP_AGE_RECIPIENT" -o "${DEST}/${2}.dump.age"
 }
 
@@ -40,8 +42,8 @@ dump db "${PORTAL_DB_NAME:-portal}" postgres
 echo "→ Sichere Keycloak-Datenbank"
 dump keycloak-db keycloak keycloak
 echo "→ Sichere hochgeladenes TLS-Zertifikat (Volume tls, falls vorhanden)"
-cid="$(docker compose ps -q backend)"
-if [[ -n "$cid" ]] && docker cp "${cid}:/tls/." - 2>/dev/null | age -r "$BACKUP_AGE_RECIPIENT" -o "${DEST}/tls.tar.age"; then
+cid="$(dc ps -q backend)"
+if [[ -n "$cid" ]] && "$(dc_runtime)" cp "${cid}:/tls/." - 2>/dev/null | age -r "$BACKUP_AGE_RECIPIENT" -o "${DEST}/tls.tar.age"; then
   :
 else
   rm -f "${DEST}/tls.tar.age"; echo "  (übersprungen)"

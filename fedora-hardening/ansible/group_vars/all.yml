@@ -6,7 +6,7 @@ srp_admin_cidr: all
 srp_admin_users: []
 srp_user: srp
 srp_app_dir: /srv/srp/app
-srp_install_docker: true
+srp_install_podman: true
 srp_ntp_servers:
   - 11.192.113.138
   - 158.32.128.47
@@ -22,8 +22,9 @@ srp_packages:
   - openssl
   - jq
   - libpwquality
-  - fuse-overlayfs
-  - slirp4netns
+  - podman
+  - passt
+  - python3-pyyaml
   - python3-libselinux
   - python3-policycoreutils
   - python3-firewall

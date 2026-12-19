@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ -n "${DEMO_DC:-}" ]]; then read -r -a dc <<<"$DEMO_DC"; else dc=(docker compose); fi
+if [[ -n "${DEMO_DC:-}" ]]; then read -r -a dc <<<"$DEMO_DC"; else dc=("$PWD/scripts/quadlet-ctl" compose); fi
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
 
 KC_ADMIN_USER="${KC_ADMIN_USER:-$(getenv KEYCLOAK_ADMIN_USER)}"

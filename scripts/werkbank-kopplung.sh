@@ -22,6 +22,8 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 
 say()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m✓\033[0m %s\n' "$*"; }
@@ -57,7 +59,7 @@ check_logs() {
   local since="$1" line
   for _ in $(seq 1 24); do
     sleep 5
-    line="$(docker compose logs --since "$since" backend 2>/dev/null | grep -E 'werkbank coupling (ok|failed)|Kopplung bleibt aus' | tail -1 || true)"
+    line="$(dc logs --since "$since" backend 2>/dev/null | grep -E 'werkbank coupling (ok|failed)|Kopplung bleibt aus' | tail -1 || true)"
     if [[ "$line" == *"coupling ok"* ]]; then
       ok "Backend erreicht die Werkbank: $(sed -n 's/.*"articles":\([0-9]*\).*/\1/p' <<< "$line") Lagerartikel gelesen"; return 0
     elif [[ "$line" == *"Kopplung bleibt aus"* ]]; then
@@ -72,7 +74,7 @@ check_logs() {
       return 1
     fi
   done
-  warn "Keine Rückmeldung des Backends – docker compose logs backend | grep werkbank"; return 1
+  warn "Keine Rückmeldung des Backends – sudo srp-ctl logs backend | grep werkbank"; return 1
 }
 
 # Empfang des Zertifikats einschalten: Client der Werkbank + ihre IP (aus DNS oder Eingabe)
@@ -99,12 +101,12 @@ case "${1:-}" in
     url="${url:-${cur_url:-https://tools.${host#*.}}}"; url="${url%/}"
     [[ "$url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "Bitte in der Form https://tools.firma.local"
     enable_push "$url"
-    docker compose up -d backend proxy >/dev/null
+    dc up -d backend proxy >/dev/null
     ok "Fertig. Neues Portal-Zertifikat in der Werkbank in den Tresor laden – sie erkennt den Hostnamen, rollt es aus und prüft es."
     exit 0 ;;
   --zertifikat-aus)
     unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR
-    docker compose up -d backend >/dev/null
+    dc up -d backend >/dev/null
     ok 'Empfang aus. Die Werkbank meldet beim nächsten Ausrollen "Empfang nicht eingeschaltet".'
     exit 0 ;;
   --aus)
@@ -112,13 +114,13 @@ case "${1:-}" in
     unset_env WERKBANK_URL; unset_env WERKBANK_CERT_TARGET; unset_env WERKBANK_CA_FILE
     unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR
     compose_files remove
-    docker compose up -d backend >/dev/null
+    dc up -d backend >/dev/null
     ok "Aus. Lagerhinweis und Ausbuchen sind im Portal ausgeblendet (secrets/werkbank/ bleibt liegen)."
     exit 0 ;;
   --test)
     [[ -n "$(getenv WERKBANK_URL)" ]] || die "Kopplung ist nicht eingerichtet."
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    docker compose restart backend >/dev/null
+    dc restart backend >/dev/null
     check_logs "$since"; exit $? ;;
   "") ;;
   *) sed -n '2,22p' "$0"; exit 2 ;;
@@ -184,7 +186,7 @@ ok ".env: WERKBANK_URL=${url}, COMPOSE_FILE=$(getenv COMPOSE_FILE)"
 
 say "4/4 Backend neu starten und Kopplung prüfen"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-docker compose up -d backend proxy >/dev/null
+dc up -d backend proxy >/dev/null
 if check_logs "$since"; then
   echo
   echo "Fertig. Im Portal sehen UHD und Admins jetzt in der Support-Übersicht leere Lagerartikel"

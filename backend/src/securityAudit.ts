@@ -24,7 +24,7 @@ export interface AuditResult {
 
 export interface AuditOptions {
   publicOrigin: string;
-  proxyAddr: string;                 // z. B. proxy:8443
+  proxyAddr: string;                 // z. B. proxy:9443
   hostReportFile: string;            // /host-report/report.json
   allowedEmailDomains: string[];
   lockDays: number;

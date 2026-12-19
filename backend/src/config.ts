@@ -53,7 +53,7 @@ const EnvSchema = z.object({
   TLS_DIR: z.string().min(1).default('/tls'),
   // Bericht der Server-Prüfung (vom Host stündlich erzeugt, nur lesend eingebunden)
   SECURITY_REPORT_FILE: z.string().min(1).default('/host-report/report.json'),
-  PROXY_TLS_ADDR: z.string().regex(/^[a-z0-9.-]+:\d{2,5}$/).default('proxy:8443'),
+  PROXY_TLS_ADDR: z.string().regex(/^[a-z0-9.-]+:\d{2,5}$/).default('proxy:9443'),
   // Offene Freigaben: Erinnerung an die Freigabeperson nach … Stunden, Hinweis an den UHD nach … Stunden (0 = aus)
   // Format der Personalnummer (wie scripts/keycloak-setup.mjs) – für die Go-live-Prüfung der Admin-Konten
   PERSONNEL_NO_PATTERN: z.string().default('^[169][0-9]{7}$'),

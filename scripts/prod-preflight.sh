@@ -7,6 +7,8 @@
 # =============================================================================
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 
 STATIC=false; [[ "${1:-}" == "--static" ]] && STATIC=true
 errors=0; warnings=0; host=""
@@ -93,7 +95,10 @@ if command -v getenforce >/dev/null; then
   [[ "$(getenforce)" == Enforcing ]] && ok "SELinux enforcing" || err "SELinux ist $(getenforce) (erwartet Enforcing)"
 else warn "getenforce nicht vorhanden – kein Fedora/RHEL?"; fi
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then ok "firewalld aktiv"; else warn "firewalld nicht aktiv/prüfbar"; fi
-if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then ok "Docker läuft rootless"
+if [[ "$(dc_runtime)" == podman ]]; then
+  if podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null | grep -qx true; then ok "Podman läuft rootless (Quadlet)"
+  else warn "Podman läuft nicht rootless (Härtung: fedora-hardening/scripts/harden.sh)"; fi
+elif docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then ok "Docker läuft rootless (Bestandsserver – Umstieg auf AlmaLinux/Podman geplant)"
 else warn "Docker läuft nicht rootless (Härtung: fedora-hardening/scripts/harden.sh)"; fi
 if [[ "$(getenv BACKUP_MODE)" == vm ]]; then :
 elif systemctl is-enabled srp-backup.timer >/dev/null 2>&1; then ok "Backup-Timer aktiviert"; else warn "srp-backup.timer nicht aktiviert"; fi
@@ -101,21 +106,21 @@ elif systemctl is-enabled srp-backup.timer >/dev/null 2>&1; then ok "Backup-Time
 # --------------------------------------------------------------- Laufzeit
 if ! $STATIC; then
   section "Laufender Betrieb"
-  if docker compose ps --format '{{.Service}} {{.Health}}' 2>/dev/null | grep -q .; then
+  if dc_states 2>/dev/null | grep -q .; then
     # Dienste im Zustand "starting" (z. B. Proxy direkt nach Reload/Neustart) bis zu 90 s abwarten
     for _ in $(seq 1 30); do
-      docker compose ps --format '{{.Health}}' | grep -qx starting || break
+      dc_states | awk '{print $3}' | grep -qx starting || break
       sleep 3
     done
-    bad=$(docker compose ps --format '{{.Service}} {{.State}} {{.Health}}' | awk '$1!="migrate" && ($2!="running" || ($3!="" && $3!="healthy"))')
+    bad=$(dc_states | awk '$1!="migrate" && ($2!="running" || ($3!="" && $3!="healthy"))')
     [[ -z "$bad" ]] && ok "alle Dienste laufen und sind healthy" || err "Dienste nicht gesund: $(echo "$bad" | tr '\n' ';')"
     pw="$(cat secrets/postgres_superuser_password 2>/dev/null)"; dbn="$(getenv PORTAL_DB_NAME)"
-    demo=$(docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "${dbn:-portal}" -tAc \
+    demo=$(dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "${dbn:-portal}" -tAc \
       "SELECT count(*) FROM portal.user_profiles WHERE sub LIKE 'demo-%'" 2>/dev/null | tr -d '[:space:]')
     if [[ "$demo" == 0 ]]; then ok "keine Demo-Daten in der Datenbank"
     elif [[ -n "$demo" ]]; then err "$demo Demo-Profile in der Datenbank (Demo-Daten geladen – Datenbank neu aufsetzen)"
     else warn "Datenbank nicht abfragbar"; fi
-    testt=$(docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "${dbn:-portal}" -tAc \
+    testt=$(dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "${dbn:-portal}" -tAc \
       "SELECT count(*) FROM portal.tickets WHERE form_data ? '_test'" 2>/dev/null | tr -d '[:space:]')
     if [[ "$testt" == 0 ]]; then ok "keine Test-Tickets (load-test-tickets.sh)"
     elif [[ -n "$testt" ]]; then err "$testt Test-Tickets vorhanden – entfernen mit ./scripts/load-test-tickets.sh --remove"; fi

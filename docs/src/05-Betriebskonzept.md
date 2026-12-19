@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -9,7 +9,7 @@ audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
 
 # Einleitung
 
-Dieses Betriebskonzept beschreibt Aufbau, Inbetriebnahme und den laufenden Betrieb des IT-Service-Request-Portals (*Portal*) auf einem gehärteten **Fedora Server** mit **rootless Docker**. Es definiert Verantwortlichkeiten, Routinetätigkeiten, Backup/Restore, Monitoring, Update- und Eskalationsprozesse.
+Dieses Betriebskonzept beschreibt Aufbau, Inbetriebnahme und den laufenden Betrieb des IT-Service-Request-Portals (*Portal*) auf einem gehärteten **AlmaLinux 10** mit **rootless Podman** (Container als systemd-Dienste, Quadlet). Es definiert Verantwortlichkeiten, Routinetätigkeiten, Backup/Restore, Monitoring, Update- und Eskalationsprozesse.
 
 ## Betriebsparameter
 
@@ -81,21 +81,21 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | Pfad | Inhalt | Rechte |
 |---|---|---|
 | `/srv/srp/app` | Projekt (Compose, Konfiguration, Skripte) | `srp:srp` 0750 |
-| `/srv/srp/app/secrets/` | Docker-Secrets (DB-Passwörter, `grafana_db_password`, `grafana_oidc_secret`, `grafana_admin_password`, `grafana_secret_key`) | Verzeichnis 0700, Dateien 0444 |
+| `/srv/srp/app/secrets/` | Container-Secrets (DB-Passwörter, `grafana_db_password`, `grafana_oidc_secret`, `grafana_admin_password`, `grafana_secret_key`) | Verzeichnis 0700, Dateien 0444 |
 | `/srv/srp/app/.env` | Umgebungskonfiguration | 0600 |
 | `/srv/srp/app/proxy/certs/` | TLS-Zertifikat und Schlüssel | Verzeichnis 0700 |
-| `/home/srp/.local/share/docker` | Rootless-Docker-Daten (Images, Volumes) | `srp` |
+| `/home/srp/.local/share/containers` | Rootless-Podman-Daten (Images, Volumes) | `srp` |
 | `/srv/backup/srp/` | verschlüsselte Backups | 0700 |
 
 ::: info
-`/srv` (inkl. der Docker-Daten unter `/home/srp`, ggf. per Bind-Mount nach `/srv` verlegt) liegt auf einem **LUKS2-verschlüsselten** Volume. Die Entsperrung erfolgt beim Boot über TPM2/Clevis-Tang (netzgebunden) oder manuell durch den Betrieb.
+`/srv` (inkl. der Podman-Daten unter `/home/srp`, ggf. per Bind-Mount nach `/srv` verlegt) liegt auf einem **LUKS2-verschlüsselten** Volume. Die Entsperrung erfolgt beim Boot über TPM2/Clevis-Tang (netzgebunden) oder manuell durch den Betrieb.
 :::
 
 # Inbetriebnahme
 
 ## Voraussetzungen
 
-* Fedora Server ≥ 41, 4 vCPU, 8 GB RAM, 60 GB SSD (Daten) – Referenzgröße,
+* AlmaLinux 10 (Minimal; Fedora ≥ 41 übergangsweise), 4 vCPU, 8 GB RAM, 60 GB SSD (Daten) – Referenzgröße,
 * DNS-Eintrag `PORTAL_HOSTNAME`, TLS-Zertifikat der Unternehmens-PKI (Server-Auth, SAN = Hostname),
 * interne NTP-Server, personalisierte Admin-Konten mit SSH-Schlüssel (optional ein Admin-Netz als CIDR),
 * Zugriff auf Container-Registries (Docker Hub, quay.io, gcr.io) bzw. interne Registry-Spiegel,
@@ -113,7 +113,7 @@ sudo /srv/srp/app/fedora-hardening/scripts/verify.sh     # alle Prüfungen PASS
 
 Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz.
 
-Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Docker (mit slirp4netns-Porttreiber zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
+Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Podman (mit slirp4netns-Porttreiber zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
 
 **Heap-Härtung (GrapheneOS hardened_malloc):** `harden.sh` richtet sie mit ein (Schritt 14d); auf einem bereits gehärteten Server nur diesen Schritt: `sudo /srv/srp/app/fedora-hardening/scripts/harden.sh --nur-hardened-malloc` (baut die Bibliothek aus `fedora-hardening/files/hardened_malloc`, Compiler nur für den Bau; startet `sshd`, `chronyd`, `rsyslog` einmal neu, offene SSH-Sitzungen bleiben). Die Container bringen sie im Image mit – nach dem Update (`scripts/update.sh`, baut neu) aktiv. Ist der Alpine-Spiegel beim Bau nicht erreichbar, entsteht das Image ohne die Bibliothek; `verify.sh` meldet das unter *hardened_malloc: Container*. Bricht ein Dienst mit einer `hardened_malloc`-Meldung ab, ist das ein erkannter Speicherfehler: als Sicherheitsvorfall behandeln, nicht einfach abschalten.
 
@@ -124,10 +124,10 @@ Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardenin
 ```bash
 sudo rsync -a service-request-portal/ /srv/srp/app/
 sudo chown -R srp:srp /srv/srp/app
-sudo -u srp bash
-export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
-cd /srv/srp/app
+sudo srp-ctl          # Shell als Dienstkonto srp in /srv/srp/app (exit zum Beenden)
 ```
+
+`srp-ctl` (von `harden.sh` nach `/usr/local/sbin` installiert) setzt die Umgebung des Dienstkontos (systemd-Benutzersitzung, Proxy) und führt Befehle in `/srv/srp/app` aus, z. B. `sudo srp-ctl ./scripts/prod-setup.sh`.
 
 ## Schritt 3 – Konfiguration und Secrets
 
@@ -170,9 +170,9 @@ Zertifikat (inkl. Zwischenzertifikate) als `proxy/certs/tls.crt`, privaten Schl�
 ## Schritt 5 – Bauen und starten
 
 ```bash
-docker compose build --pull
-docker compose up -d
-docker compose ps          # alle Dienste "healthy", migrate "exited (0)"
+scripts/quadlet-ctl build --pull   # Images mit Podman bauen
+scripts/quadlet-ctl up             # systemd-Units (Quadlet) aus docker-compose.yml erzeugen und starten
+sudo srp-ctl status          # alle Dienste "healthy", migrate "exited (0)"
 ./scripts/smoke-test.sh    # Funktions- und Sicherheitsprüfung
 ```
 
@@ -234,26 +234,26 @@ Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änd
 
 ## Wichtige Befehle
 
-Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DOCKER_HOST`).
+Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/app`). Jeder Container ist ein systemd-Benutzerdienst `srp-<dienst>.service` (Quadlet); `docker-compose.yml` bleibt die Beschreibung, `scripts/quadlet-ctl` erzeugt daraus die Units und startet nur Geändertes neu. Alte Befehle `sudo srp-ctl docker compose ps|logs|up|restart|exec …` werden übersetzt.
 
 | Zweck | Befehl |
 |---|---|
-| Status | `docker compose ps` |
-| Logs (live) | `docker compose logs -f --tail=200 backend proxy` |
-| Logs des Docker-Daemons | `journalctl --user -u docker -f` |
-| Neustart eines Dienstes | `docker compose restart backend` |
-| Gesamtstopp / -start | `docker compose down` / `docker compose up -d` |
-| Ressourcen | `docker stats --no-stream` |
-| DB-Konsole (lesend) | `docker compose exec db psql -U postgres -d portal` |
-| Keycloak-Realm-Export | `docker compose exec keycloak /opt/keycloak/bin/kc.sh export --dir /tmp/export --realm itportal` |
+| Status | `sudo srp-ctl status` |
+| Logs (live) | `sudo srp-ctl logs -f -n 200 backend proxy` |
+| Units der Container | `sudo srp-ctl systemctl --user list-units 'srp-*'` |
+| Neustart eines Dienstes | `sudo srp-ctl restart backend` |
+| Gesamtstopp / -start | `sudo srp-ctl quadlet-ctl down` / `sudo srp-ctl quadlet-ctl up` |
+| Ressourcen | `sudo srp-ctl podman stats --no-stream` |
+| DB-Konsole (lesend) | `sudo srp-ctl quadlet-ctl exec db psql -U postgres -d portal` |
+| Keycloak-Realm-Export | `sudo srp-ctl quadlet-ctl exec keycloak /opt/keycloak/bin/kc.sh export --dir /tmp/export --realm itportal` |
 
 ::: warning
-`docker compose down -v` löscht die Datenbank-Volumes. Dieser Befehl darf in Produktion **nicht** verwendet werden.
+`podman volume rm` bzw. `docker compose down -v` löscht die Datenbank-Volumes. Dieser Befehl darf in Produktion **nicht** verwendet werden.
 :::
 
 ## Monitoring und Logging
 
-**Gesundheitsprüfungen:** Alle Container besitzen Healthchecks; Docker startet fehlerhafte Container automatisch neu (`restart: unless-stopped`).
+**Gesundheitsprüfungen:** Alle Container besitzen Healthchecks; systemd startet fehlerhafte Container automatisch neu (`Restart=always`, Quadlet).
 
 | Endpunkt / Quelle | Zweck | Erreichbarkeit |
 |---|---|---|
@@ -261,7 +261,7 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 | `https://<host>/api/health/live` | Backend-Prozess | extern (ohne Details) |
 | `https://<host>/api/health/ready` | Backend + DB | extern (ohne Details) |
 | Keycloak `:9000/auth/health/ready`, `/auth/metrics` | IdP-Zustand, Prometheus-Metriken | nur intern (Netz `app`) |
-| `docker compose ps` Health-Status | Containerzustand | Server |
+| `sudo srp-ctl status` Health-Status | Containerzustand | Server |
 
 **Empfohlene Alarme** (z. B. via Prometheus/Alertmanager, Zabbix oder Checkmk):
 
@@ -276,7 +276,7 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 | HTTP 429-Spitzen / Login-Fehler | ungewöhnlicher Anstieg | P2 (Sicherheit) |
 | AIDE-Abweichung, auditd `srp-secrets` | jede | P1 (Sicherheit) |
 
-**Logging:** Container loggen über den `json-file`-Treiber mit Rotation (20 MB × 5 je Container). Proxy- und Backend-Logs sind JSON-strukturiert und enthalten die **Request-ID**, die auch im Audit-Log gespeichert wird (End-to-End-Korrelation). Die Weiterleitung an das zentrale SIEM erfolgt über einen Log-Shipper (z. B. Fluent Bit oder Vector, liest `~srp/.local/share/docker/containers/*/*-json.log`) sowie für Systemprotokolle per `systemd-journal-upload` oder rsyslog (TLS) – Konfiguration gemäß SIEM-Standard des Unternehmens.
+**Logging:** Container loggen ins Journal des Kontos `srp` (Podman `log_driver = journald`, Rotation durch journald; `sudo srp-ctl logs <dienst>`). Proxy- und Backend-Logs sind JSON-strukturiert und enthalten die **Request-ID**, die auch im Audit-Log gespeichert wird (End-to-End-Korrelation). Die Weiterleitung an das zentrale SIEM erfolgt über einen Log-Shipper (z. B. Fluent Bit oder Vector, liest `~srp/.local/share/docker/containers/*/*-json.log`) sowie für Systemprotokolle per `systemd-journal-upload` oder rsyslog (TLS) – Konfiguration gemäß SIEM-Standard des Unternehmens.
 
 ### Grafana (Kennzahlen-Dashboards)
 
@@ -286,7 +286,7 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 * **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt, *Servicerequest – Auswertung* ist die Startseite (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
 * **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
-* **Fehlerbilder:** `/grafana/` liefert 502 → `docker compose ps grafana`, `docker compose logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
+* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
@@ -304,7 +304,7 @@ Alle Befehle als Benutzer `srp` im Verzeichnis `/srv/srp/app` (mit gesetztem `DO
 | Frontend | 0,5 CPU / 128 MB | statische Dateien |
 | Grafana | 1 CPU / 512 MB | Abfragen max. 30 s |
 
-Skalierung: Backend und Frontend sind zustandslos und können horizontal skaliert werden (`docker compose up -d --scale backend=2`; der Proxy verteilt per Docker-DNS). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und ein Keycloak-Cluster empfohlen (außerhalb Release 1.0).
+Skalierung: Backend und Frontend sind zustandslos und können horizontal skaliert werden (mit Docker `--scale backend=2`; der Proxy verteilt per Container-DNS; unter Podman/Quadlet als zusätzliche Units). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und ein Keycloak-Cluster empfohlen (außerhalb Release 1.0).
 
 # Datensicherung und Wiederherstellung
 
@@ -334,9 +334,9 @@ Das Skript prüft die Prüfsummen, fordert eine explizite Bestätigung an, stopp
 
 ## Wiederanlauf nach Totalausfall
 
-1. Neuen Fedora Server bereitstellen, `harden.sh` ausführen (ca. 30 min).
+1. Neuen Server mit AlmaLinux 10 bereitstellen, `harden.sh` ausführen (ca. 30 min).
 2. Projekt aus Git bereitstellen, `.env`, `secrets/`, Zertifikate aus dem Tresor einspielen.
-3. `docker compose build && docker compose up -d db keycloak-db` – leere Datenbanken initialisieren.
+3. `sudo srp-ctl quadlet-ctl build && sudo srp-ctl quadlet-ctl up db keycloak-db` – leere Datenbanken initialisieren.
 4. `restore.sh` mit letzter Sicherung.
 5. Smoke-Test, Abnahme durch Service Owner, Information der Nutzenden.
 
@@ -349,8 +349,8 @@ Restore-Tests werden **quartalsweise** in einer Testumgebung durchgeführt und p
 | Art | Quelle | Vorgehen | Fenster |
 |---|---|---|---|
 | OS-Sicherheitsupdates | dnf-automatic | automatisch, Neustart bei Bedarf (10 min Vorwarnung) | täglich, nachts |
-| OS-Funktionsupdates / Fedora-Release-Upgrade | Fedora | Staging → Produktion, `dnf system-upgrade`; Fedora-Releases haben ca. 13 Monate Support | geplant, 2× jährlich |
-| Basis-Images (nginx, PostgreSQL-Minor, distroless, Node) | Registries | `docker compose build --pull && docker compose up -d` | monatlich / bei CVE |
+| OS-Nebenversionen (AlmaLinux 10.x) | AlmaLinux | Staging → Produktion, `dnf upgrade` (Nebenversionen kommen über die normalen Updates); AlmaLinux 10 wird bis 2035 gepflegt | geplant, 2× jährlich |
+| Basis-Images (nginx, PostgreSQL-Minor, distroless, Node) | Registries | `sudo srp-ctl ./scripts/update.sh` (baut neu, startet Geändertes neu) | monatlich / bei CVE |
 | Anwendungs-Release | Git | Tag auschecken, Build, Migration automatisch, Smoke-Test | Wartungsfenster |
 | Keycloak-Minor | quay.io | `KEYCLOAK_VERSION` anheben, Build, Neustart | Wartungsfenster |
 | Keycloak-Major / PostgreSQL-Major | Hersteller | Upgrade-Guide beachten, vorher Backup + Test in Staging (PostgreSQL-Major: Dump/Restore) | geplant |
@@ -381,7 +381,7 @@ cd /srv/srp/app
 | Keycloak-Signaturschlüssel | jährlich | *Realm settings → Keys → Add provider (rsa-generated)*, alten Schlüssel nach Ablauf der Token-Laufzeit deaktivieren |
 | DB-Passwörter | jährlich / bei Personalwechsel | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
 | Grafana-Secrets | jährlich / bei Verdacht | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
-| `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `docker compose up -d backend` |
+| `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `sudo srp-ctl restart backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
 
 ## Kopplung mit der Admin-Werkbank
@@ -407,7 +407,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 |---|---|
 | `./scripts/werkbank-kopplung.sh --test` | Backend neu starten und Verbindung prüfen |
 | `./scripts/werkbank-kopplung.sh --aus` | Kopplung abschalten (Hinweise und Ausbuchen verschwinden) |
-| `docker compose logs backend \| grep werkbank` | Fehlerursache (TLS, DNS, Token) |
+| `sudo srp-ctl logs backend \| grep werkbank` | Fehlerursache (TLS, DNS, Token) |
 
 # Störungs- und Eskalationsmanagement
 
@@ -434,16 +434,16 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Symptom | Mögliche Ursache | Maßnahmen |
 |---|---|---|
 | Startseite lädt, Login-Schleife | Uhrzeit abweichend, falsche `PORTAL_HOSTNAME`/Redirect-URI | `chronyc tracking`; `.env` und Client-Redirect-URIs prüfen |
-| „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `docker compose logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal` |
-| 502/504 vom Proxy | Upstream nicht healthy | `docker compose ps`, Logs des Dienstes, ggf. `restart` |
-| Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `docker compose logs migrate`; Secrets prüfen |
+| „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `sudo srp-ctl logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal` |
+| 502/504 vom Proxy | Upstream nicht healthy | `sudo srp-ctl status`, Logs des Dienstes, ggf. `restart` |
+| Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `sudo srp-ctl logs migrate`; Secrets prüfen |
 | Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health |
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
-| Client-IP im Log ist intern (10.0.2.x) | Rootless-Porttreiber ohne IP-Weitergabe | `rootless-override.conf` (slirp4netns) prüfen, Docker-User-Dienst neu starten |
+| Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
-| Speicherplatz knapp | Images, Logs, Backups | `docker image prune`, Backup-Rotation, journald-Limits |
+| Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
 
 # Anhang
 
@@ -478,3 +478,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.3 | Dezember 2026 | Grafana in Abnahme, Kapazität und Secrets; Hintergrundjobs; Pilotbetrieb, Zugangssperre und Wartung; weitere `.env`-Variablen (`AUTO_CLOSE_DAYS`, Freigabe-Erinnerung, Inaktivität, Prebuilt); Runbooks |
 | 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A); Test-Tickets (`load-test-tickets.sh`) und Prüfung im Preflight; GitHub-Update-Prüfung entfallen |
 | 1.5 | Dezember 2026 | Heap-Härtung (hardened_malloc): Einrichtung mit `harden.sh --nur-hardened-malloc`, Kontrolle nach Updates, Abbruch eines Dienstes als Sicherheitsvorfall |
+| 1.6 | Dezember 2026 | Betrieb auf AlmaLinux 10 mit rootless Podman (Quadlet, srp-ctl, Journal), Umzug per umzug-export/-import |

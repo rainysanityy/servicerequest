@@ -3,11 +3,12 @@
 # Produktiv-Einrichtung des IT-Service-Portals (geführt, wiederholbar).
 #
 # Voraussetzung: Server mit fedora-hardening/scripts/harden.sh gehärtet,
-# Projekt unter /srv/srp/app, Aufruf als Dienstkonto srp:
+# Projekt unter /srv/srp/app, Aufruf als Dienstkonto srp (srp-ctl richtet die Umgebung ein):
 #
-#   sudo -u srp -i
-#   export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
-#   cd /srv/srp/app && ./scripts/prod-setup.sh
+#   sudo srp-ctl ./scripts/prod-setup.sh
+#
+# AlmaLinux 10: Container laufen mit rootless Podman als systemd-Dienste (Quadlet, scripts/quadlet-ctl).
+# Bestandsserver mit rootless Docker funktionieren weiter (gleiche Aufrufe).
 #
 # Ohne Rückfragen (z. B. Ansible): Werte als Umgebungsvariablen übergeben und
 # NONINTERACTIVE=1 setzen – PORTAL_HOSTNAME, ALLOWED_EMAIL_DOMAINS, ADMIN_ALLOW_CIDR,
@@ -16,6 +17,8 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 
 say()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
@@ -50,19 +53,25 @@ CIDR_RE='^(all|([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2]))$'
 AGE_RE='^(age1[0-9a-z]{58})?$'   # leer = Backups vorerst aus
 
 # ------------------------------------------------------------- 0. Vorprüfung
-[[ $EUID -ne 0 ]] || die "Nicht als root ausführen – als Dienstkonto srp (rootless Docker)."
-docker info >/dev/null 2>&1 || die "Docker nicht erreichbar. XDG_RUNTIME_DIR und DOCKER_HOST gesetzt? (siehe Kopf dieses Skripts)"
-docker compose version >/dev/null 2>&1 || die "docker compose fehlt."
+[[ $EUID -ne 0 ]] || die "Nicht als root ausführen – als Dienstkonto srp: sudo srp-ctl ./scripts/prod-setup.sh"
+if [[ "$(dc_runtime)" == podman ]]; then
+  podman info >/dev/null 2>&1 || die "Podman nicht nutzbar. Aufruf über: sudo srp-ctl ./scripts/prod-setup.sh (Härtung gelaufen?)"
+  command -v python3 >/dev/null && python3 -c 'import yaml' 2>/dev/null || die "python3-pyyaml fehlt (sudo dnf install python3-pyyaml)"
+else
+  docker info >/dev/null 2>&1 || die "Docker nicht erreichbar. XDG_RUNTIME_DIR und DOCKER_HOST gesetzt? Aufruf über: sudo srp-ctl ./scripts/prod-setup.sh"
+  docker compose version >/dev/null 2>&1 || die "docker compose fehlt."
+fi
 for c in openssl curl awk; do command -v "$c" >/dev/null || die "$c fehlt"; done
 # Schutz: ein frischer Klon ohne .env darf ein laufendes Portal nicht überschreiben – die Compose-Projekte heißen
-# überall "srp", "docker compose up" würde die laufenden Container mit neuen Secrets ersetzen.
+# überall "srp", "docker compose up" bzw. Quadlet würde die laufenden Container mit neuen Secrets ersetzen.
 PROD_DIR="${PROD_DIR:-/srv/srp/app}"
 if [[ ! -f .env && "$(pwd -P)" != "$(cd "$PROD_DIR" 2>/dev/null && pwd -P)" ]]; then
-  running=$(docker ps -q --filter label=com.docker.compose.project=srp 2>/dev/null | wc -l)
+  if [[ "$(dc_runtime)" == podman ]]; then running=$(podman ps -q --filter label=io.werkbank.compose.project=srp 2>/dev/null | wc -l)
+  else running=$(docker ps -q --filter label=com.docker.compose.project=srp 2>/dev/null | wc -l); fi
   if [[ -f "$PROD_DIR/.env" || "$running" -gt 0 ]]; then
     die "Hier ($(pwd -P)) ist kein eingerichtetes Portal, aber in ${PROD_DIR} läuft bereits eines (${running} Container). Abgebrochen, nichts geändert.
-  Erneut einrichten/ändern:  cd ${PROD_DIR} && ./scripts/prod-setup.sh   (übernimmt die gespeicherten Werte als Vorgabe)
-  Aktualisieren:             cd ${PROD_DIR} && ./scripts/update.sh <Version oder Quellverzeichnis>
+  Erneut einrichten/ändern:  sudo srp-ctl ./scripts/prod-setup.sh   (übernimmt die gespeicherten Werte als Vorgabe)
+  Aktualisieren:             sudo srp-ctl ./scripts/update.sh <Version oder Quellverzeichnis>
   Nur Härtung:               sudo fedora-hardening/scripts/harden.sh bzw. verify.sh – fragt nichts ab"
   fi
 fi
@@ -195,15 +204,15 @@ if [[ -d /var/lib/srp-security ]]; then set_env SECURITY_REPORT_DIR /var/lib/srp
 else set_env SECURITY_REPORT_DIR ./security-report
   echo "  • Server-Prüfung nicht eingerichtet – optional: sudo fedora-hardening/scripts/install-security-report.sh"; fi
 ./scripts/fix-mount-perms.sh   # umask 027: Repo-Dateien für Container-Benutzer lesbar
-docker compose build --pull
+dc build --pull
 # Code-Stand für die Anzeige im Portal (Startseite unten)
 PORTAL_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
 PORTAL_COMMIT_DATE="$(git log -1 --format=%cI 2>/dev/null || true)"
 export PORTAL_COMMIT PORTAL_COMMIT_DATE
-docker compose up -d
+dc up -d
 # nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
 # IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.
-docker compose exec -T proxy nginx -s reload >/dev/null 2>&1 || docker compose restart proxy
+dc exec -T proxy nginx -s reload >/dev/null 2>&1 || dc restart proxy
 echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
 port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
 for _ in $(seq 1 60); do
@@ -211,8 +220,8 @@ for _ in $(seq 1 60); do
     "https://${PORTAL_HOSTNAME}:${port}/auth/realms/itportal/.well-known/openid-configuration" || true)
   [[ "$code" == 200 ]] && break; sleep 5
 done
-[[ "$code" == 200 ]] || { docker compose ps; die "Keycloak nicht erreichbar – Logs: docker compose logs keycloak"; }
-docker compose ps
+[[ "$code" == 200 ]] || { dc ps; die "Keycloak nicht erreichbar – Logs: sudo srp-ctl logs keycloak"; }
+dc ps
 ./scripts/grafana-db-role.sh
 
 # ------------------------------------------- 6. Keycloak: MFA + erster Admin

@@ -10,6 +10,8 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/dc.sh
+source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 [[ $EUID -ne 0 ]] || { echo "Als Dienstkonto srp ausführen, nicht als root."; exit 1; }
 
 clear_audit=false
@@ -17,7 +19,7 @@ clear_audit=false
 
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(grep -E '^PORTAL_DB_NAME=' .env | cut -d= -f2 || true)"; db="${db:-portal}"
-sql() { docker compose exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -qtAX "$@"; }
+sql() { dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -qtAX "$@"; }
 # Einzelabfrage ohne stdin (exec -T würde sonst die Eingabe für die Bestätigung verbrauchen)
 val() { sql -c "$1" </dev/null; }
 

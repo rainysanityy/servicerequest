@@ -177,7 +177,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }
   await app.register(tlsRoutes, {
-    pool: opts.pool, hostname: tlsHost, dir: opts.tls?.dir ?? '/tls', proxyAddr: opts.tls?.proxyAddr ?? 'proxy:8443',
+    pool: opts.pool, hostname: tlsHost, dir: opts.tls?.dir ?? '/tls', proxyAddr: opts.tls?.proxyAddr ?? 'proxy:9443',
   });
   await app.register(werkbankPushRoutes, {
     pool: opts.pool, clientId: opts.werkbankPush?.clientId ?? '', allowCidr: opts.werkbankPush?.allowCidr ?? '',

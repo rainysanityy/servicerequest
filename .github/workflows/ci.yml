@@ -387,12 +387,42 @@ jobs:
       - name: ShellCheck
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -S warning scripts/*.sh fedora-hardening/scripts/*.sh db/init/*.sh
+          shellcheck -S warning scripts/*.sh fedora-hardening/scripts/*.sh db/init/*.sh scripts/srp-ctl scripts/quadlet-ctl
           shellcheck -s sh -S warning proxy/entrypoint/*.sh
       - name: Anmeldeseite – Paletten aktuell
         run: python3 scripts/gen-login-palette-css.py --check
       - name: JSON prüfen
-        run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json fedora-hardening/files/docker/daemon.json grafana/dashboards/*.json; do jq empty "$f"; done
+        run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json grafana/dashboards/*.json; do jq empty "$f"; done
+
+  quadlet-alma:
+    name: Quadlet-Units auf AlmaLinux 10 (Podman 5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Units aus Compose erzeugen (mit und ohne Werkbank-Kopplung)
+        run: |
+          pip install pyyaml >/dev/null
+          cp .env.example .env
+          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do echo x > secrets/$s; done
+          python3 scripts/quadlet.py --project srp --out /tmp/q/einzeln units
+          COMPOSE_FILE=docker-compose.yml:docker-compose.werkbank.yml python3 scripts/quadlet.py --project srp --out /tmp/q/kopplung units
+          grep -q '^ListenStream=0.0.0.0:8443' /tmp/q/einzeln/srp-proxy.socket
+          ! grep -q '^PublishPort' /tmp/q/einzeln/srp-proxy.container
+          grep -q '^Notify=healthy' /tmp/q/einzeln/srp-backend.container
+          grep -q '^Type=oneshot' /tmp/q/einzeln/srp-migrate.container
+      - name: Quadlet-Generator von AlmaLinux 10 prüft die Units
+        run: |
+          docker run --rm -v /tmp/q:/q:ro docker.io/library/almalinux:10 bash -euc '
+            dnf -y -q install podman >/dev/null
+            podman --version
+            for v in einzeln kopplung; do
+              mkdir -p /tmp/u/$v && cp /q/$v/*.container /q/$v/*.network /q/$v/*.volume /tmp/u/$v/
+              QUADLET_UNIT_DIRS=/tmp/u/$v /usr/libexec/podman/quadlet -dryrun -user >/tmp/$v.out 2>/tmp/$v.err
+              if grep -v "Loading source unit file" /tmp/$v.err | grep -Ei "unsupported|error|invalid|unknown"; then echo "Fehler in $v"; exit 1; fi
+              n=$(grep -c "^---.*[.]service---$" /tmp/$v.out || true)
+              echo "✓ $v: $n Dienste erzeugt"
+              [ "$n" -gt 5 ]
+            done'
 
   images:
     name: Container-Images bauen

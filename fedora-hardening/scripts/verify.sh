@@ -142,10 +142,21 @@ else
   fi
 fi
 sec "Container"
-chk "Rootful Docker deaktiviert"              '! systemctl is-active docker.service'
-chk "br_netfilter geladen (icc=false)"        '[[ -d /proc/sys/net/bridge ]]'
+chk "Kein Docker-Dienst (rootful)"             '! systemctl is-active docker.service containerd.service'
+chk "Kein rootful Podman-Socket"              '! systemctl is-active podman.socket'
 chk "cgroup-Delegation für Rootless"          'grep -q "Delegate=.*cpu" /etc/systemd/system/user@.service.d/delegate.conf'
-chk "Rootless Docker (srp) aktiv"             'runuser -u srp -- env XDG_RUNTIME_DIR=/run/user/$(id -u srp) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u srp)/bus systemctl --user is-active docker'
+# CC wird in den Prüfausdrücken (chk) verwendet
+# shellcheck disable=SC2034
+SRP_HOME="$(getent passwd srp | cut -d: -f6)"
+# shellcheck disable=SC2034
+CC="${SRP_HOME:-/nonexistent}/.config/containers"
+srpu() { runuser -u srp -- env XDG_RUNTIME_DIR="/run/user/$(id -u srp)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u srp)/bus" "$@"; }
+chk "Rootless Podman (srp) einsatzbereit" 'srpu podman info --format "{{.Host.Security.Rootless}}" | grep -qx true'
+chk "Container als systemd-Dienste (Quadlet)"  'ls "$CC"/systemd/*/*.container >/dev/null 2>&1'
+chk "Podman: Protokolle ins Journal"           'grep -qE "^log_driver *= *\"journald\"" "$CC/containers.conf"'
+chk "Podman: kein Proxy in laufenden Containern" 'grep -qE "^http_proxy *= *false" "$CC/containers.conf"'
+chk "Podman: SELinux-Trennung der Container"   '[[ "$(getenforce 2>/dev/null)" == Enforcing ]] && srpu podman info --format "{{.Host.Security.SELinuxEnabled}}" | grep -qx true'
+chk "Quadlet: alle Units mit no-new-privileges, read-only, ohne Capabilities" '! grep -L "NoNewPrivileges=true" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "DropCapability=all" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "ReadOnly=true" "$CC"/systemd/*/*.container | grep -q .'
 chk "Unnötige Dienste aus (cups/avahi)"       '! systemctl is-active cups avahi-daemon'
 echo
 na_txt=""; (( nas > 0 )) && na_txt=" – ${nas} Kontrolle(n) plattformbedingt nicht anwendbar (WSL2)"

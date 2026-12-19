@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
-subtitle: "IT-Service-Request-Portal auf einem Fedora Server – Schritt für Schritt"
-version: "1.4"
+subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
+version: "1.5"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -9,7 +9,7 @@ audience: "IT-Betrieb, Server-Administration"
 
 # Überblick
 
-Diese Anleitung beschreibt die Installation des Portals auf einem frischen **Fedora Server (ab Version 41)**. Alle Befehle werden auf dem Server ausgeführt. Platzhalter in spitzen Klammern (`<…>`) ersetzen Sie durch Ihre Werte.
+Diese Anleitung beschreibt die Installation des Portals auf einem frischen **AlmaLinux 10** (Minimalinstallation; Fedora Server ab 41 übergangsweise). Alle Befehle werden auf dem Server ausgeführt. Platzhalter in spitzen Klammern (`<…>`) ersetzen Sie durch Ihre Werte.
 
 | Schritt | Inhalt | Dauer (ca.) |
 |---|---|---|
@@ -35,7 +35,7 @@ Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Fak
 | DNS-Eintrag (A-Record) auf die IP des Servers | `servicedesk.firma.de` |
 | *optional:* TLS-Zertifikat für diesen Namen – kann auch **später** über die Oberfläche eingespielt werden | `portal.p12` |
 | Firmen-E-Mail-Domain(s) für die Selbstregistrierung | `firma.de` |
-| Internetzugang des Servers (Pakete, Docker-Images, GitHub) – direkt oder über einen HTTP-Proxy | `http://191.4.3.9:8080` |
+| Internetzugang des Servers (Pakete, Container-Images, GitHub) – direkt oder über einen HTTP-Proxy | `http://191.4.3.9:8080` |
 | Interne Zeitserver (NTP), falls öffentliche NTP-Server gesperrt sind | `ntp1.firma.local` |
 
 ::: info
@@ -75,11 +75,11 @@ sudo ADMIN_USERS="<deinkonto>" PROXY_URL="http://<proxy>:<port>" fedora-hardenin
 
 Zeitserver: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="<ntp1> <ntp2>"` davor.
 
-Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Docker (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
+Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Podman (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
 **Cockpit (optional):** Mit `COCKPIT=yes` gibt `harden.sh` die Cockpit-Weboberfläche auf `https://<server>:9090` frei (nur TLS, Anmeldung mit dem lokalen Konto und Kennwort, `root` gesperrt, faillock). Ohne Angabe bleibt Cockpit aus und Port 9090 zu. Optional nur aus einem Netz: `COCKPIT_CIDR=10.10.0.0/24`. Die Einstellung steht in `/etc/srp/hardening.env`; `verify.sh` prüft dann TLS und die Root-Sperre statt „Cockpit nicht erreichbar“.
 
-Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit Docker ohne Root-Rechte ein. Am Ende erscheint eine Prüfübersicht.
+Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit rootless Podman ein (Container als systemd-Dienste, Quadlet) und installiert `srp-ctl`. Am Ende erscheint eine Prüfübersicht.
 
 ::: warning
 **Vor dem Neustart:** Öffnen Sie ein **zweites** Terminal und prüfen Sie, ob `ssh <deinkonto>@<server>` weiterhin funktioniert. Erst dann neu starten.
@@ -135,10 +135,7 @@ sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/sr
 # Schritt 6 – Geführte Einrichtung
 
 ```bash
-sudo -u srp -s
-export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
-cd /srv/srp/app
-./scripts/prod-setup.sh
+sudo srp-ctl ./scripts/prod-setup.sh
 ```
 
 Das Skript fragt nacheinander:
@@ -211,10 +208,7 @@ Kopieren Sie `/srv/backup/srp` regelmäßig auf Ihr zentrales Backup-System. Tes
 # Schritt 9 – Abschlussprüfung
 
 ```bash
-sudo -u srp -s
-export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
-cd /srv/srp/app && ./scripts/prod-preflight.sh
-exit
+sudo srp-ctl ./scripts/prod-preflight.sh
 ```
 
 Erwartet: **„Keine Fehler“**. Die Warnung „Admin-Konsole aus allen Netzen erreichbar“ ist bei dieser Einrichtung gewollt; „selbstsigniert (vorläufig)“ verschwindet, sobald das SSL-Zertifikat eingespielt ist.
@@ -235,34 +229,46 @@ Die Prüfung stellt sicher, dass das Zertifikat zum Portal-Hostnamen passt, gül
 openssl pkcs12 -export -in portal.crt -inkey portal.key -certfile kette.pem -out portal.p12
 ```
 
+# Umzug vom bisherigen Server (Fedora/Docker → AlmaLinux 10/Podman)
+
+Das Portal zieht auf eine **neue VM** um; eine Umstellung im laufenden Betrieb gibt es nicht. Der Hostname bleibt, am Ende wird nur DNS bzw. die IP umgestellt. Dauer der Unterbrechung: Export bis Start auf dem neuen Server, etwa 20–30 Minuten.
+
+1. **Neue VM** mit AlmaLinux 10 (Minimalinstallation) und die Schritte 1 bis 3 dieser Anleitung (Admin-Konto, `harden.sh`, Neustart, `verify.sh`). Schritt 5 (Klonen nach `/srv/srp/app`) ebenfalls, **Schritt 6 (prod-setup.sh) nicht**.
+2. **Alter Server:** als `srp` im Portal-Ordner den aktuellen Stand holen (`git pull`), dann `sudo /srv/srp/app/scripts/umzug-export.sh`. Das Skript hält das Portal an und schreibt `/root/srp-umzug-<datum>.tar` (beide Datenbanken, `.env`, Secrets, Zertifikate, Support-Kontakt, hochgeladenes Zertifikat).
+3. Datei per `scp` auf den neuen Server kopieren und dort `sudo /srv/srp/app/scripts/umzug-import.sh /tmp/srp-umzug-<datum>.tar` ausführen. Es baut die Images, spielt alles ein und startet das Portal.
+4. Prüfen: `sudo srp-ctl ./scripts/smoke-test.sh` und `sudo srp-ctl ./scripts/prod-preflight.sh`.
+5. DNS bzw. IP umstellen, Anmeldung testen (bestehende Konten, Kennwörter und Zwei-Faktor bleiben erhalten), Exportdatei auf beiden Servern mit `shred -u` löschen. Die alte VM abschalten, aber erst nach der Abnahme löschen.
+
+Abbruch: auf dem alten Server als `srp` im Portal-Ordner `docker compose up -d`, dann läuft dort alles wie vorher.
+
 # Betrieb
 
 | Aufgabe | Vorgehen |
 |---|---|
-| Update | als `srp` (Shell wie in Schritt 6): `cd /srv/srp/app && git pull && ./scripts/prod-setup.sh`; alternativ `./scripts/update.sh origin/main` mit automatischem Backup und Funktionstest. |
+| Update | `sudo srp-ctl ./scripts/update.sh origin/main` (automatisches Backup, Build, Neustart der geänderten Dienste, Funktionstest). |
 | Pilotbetrieb | *Administration → Pilot & Feedback* (Personalnummern), dann *Zugang & Wartung → Zugang für Mitarbeitende* sperren mit „Pilotgruppe trotz Sperre zulassen“ |
 | Test-Tickets | als `srp`: `./scripts/load-test-tickets.sh --list`, dann `--user <Personalnummer>` (16 Tickets in allen Status); entfernen mit `--remove` – vor dem Go-live prüft `prod-preflight.sh`, dass keine mehr da sind |
 | DSGVO-Auskunft | Portal → *Administration → Benutzer & Rollen* → Download-Symbol in der Zeile der Person |
 | Zertifikat erneuern | Portal → *Administration → Zertifikat* → `.p12` hochladen, prüfen, aktivieren |
-| Status | als `srp`: `docker compose ps` |
-| Protokolle | als `srp`: `docker compose logs -f backend proxy` |
+| Status | `sudo srp-ctl status` |
+| Protokolle | `sudo srp-ctl logs -f backend proxy` |
 | Härtungsnachweis | `sudo ~/servicerequest/fedora-hardening/scripts/verify.sh` |
 
 # Fehlerbehebung
 
 | Problem | Ursache / Lösung |
 |---|---|
-| `Docker nicht erreichbar` in Schritt 6 | `export XDG_RUNTIME_DIR=… DOCKER_HOST=…` nicht ausgeführt – Zeile aus Schritt 6 wiederholen |
+| `Podman nicht nutzbar` in Schritt 6 | Skript nicht über `sudo srp-ctl` gestartet oder Härtung nicht gelaufen – `sudo srp-ctl ./scripts/prod-setup.sh` |
 | `Zertifikat gilt nicht für …` | Hostname und Zertifikatsname stimmen nicht überein – richtiges Zertifikat bzw. Hostnamen verwenden |
 | `Schlüssel passt nicht zum Zertifikat` | falsche Schlüsseldatei; bei `.p12` beide Dateien aus derselben Datei erzeugen |
 | `Zertifikat ist selbstsigniert` | Für den Produktivbetrieb ist ein Zertifikat der Unternehmens-PKI bzw. einer öffentlichen CA erforderlich |
 | `verify.sh`: *chrony synchronisiert* FAIL | keine Zeitquelle erreichbar – Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47` (UDP 123 muss erreichbar sein); nur Zeitserver neu setzen: `sudo fedora-hardening/scripts/harden.sh --nur-zeitserver` (andere: `NTP_SERVERS="…"` davor); Kontrolle: `chronyc -n sources` zeigt `^*` |
 | `verify.sh`: alle SSH-Prüfungen FAIL, obwohl `sudo sshd -T` die gehärteten Werte zeigt | Prüfskript vor Dezember 2026 (las `sshd -T` nur in Kleinschreibung) – aktualisieren, `sudo fedora-hardening/scripts/install-security-report.sh` |
-| `verify.sh`: *Rootless Docker (srp) aktiv* FAIL | meist kein Internetzugang zu download.docker.com – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
+| `verify.sh`: *Rootless Podman (srp) einsatzbereit* FAIL | Pakete nicht installiert (kein Zugang zu den AlmaLinux-Spiegeln) – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
 | `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |
 | `verify.sh`: *Audit-Regeln immutable* FAIL | Neustart nach der Härtung fehlt |
-| `Keycloak nicht erreichbar` nach 5 Minuten | als `srp`: `docker compose logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
-| `/grafana/` meldet 502 oder „Login failed“ | als `srp`: `docker compose logs grafana`; Konto braucht die Rolle UHD oder Admin; bei „permission denied“ in Panels `./scripts/grafana-db-role.sh` |
+| `Keycloak nicht erreichbar` nach 5 Minuten | `sudo srp-ctl logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
+| `/grafana/` meldet 502 oder „Login failed“ | `sudo srp-ctl logs grafana`; Konto braucht die Rolle UHD oder Admin; bei „permission denied“ in Panels `./scripts/grafana-db-role.sh` |
 | Portal im Browser nicht erreichbar | DNS-Eintrag prüfen; `sudo firewall-cmd --zone=srp --list-all` muss `https` enthalten |
 
 Bricht ein Schritt mit Fehler ab, sichern Sie die letzten Ausgabezeilen für den Support.

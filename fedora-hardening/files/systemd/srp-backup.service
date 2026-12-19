@@ -9,6 +9,8 @@ User=srp
 Group=srp
 WorkingDirectory=/srv/srp/app
 Environment=XDG_RUNTIME_DIR=/run/user/@SRP_UID@
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/@SRP_UID@/bus
+# nur für Bestandsserver mit rootless Docker (scripts/quadlet-ctl erkennt die Laufzeit selbst)
 Environment=DOCKER_HOST=unix:///run/user/@SRP_UID@/docker.sock
 ExecStart=/srv/srp/app/scripts/backup.sh
 Nice=10
@@ -17,4 +19,5 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=full
 ProtectHome=read-only
-ReadWritePaths=/srv/backup/srp /srv/srp/app
+# podman exec braucht Schreibzugriff auf den Container-Speicher des Kontos (Sperren, Laufzeitdaten)
+ReadWritePaths=/srv/backup/srp /srv/srp/app /home/srp /run/user/@SRP_UID@

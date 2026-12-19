@@ -35,7 +35,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if docker compose version >/dev/null 2>&1; then dc=(docker compose); else dc=(docker-compose); fi
+if command -v podman >/dev/null 2>&1 && ! command -v docker >/dev/null 2>&1; then dc=("$PWD/scripts/quadlet-ctl" compose); elif docker compose version >/dev/null 2>&1; then dc=(docker compose); else dc=(docker-compose); fi
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(grep -E '^PORTAL_DB_NAME=' .env | cut -d= -f2 || true)"; db="${db:-portal}"
 psqlc() { "${dc[@]}" exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -qX "$@"; }

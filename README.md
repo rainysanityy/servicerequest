@@ -5,9 +5,9 @@
 ![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![Keycloak 26](https://img.shields.io/badge/Keycloak-26-4D4D4D?logo=keycloak)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
-![Fedora Server](https://img.shields.io/badge/Fedora-Server-51A2DA?logo=fedora&logoColor=white)
+![AlmaLinux 10](https://img.shields.io/badge/AlmaLinux-10-0F4266?logo=almalinux&logoColor=white) ![Podman](https://img.shields.io/badge/Podman-Quadlet-892CA0?logo=podman&logoColor=white)
 
-Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, einheitlichem Stil (**Standard**, hell und dunkel) und gehärtetem Betrieb mit **rootless Docker auf Fedora Server** nach BSI IT-Grundschutz und NIST SP 800-53.
+Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen für Mail und Fileservice, VPN, virtuelle Maschinen, Zertifikate und allgemeine Anfragen** – mit Keycloak-Anmeldung (OIDC + PKCE), rollenbasierter Zugriffskontrolle, Freigaben durch geprüfte Abteilungsleitungen, Grafana-Dashboards mit anonymisierten Kennzahlen, einheitlichem Stil (**Standard**, hell und dunkel) und gehärtetem Betrieb mit **rootless Podman (Quadlet) auf AlmaLinux 10** nach BSI IT-Grundschutz und NIST SP 800-53.
 
 > **Projektstatus:** Release 1.2.0 (siehe [CHANGELOG](CHANGELOG.md)), im **Pilotbetrieb**. Die [CI-Pipeline](.github/workflows/ci.yml) prüft bei jeder Änderung Backend und Frontend, Migrationen gegen PostgreSQL 17, Keycloak (Registrierung, 2FA, Grafana-Zugang), alle Grafana-Abfragen und eine vollständige Produktivinstallation mit Zertifikatstausch, Backup/Restore und Update.
 
@@ -178,9 +178,9 @@ Mit Demo-Benutzern (ohne 2FA) und ca. 12 Monaten fiktiver Tickets. Optional vorh
 `sudo ADMIN_USERS="$USER" fedora-hardening/scripts/harden.sh`, dann `wsl --shutdown` und Skript erneut starten; das Portal läuft
 danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Kernel und erscheinen in `verify.sh` als *N/A*.
 
-### Produktivbetrieb (Fedora Server)
+### Produktivbetrieb (AlmaLinux 10, rootless Podman)
 
-> Voraussetzungen: Fedora Server ≥ 41, Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der Unternehmens-PKI,
+> Voraussetzungen: AlmaLinux 10 (Fedora Server ≥ 41 übergangsweise), Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der Unternehmens-PKI,
 > `age`-Schlüsselpaar für Backups. Vollständige Abnahme: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 > Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key** –
 > `fedora-hardening/scripts/github-zugang.sh`, Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
@@ -195,12 +195,10 @@ sudo fedora-hardening/scripts/verify.sh
 
 # 2. Projekt für das Dienstkonto bereitstellen
 sudo rsync -a --exclude .git ./ /srv/srp/app/ && sudo chown -R srp:srp /srv/srp/app
-sudo -u srp -s
-export XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
-cd /srv/srp/app
 
 # 3. Geführte Einrichtung: .env, Zertifikat, Start, 2FA-Pflicht, erster Admin, Prüfungen
-./scripts/prod-setup.sh
+#    (srp-ctl = Befehle als Dienstkonto srp in /srv/srp/app; Container laufen als systemd-Dienste srp-<dienst>)
+sudo srp-ctl ./scripts/prod-setup.sh
 ```
 
 `prod-setup.sh` fragt Hostname, E-Mail-Domains, Erreichbarkeit der Keycloak-Admin-Konsole (`all` oder ein Admin-Netz), Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab
@@ -239,7 +237,7 @@ Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; 
 | Web | CSP ohne `unsafe-inline`, HSTS, X-Frame-Options, Permissions-Policy, keine externen Ressourcen |
 | Daten | TLS 1.2/1.3, LUKS2 für `/srv`, age-verschlüsselte Backups, DB-Rollen nach Least Privilege |
 | Nachvollziehbarkeit | Append-only Audit-Log (Trigger + Rechte) mit SHA-256-Hash-Kette, Request-ID End-to-End, auditd, journald mit FSS |
-| Plattform | SELinux enforcing, firewalld Default DROP, SSH nach TR-02102-4, sysctl-Härtung, AIDE, automatische Sicherheitsupdates, rootless Docker |
+| Plattform | SELinux enforcing, firewalld Default DROP, SSH nach TR-02102-4, sysctl-Härtung, AIDE, automatische Sicherheitsupdates, rootless Podman |
 | Datenschutz | Anonymisierung abgeschlossener Tickets (3 Jahre), Löschung Audit-Log (1 Jahr) und IP-Adressen (90 Tage), Pseudonymisierung inaktiver Profile; Grafana und XML-Export nur mit anonymisierten Merkmalen; keine Auswertung je bearbeitender Person |
 | Freigaben | nur durch freigeschaltete Abteilungsleitungen, keine Freigabe eigener Anträge, Vier-Augen-Regel beim UHD |
 
@@ -254,7 +252,7 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |
 | [Betriebskonzept](docs/pdf/Betriebskonzept.pdf) | IT-Betrieb (Inbetriebnahme, Monitoring, Backup/Restore, Updates, Eskalation) |
-| [Installationsanleitung](docs/pdf/Installationsanleitung.pdf) | Schritt-für-Schritt-Installation auf einem Fedora Server |
+| [Installationsanleitung](docs/pdf/Installationsanleitung.pdf) | Schritt-für-Schritt-Installation auf AlmaLinux 10 |
 | [Fedora-Härtung](fedora-hardening/README.md) | IT-Betrieb |
 | [Go-Live-Checkliste](docs/GO-LIVE.md) | Verfahrensverantwortliche, IT-Betrieb |
 
@@ -301,15 +299,15 @@ Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) führt bei jedem
 
 | Aufgabe | Befehl |
 |---|---|
-| Status | `docker compose ps` |
-| Logs | `docker compose logs -f backend proxy` |
-| Update | `git pull && ./scripts/prod-setup.sh` bzw. `./scripts/update.sh origin/main` (Backup, Build, Neustart, Smoke-Test; Migrationen laufen automatisch) |
-| Grafana-Logs | `docker compose logs -f grafana` |
+| Status | `sudo srp-ctl status` |
+| Logs | `sudo srp-ctl logs -f backend proxy` |
+| Update | `sudo srp-ctl ./scripts/update.sh origin/main` (Backup, Build, Neustart, Smoke-Test; Migrationen laufen automatisch) |
+| Grafana-Logs | `sudo srp-ctl logs -f grafana` |
 | Zertifikat erneuern | *Administration → Zertifikat* → `.p12` hochladen |
-| Backup | `./scripts/backup.sh` (täglich per `srp-backup.timer`) |
-| Restore | `./scripts/restore.sh /srv/backup/srp/<zeitstempel> ~/age-identity.txt` |
+| Backup | `sudo srp-ctl ./scripts/backup.sh` (täglich per `srp-backup.timer`) |
+| Restore | `sudo srp-ctl ./scripts/restore.sh /srv/backup/srp/<zeitstempel> <age-identity-datei>` |
 | Härtungsnachweis | `sudo fedora-hardening/scripts/verify.sh` |
-| Go-Live-/Konfigurationsprüfung | `./scripts/prod-preflight.sh` |
+| Go-Live-/Konfigurationsprüfung | `sudo srp-ctl ./scripts/prod-preflight.sh` |
 
 Details im [Betriebskonzept](docs/pdf/Betriebskonzept.pdf). Änderungen: [CHANGELOG.md](CHANGELOG.md).
 
