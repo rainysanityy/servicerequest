@@ -395,7 +395,7 @@ jobs:
         run: for f in keycloak/import/*.json keycloak/demo-users/*.json frontend/public/config.json grafana/dashboards/*.json; do jq empty "$f"; done
 
   quadlet-alma:
-    name: Quadlet-Units auf AlmaLinux 10 (Podman 5)
+    name: Quadlet-Units auf AlmaLinux 10 (Podman)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
