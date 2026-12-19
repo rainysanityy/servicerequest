@@ -105,7 +105,7 @@ case "${1:-}" in
   --zertifikat-aus)
     unset_env WERKBANK_PUSH_CLIENT_ID; unset_env WERKBANK_PUSH_ALLOW_CIDR
     docker compose up -d backend >/dev/null
-    ok "Empfang aus. Die Werkbank meldet beim nächsten Ausrollen „Empfang nicht eingeschaltet“."
+    ok 'Empfang aus. Die Werkbank meldet beim nächsten Ausrollen "Empfang nicht eingeschaltet".'
     exit 0 ;;
   --aus)
     say "Kopplung abschalten"
