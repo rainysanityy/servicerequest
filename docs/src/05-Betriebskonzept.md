@@ -382,13 +382,13 @@ cd /srv/srp/app
 | Secret `portal-admin-api` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `secrets/keycloak_admin_api_secret` schreiben (`chmod u+w` vorher, danach 0444), `sudo srp-ctl restart backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
 
-## Anwendungskontrolle, Honeypod, Geheimnisse
+## Anwendungskontrolle, Honeypot, Geheimnisse
 
 Secrets liegen als Dateien in `secrets/` (0444 in einem 0700-Ordner des Kontos `srp`), auch die Keycloak-Passwörter: `keycloak_db_password`, `keycloak_admin_password` (leer = kein Bootstrap-Konto), `keycloak_admin_api_secret`. `.env` enthält keine Passwörter mehr. Mit vTPM optional verschlüsselt auf der Platte (`sudo geheimnisse status`; bei Ausfall des TPM: `sudo geheimnisse notfall srp /var/lib/geheimnisse/srp/notfall.tar.age <age-Schlüssel>`).
 
 **Anwendungskontrolle (fapolicyd):** im Beobachtungsmodus wöchentlich `sudo anwendungskontrolle bericht`, bei leerem Bericht über 7 Tage `sudo anwendungskontrolle erzwingen`. Startet danach ein eigenes Werkzeug nicht: Bericht ansehen, bewusst vertrauen (`sudo anwendungskontrolle vertrauen /pfad`), nicht abschalten. Notfall: `sudo anwendungskontrolle beobachten`.
 
-**Honeypod-Datei:** unter `/root`, nicht öffnen und nicht löschen. Ein Lesezugriff erscheint in der Admin-Werkbank als Alarm (*Sicherheit → Honeypod*) und ist wie ein Sicherheitsvorfall zu behandeln (Infosicherheitskonzept, Playbooks).
+**Honeypot-Datei:** unter `/root`, nicht öffnen und nicht löschen. Ein Lesezugriff erscheint in der Admin-Werkbank als Alarm (*Sicherheit → Honeypot*) und ist wie ein Sicherheitsvorfall zu behandeln (Infosicherheitskonzept, Playbooks).
 
 ## Kopplung mit der Admin-Werkbank
 
@@ -485,4 +485,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A); Test-Tickets (`load-test-tickets.sh`) und Prüfung im Preflight; GitHub-Update-Prüfung entfallen |
 | 1.5 | Dezember 2026 | Heap-Härtung (hardened_malloc): Einrichtung mit `harden.sh --nur-hardened-malloc`, Kontrolle nach Updates, Abbruch eines Dienstes als Sicherheitsvorfall |
 | 1.6 | Dezember 2026 | Betrieb auf AlmaLinux 10 mit rootless Podman (Quadlet, srp-ctl, Journal), Umzug per umzug-export/-import |
-| 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Honeypod-Datei, Geheimnisse mit TPM |
+| 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Honeypot-Datei, Geheimnisse mit TPM |

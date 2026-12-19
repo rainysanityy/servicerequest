@@ -220,7 +220,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 * **Netze:** Nur `edge` hat Außenverbindung; `app`, `data`, `iam-data` sind `internal`. Datenbanken sind nicht vom Proxy erreichbar.
 * **Datenbank:** App-Rolle ohne DDL, Audit-Log ohne UPDATE/DELETE; `statement_timeout` 15 s; Löschfunktion als `SECURITY DEFINER` mit Mindestfristen.
 
-* **Anwendungskontrolle, Honeypod, Geheimnisse (Dezember 2026):** fapolicyd lässt auf dem Host nur Programme aus signierten Paketen und einer Vertrauensliste zu (SYS.1.3.A10, NIST CM-7(5); Einführung im Beobachtungsmodus, Container auf overlay nicht erfasst). Eine Honeypod-Datei mit erfundenem Zugang unter `/root` meldet jeden Lesezugriff über auditd und den Werkbank-Agenten als Alarm (DER.1, NIST SI-4(24)). Alle Passwörter und Secrets liegen als Dateien in `secrets/`, nicht mehr in `.env` (auch Keycloak-DB, Bootstrap-Konto, `portal-admin-api`); mit vTPM zusätzlich mit systemd-creds verschlüsselt auf der Platte und im Betrieb nur im Arbeitsspeicher (CON.1, NIST SC-28), Notfallkopie mit age.
+* **Anwendungskontrolle, Honeypot, Geheimnisse (Dezember 2026):** fapolicyd lässt auf dem Host nur Programme aus signierten Paketen und einer Vertrauensliste zu (SYS.1.3.A10, NIST CM-7(5); Einführung im Beobachtungsmodus, Container auf overlay nicht erfasst). Eine Honeypot-Datei mit erfundenem Zugang unter `/root` meldet jeden Lesezugriff über auditd und den Werkbank-Agenten als Alarm (DER.1, NIST SI-4(24)). Alle Passwörter und Secrets liegen als Dateien in `secrets/`, nicht mehr in `.env` (auch Keycloak-DB, Bootstrap-Konto, `portal-admin-api`); mit vTPM zusätzlich mit systemd-creds verschlüsselt auf der Platte und im Betrieb nur im Arbeitsspeicher (CON.1, NIST SC-28), Notfallkopie mit age.
 
 ## Protokollierung und Überwachung
 
@@ -347,4 +347,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.4 | Dezember 2026 | DSGVO-Auskunft nur für die Administration mit Pflicht-Vorgangsnummer und Audit (`admin.user.data_export`); GitHub-Update-Prüfung des Servers entfallen; *Admin → Dokumente* (PDFs nur über feste Kennungen, nur Admin) | ISB (ausstehend) |
 | 1.5 | Dezember 2026 | Heap-Härtung mit GrapheneOS hardened_malloc (Host-Dienste und Container) | ISB (ausstehend) |
 | 1.6 | Dezember 2026 | Plattform AlmaLinux 10, rootless Podman (Quadlet), SELinux-Trennung der Container, echte Client-IP per systemd-Socket | ISB (ausstehend) |
-| 1.7 | Dezember 2026 | Anwendungskontrolle (fapolicyd), Honeypod-Datei mit Alarm, Secrets nicht mehr in `.env`, Geheimnisse mit TPM |
+| 1.7 | Dezember 2026 | Anwendungskontrolle (fapolicyd), Honeypot-Datei mit Alarm, Secrets nicht mehr in `.env`, Geheimnisse mit TPM |
