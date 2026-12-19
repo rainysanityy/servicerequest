@@ -16,9 +16,10 @@ cd "$(dirname "$0")/.."
 
 if [[ -n "${DEMO_DC:-}" ]]; then read -r -a dc <<<"$DEMO_DC"; else dc=("$PWD/scripts/quadlet-ctl" compose); fi
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
+kc_bootstrap_pw() { if [[ -s secrets/keycloak_admin_password ]]; then tr -d '\n' < secrets/keycloak_admin_password; else getenv KEYCLOAK_ADMIN_PASSWORD; fi; }
 
 KC_ADMIN_USER="${KC_ADMIN_USER:-$(getenv KEYCLOAK_ADMIN_USER)}"
-KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(getenv KEYCLOAK_ADMIN_PASSWORD)}"
+KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(kc_bootstrap_pw)}"
 if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
   read -r -p "Keycloak-Master-Admin: " KC_ADMIN_USER
   read -r -s -p "Passwort: " KC_ADMIN_PASSWORD; echo

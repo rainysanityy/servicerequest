@@ -30,4 +30,6 @@ COPY --from=hardened-malloc /out/ /usr/local/lib/
 ENV LD_PRELOAD=/usr/local/lib/libhardened_malloc.so
 USER 1000
 EXPOSE 8080 9000
-ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
+# Startskript: liest Passwörter aus /run/secrets (*_FILE) und ruft dann kc.sh auf
+COPY srp-start.sh /opt/keycloak/bin/srp-start.sh
+ENTRYPOINT ["/opt/keycloak/bin/srp-start.sh"]

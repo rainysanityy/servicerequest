@@ -55,7 +55,8 @@ ok "Datenbanken exportiert ($(du -h "${tmp}/portal.dump" | cut -f1), $(du -h "${
 
 files=(.env secrets proxy/certs frontend/public/config.json)
 [[ -f "${APP_DIR}/keycloak/import/itportal-users-0.json" ]] && files+=(keycloak/import/itportal-users-0.json)
-tar -C "$APP_DIR" -cf "${tmp}/konfig.tar" "${files[@]}"
+# -h: secrets kann ein Verweis auf die entschlüsselte Ablage in /run sein (geheimnisse.sh)
+tar -C "$APP_DIR" -chf "${tmp}/konfig.tar" "${files[@]}"
 ok "Konfiguration und Secrets: ${files[*]}"
 
 # hochgeladenes Zertifikat aus dem Volume tls (über einen kurzlebigen Container mit dem db-Image)

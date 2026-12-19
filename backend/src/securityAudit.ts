@@ -94,7 +94,7 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
   // ------------------------------------------------------------------ Keycloak
   const IDP = 'Anmeldung (Keycloak)';
   if (!kc) {
-    add({ id: 'kc.api', category: IDP, title: 'Keycloak-Verwaltung angebunden', status: 'warn', detail: 'KEYCLOAK_ADMIN_CLIENT_SECRET nicht gesetzt – Konten- und Realm-Prüfungen entfallen' });
+    add({ id: 'kc.api', category: IDP, title: 'Keycloak-Verwaltung angebunden', status: 'warn', detail: 'Secret des Clients portal-admin-api fehlt (secrets/keycloak_admin_api_secret) – Konten- und Realm-Prüfungen entfallen' });
   } else {
     await guard(IDP, 'kc.realm', 'Realm-Einstellungen', async () => {
       const r = await kc.realm();

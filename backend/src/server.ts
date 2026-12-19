@@ -14,7 +14,12 @@ const cfg = loadConfig();
 const { env } = cfg;
 const pool = createPool(cfg);
 
-const secret = env.KEYCLOAK_ADMIN_CLIENT_SECRET?.trim();
+const secret = (() => {
+  if (env.KEYCLOAK_ADMIN_CLIENT_SECRET_FILE) {
+    try { return readFileSync(env.KEYCLOAK_ADMIN_CLIENT_SECRET_FILE, 'utf8').trim(); } catch { console.warn('KEYCLOAK_ADMIN_CLIENT_SECRET_FILE nicht lesbar – Benutzerverwaltung bleibt aus'); return ''; }
+  }
+  return env.KEYCLOAK_ADMIN_CLIENT_SECRET?.trim() ?? '';
+})();
 const kc = secret && secret.length >= 16 && !secret.includes('CHANGE_ME')
   ? new KeycloakAdmin({ baseUrl: env.KEYCLOAK_INTERNAL_URL, realm: env.KEYCLOAK_REALM, clientId: env.KEYCLOAK_ADMIN_CLIENT_ID, clientSecret: secret })
   : null;

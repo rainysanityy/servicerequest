@@ -163,7 +163,8 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-itportal}
       KEYCLOAK_ADMIN_CLIENT_ID: portal-admin-api
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_API_SECRET:?KEYCLOAK_ADMIN_API_SECRET fehlt}
+      # Secrets als Dateien (Podman-Secrets), nicht als Umgebungsvariable – scripts/init-secrets.sh legt sie an
+      KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: /run/secrets/keycloak_admin_api_secret
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: ${PORTAL_DB_NAME:-portal}
@@ -192,6 +193,7 @@ services:
       WERKBANK_PUSH_ALLOW_CIDR: ${WERKBANK_PUSH_ALLOW_CIDR:-}
     secrets:
       - portal_app_db_password
+      - keycloak_admin_api_secret
     tmpfs:
       - /tmp:size=32m,mode=1777
     volumes:
@@ -324,17 +326,23 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # Passwörter als Dateien; keycloak/srp-start.sh liest *_FILE und startet dann kc.sh
+      KC_DB_PASSWORD_FILE: /run/secrets/keycloak_db_password
       KC_HOSTNAME: https://${PORTAL_HOSTNAME}/auth
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_LOG_LEVEL: INFO
       # Platzhalter für den Realm-Import (Redirect-URIs, Admin-API-Client)
       PORTAL_HOSTNAME: ${PORTAL_HOSTNAME}
-      KEYCLOAK_ADMIN_API_SECRET: ${KEYCLOAK_ADMIN_API_SECRET:?KEYCLOAK_ADMIN_API_SECRET fehlt - scripts/init-secrets.sh ausführen}
+      KEYCLOAK_ADMIN_API_SECRET_FILE: /run/secrets/keycloak_admin_api_secret
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-kc-bootstrap}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # leere Datei = Bootstrap-Konto aus (nach Anlage personalisierter Admins leeren)
+      KC_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/keycloak_admin_password
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=70"
+    secrets:
+      - keycloak_db_password
+      - keycloak_admin_password
+      - keycloak_admin_api_secret
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro,Z
     tmpfs:
@@ -376,8 +384,10 @@ services:
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/keycloak_db_password
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums"
+    secrets:
+      - keycloak_db_password
     volumes:
       - keycloak_db_data:/var/lib/postgresql/data
     tmpfs:
@@ -523,3 +533,9 @@ secrets:
     file: ./secrets/grafana_admin_password
   grafana_secret_key:
     file: ./secrets/grafana_secret_key
+  keycloak_db_password:
+    file: ./secrets/keycloak_db_password
+  keycloak_admin_password:
+    file: ./secrets/keycloak_admin_password
+  keycloak_admin_api_secret:
+    file: ./secrets/keycloak_admin_api_secret

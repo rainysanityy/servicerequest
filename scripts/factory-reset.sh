@@ -16,6 +16,7 @@ cd "$(dirname "$0")/.."
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 [[ $EUID -ne 0 ]] || { echo "Als Dienstkonto srp ausführen, nicht als root."; exit 1; }
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
+kc_bootstrap_pw() { if [[ -s secrets/keycloak_admin_password ]]; then tr -d '\n' < secrets/keycloak_admin_password; else getenv KEYCLOAK_ADMIN_PASSWORD; fi; }
 
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(getenv PORTAL_DB_NAME)"; db="${db:-portal}"
@@ -47,7 +48,7 @@ echo "✓ Datenbank zurückgesetzt (nächstes Ticket: SR-$(printf '%06d' "$(val 
 
 echo "==> Keycloak"
 KC_ADMIN_USER="${KC_ADMIN_USER:-$(getenv KEYCLOAK_ADMIN_USER)}"; KC_ADMIN_USER="${KC_ADMIN_USER:-kc-bootstrap}"
-KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(getenv KEYCLOAK_ADMIN_PASSWORD)}"
+KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(kc_bootstrap_pw)}"
 if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
   read -r -p "Keycloak-Master-Admin: " KC_ADMIN_USER
   read -r -s -p "Passwort: " KC_ADMIN_PASSWORD; echo

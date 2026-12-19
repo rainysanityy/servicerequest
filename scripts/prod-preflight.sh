@@ -16,6 +16,7 @@ ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 err()  { printf '  \033[31m✗\033[0m %s\n' "$*"; errors=$((errors + 1)); }
 warn() { printf '  \033[33m⚠\033[0m %s\n' "$*"; warnings=$((warnings + 1)); }
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
+kc_bootstrap_pw() { if [[ -s secrets/keycloak_admin_password ]]; then tr -d '\n' < secrets/keycloak_admin_password; else getenv KEYCLOAK_ADMIN_PASSWORD; fi; }
 section() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # ------------------------------------------------------------------ .env
@@ -50,7 +51,7 @@ else
     command -v age >/dev/null && ok "age installiert" || err "age nicht installiert (sudo dnf install age)"
   else err "BACKUP_AGE_RECIPIENT ist kein gültiger age-Public-Key"; fi
 
-  [[ -n "$(getenv KEYCLOAK_ADMIN_PASSWORD)" ]] && warn "KEYCLOAK_ADMIN_PASSWORD steht noch in .env – nach Anlage personalisierter Keycloak-Admins Bootstrap-Konto löschen und Zeile entfernen"
+  [[ -n "$(kc_bootstrap_pw)" ]] && warn "Bootstrap-Passwort noch gesetzt (secrets/keycloak_admin_password) – nach Anlage personalisierter Keycloak-Admins Bootstrap-Konto löschen und Passwort leeren: ./scripts/init-secrets.sh --bootstrap-aus"
   [[ "$(getenv DB_SSLMODE)" == disable ]] && ok "DB_SSLMODE=disable (DB nur im internen Docker-Netz)"
 fi
 

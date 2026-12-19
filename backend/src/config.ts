@@ -37,6 +37,8 @@ const EnvSchema = z.object({
   KEYCLOAK_REALM: z.string().regex(/^[a-z0-9-]{1,64}$/).default('itportal'),
   KEYCLOAK_ADMIN_CLIENT_ID: z.string().min(1).default('portal-admin-api'),
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
+  // bevorzugt: Secret als Datei (Podman-Secret), nicht als Umgebungsvariable
+  KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   // Kopplung mit der Admin-Werkbank – ohne WERKBANK_URL komplett aus (Standard)
   // docker-compose reicht leere Werte durch (${WERKBANK_URL:-}) – leer = nicht gesetzt
   WERKBANK_URL: z.preprocess(emptyToUndefined, z.string().url().startsWith('https://').optional()),

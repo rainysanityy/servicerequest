@@ -59,6 +59,8 @@ if ! [[ -d /var/lib/srp-security ]]; then
 fi
 ok "Konfiguration, Secrets und Zertifikate übernommen"
 
+# Export von einem älteren Stand: Keycloak-Passwörter aus .env in secrets/ übernehmen
+as_srp ./scripts/init-secrets.sh >/dev/null
 as_srp ./scripts/build-ca.sh >/dev/null
 as_srp ./scripts/fix-mount-perms.sh >/dev/null
 echo "  Images bauen (5–15 Minuten, Ausgabe: /var/log/srp-umzug-build.log) …"

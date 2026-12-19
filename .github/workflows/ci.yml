@@ -382,7 +382,7 @@ jobs:
       - name: Compose-Datei validieren
         run: |
           cp .env.example .env
-          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do echo x > secrets/$s; done
+          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key keycloak_db_password keycloak_admin_password keycloak_admin_api_secret; do echo x > secrets/$s; done
           docker compose config -q
       - name: ShellCheck
         run: |
@@ -403,7 +403,7 @@ jobs:
         run: |
           pip install pyyaml >/dev/null
           cp .env.example .env
-          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key; do echo x > secrets/$s; done
+          mkdir -p secrets && for s in postgres_superuser_password portal_migrator_db_password portal_app_db_password grafana_db_password grafana_oidc_secret grafana_admin_password grafana_secret_key keycloak_db_password keycloak_admin_password keycloak_admin_api_secret; do echo x > secrets/$s; done
           python3 scripts/quadlet.py --project srp --out /tmp/q/einzeln units
           COMPOSE_FILE=docker-compose.yml:docker-compose.werkbank.yml python3 scripts/quadlet.py --project srp --out /tmp/q/kopplung units
           grep -q '^ListenStream=0.0.0.0:8443' /tmp/q/einzeln/srp-proxy.socket
@@ -534,7 +534,7 @@ jobs:
           "${C[@]}" "https://$H:$P${pcss%css/prism.css}fonts/inter-regular.woff" -o /dev/null -w '%{http_code}' | grep -q 200
           test "$("${C[@]}" -o /dev/null -w '%{http_code}' "https://$H:$P/grafana/api/dashboards/uid/srp-auswertung")" = 401
           # Zugang: echte Anmeldung über den Grafana-Flow – Mitarbeitende abgewiesen, UHD kommt durch
-          KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
+          KCP=$(cat secrets/keycloak_admin_password); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
           kc() { docker compose exec -T keycloak sh -c "/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/k.cfg --server http://localhost:8080/auth --realm master --user '${KCU:-kc-bootstrap}' --password '$KCP' >/dev/null && /opt/keycloak/bin/kcadm.sh $1 --config /tmp/k.cfg"; }
           kc "create users -r itportal -s username=61000001 -s enabled=true -s emailVerified=true -s email=ci.ma@firma.de -s firstName=CI -s lastName=Mitarbeiter -s 'groups=[\"/Mitarbeitende\"]'"
           kc "set-password -r itportal --username 61000001 --new-password Ci-Grafana-Pw1!"
@@ -654,7 +654,7 @@ jobs:
           test "$(q "SELECT action FROM portal.audit_log ORDER BY id LIMIT 1")" = admin.factory_reset
           test "$(q "SELECT count(*) FROM portal.catalog_items")" -gt 0
           # nur noch technische Dienstkonten im Realm
-          KCP=$(grep -E '^KEYCLOAK_ADMIN_PASSWORD=' .env | cut -d= -f2-); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
+          KCP=$(cat secrets/keycloak_admin_password); KCU=$(grep -E '^KEYCLOAK_ADMIN_USER=' .env | cut -d= -f2-)
           n=$(docker compose exec -T keycloak sh -c "/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/k.cfg --server http://localhost:8080/auth --realm master --user '${KCU:-kc-bootstrap}' --password '$KCP' >/dev/null && /opt/keycloak/bin/kcadm.sh get users -r itportal --config /tmp/k.cfg --fields username --format csv --noquotes" | grep -vc '^service-account-' || true)
           test "$n" = 0 || { echo "Noch $n Konten im Realm"; exit 1; }
           ./scripts/smoke-test.sh

@@ -122,7 +122,7 @@ cat <<EOF
 
  Keycloak-Admin-Konsole: https://localhost/auth/admin/
    Benutzer: ${kc_user}
-   Passwort: sudo grep KEYCLOAK_ADMIN_PASSWORD ${APP}/.env
+   Passwort: sudo cat ${APP}/secrets/keycloak_admin_password
 
  Neue Konten per Selbstregistrierung brauchen eine @example.local-Adresse.
 EOF

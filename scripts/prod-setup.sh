@@ -261,7 +261,7 @@ cat <<EOF
   2. Keycloak-Admin-Konsole ($([[ $ADMIN_ALLOW_CIDR == all ]] && echo "aus allen Netzen, TOTP-Pflicht" || echo "nur aus ${ADMIN_ALLOW_CIDR}")):
      https://${PORTAL_HOSTNAME}/auth/admin/  → im Realm "master" personalisierte
      Admin-Konten (mit OTP) anlegen, danach Bootstrap-Konto "$(getenv KEYCLOAK_ADMIN_USER)" löschen
-     und KEYCLOAK_ADMIN_PASSWORD aus .env entfernen.
+     und das Bootstrap-Passwort leeren: ./scripts/init-secrets.sh --bootstrap-aus
   3. Backup: $([[ $BACKUP_MODE == vm ]] && echo "über die VM – Wiederherstellung einer VM-Sicherung einmal testen" || echo "sudo systemctl start srp-backup.service && ls -l $(getenv BACKUP_DIR)")
      Restore einmal in einer Testumgebung durchspielen (scripts/restore.sh).
   4. sudo fedora-hardening/scripts/verify.sh  → keine Abweichungen

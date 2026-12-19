@@ -18,6 +18,9 @@
 #  Nur die Heap-Härtung (GrapheneOS hardened_malloc für sshd, chronyd, rsyslog) einrichten, ändert sonst nichts:
 #     sudo ./harden.sh --nur-hardened-malloc        (abschalten: sudo HARDENED_MALLOC=no ./harden.sh --nur-hardened-malloc)
 #
+#  Nur Anwendungskontrolle (fapolicyd, Beobachtungsmodus) und Köderdatei einrichten bzw. aktualisieren, ändert sonst nichts:
+#     sudo ./harden.sh --nur-sicherheit       (scharf: sudo ANWENDUNGSKONTROLLE=erzwingen ./harden.sh --nur-sicherheit)
+#
 #  Optionen (Umgebungsvariablen):
 #     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist; leer/"all" = alle Netze (Schlüssel-Login, Rate-Limit)
 #     ADMIN_USERS      Leerzeichen-getrennte Admin-Konten (müssen authorized_keys haben)
@@ -38,6 +41,10 @@
 #     LOG_SERVER       zentraler Log-Server (host oder host:port, Standard-Port 6514, nur TLS mit Client-Zertifikat);
 #                      wird in /etc/srp/hardening.env gemerkt. leer = bisherige Einstellung behalten
 #     LOG_CLIENT_PAKET Zertifikatspaket vom Log-Server (logserver-ctl client-neu), optional
+#     ANWENDUNGSKONTROLLE beobachten (Standard beim ersten Mal) | erzwingen | aus – fapolicyd (anwendungskontrolle.sh);
+#                      ohne Angabe bleibt der zuletzt gewählte Modus
+#     KOEDER           yes (Standard) | no – Köderdatei mit Lockzugang svc-sicherung unter /root (koeder.sh),
+#                      jeder Lesezugriff wird von auditd erfasst und vom Patch-Agenten der Werkbank als Alarm gemeldet
 #
 #  WSL2 (Fedora unter Windows) wird erkannt: alles, was der WSL-Kernel kann, wird
 #  wie auf einem echten Server umgesetzt. Nicht möglich sind SELinux und auditd
@@ -69,13 +76,14 @@ COCKPIT_CIDR="${COCKPIT_CIDR:-all}"  # optional: nur aus diesem Netz (Default: a
 if [[ "$COCKPIT_CIDR" != all && ! "$COCKPIT_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
   echo "COCKPIT_CIDR muss ein IPv4-Netz (z. B. 10.10.0.0/24) oder 'all' sein"; exit 1
 fi
-NUR_ZEIT=no NUR_LOG=no NUR_HM=no
+NUR_ZEIT=no NUR_LOG=no NUR_HM=no NUR_SEC=no
 case "${1:-}" in
   --nur-zeitserver) NUR_ZEIT=yes ;;
   --nur-logserver) NUR_LOG=yes ;;
   --nur-hardened-malloc) NUR_HM=yes ;;
+  --nur-sicherheit) NUR_SEC=yes ;;
   "") ;;
-  *) echo "Unbekannte Option: $1 (--nur-zeitserver, --nur-logserver oder --nur-hardened-malloc)"; exit 2 ;;
+  *) echo "Unbekannte Option: $1 (--nur-zeitserver, --nur-logserver, --nur-hardened-malloc oder --nur-sicherheit)"; exit 2 ;;
 esac
 # Zentraler Log-Server: leer = gemerkten Wert aus /etc/srp/hardening.env nehmen
 LOG_SERVER="${LOG_SERVER:-$(awk -F= '$1=="LOG_SERVER"{v=$2} END{print v}' /etc/srp/hardening.env 2>/dev/null)}"
@@ -172,6 +180,33 @@ hmalloc() {
     "${HERE}/hardened-malloc.sh" || warn "hardened_malloc konnte nicht eingerichtet werden"
   fi
 }
+sicherheit() {
+  step "14e. Anwendungskontrolle: nur vertraute Programme (fapolicyd) (SYS.1.3.A10, OPS.1.1.4)"
+  local m p
+  m="${ANWENDUNGSKONTROLLE:-$(tr -cd 'a-z' < /etc/anwendungskontrolle/modus 2>/dev/null || true)}"; m="${m:-beobachten}"
+  case "$m" in yes|ja|an) m=beobachten ;; no|nein) m=aus ;; esac
+  if [[ "$IS_WSL" == yes ]]; then warn "WSL2: Anwendungskontrolle (fapolicyd) übersprungen"
+  elif [[ ! "$m" =~ ^(beobachten|erzwingen|aus)$ ]]; then warn "ANWENDUNGSKONTROLLE='${m}' unbekannt (beobachten|erzwingen|aus) – übersprungen"
+  else
+    install -d -m 0755 /etc/anwendungskontrolle; touch /etc/anwendungskontrolle/pfade
+    for p in "$(cd "${HERE}/../.." && pwd)" "$APP_DIR"; do
+      if ! grep -qxF "$p" /etc/anwendungskontrolle/pfade; then printf '%s\n' "$p" >> /etc/anwendungskontrolle/pfade; fi
+    done
+    if [[ "$m" == aus ]]; then "${HERE}/anwendungskontrolle.sh" aus || true
+    else "${HERE}/anwendungskontrolle.sh" einrichten "$m" || warn "Anwendungskontrolle konnte nicht eingerichtet werden"; fi
+  fi
+  step "14f. Köderdatei: Lockzugang mit Alarm bei jedem Lesezugriff (OPS.1.1.5, DER.1)"
+  KOEDER="${KOEDER:-$([[ -f /etc/werkbank-koeder/aus ]] && echo no || echo yes)}"
+  "${HERE}/koeder.sh" "$([[ "$KOEDER" =~ ^(no|nein|0)$ ]] && echo --entfernen || echo --einrichten)" || warn "Köderdatei konnte nicht eingerichtet werden"
+  # Werkzeug für die verschlüsselte Ablage der Geheimnisse (Einrichtung: Installationsanleitung, Abschnitt Geheimnisse)
+  install -m 0755 -o root -g root "${HERE}/geheimnisse.sh" /usr/local/sbin/geheimnisse; restorecon -F /usr/local/sbin/geheimnisse 2>/dev/null || true
+}
+if [[ "$NUR_SEC" == yes ]]; then
+  [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
+  sicherheit
+  [[ -x /usr/local/libexec/srp/security-report.sh ]] && /usr/local/libexec/srp/security-report.sh >/dev/null 2>&1 || true
+  exit 0
+fi
 if [[ "$NUR_HM" == yes ]]; then
   [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
   hmalloc
@@ -580,6 +615,8 @@ systemctl daemon-reload && systemctl enable srp-backup.timer >/dev/null && ok "B
 logserver
 
 hmalloc
+
+sicherheit
 
 # -----------------------------------------------------------------------------
 step "15. Abschluss"

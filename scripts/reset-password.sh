@@ -10,10 +10,11 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/dc.sh
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
+kc_bootstrap_pw() { if [[ -s secrets/keycloak_admin_password ]]; then tr -d '\n' < secrets/keycloak_admin_password; else getenv KEYCLOAK_ADMIN_PASSWORD; fi; }
 KCU="$(getenv KEYCLOAK_ADMIN_USER)"; KCU="${KCU:-kc-bootstrap}"
-KCP="$(getenv KEYCLOAK_ADMIN_PASSWORD)"
+KCP="$(kc_bootstrap_pw)"
 REALM="$(getenv KEYCLOAK_REALM)"; REALM="${REALM:-itportal}"
-[[ -n "$KCP" ]] || { echo "KEYCLOAK_ADMIN_PASSWORD fehlt in .env" >&2; exit 1; }
+[[ -n "$KCP" ]] || { echo "Bootstrap-Passwort fehlt (secrets/keycloak_admin_password leer)" >&2; exit 1; }
 
 kc() { dc exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.cfg; }
 trap 'dc exec -T keycloak rm -f /tmp/kcadm.cfg >/dev/null 2>&1 || true' EXIT

@@ -18,6 +18,9 @@ pass() { printf '  \033[32mPASS\033[0m  %s\n' "$1"; rec "$1" pass; }
 fail() { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; fails=$((fails+1)); rec "$1" fail; }
 na()   { printf '  \033[33mN/A \033[0m  %s – %s\n' "$1" "$2"; nas=$((nas+1)); rec "$1" na "$2"; }
 chk()  { if eval "$2" &>/dev/null; then pass "$1"; else fail "$1"; fi; }
+# warn: umgesetzt, aber noch nicht vollständig wirksam; skip: bewusst nicht umgesetzt (beides keine Abweichung)
+warn() { printf '  \033[33mWARN\033[0m  %s – %s\n' "$1" "$2"; rec "$1" warn "$2"; }
+skip() { printf '  \033[36mSKIP\033[0m  %s – %s\n' "$1" "$2"; rec "$1" skip "$2"; }
 # chk_k: Kontrolle, die der WSL-Kernel technisch nicht bereitstellt
 chk_k() { if [[ $IS_WSL == yes ]]; then na "$1" "im WSL-Kernel nicht verfügbar"; else chk "$1" "$2"; fi; }
 # Wirksame SSH-Konfiguration: sshd -T; gelingt das nicht (z. B. im systemd-Timer ohne /run/sshd),
@@ -158,6 +161,43 @@ chk "Podman: kein Proxy in laufenden Containern" 'grep -qE "^http_proxy *= *fals
 chk "Podman: SELinux-Trennung der Container"   '[[ "$(getenforce 2>/dev/null)" == Enforcing ]] && srpu podman info --format "{{.Host.Security.SELinuxEnabled}}" | grep -qx true'
 chk "Quadlet: alle Units mit no-new-privileges, read-only, ohne Capabilities" '! grep -L "NoNewPrivileges=true" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "DropCapability=all" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "ReadOnly=true" "$CC"/systemd/*/*.container | grep -q .'
 chk "Unnötige Dienste aus (cups/avahi)"       '! systemctl is-active cups avahi-daemon'
+
+sec "Anwendungskontrolle, Köder, Geheimnisse"
+# Anwendungskontrolle (anwendungskontrolle.sh): Modus beobachten = fapolicyd protokolliert nur, was gesperrt würde
+AK_T="Anwendungskontrolle (fapolicyd)"
+AK_M=$(tr -cd 'a-z' < /etc/anwendungskontrolle/modus 2>/dev/null)
+if [[ $IS_WSL == yes ]]; then na "$AK_T" "im WSL-Kernel nicht verlässlich verfügbar"
+elif [[ "$AK_M" == aus ]]; then
+  skip "$AK_T" "Bewusst aus (ANWENDUNGSKONTROLLE=aus). Kompensation: SELinux enforcing, noexec auf /tmp und /dev/shm, AIDE, nur signierte Pakete."
+elif ! systemctl is-active -q fapolicyd 2>/dev/null; then
+  fail "$AK_T"; echo "        fapolicyd läuft nicht – sudo ./harden.sh --nur-sicherheit"
+else
+  ak_d=$(journalctl -q --no-pager -o cat -t fapolicyd --since -7d 2>/dev/null | grep 'dec=deny')
+  ak_n=$(grep -c . <<<"$ak_d")
+  ak_top=$(awk '{p=""; for(i=1;i<=NF;i++) if($i ~ /^path=/) p=substr($i,6); n[p]++} END{for(k in n) printf "%d\t%s\n", n[k], k}' <<<"$ak_d" | sort -rn | head -3 | cut -f2 | paste -sd, - | sed 's/,/, /g')
+  if [[ "$AK_M" == erzwingen ]]; then pass "$AK_T"
+  elif (( ak_n == 0 )); then warn "$AK_T" "Beobachtungsmodus, keine möglichen Sperren in 7 Tagen – scharf schalten: sudo anwendungskontrolle erzwingen"
+  else warn "$AK_T" "Beobachtungsmodus: ${ak_n} Zugriff(e) wären in 7 Tagen gesperrt worden (${ak_top}). Prüfen: sudo anwendungskontrolle bericht"; fi
+fi
+# Köderdatei (koeder.sh): Lesezugriff = Alarm (Werkbank-Agent meldet ihn an die Werkbank)
+KD=$(awk -F= '$1=="KOEDER_DATEI"{print $2}' /etc/werkbank-koeder/koeder.env 2>/dev/null)
+if [[ $IS_WSL == yes ]]; then na "Köderdatei mit Alarm" "auditd im WSL-Kernel nicht verfügbar"
+elif [[ -f /etc/werkbank-koeder/aus ]]; then skip "Köderdatei mit Alarm" "Bewusst aus (KOEDER=no)."
+elif [[ -z "$KD" || ! -s "$KD" ]]; then fail "Köderdatei mit Alarm"; echo "        nicht eingerichtet – sudo ./harden.sh --nur-sicherheit"
+elif grep -q 'werkbank-koeder' < <(auditctl -l 2>/dev/null); then pass "Köderdatei mit Alarm"
+else warn "Köderdatei mit Alarm" "${KD} angelegt, die Audit-Regel greift nach dem nächsten Neustart (Regeln sind unveränderlich)"; fi
+# Secrets des Portals verschlüsselt auf der Platte (geheimnisse.sh: systemd-creds mit TPM), im Betrieb nur im Arbeitsspeicher
+GH_T="Geheimnisse verschlüsselt abgelegt (TPM)"
+if [[ -f /etc/geheimnisse/srp.conf ]]; then
+  if [[ -L /srv/srp/app/secrets ]] && mountpoint -q /run/geheimnisse/srp; then
+    if grep -q '^MIT_TPM=ja' /etc/geheimnisse/srp.conf; then pass "$GH_T"
+    else warn "$GH_T" "nur mit Host-Schlüssel (Testbetrieb) – mit TPM neu einrichten"; fi
+  else fail "$GH_T"; echo "        eingerichtet, aber nicht bereit – sudo systemctl status geheimnisse@srp"; fi
+elif systemd-creds has-tpm2 &>/dev/null; then
+  warn "$GH_T" "TPM vorhanden, secrets/ liegt noch als Klartext (nur für srp lesbar). Umstellen: sudo geheimnisse einrichten srp /srv/srp/app/secrets srp --notfall <age1…>"
+else
+  skip "$GH_T" "Kein TPM 2.0 (VM ohne vTPM). Kompensation: secrets/ nur für srp (0700), Sicherungen mit age verschlüsselt. Nachrüsten: vTPM in VMware, dann sudo geheimnisse einrichten …"
+fi
 echo
 na_txt=""; (( nas > 0 )) && na_txt=" – ${nas} Kontrolle(n) plattformbedingt nicht anwendbar (WSL2)"
 if (( fails == 0 )); then echo "Ergebnis: alle anwendbaren Prüfungen bestanden${na_txt}"; else echo "Ergebnis: ${fails} Abweichung(en)${na_txt}"; fi
