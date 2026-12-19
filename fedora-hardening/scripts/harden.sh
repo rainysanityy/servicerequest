@@ -15,6 +15,9 @@
 #     (vorher Zertifikat: sudo ./werkbank-log-client.sh --csr <name>, auf dem Log-Server signieren,
 #      ausgegebenen Block einfügen – oder LOG_CLIENT_PAKET=/pfad/paket.tar.gz mitgeben)
 #
+#  Nur die Heap-Härtung (GrapheneOS hardened_malloc für sshd, chronyd, rsyslog) einrichten, ändert sonst nichts:
+#     sudo ./harden.sh --nur-hardened-malloc        (abschalten: sudo HARDENED_MALLOC=no ./harden.sh --nur-hardened-malloc)
+#
 #  Optionen (Umgebungsvariablen):
 #     ADMIN_CIDR       Netz, aus dem SSH erlaubt ist; leer/"all" = alle Netze (Schlüssel-Login, Rate-Limit)
 #     ADMIN_USERS      Leerzeichen-getrennte Admin-Konten (müssen authorized_keys haben)
@@ -65,12 +68,13 @@ COCKPIT_CIDR="${COCKPIT_CIDR:-all}"  # optional: nur aus diesem Netz (Default: a
 if [[ "$COCKPIT_CIDR" != all && ! "$COCKPIT_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
   echo "COCKPIT_CIDR muss ein IPv4-Netz (z. B. 10.10.0.0/24) oder 'all' sein"; exit 1
 fi
-NUR_ZEIT=no NUR_LOG=no
+NUR_ZEIT=no NUR_LOG=no NUR_HM=no
 case "${1:-}" in
   --nur-zeitserver) NUR_ZEIT=yes ;;
   --nur-logserver) NUR_LOG=yes ;;
+  --nur-hardened-malloc) NUR_HM=yes ;;
   "") ;;
-  *) echo "Unbekannte Option: $1 (--nur-zeitserver oder --nur-logserver)"; exit 2 ;;
+  *) echo "Unbekannte Option: $1 (--nur-zeitserver, --nur-logserver oder --nur-hardened-malloc)"; exit 2 ;;
 esac
 # Zentraler Log-Server: leer = gemerkten Wert aus /etc/srp/hardening.env nehmen
 LOG_SERVER="${LOG_SERVER:-$(awk -F= '$1=="LOG_SERVER"{v=$2} END{print v}' /etc/srp/hardening.env 2>/dev/null)}"
@@ -145,6 +149,24 @@ logserver() {
 if [[ "$NUR_LOG" == yes ]]; then
   [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
   logserver
+  exit 0
+fi
+# Heap-Härtung: GrapheneOS hardened_malloc je Dienst (sshd, chronyd, rsyslog …), Container bringen es im Image mit.
+# HARDENED_MALLOC=no schaltet ab (bleibt gespeichert: /etc/hardened-malloc/aus)
+hmalloc() {
+  step "14d. Speicherhärtung: hardened_malloc für Netz- und Systemdienste (SYS.1.3, SI-16)"
+  HARDENED_MALLOC="${HARDENED_MALLOC:-$([[ -f /etc/hardened-malloc/aus ]] && echo no || echo yes)}"
+  if [[ "$HARDENED_MALLOC" =~ ^(no|nein|0)$ ]]; then
+    if [[ -f /usr/local/lib64/libhardened_malloc.so || ! -f /etc/hardened-malloc/aus ]]; then "${HERE}/hardened-malloc.sh" --entfernen; fi
+    warn "hardened_malloc bewusst aus (HARDENED_MALLOC=no)"
+  else
+    "${HERE}/hardened-malloc.sh" || warn "hardened_malloc konnte nicht eingerichtet werden"
+  fi
+}
+if [[ "$NUR_HM" == yes ]]; then
+  [[ $EUID -eq 0 ]] || { echo "Bitte als root ausführen"; exit 1; }
+  hmalloc
+  [[ -x /usr/local/libexec/srp/security-report.sh ]] && /usr/local/libexec/srp/security-report.sh >/dev/null 2>&1 || true
   exit 0
 fi
 if [[ "$NUR_ZEIT" == yes ]]; then
@@ -543,6 +565,8 @@ systemctl daemon-reload && systemctl enable srp-backup.timer >/dev/null && ok "B
 
 # Zentrale Protokollierung (optional)
 logserver
+
+hmalloc
 
 # -----------------------------------------------------------------------------
 step "15. Abschluss"

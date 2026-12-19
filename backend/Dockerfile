@@ -25,6 +25,28 @@ RUN if [ -f .prebuilt ]; then test -f dist/server.js; else npm run build && npm 
 RUN mkdir -p /out/tls && chmod 0750 /out/tls
 
 # -----------------------------------------------------------------------------
+# hardened_malloc (GrapheneOS): Heap-Härtung für Node. Quelle aus fedora-hardening/files/hardened_malloc
+# (Build-Kontext „hardened_malloc“). Zwei Fassungen: musl (Laufzeit alpine) und glibc (Laufzeit distroless,
+# gebaut im offiziellen gcc-Image – Debian 12 hat gcc 12, die Quelle braucht C23; die Bibliothek braucht nur glibc ab 2.25).
+# -----------------------------------------------------------------------------
+FROM docker.io/library/node:22-alpine AS hardened-malloc-musl
+ARG APK_HTTP=0
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ "$APK_HTTP" = 1 ]; then sed -i 's#^https://#http://#' /etc/apk/repositories; fi; \
+    if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    apk add --no-cache build-base \
+    || echo "WARNUNG: Alpine-Paketquelle nicht erreichbar – hardened_malloc wird NICHT eingebaut (verify.sh meldet es)"
+COPY --from=hardened_malloc . /src
+RUN mkdir -p /out && if command -v make >/dev/null; then \
+      make -C /src -s -j"$(nproc)" CONFIG_NATIVE=false CONFIG_CXX_ALLOCATOR=false VARIANT=default \
+      && install -m 0755 /src/out/libhardened_malloc.so /out/libhardened_malloc.so; fi
+
+FROM docker.io/library/gcc:15 AS hardened-malloc-glibc
+COPY --from=hardened_malloc . /src
+RUN make -C /src -s -j"$(nproc)" CONFIG_NATIVE=false CONFIG_CXX_ALLOCATOR=false VARIANT=default \
+ && install -D -m 0755 /src/out/libhardened_malloc.so /out/libhardened_malloc.so
+
+# -----------------------------------------------------------------------------
 # Stage 2a: Runtime-Alternative "alpine" – nur wenn gcr.io nicht erreichbar ist
 # (BACKEND_RUNTIME=alpine). Offizielles node-Image von Docker Hub, npm/yarn entfernt,
 # gleiche Pfade und gleicher Einstiegspunkt wie distroless, non-root.
@@ -49,6 +71,10 @@ COPY --from=docs pdf ./docs/pdf
 COPY --from=docs src ./docs/src
 COPY migrations ./migrations
 COPY --from=build --chown=65532:101 /out/tls /tls
+# hardened_malloc für alle Prozesse im Container (Prüfung: verify.sh → „hardened_malloc: Container“)
+# (fehlt die Bibliothek, weil die Paketquelle nicht erreichbar war, ignoriert der Lader LD_PRELOAD)
+COPY --from=hardened-malloc-musl /out/ /usr/local/lib/
+ENV LD_PRELOAD=/usr/local/lib/libhardened_malloc.so
 USER 65532:65532
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/node"]
@@ -72,6 +98,10 @@ COPY --from=docs pdf ./docs/pdf
 COPY --from=docs src ./docs/src
 COPY migrations ./migrations
 COPY --from=build --chown=65532:101 /out/tls /tls
+# hardened_malloc für alle Prozesse im Container (Prüfung: verify.sh → „hardened_malloc: Container“)
+# (fehlt die Bibliothek, weil die Paketquelle nicht erreichbar war, ignoriert der Lader LD_PRELOAD)
+COPY --from=hardened-malloc-glibc /out/ /usr/local/lib/
+ENV LD_PRELOAD=/usr/local/lib/libhardened_malloc.so
 USER 65532:65532
 EXPOSE 3000
 CMD ["dist/server.js"]

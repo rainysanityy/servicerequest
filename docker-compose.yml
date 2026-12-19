@@ -26,6 +26,10 @@ x-hardening: &hardening
       max-file: "5"
       tag: "{{.Name}}"
 
+# hardened_malloc (GrapheneOS) wird in jedes Image eingebaut – Quelle als zusätzlicher Build-Kontext
+x-hardened-malloc: &hardened-malloc-context
+  hardened_malloc: ./fedora-hardening/files/hardened_malloc
+
 services:
   # ---------------------------------------------------------------------------
   # Reverse Proxy (TLS-Terminierung, Security-Header, Rate Limiting)
@@ -34,6 +38,7 @@ services:
     <<: *hardening
     build:
       context: ./proxy
+      additional_contexts: *hardened-malloc-context
       args:
         # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
         HTTP_PROXY: ${HTTP_PROXY:-}
@@ -86,6 +91,7 @@ services:
     <<: *hardening
     build:
       context: ./frontend
+      additional_contexts: *hardened-malloc-context
       args:
         # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
         HTTP_PROXY: ${HTTP_PROXY:-}
@@ -119,6 +125,7 @@ services:
       context: ./backend
       # Dokumentation für Admin → Dokumente (PDFs in der Fassung dieses Code-Stands)
       additional_contexts:
+        <<: *hardened-malloc-context
         docs: ./docs
       # distroless (Standard, gcr.io) oder alpine (Docker Hub), siehe backend/Dockerfile
       target: ${BACKEND_RUNTIME:-distroless}
@@ -236,7 +243,19 @@ services:
   # ---------------------------------------------------------------------------
   db:
     <<: *hardening
-    image: docker.io/library/postgres:17-alpine
+    # Offizielles Image + hardened_malloc (hardened-malloc/Dockerfile ergänzt nur Bibliothek und LD_PRELOAD)
+    build:
+      context: ./hardened-malloc
+      additional_contexts: *hardened-malloc-context
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
+        APK_HTTP: ${APK_HTTP:-0}
+        BASE_IMAGE: ${POSTGRES_IMAGE:-docker.io/library/postgres:17-alpine}
+      secrets:
+        - build_ca
+    image: srp/db:${PORTAL_VERSION:-1.2.0}
     user: "70:70"
     environment:
       POSTGRES_DB: ${PORTAL_DB_NAME:-portal}
@@ -284,6 +303,7 @@ services:
     <<: *hardening
     build:
       context: ./keycloak
+      additional_contexts: *hardened-malloc-context
       args:
         # Proxy nur für den Build (npm/apk), aus der Umgebung der bauenden Shell
         HTTP_PROXY: ${HTTP_PROXY:-}
@@ -333,7 +353,19 @@ services:
 
   keycloak-db:
     <<: *hardening
-    image: docker.io/library/postgres:17-alpine
+    # Offizielles Image + hardened_malloc (hardened-malloc/Dockerfile ergänzt nur Bibliothek und LD_PRELOAD)
+    build:
+      context: ./hardened-malloc
+      additional_contexts: *hardened-malloc-context
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
+        APK_HTTP: ${APK_HTTP:-0}
+        BASE_IMAGE: ${POSTGRES_IMAGE:-docker.io/library/postgres:17-alpine}
+      secrets:
+        - build_ca
+    image: srp/keycloak-db:${PORTAL_VERSION:-1.2.0}
     user: "70:70"
     environment:
       POSTGRES_DB: keycloak

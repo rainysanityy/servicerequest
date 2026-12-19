@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.4"
+version: "1.5"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -214,6 +214,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 
 ## Plattform- und Containerhärtung
 
+* **Heap-Härtung mit GrapheneOS hardened_malloc (Dezember 2026, NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, Keycloak, beide PostgreSQL) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*); die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
 * **Fedora Server:** Minimalinstallation, SELinux *enforcing*, firewalld Default DROP, sysctl-Härtung, Modul-Blacklist, `/tmp` und `/dev/shm` mit `noexec,nosuid,nodev`, Coredumps aus, AIDE, chrony, automatische Sicherheitsupdates, Root-Login gesperrt – automatisiert durch `fedora-hardening/` (Ansible/Bash) inkl. Prüfskript `verify.sh`.
 * **Container:** Docker **rootless** (kein privilegierter Daemon), alle Prozesse non-root, `read_only` Root-FS mit tmpfs, `cap_drop: ALL`, `no-new-privileges`, PID-/CPU-/Speicherlimits, Healthchecks, Multi-Stage-Builds, distroless Runtime für das Backend (keine Shell).
 * **Netze:** Nur `edge` hat Außenverbindung; `app`, `data`, `iam-data` sind `internal`. Datenbanken sind nicht vom Proxy erreichbar.
@@ -342,3 +343,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.2 | Dezember 2026 | 2FA-Erzwingung bei Rollenwechsel, 2FA-Status und -Anforderung in der Kontoverwaltung, dienstliche TOTP-Apps (KeePass/Aegis) | ISB (ausstehend) |
 | 1.3 | Dezember 2026 | Grafana (S6, R24), Freischaltung von Abteilungsleitungen (R2), Ticket im Auftrag (R25), Zugangssperre/Pilotgruppe (R26) | ISB (ausstehend) |
 | 1.4 | Dezember 2026 | DSGVO-Auskunft nur für die Administration mit Pflicht-Vorgangsnummer und Audit (`admin.user.data_export`); GitHub-Update-Prüfung des Servers entfallen; *Admin → Dokumente* (PDFs nur über feste Kennungen, nur Admin) | ISB (ausstehend) |
+| 1.5 | Dezember 2026 | Heap-Härtung mit GrapheneOS hardened_malloc (Host-Dienste und Container) | ISB (ausstehend) |

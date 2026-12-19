@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.4"
+version: "1.5"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -114,6 +114,8 @@ sudo /srv/srp/app/fedora-hardening/scripts/verify.sh     # alle Prüfungen PASS
 Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz.
 
 Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Docker (mit slirp4netns-Porttreiber zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
+
+**Heap-Härtung (GrapheneOS hardened_malloc):** `harden.sh` richtet sie mit ein (Schritt 14d); auf einem bereits gehärteten Server nur diesen Schritt: `sudo /srv/srp/app/fedora-hardening/scripts/harden.sh --nur-hardened-malloc` (baut die Bibliothek aus `fedora-hardening/files/hardened_malloc`, Compiler nur für den Bau; startet `sshd`, `chronyd`, `rsyslog` einmal neu, offene SSH-Sitzungen bleiben). Die Container bringen sie im Image mit – nach dem Update (`scripts/update.sh`, baut neu) aktiv. Ist der Alpine-Spiegel beim Bau nicht erreichbar, entsteht das Image ohne die Bibliothek; `verify.sh` meldet das unter *hardened_malloc: Container*. Bricht ein Dienst mit einer `hardened_malloc`-Meldung ab, ist das ein erkannter Speicherfehler: als Sicherheitsvorfall behandeln, nicht einfach abschalten.
 
 **Test-/Schulungsumgebung unter WSL2:** `harden.sh` und `verify.sh` erkennen WSL2 und setzen alles Machbare wie auf einem echten Server um. SELinux und auditd sind im WSL-Kernel nicht vorhanden und werden als *N/A* ausgewiesen; für den Produktivbetrieb ist WSL2 nicht vorgesehen (Details: `fedora-hardening/README.md`).
 
@@ -475,3 +477,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.2 | Dezember 2026 | Personalnummer als Anmeldename und 2FA-Texte (Keycloak-Theme; bei bestehenden Installationen Image neu bauen und `keycloak-setup.sh` erneut ausführen), 2FA-Warnung und -Anforderung in der Kontoverwaltung |
 | 1.3 | Dezember 2026 | Grafana in Abnahme, Kapazität und Secrets; Hintergrundjobs; Pilotbetrieb, Zugangssperre und Wartung; weitere `.env`-Variablen (`AUTO_CLOSE_DAYS`, Freigabe-Erinnerung, Inaktivität, Prebuilt); Runbooks |
 | 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A); Test-Tickets (`load-test-tickets.sh`) und Prüfung im Preflight; GitHub-Update-Prüfung entfallen |
+| 1.5 | Dezember 2026 | Heap-Härtung (hardened_malloc): Einrichtung mit `harden.sh --nur-hardened-malloc`, Kontrolle nach Updates, Abbruch eines Dienstes als Sicherheitsvorfall |
