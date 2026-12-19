@@ -1278,7 +1278,7 @@ function UsersAdmin() {
 
       {status.data && !enabled ? (
         <div className="banner tone-neutral" role="status"><Icon name="info" />
-          Die Benutzerverwaltung ist nicht aktiv. Setzen Sie <span className="mono">KEYCLOAK_ADMIN_API_SECRET</span> (siehe Betriebskonzept), dann können Rollen hier vergeben werden.
+          Die Benutzerverwaltung ist nicht aktiv. Hinterlegen Sie das Secret des Clients portal-admin-api in <span className="mono">secrets/keycloak_admin_api_secret</span> (siehe Betriebskonzept), dann können Rollen hier vergeben werden.
         </div>
       ) : null}
 

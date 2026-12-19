@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -177,17 +177,17 @@ exit
 Passwort des Bootstrap-Kontos anzeigen:
 
 ```bash
-sudo grep KEYCLOAK_ADMIN_PASSWORD /srv/srp/app/.env
+sudo cat /srv/srp/app/secrets/keycloak_admin_password
 ```
 
 1. `https://servicedesk.firma.de/auth/admin/` öffnen, als `kc-bootstrap` anmelden und die Authenticator-App einrichten.
 2. Im Realm **master** unter *Users → Add user* ein persönliches Admin-Konto anlegen, unter *Credentials* ein Passwort setzen, unter *Role mapping* die Rolle **admin** zuweisen.
 3. Mit dem neuen Konto anmelden (Authenticator-App erneut einrichten).
 4. Das Konto **kc-bootstrap löschen**.
-5. Passwortzeile aus der Konfiguration entfernen:
+5. Bootstrap-Passwort leeren (wirkt beim nächsten Keycloak-Start):
 
 ```bash
-sudo -u srp sed -i '/^KEYCLOAK_ADMIN_PASSWORD=/d' /srv/srp/app/.env
+sudo srp-ctl ./scripts/init-secrets.sh --bootstrap-aus
 ```
 
 Weitere Rollen (UHD, Admin) vergeben Sie danach im Portal unter *Administration → Benutzer & Rollen*.
@@ -240,6 +240,25 @@ Das Portal zieht auf eine **neue VM** um; eine Umstellung im laufenden Betrieb g
 5. DNS bzw. IP umstellen, Anmeldung testen (bestehende Konten, Kennwörter und Zwei-Faktor bleiben erhalten), Exportdatei auf beiden Servern mit `shred -u` löschen. Die alte VM abschalten, aber erst nach der Abnahme löschen.
 
 Abbruch: auf dem alten Server als `srp` im Portal-Ordner `docker compose up -d`, dann läuft dort alles wie vorher.
+
+# Anwendungskontrolle, Köder und Geheimnisse
+
+Seit Dezember 2026 stehen die Keycloak-Passwörter (Datenbank, Bootstrap-Konto, Secret von `portal-admin-api`) **nicht mehr in `.env`**, sondern als Dateien in `secrets/`. Bestehende Installationen stellt `update.sh` automatisch um (Werte werden übernommen, die Zeilen aus `.env` entfernt).
+
+Auf bestehenden Servern zusätzlich einmalig (nur dieser Teil der Härtung, ohne die übrigen Einstellungen erneut abzufragen):
+
+```bash
+cd ~/servicerequest && git pull
+sudo fedora-hardening/scripts/harden.sh --nur-sicherheit
+```
+
+Das richtet ein:
+
+* **Anwendungskontrolle (fapolicyd)** im Beobachtungsmodus – sperrt nichts, protokolliert nur. Nach einer Woche `sudo anwendungskontrolle bericht`; ist er leer: `sudo anwendungskontrolle erzwingen`.
+* **Köderdatei** unter `/root` – jeder Lesezugriff ist ein Alarm in der Admin-Werkbank (Patch-Agent ab 1.4). Datei nicht öffnen. Die Audit-Regel greift nach dem nächsten Neustart.
+* den Befehl `geheimnisse`: Hat die VM ein **vTPM**, legt `sudo geheimnisse einrichten srp /srv/srp/app/secrets srp --notfall <BACKUP_AGE_RECIPIENT>` die Secret-Dateien verschlüsselt ab (im Betrieb nur im Arbeitsspeicher). Ohne vTPM bleibt `secrets/` wie bisher (nur für `srp` lesbar).
+
+`sudo fedora-hardening/scripts/verify.sh` zeigt alle drei im Abschnitt *Anwendungskontrolle, Köder, Geheimnisse*.
 
 # Betrieb
 

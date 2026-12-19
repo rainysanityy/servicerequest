@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.6"
+version: "1.7"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -143,9 +143,7 @@ vi .env
 | `PORTAL_HOSTNAME` | Öffentlicher FQDN | `portal.example.local` |
 | `ADMIN_ALLOW_CIDR` | Netz für Keycloak-Admin-Konsole; `all` = alle Netze | `all` oder `10.10.0.0/24` |
 | `ADMIN_ALLOW_CIDR_EXTRA` | zweites Netz für die Admin-Konsole | `127.0.0.1/32` (nur lokal) |
-| `KEYCLOAK_ADMIN_USER/PASSWORD` | Temporärer Bootstrap-Admin | zufällig erzeugt |
-| `KEYCLOAK_DB_PASSWORD` | Keycloak-DB | zufällig erzeugt |
-| `KEYCLOAK_ADMIN_API_SECRET` | Secret des Service-Accounts `portal-admin-api` (Benutzer & Rollen) | zufällig erzeugt |
+| `KEYCLOAK_ADMIN_USER` | Name des temporären Bootstrap-Admins (Passwort: `secrets/keycloak_admin_password`) | `kc-bootstrap` |
 | `ALLOWED_EMAIL_DOMAINS` | Domains für selbst registrierte Konten (kommagetrennt) | `firma.de,firma-gruppe.de` |
 | `RATE_LIMIT_MAX` | API-Requests/Minute je IP | `300` |
 | `RETENTION_TICKET_DAYS` | Anonymisierung abgeschlossener Tickets | `1095` |
@@ -183,7 +181,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
 2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format). Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
-4. **Bootstrap-Konto löschen** und `KEYCLOAK_ADMIN_PASSWORD` aus `.env` entfernen. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
+4. **Bootstrap-Konto löschen** und das Passwort leeren: `./scripts/init-secrets.sh --bootstrap-aus`. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
 5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`), `portal-api` (Audience), `portal-admin-api` (Service-Account) und `grafana` (vertraulich, Redirect `https://<host>/grafana/login/generic_oauth`, Anmelde-Flow `grafana-zugang`), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen. Client `grafana` und Flow legt `keycloak-setup.sh` an.
 6. **Benutzeranbindung:** *User Federation → LDAP/Active Directory* (Modus *READ_ONLY*, LDAPS, Bind-Konto mit Leserechten) einrichten; Gruppen über *group-ldap-mapper* auf `/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins` abbilden **oder** Gruppenmitgliedschaften direkt in Keycloak pflegen.
 7. **Kein Mailserver:** Die Selbstregistrierung arbeitet ohne E-Mail-Bestätigung; „Passwort vergessen“ ist deaktiviert. Passwörter setzt die Administration in Keycloak zurück (temporäres Passwort).
@@ -191,7 +189,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 9. Demo-Benutzer (nur Test) aus `keycloak/import/` entfernen (erledigt `prod-setup.sh`).
 10. **Login-Theme:** Das Image enthält das Theme `itportal` (Standard-Design, Dark/Light nach Systemeinstellung, Schrift lokal eingebunden). Der Realm-Import setzt es automatisch; bei bestehenden Realms unter *Realm settings → Themes → Login theme* `itportal` wählen. Anpassungen (Farben, Texte) erfolgen in `keycloak/themes/itportal/login/` (CSS-Variablen in `resources/css/itportal.css`, Texte in `messages/`), danach Image neu bauen.
 
-**Bestehende Installation (Realm bereits importiert):** Der Import überschreibt keinen vorhandenen Realm. Für Selbstregistrierung und Rollenverwaltung in der Admin-Konsole einmalig: *Realm settings → Login*: „User registration“ aktivieren, „Verify email“ und „Forgot password“ deaktivieren; *Realm settings → User registration → Default groups*: `/Mitarbeitende`; *Clients → Create*: `portal-admin-api` (Client authentication an, nur *Service accounts roles*), Secret = `KEYCLOAK_ADMIN_API_SECRET`; *Service account roles*: `realm-management` → `query-users`, `view-users`, `query-groups`, `manage-users`.
+**Bestehende Installation (Realm bereits importiert):** Der Import überschreibt keinen vorhandenen Realm. Für Selbstregistrierung und Rollenverwaltung in der Admin-Konsole einmalig: *Realm settings → Login*: „User registration“ aktivieren, „Verify email“ und „Forgot password“ deaktivieren; *Realm settings → User registration → Default groups*: `/Mitarbeitende`; *Clients → Create*: `portal-admin-api` (Client authentication an, nur *Service accounts roles*), Secret = Inhalt von `secrets/keycloak_admin_api_secret`; *Service account roles*: `realm-management` → `query-users`, `view-users`, `query-groups`, `manage-users`.
 
 ::: warning
 Der Realm-Import erfolgt nur, wenn der Realm noch nicht existiert. Spätere Änderungen werden **in der Admin-Konsole** vorgenommen und über den Export (`kc.sh export --realm itportal`) versioniert.
@@ -381,8 +379,16 @@ cd /srv/srp/app
 | Keycloak-Signaturschlüssel | jährlich | *Realm settings → Keys → Add provider (rsa-generated)*, alten Schlüssel nach Ablauf der Token-Laufzeit deaktivieren |
 | DB-Passwörter | jährlich / bei Personalwechsel | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
 | Grafana-Secrets | jährlich / bei Verdacht | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
-| `KEYCLOAK_ADMIN_API_SECRET` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `.env` übernehmen, `sudo srp-ctl restart backend` |
+| Secret `portal-admin-api` | jährlich / bei Verdacht | Keycloak: *Clients → portal-admin-api → Credentials → Regenerate*, Wert in `secrets/keycloak_admin_api_secret` schreiben (`chmod u+w` vorher, danach 0444), `sudo srp-ctl restart backend` |
 | SSH-Schlüssel der Admins | bei Ausscheiden sofort | `authorized_keys` bereinigen, Gruppe `sshusers` |
+
+## Anwendungskontrolle, Köder, Geheimnisse
+
+Secrets liegen als Dateien in `secrets/` (0444 in einem 0700-Ordner des Kontos `srp`), auch die Keycloak-Passwörter: `keycloak_db_password`, `keycloak_admin_password` (leer = kein Bootstrap-Konto), `keycloak_admin_api_secret`. `.env` enthält keine Passwörter mehr. Mit vTPM optional verschlüsselt auf der Platte (`sudo geheimnisse status`; bei Ausfall des TPM: `sudo geheimnisse notfall srp /var/lib/geheimnisse/srp/notfall.tar.age <age-Schlüssel>`).
+
+**Anwendungskontrolle (fapolicyd):** im Beobachtungsmodus wöchentlich `sudo anwendungskontrolle bericht`, bei leerem Bericht über 7 Tage `sudo anwendungskontrolle erzwingen`. Startet danach ein eigenes Werkzeug nicht: Bericht ansehen, bewusst vertrauen (`sudo anwendungskontrolle vertrauen /pfad`), nicht abschalten. Notfall: `sudo anwendungskontrolle beobachten`.
+
+**Köderdatei:** unter `/root`, nicht öffnen und nicht löschen. Ein Lesezugriff erscheint in der Admin-Werkbank als Alarm (*Sicherheit → Köder*) und ist wie ein Sicherheitsvorfall zu behandeln (Infosicherheitskonzept, Playbooks).
 
 ## Kopplung mit der Admin-Werkbank
 
@@ -479,3 +485,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.4 | Dezember 2026 | DSGVO-Auskunft als Datei im Portal statt SQL-Export (Anhang A); Test-Tickets (`load-test-tickets.sh`) und Prüfung im Preflight; GitHub-Update-Prüfung entfallen |
 | 1.5 | Dezember 2026 | Heap-Härtung (hardened_malloc): Einrichtung mit `harden.sh --nur-hardened-malloc`, Kontrolle nach Updates, Abbruch eines Dienstes als Sicherheitsvorfall |
 | 1.6 | Dezember 2026 | Betrieb auf AlmaLinux 10 mit rootless Podman (Quadlet, srp-ctl, Journal), Umzug per umzug-export/-import |
+| 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Köderdatei, Geheimnisse mit TPM |
