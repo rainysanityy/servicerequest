@@ -18,7 +18,7 @@
 #  Nur die Heap-Härtung (GrapheneOS hardened_malloc für sshd, chronyd, rsyslog) einrichten, ändert sonst nichts:
 #     sudo ./harden.sh --nur-hardened-malloc        (abschalten: sudo HARDENED_MALLOC=no ./harden.sh --nur-hardened-malloc)
 #
-#  Nur Anwendungskontrolle (fapolicyd, Beobachtungsmodus) und Köderdatei einrichten bzw. aktualisieren, ändert sonst nichts:
+#  Nur Anwendungskontrolle (fapolicyd, Beobachtungsmodus) und Honeypod-Datei einrichten bzw. aktualisieren, ändert sonst nichts:
 #     sudo ./harden.sh --nur-sicherheit       (scharf: sudo ANWENDUNGSKONTROLLE=erzwingen ./harden.sh --nur-sicherheit)
 #
 #  Optionen (Umgebungsvariablen):
@@ -43,7 +43,7 @@
 #     LOG_CLIENT_PAKET Zertifikatspaket vom Log-Server (logserver-ctl client-neu), optional
 #     ANWENDUNGSKONTROLLE beobachten (Standard beim ersten Mal) | erzwingen | aus – fapolicyd (anwendungskontrolle.sh);
 #                      ohne Angabe bleibt der zuletzt gewählte Modus
-#     KOEDER           yes (Standard) | no – Köderdatei mit Lockzugang svc-sicherung unter /root (koeder.sh),
+#     KOEDER           yes (Standard) | no – Honeypod-Datei mit Lockzugang svc-sicherung unter /root (koeder.sh),
 #                      jeder Lesezugriff wird von auditd erfasst und vom Patch-Agenten der Werkbank als Alarm gemeldet
 #
 #  WSL2 (Fedora unter Windows) wird erkannt: alles, was der WSL-Kernel kann, wird
@@ -195,9 +195,9 @@ sicherheit() {
     if [[ "$m" == aus ]]; then "${HERE}/anwendungskontrolle.sh" aus || true
     else "${HERE}/anwendungskontrolle.sh" einrichten "$m" || warn "Anwendungskontrolle konnte nicht eingerichtet werden"; fi
   fi
-  step "14f. Köderdatei: Lockzugang mit Alarm bei jedem Lesezugriff (OPS.1.1.5, DER.1)"
+  step "14f. Honeypod-Datei: Lockzugang mit Alarm bei jedem Lesezugriff (OPS.1.1.5, DER.1)"
   KOEDER="${KOEDER:-$([[ -f /etc/werkbank-koeder/aus ]] && echo no || echo yes)}"
-  "${HERE}/koeder.sh" "$([[ "$KOEDER" =~ ^(no|nein|0)$ ]] && echo --entfernen || echo --einrichten)" || warn "Köderdatei konnte nicht eingerichtet werden"
+  "${HERE}/koeder.sh" "$([[ "$KOEDER" =~ ^(no|nein|0)$ ]] && echo --entfernen || echo --einrichten)" || warn "Honeypod-Datei konnte nicht eingerichtet werden"
   # Werkzeug für die verschlüsselte Ablage der Geheimnisse (Einrichtung: Installationsanleitung, Abschnitt Geheimnisse)
   install -m 0755 -o root -g root "${HERE}/geheimnisse.sh" /usr/local/sbin/geheimnisse; restorecon -F /usr/local/sbin/geheimnisse 2>/dev/null || true
 }

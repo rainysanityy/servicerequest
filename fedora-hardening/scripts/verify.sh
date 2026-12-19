@@ -162,7 +162,7 @@ chk "Podman: SELinux-Trennung der Container"   '[[ "$(getenforce 2>/dev/null)" =
 chk "Quadlet: alle Units mit no-new-privileges, read-only, ohne Capabilities" '! grep -L "NoNewPrivileges=true" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "DropCapability=all" "$CC"/systemd/*/*.container | grep -q . && ! grep -L "ReadOnly=true" "$CC"/systemd/*/*.container | grep -q .'
 chk "Unnötige Dienste aus (cups/avahi)"       '! systemctl is-active cups avahi-daemon'
 
-sec "Anwendungskontrolle, Köder, Geheimnisse"
+sec "Anwendungskontrolle, Honeypod, Geheimnisse"
 # Anwendungskontrolle (anwendungskontrolle.sh): Modus beobachten = fapolicyd protokolliert nur, was gesperrt würde
 AK_T="Anwendungskontrolle (fapolicyd)"
 AK_M=$(tr -cd 'a-z' < /etc/anwendungskontrolle/modus 2>/dev/null)
@@ -179,13 +179,13 @@ else
   elif (( ak_n == 0 )); then warn "$AK_T" "Beobachtungsmodus, keine möglichen Sperren in 7 Tagen – scharf schalten: sudo anwendungskontrolle erzwingen"
   else warn "$AK_T" "Beobachtungsmodus: ${ak_n} Zugriff(e) wären in 7 Tagen gesperrt worden (${ak_top}). Prüfen: sudo anwendungskontrolle bericht"; fi
 fi
-# Köderdatei (koeder.sh): Lesezugriff = Alarm (Werkbank-Agent meldet ihn an die Werkbank)
+# Honeypod-Datei (koeder.sh): Lesezugriff = Alarm (Werkbank-Agent meldet ihn an die Werkbank)
 KD=$(awk -F= '$1=="KOEDER_DATEI"{print $2}' /etc/werkbank-koeder/koeder.env 2>/dev/null)
-if [[ $IS_WSL == yes ]]; then na "Köderdatei mit Alarm" "auditd im WSL-Kernel nicht verfügbar"
-elif [[ -f /etc/werkbank-koeder/aus ]]; then skip "Köderdatei mit Alarm" "Bewusst aus (KOEDER=no)."
-elif [[ -z "$KD" || ! -s "$KD" ]]; then fail "Köderdatei mit Alarm"; echo "        nicht eingerichtet – sudo ./harden.sh --nur-sicherheit"
-elif grep -q 'werkbank-koeder' < <(auditctl -l 2>/dev/null); then pass "Köderdatei mit Alarm"
-else warn "Köderdatei mit Alarm" "${KD} angelegt, die Audit-Regel greift nach dem nächsten Neustart (Regeln sind unveränderlich)"; fi
+if [[ $IS_WSL == yes ]]; then na "Honeypod-Datei mit Alarm" "auditd im WSL-Kernel nicht verfügbar"
+elif [[ -f /etc/werkbank-koeder/aus ]]; then skip "Honeypod-Datei mit Alarm" "Bewusst aus (KOEDER=no)."
+elif [[ -z "$KD" || ! -s "$KD" ]]; then fail "Honeypod-Datei mit Alarm"; echo "        nicht eingerichtet – sudo ./harden.sh --nur-sicherheit"
+elif grep -q 'werkbank-koeder' < <(auditctl -l 2>/dev/null); then pass "Honeypod-Datei mit Alarm"
+else warn "Honeypod-Datei mit Alarm" "${KD} angelegt, die Audit-Regel greift nach dem nächsten Neustart (Regeln sind unveränderlich)"; fi
 # Secrets des Portals verschlüsselt auf der Platte (geheimnisse.sh: systemd-creds mit TPM), im Betrieb nur im Arbeitsspeicher
 GH_T="Geheimnisse verschlüsselt abgelegt (TPM)"
 if [[ -f /etc/geheimnisse/srp.conf ]]; then

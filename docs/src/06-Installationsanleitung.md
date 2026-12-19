@@ -241,7 +241,7 @@ Das Portal zieht auf eine **neue VM** um; eine Umstellung im laufenden Betrieb g
 
 Abbruch: auf dem alten Server als `srp` im Portal-Ordner `docker compose up -d`, dann läuft dort alles wie vorher.
 
-# Anwendungskontrolle, Köder und Geheimnisse
+# Anwendungskontrolle, Honeypod und Geheimnisse
 
 Seit Dezember 2026 stehen die Keycloak-Passwörter (Datenbank, Bootstrap-Konto, Secret von `portal-admin-api`) **nicht mehr in `.env`**, sondern als Dateien in `secrets/`. Bestehende Installationen stellt `update.sh` automatisch um (Werte werden übernommen, die Zeilen aus `.env` entfernt).
 
@@ -255,10 +255,10 @@ sudo fedora-hardening/scripts/harden.sh --nur-sicherheit
 Das richtet ein:
 
 * **Anwendungskontrolle (fapolicyd)** im Beobachtungsmodus – sperrt nichts, protokolliert nur. Nach einer Woche `sudo anwendungskontrolle bericht`; ist er leer: `sudo anwendungskontrolle erzwingen`.
-* **Köderdatei** unter `/root` – jeder Lesezugriff ist ein Alarm in der Admin-Werkbank (Patch-Agent ab 1.4). Datei nicht öffnen. Die Audit-Regel greift nach dem nächsten Neustart.
+* **Honeypod-Datei** unter `/root` – jeder Lesezugriff ist ein Alarm in der Admin-Werkbank (Patch-Agent ab 1.4). Datei nicht öffnen. Die Audit-Regel greift nach dem nächsten Neustart.
 * den Befehl `geheimnisse`: Hat die VM ein **vTPM**, legt `sudo geheimnisse einrichten srp /srv/srp/app/secrets srp --notfall <BACKUP_AGE_RECIPIENT>` die Secret-Dateien verschlüsselt ab (im Betrieb nur im Arbeitsspeicher). Ohne vTPM bleibt `secrets/` wie bisher (nur für `srp` lesbar).
 
-`sudo fedora-hardening/scripts/verify.sh` zeigt alle drei im Abschnitt *Anwendungskontrolle, Köder, Geheimnisse*.
+`sudo fedora-hardening/scripts/verify.sh` zeigt alle drei im Abschnitt *Anwendungskontrolle, Honeypod, Geheimnisse*.
 
 # Betrieb
 
