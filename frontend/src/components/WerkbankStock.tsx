@@ -1,11 +1,11 @@
 /**
  * Lager der Admin-Werkbank im Portal (nur UHD/Admin, nur wenn die Kopplung eingerichtet ist).
  * - StockAlert: Hinweis, welche Artikel leer oder unter Mindestbestand sind.
- * - StockIssueCard: Gerät oder Menge direkt aus dem Ticket ausbuchen.
+ * - StockIssueCard: mehrere Geräte und Artikel in einem Schritt aus dem Ticket ausbuchen.
  * - TicketStockCard: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon aus dem Lager hat.
  */
-import { useMemo, useState } from 'react';
-import { api } from '../api/client';
+import { useRef, useState } from 'react';
+import { api, ApiError } from '../api/client';
 import { Icon } from './Icon';
 import { ErrorBanner, useApi, useSnackbar } from './ui';
 
@@ -46,56 +46,143 @@ export function StockAlert({ state, compact = false }: { state: StockState | nul
   );
 }
 
+/** Eine ausgewählte Position. positionId bleibt über alle Versuche gleich, damit nichts doppelt gebucht wird. */
+interface Pick { positionId: string; article: StockArticle; deviceId: string; serial: string; qty: number; message?: string; unclear?: boolean }
+interface IssueResult { positionId: string; state: 'booked' | 'failed' | 'unclear' | 'skipped'; text: string; message?: string }
+const MAX_PICKS = 20;
+const UNCLEAR = 'Keine Antwort erhalten. Ob gebucht wurde, ist offen.';
+
 export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { ticketId: string; requesterName: string; stock: SiteStock | undefined; onIssued: () => void }) {
   const snack = useSnackbar();
-  const [articleId, setArticleId] = useState('');
-  const [deviceId, setDeviceId] = useState('');
-  const [qty, setQty] = useState(1);
+  const [picks, setPicks] = useState<Pick[]>([]);
   const [person, setPerson] = useState(requesterName);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const article = useMemo(() => stock?.articles.find((a) => a.id === articleId) ?? null, [stock, articleId]);
-  const devices = useApi(() => (article?.serialized && stock ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`, { siteId: stock.id }) : Promise.resolve([])), [article?.id, stock?.id]);
-  if (!stock || stock.error) return null;
+  const [outcome, setOutcome] = useState<{ booked: string[]; open: number } | null>(null);
+  const [round, setRound] = useState(0);
+  const running = useRef(false);
+  // Nach einer Störung die offenen Positionen weiter zeigen, auch wenn das Lager selbst gerade fehlt
+  if ((!stock || stock.error) && !picks.length) return null;
+  const articles = stock?.articles ?? [];
+  const categories = [...new Set(articles.map((a) => a.category))];
+  const picked = (a: StockArticle) => picks.filter((p) => p.article.id === a.id).length;
+  // Geräte einzeln je Seriennummer, sonst eine Zeile mit Menge
+  const full = (a: StockArticle) => picked(a) >= (a.serialized ? a.in_stock : 1);
+  const change = (id: string, patch: Partial<Pick>) => setPicks((l) => l.map((p) => (p.positionId === id ? { ...p, ...patch, message: undefined } : p)));
+  const add = (id: string) => {
+    const article = articles.find((a) => a.id === id);
+    if (!article) return;
+    setOutcome(null); setError(null);
+    setPicks((l) => [...l, { positionId: crypto.randomUUID(), article, deviceId: '', serial: '', qty: 1 }]);
+  };
+  const unclear = picks.some((p) => p.unclear);
+  const missing = picks.some((p) => p.article.serialized && !p.deviceId);
+
   const submit = async () => {
-    setBusy(true); setError(null);
+    if (running.current) return; // zweiter Klick, bevor der Knopf gesperrt ist
+    running.current = true;
+    setBusy(true); setError(null); setOutcome(null);
     try {
-      const r = await api.post<{ text: string; duplicate: boolean }>(`/api/support/tickets/${ticketId}/stock-issue`, {
-        articleId, deviceId: article?.serialized ? deviceId : undefined, quantity: article?.serialized ? 1 : qty, person, note, positionId: crypto.randomUUID(),
+      const { results } = await api.post<{ results: IssueResult[] }>(`/api/support/tickets/${ticketId}/stock-issue`, {
+        items: picks.map((p) => ({ positionId: p.positionId, articleId: p.article.id, ...(p.article.serialized ? { deviceId: p.deviceId } : { quantity: p.qty }) })),
+        person, note,
       });
-      snack(`Ausgebucht: ${r.text}`);
-      setArticleId(''); setDeviceId(''); setQty(1); setNote('');
+      const booked = results.filter((r) => r.state === 'booked').map((r) => r.text);
+      const rest = picks.flatMap((p): Pick[] => {
+        const r = results.find((x) => x.positionId === p.positionId);
+        if (r?.state === 'booked') return [];
+        // Abgelehntes Gerät: anderes wählen lassen
+        const again = r?.state === 'failed' && p.article.serialized ? { deviceId: '', serial: '' } : {};
+        return [{ ...p, ...again, unclear: r?.state === 'unclear', message: r?.message ? `${p.serial ? `${p.serial}: ` : ''}${r.message}` : undefined }];
+      });
+      setPicks(rest);
+      if (rest.length) setOutcome({ booked, open: rest.length });
+      else { snack(`Ausgebucht: ${booked.join(', ')}`); setNote(''); }
       onIssued();
-    } catch (e) { setError(e); } finally { setBusy(false); }
+    } catch (e) {
+      setError(e);
+      // Nur wenn sicher nichts gebucht wurde, bleiben die Zeilen frei änderbar
+      const nothing = e instanceof ApiError && (e.status < 500 || e.code === 'stock_unavailable' || e.code === 'auth_unavailable');
+      if (!nothing) setPicks((l) => l.map((p) => ({ ...p, unclear: true, message: UNCLEAR })));
+    } finally {
+      running.current = false;
+      setBusy(false); setRound((r) => r + 1);
+    }
   };
   return (
     <section className="card stack" aria-label="Aus dem Lager ausgeben">
-      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager {stock.name} ausgeben</strong></div>
+      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager{stock ? ` ${stock.name}` : ''} ausgeben</strong></div>
       <ErrorBanner error={error} />
-      <div className="field"><label htmlFor="st-art">Artikel</label>
-        <select id="st-art" className="select" value={articleId} onChange={(e) => { setArticleId(e.target.value); setDeviceId(''); }}>
-          <option value="">Bitte wählen</option>
-          {stock.articles.map((a) => <option key={a.id} value={a.id} disabled={a.in_stock === 0}>{title(a)} – {a.in_stock === 0 ? 'nicht auf Lager' : `${a.in_stock} verfügbar`}</option>)}
-        </select></div>
-      {article?.serialized ? (
-        <div className="field"><label htmlFor="st-dev">Gerät (Seriennummer)</label>
-          <select id="st-dev" className="select" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-            <option value="">Bitte wählen</option>
-            {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.serial_no}{d.asset_tag ? ` · ${d.asset_tag}` : ''}</option>)}
-          </select></div>
-      ) : article ? (
-        <div className="field"><label htmlFor="st-qty">Menge</label>
-          <input id="st-qty" className="input" type="number" min={1} max={article.in_stock} value={qty} onChange={(e) => setQty(Math.max(1, Math.trunc(Number(e.target.value) || 1)))} /></div>
+      {outcome ? (
+        <div className={`banner ${outcome.booked.length ? 'tone-warning' : 'tone-error'}`} role="alert"><Icon name="warning" />
+          <div>
+            {outcome.booked.length ? <><strong>Gebucht:</strong> {outcome.booked.join(', ')}.{' '}</> : null}
+            <strong>{outcome.open === 1 ? 'Eine Position ist noch offen' : `${outcome.open} Positionen sind noch offen`}</strong>, der Grund steht darunter.
+          </div>
+        </div>
       ) : null}
-      <div className="field"><label htmlFor="st-person">Ausgegeben an</label>
-        <input id="st-person" className="input" value={person} onChange={(e) => setPerson(e.target.value)} /></div>
-      <div className="field"><label htmlFor="st-note">Notiz (optional)</label>
-        <input id="st-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-      <button className="btn filled" disabled={busy || !article || !person.trim() || (article.serialized && !deviceId)} onClick={() => void submit()}>
-        <Icon name="check" size={18} /> Ausbuchen</button>
-      <p className="body-s muted mt-0">Bucht in der Werkbank aus (Journal mit Ticketnummer) und vermerkt es hier als interne Notiz.</p>
+      {picks.length ? (
+        <ul className="stock-picks" aria-label="Ausgewählt">
+          {picks.map((p) => (
+            <PickRow key={p.positionId} pick={p} siteId={stock?.id} round={round} busy={busy} article={articles.find((a) => a.id === p.article.id) ?? p.article}
+              taken={picks.filter((o) => o !== p).map((o) => o.deviceId)}
+              onChange={(patch) => change(p.positionId, patch)} onRemove={() => setPicks((l) => l.filter((x) => x.positionId !== p.positionId))} />
+          ))}
+        </ul>
+      ) : null}
+      <div className="field"><label htmlFor="st-art">{picks.length ? 'Weiteres hinzufügen' : 'Geräte und Zubehör auswählen'}</label>
+        <select id="st-art" className="select" value="" disabled={busy || picks.length >= MAX_PICKS} onChange={(e) => add(e.target.value)}>
+          <option value="">{picks.length >= MAX_PICKS ? `Höchstens ${MAX_PICKS} Positionen auf einmal` : 'Bitte wählen, auch mehrere nacheinander'}</option>
+          {categories.map((c) => (
+            <optgroup key={c} label={c || 'Sonstiges'}>
+              {articles.filter((a) => a.category === c).map((a) => (
+                <option key={a.id} value={a.id} disabled={a.in_stock === 0 || full(a)}>
+                  {title(a)} – {a.in_stock === 0 ? 'nicht auf Lager' : full(a) ? 'ausgewählt' : `${a.in_stock} verfügbar`}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select></div>
+      <div className="stock-to">
+        <div className="field"><label htmlFor="st-person">Ausgegeben an</label>
+          <input id="st-person" className="input" maxLength={160} value={person} disabled={busy || unclear} onChange={(e) => setPerson(e.target.value)} /></div>
+        <div className="field"><label htmlFor="st-note">Notiz (optional)</label>
+          <input id="st-note" className="input" maxLength={300} value={note} disabled={busy || unclear} onChange={(e) => setNote(e.target.value)} /></div>
+      </div>
+      <button className="btn filled" disabled={busy || !picks.length || missing || !person.trim()} onClick={() => void submit()}>
+        <Icon name="check" size={18} /> {busy ? 'Wird ausgebucht …' : picks.length > 1 ? `${picks.length} Positionen ausbuchen` : 'Ausbuchen'}</button>
+      <p className="body-s muted mt-0">
+        {unclear ? 'Bei offenen Positionen einfach noch einmal ausbuchen: Was schon gebucht ist, wird nicht doppelt gebucht.'
+          : missing ? 'Bitte noch jedes Gerät (Seriennummer) wählen.'
+            : 'Bucht in der Werkbank aus (Journal mit Ticketnummer) und vermerkt es hier als interne Notiz.'}</p>
     </section>
+  );
+}
+
+function PickRow({ pick, article, siteId, round, busy, taken, onChange, onRemove }: {
+  pick: Pick; article: StockArticle; siteId: string | undefined; round: number; busy: boolean; taken: string[]; onChange: (patch: Partial<Pick>) => void; onRemove: () => void;
+}) {
+  const name = title(article);
+  const choose = article.serialized && !pick.unclear && !!siteId;
+  // round: nach jedem Versuch neu laden, vergriffene Geräte verschwinden aus der Auswahl
+  const devices = useApi(() => (choose ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`, { siteId }) : Promise.resolve([])), [article.id, siteId, choose, round]);
+  return (
+    <li className="stock-pick">
+      <span className="stock-pick-name">{name}</span>
+      {pick.unclear ? <span className={article.serialized ? 'mono body-s' : 'body-s'}>{article.serialized ? pick.serial : `${pick.qty} Stück`}</span>
+        : article.serialized ? (
+          <select className="select" aria-label={`Gerät (Seriennummer) für ${name}`} value={pick.deviceId} disabled={busy}
+            onChange={(e) => onChange({ deviceId: e.target.value, serial: devices.data?.find((d) => d.id === e.target.value)?.serial_no ?? '' })}>
+            <option value="">{devices.error ? 'Geräte nicht abrufbar' : 'Seriennummer wählen'}</option>
+            {(devices.data ?? []).filter((d) => !taken.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.serial_no}{d.asset_tag ? ` · ${d.asset_tag}` : ''}</option>)}
+          </select>
+        ) : (
+          <input className="input" type="number" min={1} max={Math.min(100, article.in_stock)} aria-label={`Menge für ${name}`} value={pick.qty} disabled={busy}
+            onChange={(e) => onChange({ qty: Math.max(1, Math.min(100, article.in_stock, Math.trunc(Number(e.target.value) || 1))) })} />
+        )}
+      {pick.unclear ? null : <button type="button" className="icon-btn" aria-label={`${name} entfernen`} title="Entfernen" disabled={busy} onClick={onRemove}><Icon name="close" size={18} /></button>}
+      {pick.message ? <span className="stock-pick-msg body-s">{pick.message}</span> : null}
+    </li>
   );
 }
 

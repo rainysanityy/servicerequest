@@ -203,7 +203,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
           {/* am Handy unter den Nachrichten (CSS order): Antworten ist der häufigere Schritt */}
           {showSupportPanel ? (
             <div className="stack stock-cards">
-              {support?.stock === 'write' && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} stock={stock.data?.sites[0]} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
+              {support?.stock === 'write' && !t.is_final ? <StockIssueCard key={`${t.id}:${siteId}`} ticketId={t.id} requesterName={t.requester_name} stock={stock.data?.sites[0]} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
               {showSupportPanel && stock.data?.enabled ? <TicketStockCard ticketId={t.id} ticketNumber={t.number ?? ""} requesterName={t.requester_name} version={stockVersion} /> : null}
             </div>
           ) : null}

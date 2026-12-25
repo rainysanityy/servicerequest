@@ -1227,6 +1227,16 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
   .split > .stack > .stock-cards { order: 1; }
 }
 .stock-cards:empty { display: none; }
+.stock-picks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-medium); }
+.stock-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px) 40px; gap: 4px 12px; align-items: center; padding: 8px 8px 8px 14px; }
+.stock-pick + .stock-pick { border-top: 1px solid var(--md-sys-color-outline-variant); }
+.stock-pick-name { font-weight: 600; overflow-wrap: anywhere; }
+.stock-pick-msg { grid-column: 1 / -1; color: var(--md-sys-color-error); }
+.stock-to { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+@media (max-width: 600px) {
+  .stock-pick { grid-template-columns: minmax(0, 1fr) 40px; }
+  .stock-pick-name { grid-column: 1 / -1; }
+}
 
 /* ---------------- Administration: Dienststellen ---------------- */
 .site-tabs { margin-bottom: 0; }

@@ -1,4 +1,4 @@
-import { createPrivateKey, randomUUID, X509Certificate } from 'node:crypto';
+import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
@@ -9,18 +9,34 @@ import { assertTicketRight, requireRight, scopeOf, seesSite, siteIds } from '../
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { HttpError, line } from '../util.js';
+import { withTx } from '../db.js';
 import { errorDetail, type WerkbankClient } from '../werkbank.js';
 import { installTlsFiles } from './tls.js';
 
-const IssueBody = z.object({
+/** Eine Position der Ausgabe. positionId vergibt die Oberfläche und behält sie bei jedem neuen Versuch, daran erkennt die Werkbank Wiederholungen. */
+const IssueItem = z.object({
+  positionId: z.string().uuid(),
   articleId: z.string().uuid(),
   deviceId: z.string().uuid().optional(),
   quantity: z.number().int().min(1).max(100).default(1),
+}).strict();
+const unique = (ids: (string | undefined)[]) => { const v = ids.filter(Boolean); return new Set(v).size === v.length; };
+const IssueBody = z.object({
+  items: z.array(IssueItem).min(1).max(20)
+    .refine((l) => unique(l.map((i) => i.positionId)), 'Position doppelt angegeben')
+    .refine((l) => unique(l.map((i) => i.deviceId)), 'Ein Gerät ist mehrfach ausgewählt'),
   person: line(1, 160),
   note: line(0, 300).default(''),
-  // je Klick neu erzeugt; Wiederholungen derselben Position bucht die Werkbank nicht doppelt
-  positionId: z.string().uuid().default(() => randomUUID()),
 }).strict();
+type IssueItem = z.infer<typeof IssueItem>;
+
+/**
+ * Ergebnis je Position: booked = ausgebucht (auch schon bei einem früheren Versuch), failed = abgelehnt und nicht gebucht,
+ * unclear = keine brauchbare Antwort, kann gebucht sein, skipped = nach einer Störung nicht mehr versucht.
+ */
+interface IssueResult { positionId: string; state: 'booked' | 'failed' | 'unclear' | 'skipped'; text: string; message?: string }
+/** Danach beginnt keine neue Position mehr, damit die Antwort vor dem Zeitlimit des Proxys (30 s) ankommt */
+const ISSUE_BUDGET_MS = 12_000;
 
 /** Lager der Werkbank im Portal, je Dienststelle getrennt (Administration; UHD nach Rolle der Dienststelle). Ohne Konfiguration: { enabled: false }. */
 export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
@@ -76,7 +92,7 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     }
   });
 
-  app.post('/api/support/tickets/:id/stock-issue', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/api/support/tickets/:id/stock-issue', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     const user = mustUser(req);
     const id = z.string().uuid().parse((req.params as { id: string }).id);
@@ -89,21 +105,63 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     await assertTicketRight(pool, req, 'stock', 'write', t.site_id);
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
     if (!t.site_id) throw new HttpError(409, 'Ordnen Sie das Ticket zuerst einer Dienststelle zu. Ausgegeben wird aus deren Lager.', 'site_required');
+    const started = Date.now();
+    // Bezeichnungen für Notiz und Meldungen; ist die Werkbank nicht erreichbar, endet es hier, bevor etwas gebucht ist
+    const stock = await wb.stock(t.site_id).catch((e: unknown) => { throw new HttpError(503, `${problem(req, e)} Es wurde nichts gebucht.`, 'stock_unavailable'); });
+    const names = new Map(stock.map((a) => [a.id, [a.manufacturer, a.name].filter(Boolean).join(' ')]));
     // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
     const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();
-    const r = await wb.issue({ siteId: t.site_id, ref: `${t.number}:${b.positionId}`, ticket: t.number, person: b.person, actor: user.username,
-      ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}),
-      articleId: b.articleId, deviceId: b.deviceId, quantity: b.quantity, note: b.note });
-    const what = r.movement.serial_no ? `Gerät ${r.movement.serial_no}` : `${Math.abs(r.movement.quantity)} Stück`;
-    if (!r.duplicate) {
-      // Interne Notiz am Ticket, damit die Ausgabe im Verlauf steht
-      await pool.query('INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,true)',
-        [id, user.sub, 'first-level', `Aus dem Lager ausgebucht: ${what} an ${b.person}${b.note ? ` (${b.note})` : ''}.`]);
+    const common = { siteId: t.site_id, ticket: t.number, person: b.person, actor: user.username, note: b.note,
+      ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}) };
+    const issue = (i: IssueItem) => wb.issue({ ...common, ref: `${t.number}:${i.positionId}`, articleId: i.articleId, deviceId: i.deviceId, quantity: i.quantity });
+
+    // Jede Position einzeln: Was nicht mehr da ist, hält den Rest nicht auf.
+    const results: IssueResult[] = [];
+    const booked: { item: IssueItem; text: string; duplicate: boolean }[] = [];
+    let stopped = false;
+    for (const item of b.items) {
+      const { positionId } = item;
+      const name = names.get(item.articleId) ?? 'Artikel';
+      if (stopped || Date.now() - started > ISSUE_BUDGET_MS) {
+        results.push({ positionId, state: 'skipped', text: name, message: 'Noch nicht gebucht. Bitte erneut ausbuchen.' });
+        continue;
+      }
+      try {
+        const r = await issue(item).catch((e: unknown) => {
+          // Läuft dieselbe Position gerade in einer zweiten Anfrage, meldet die Werkbank „nicht mehr auf Lager“; die Wiederholung findet deren Buchung.
+          if (e instanceof HttpError && e.statusCode === 409) return issue(item);
+          throw e;
+        });
+        const text = r.movement.serial_no ? `${name} ${r.movement.serial_no}` : `${Math.abs(r.movement.quantity)} × ${name}`;
+        booked.push({ item, text, duplicate: r.duplicate });
+        results.push({ positionId, state: 'booked', text });
+      } catch (e) {
+        if (e instanceof HttpError && e.statusCode < 500) { results.push({ positionId, state: 'failed', text: name, message: e.message }); continue; }
+        req.log.warn({ err: errorDetail(e) }, 'werkbank stock issue failed');
+        stopped = true;
+        results.push({ positionId, state: 'unclear', text: name, message: 'Die Werkbank hat nicht geantwortet. Ob gebucht wurde, ist offen.' });
+      }
     }
-    await writeAudit(pool, req, { action: 'ticket.stock_issue', entityType: 'ticket', entityId: t.number,
-      details: { article: b.articleId, device: b.deviceId ?? null, quantity: b.quantity, duplicate: r.duplicate } });
-    reply.code(r.duplicate ? 200 : 201);
-    return { ok: true, duplicate: r.duplicate, text: what };
+
+    if (booked.length) {
+      await withTx(pool, async (c) => {
+        // Sperre am Ticket: Zwei gleichzeitige Anfragen vermerken dieselbe Position nur einmal. Ging beim ersten Versuch
+        // die Antwort verloren, fehlt der Vermerk noch und wird jetzt nachgeholt.
+        await c.query('SELECT 1 FROM tickets WHERE id = $1 FOR UPDATE', [id]);
+        const { rows: done } = await c.query<{ position: string }>(
+          `SELECT details->>'position' AS position FROM audit_log WHERE action = 'ticket.stock_issue' AND entity_type = 'ticket' AND entity_id = $1`, [t.number]);
+        const fresh = booked.filter((x) => !done.some((d) => d.position === x.item.positionId));
+        if (!fresh.length) return;
+        // Interne Notiz am Ticket, damit die Ausgabe im Verlauf steht
+        await c.query('INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,true)',
+          [id, user.sub, 'first-level', `Aus dem Lager ausgebucht an ${b.person}${b.note ? ` (${b.note})` : ''}: ${fresh.map((x) => x.text).join(', ')}.`.slice(0, 5000)]);
+        for (const x of fresh) {
+          await writeAudit(c, req, { action: 'ticket.stock_issue', entityType: 'ticket', entityId: t.number,
+            details: { article: x.item.articleId, device: x.item.deviceId ?? null, quantity: x.item.quantity, duplicate: x.duplicate, position: x.item.positionId } });
+        }
+      });
+    }
+    return { results };
   });
 }
 
