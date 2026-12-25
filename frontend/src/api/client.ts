@@ -1,4 +1,5 @@
-import { getAccessToken, keycloak } from '../auth/keycloak';
+import { authSession, getAccessToken, keycloak } from '../auth/keycloak';
+import { AuthUnavailableError, SessionEndedError } from '../auth/session';
 
 export class ApiError extends Error {
   constructor(
@@ -9,6 +10,16 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Token für eine Anfrage; Störungen der Anmeldung als verständliche Meldung (ohne die Seite zu verlassen). */
+export async function accessToken(): Promise<string> {
+  return getAccessToken().catch(authError);
+}
+function authError(e: unknown): never {
+  if (e instanceof AuthUnavailableError) throw new ApiError(503, 'Die Anmeldung ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.', [], 'auth_unavailable');
+  if (e instanceof SessionEndedError) throw new ApiError(401, 'Sitzung abgelaufen');
+  throw e;
 }
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -26,18 +37,23 @@ function buildUrl(path: string, query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const token = await getAccessToken();
-  const res = await fetch(buildUrl(path, query), {
+  const send = async () => fetch(buildUrl(path, query), {
     method,
     credentials: 'omit',
     cache: 'no-store',
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${await accessToken()}`,
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  let res = await send();
+  if (res.status === 401) {
+    // Token abgelehnt: einmal erneuern und wiederholen (die Anfrage wurde nicht ausgeführt), erst dann neu anmelden
+    await authSession()?.refresh().catch(authError);
+    res = await send();
+  }
   if (res.status === 401) {
     await keycloak().login();
     throw new ApiError(401, 'Sitzung abgelaufen');
@@ -56,7 +72,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
 
 /** Datei herunterladen (mit Anmeldung) – z. B. den XML-Export der Statistik. */
 async function download(path: string, query: Query | undefined, fallbackName: string, body?: unknown): Promise<void> {
-  const token = await getAccessToken();
+  const token = await accessToken();
   const res = await fetch(buildUrl(path, query), {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'omit', cache: 'no-store',
@@ -79,7 +95,7 @@ async function download(path: string, query: Query | undefined, fallbackName: st
 async function openInTab(path: string): Promise<void> {
   const tab = window.open('', '_blank');
   try {
-    const token = await getAccessToken();
+    const token = await accessToken();
     const res = await fetch(buildUrl(path), { credentials: 'omit', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: '*/*' } });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };

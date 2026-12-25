@@ -32,7 +32,6 @@ jobs:
       - run: npm run build
       - name: Abhängigkeiten prüfen (npm audit)
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
 
   frontend:
     name: Frontend – Typecheck, Tests, Build
@@ -53,7 +52,6 @@ jobs:
       - run: npm run build
       - name: Abhängigkeiten prüfen (npm audit)
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
 
   database:
     name: Datenbank – Migrationen gegen PostgreSQL 17

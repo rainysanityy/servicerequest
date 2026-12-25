@@ -1151,3 +1151,11 @@ table.data.rights-table { width: auto; min-width: 100%; }
 .rights-table .select { width: 180px; }
 .rights-table .select.off { color: var(--md-sys-color-on-surface-variant); background: transparent; }
 @media (max-width: 600px) { .rights-table tbody th > span { display: none; } .rights-table th:first-child { min-width: 130px; width: 130px; } }
+
+/* Hinweis bei Störung der Anmeldung (components/SessionBanner): über allem, ohne den Inhalt zu verschieben */
+.session-banner-host { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(720px, calc(100vw - 24px)); pointer-events: none; }
+.session-banner { pointer-events: auto; align-items: center; box-shadow: var(--md-sys-elevation-3); }
+.session-banner > div { flex: 1; min-width: 0; }
+.session-banner > .btn { flex: none; color: inherit; }
+@media (max-width: 840px) { .session-banner-host { bottom: 92px; } }
+@media print { .session-banner-host { display: none; } }
