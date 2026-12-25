@@ -162,7 +162,7 @@ function VehicleDialog({ id }: { id?: string }) {
   }
   return (
     <FormDialog wide title={v ? 'Fahrzeug bearbeiten' : 'Fahrzeug anlegen'} submit="Speichern" onClose={close}
-      extra={v && !used ? <button type="button" className="btn text danger" onClick={() => setDrop(true)}>Löschen</button> : null}
+      extra={v && !used ? <button type="button" className="btn text danger-text" onClick={() => setDrop(true)}>Löschen</button> : null}
       onSubmit={async (f, files) => {
         const body = { plate: f['plate'], name: f['name'], type: f['type'], fuel: f['fuel'], seats: Number(f['seats']), km: Number(f['km']), place: f['place'], key_no: f['key'],
           hu: f['hu'] || null, uvv: f['uvv'] || null, note: f['note'], bookable: f['bookable'] === '1', active: v ? f['active'] === '1' : true };

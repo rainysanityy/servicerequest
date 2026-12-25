@@ -269,7 +269,7 @@ function RoomDialog({ room, onClose, onDone }: { room?: Room; onClose: () => voi
   if (drop && room) return <Confirm title="Raum löschen?" label="Löschen" text={`„${room.name}“ wird endgültig gelöscht. Das geht nur, solange es keine Buchungen gibt.`} onClose={onClose} onYes={async () => { await api.post(`/api/rooms/list/${room.id}/delete`); snack(`${room.name} gelöscht`); onDone(); }} />;
   return (
     <FormDialog wide title={room ? 'Raum bearbeiten' : 'Raum anlegen'} submit="Speichern" onClose={onClose}
-      extra={room && isAdmin ? <button type="button" className="btn text danger" onClick={() => setDrop(true)}>Löschen</button> : null}
+      extra={room && isAdmin ? <button type="button" className="btn text danger-text" onClick={() => setDrop(true)}>Löschen</button> : null}
       onSubmit={async (f) => {
         const body = { name: f['name'], location: f['location'], seats: Number(f['seats']), equipment: [...new Set(f['equipment']!.split(',').map((x) => x.trim()).filter(Boolean))], note: f['note'], needs_approval: f['approval'] === '1', active: f['active'] === '1', ...(isAdmin ? { managers: managers.map((p) => p.sub) } : {}) };
         await (room ? api.put(`/api/rooms/list/${room.id}`, body) : api.post('/api/rooms/list', body));
