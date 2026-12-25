@@ -51,8 +51,10 @@ const BeneficiaryDoneBody = z
 export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const support = requireRole(pool, 'first-level', 'admin');
 
+  /** Kennzahlen über der Warteschlange; mit site nur für diese Dienststelle, wie die Liste darunter. */
   app.get('/api/support/stats', { preHandler: support }, async (req) => {
     const user = mustUser(req);
+    const { site } = z.object({ site: uuid.optional() }).strict().parse(req.query);
     const { rows } = await pool.query(
       `SELECT count(*) FILTER (WHERE t.status = 'new')                                  AS new,
               count(*) FILTER (WHERE t.status = 'new' AND t.assignee_sub IS NULL)        AS unassigned,
@@ -63,8 +65,8 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
               count(*) FILTER (WHERE t.resolved_at > now() - interval '7 days')         AS resolved_7d,
               count(*) FILTER (WHERE NOT s.is_final AND t.snoozed_until > now())        AS snoozed
          FROM tickets t JOIN ticket_statuses s ON s.code = t.status
-        WHERE ${siteSql(2)}`,
-      [user.sub, siteIds(await scopeOf(pool, user))],
+        WHERE ${siteSql(2)} AND ($3::uuid IS NULL OR t.site_id = $3)`,
+      [user.sub, siteIds(await scopeOf(pool, user)), site ?? null],
     );
     return rows[0];
   });

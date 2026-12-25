@@ -282,6 +282,11 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     await create(haupt, 'Zählt nur am Hauptstandort');
     const after = await read();
     expect(after.map((r, i) => r.map((v, j) => v - before[i]![j]!))).toEqual([[1, 1, 1], [0, 0, 0], [1, 1, 1]]);
+    // Kennzahlen über der Warteschlange folgen dem Filter, ohne fremde Dienststellen zu öffnen
+    const filtered = async (u: U, site: string) => Number((await call(u, 'GET', `/api/support/stats?site=${site}`)).body['unassigned']);
+    expect(await filtered(ada, haupt)).toBeGreaterThan(0);
+    expect((await filtered(ada, haupt)) + (await filtered(ada, neben))).toBeLessThanOrEqual(await queue(ada));
+    expect(await filtered(nele, haupt)).toBe(0);
   });
 
   it('im Auftrag für eine andere Dienststelle: angelegt, aber nicht einsehbar', async () => {

@@ -47,12 +47,13 @@ export default function SupportQueue() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const stats = useApi(() => api.get<Stats>('/api/support/stats'), [params.toString()]);
   // Dienststelle anzeigen und filtern, sobald mehr als eine sichtbar ist (Administration: alle, auch nicht mehr wählbare)
   const isAdmin = hasRole('admin'), seesAll = me.seesAllSites;
   // UHD mit Einsicht in alle Dienststellen: zuerst die eigene Warteschlange
   const homeQueue = !isAdmin && seesAll && me.sites.length === 1 ? me.sites[0]!.id : '';
   const site = get('site') || homeQueue;
+  const siteParam = site === 'all' ? undefined : site || undefined;
+  const stats = useApi(() => api.get<Stats>('/api/support/stats', { site: siteParam }), [params.toString()]);
   const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
     : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.sites })), [isAdmin, seesAll]);
   const sites = allSites.data?.items ?? [];
@@ -64,7 +65,7 @@ export default function SupportQueue() {
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),
     category: get('category'), assignee: get('assignee'), overdue: get('overdue'), sort: get('sort') || 'priority',
-    snoozed: get('snoozed') || undefined, site: site === 'all' ? undefined : site || undefined,
+    snoozed: get('snoozed') || undefined, site: siteParam,
   }), [params.toString()]);
   const solutions = useApi(() => api.get<Solution[]>('/api/support/solutions').catch(() => [] as Solution[]), []);
 
