@@ -36,6 +36,31 @@
  "templating": {
   "list": [
    {
+    "name": "site",
+    "label": "Dienststelle",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "srp-portal"
+    },
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "allValue": "'*'",
+    "current": {
+     "selected": true,
+     "text": [
+      "Alle"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "query": "SELECT site AS __text FROM stats_backlog_daily GROUP BY 1 ORDER BY 1",
+    "definition": "SELECT site AS __text FROM stats_backlog_daily GROUP BY 1 ORDER BY 1",
+    "sort": 0
+   },
+   {
     "name": "category",
     "label": "Kategorie",
     "type": "query",
@@ -81,8 +106,8 @@
       "$__all"
      ]
     },
-    "query": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS __text FROM stats_tickets WHERE ('*' IN ($category) OR category_id IN ($category)) GROUP BY 1 ORDER BY 1",
-    "definition": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS __text FROM stats_tickets WHERE ('*' IN ($category) OR category_id IN ($category)) GROUP BY 1 ORDER BY 1",
+    "query": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS __text FROM stats_tickets WHERE ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) GROUP BY 1 ORDER BY 1",
+    "definition": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS __text FROM stats_tickets WHERE ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) GROUP BY 1 ORDER BY 1",
     "sort": 0
    },
    {
@@ -145,7 +170,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -199,7 +224,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(done_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(done_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -253,7 +278,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item))"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item))"
     }
    ],
    "fieldConfig": {
@@ -307,7 +332,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND (resolution_sla_met = false OR response_sla_met = false)"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND (resolution_sla_met = false OR response_sla_met = false)"
     }
    ],
    "fieldConfig": {
@@ -378,7 +403,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -432,7 +457,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -486,7 +511,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -557,7 +582,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -628,7 +653,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT avg(rating) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND rating IS NOT NULL"
+     "rawSql": "SELECT avg(rating) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND rating IS NOT NULL"
     }
    ],
    "fieldConfig": {
@@ -699,7 +724,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 100.0 * count(rating) / nullif(count(*) FILTER (WHERE done_at IS NOT NULL), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 100.0 * count(rating) / nullif(count(*) FILTER (WHERE done_at IS NOT NULL), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -753,7 +778,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE reopened > 0) / nullif(count(*), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE reopened > 0) / nullif(count(*), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -824,7 +849,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND approval = 'pending'"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND approval = 'pending'"
     }
    ],
    "fieldConfig": {
@@ -891,7 +916,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT $__timeGroupAlias(created_at, '1d', 0), count(*) AS \"Eingang\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT d.day AT TIME ZONE 'Europe/Berlin' AS time, count(x.*) AS \"Eingang\" FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz AT TIME ZONE 'Europe/Berlin'), $__timeTo()::timestamptz AT TIME ZONE 'Europe/Berlin', interval '1 day') d(day) LEFT JOIN (SELECT created_at AT TIME ZONE 'Europe/Berlin' AS ts FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged) x ON x.ts >= d.day AND x.ts < d.day + interval '1 day' GROUP BY 1 ORDER BY 1"
     },
     {
      "refId": "B",
@@ -902,7 +927,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT $__timeGroupAlias(done_at, '1d', 0), count(*) AS \"Erledigt\" FROM stats_tickets WHERE $__timeFilter(done_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT d.day AT TIME ZONE 'Europe/Berlin' AS time, count(x.*) AS \"Erledigt\" FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz AT TIME ZONE 'Europe/Berlin'), $__timeTo()::timestamptz AT TIME ZONE 'Europe/Berlin', interval '1 day') d(day) LEFT JOIN (SELECT done_at AT TIME ZONE 'Europe/Berlin' AS ts FROM stats_tickets WHERE $__timeFilter(done_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged) x ON x.ts >= d.day AND x.ts < d.day + interval '1 day' GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -988,7 +1013,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT day AS time, open_tickets AS \"Offen\" FROM stats_backlog_daily WHERE $__timeFilter(day) ORDER BY 1"
+     "rawSql": "SELECT day AS time, sum(open_tickets) AS \"Offen\" FROM stats_backlog_daily WHERE $__timeFilter(day) AND ('*' IN ($site) OR site IN ($site)) GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -1059,7 +1084,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT status_label AS \"Status\", count(*) AS \"Tickets\" FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY 1 ORDER BY 2 DESC"
+     "rawSql": "SELECT status_label AS \"Status\", count(*) AS \"Tickets\" FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY 1 ORDER BY 2 DESC"
     }
    ],
    "fieldConfig": {
@@ -1119,7 +1144,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT b.label AS \"Alter\", count(t.*) AS \"Tickets\" FROM (VALUES (1,'< 1 Tag',0,1),(2,'1–3 Tage',1,3),(3,'3–7 Tage',3,7),(4,'1–2 Wochen',7,14),(5,'2–4 Wochen',14,28),(6,'> 4 Wochen',28,100000)) b(o,label,lo,hi) LEFT JOIN stats_tickets t ON t.done_at IS NULL AND NOT t.merged AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) AND now() - t.created_at >= b.lo * interval '1 day' AND now() - t.created_at < b.hi * interval '1 day' GROUP BY b.o, b.label ORDER BY b.o"
+     "rawSql": "SELECT b.label AS \"Alter\", count(t.*) AS \"Tickets\" FROM (VALUES (1,'< 1 Tag',0,1),(2,'1–3 Tage',1,3),(3,'3–7 Tage',3,7),(4,'1–2 Wochen',7,14),(5,'2–4 Wochen',14,28),(6,'> 4 Wochen',28,100000)) b(o,label,lo,hi) LEFT JOIN stats_tickets t ON t.done_at IS NULL AND NOT t.merged AND ('*' IN ($site) OR t.site IN ($site)) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) AND now() - t.created_at >= b.lo * interval '1 day' AND now() - t.created_at < b.hi * interval '1 day' GROUP BY b.o, b.label ORDER BY b.o"
     }
    ],
    "fieldConfig": {
@@ -1179,7 +1204,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", count(*) AS \"Tickets\" FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
+     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", count(*) AS \"Tickets\" FROM stats_tickets WHERE done_at IS NULL AND NOT merged AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
     }
    ],
    "fieldConfig": {
@@ -1251,7 +1276,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT $__timeGroupAlias(created_at, '1w'), 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin' AS time, 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -1339,7 +1364,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT $__timeGroupAlias(created_at, '1w'), 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 60 * percentile_cont(0.9) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (90 %)\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin' AS time, 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 60 * percentile_cont(0.9) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (90 %)\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -1394,7 +1419,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
+     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"Lösung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
     }
    ],
    "fieldConfig": {
@@ -1484,7 +1509,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT b.label AS \"Lösungszeit\", count(t.*) AS \"Tickets\" FROM (VALUES (1,'< 1 Std.',0,60),(2,'1–4 Std.',60,240),(3,'4–8 Std.',240,480),(4,'8–24 Std.',480,1440),(5,'1–3 Tage',1440,4320),(6,'3–7 Tage',4320,10080),(7,'> 7 Tage',10080,100000000)) b(o,label,lo,hi) LEFT JOIN stats_tickets t ON $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) AND t.resolution_min >= b.lo AND t.resolution_min < b.hi GROUP BY b.o, b.label ORDER BY b.o"
+     "rawSql": "SELECT b.label AS \"Lösungszeit\", count(t.*) AS \"Tickets\" FROM (VALUES (1,'< 1 Std.',0,60),(2,'1–4 Std.',60,240),(3,'4–8 Std.',240,480),(4,'8–24 Std.',480,1440),(5,'1–3 Tage',1440,4320),(6,'3–7 Tage',4320,10080),(7,'> 7 Tage',10080,100000000)) b(o,label,lo,hi) LEFT JOIN stats_tickets t ON $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($site) OR t.site IN ($site)) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) AND t.resolution_min >= b.lo AND t.resolution_min < b.hi GROUP BY b.o, b.label ORDER BY b.o"
     }
    ],
    "fieldConfig": {
@@ -1544,7 +1569,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Median\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
+     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Median\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
     }
    ],
    "fieldConfig": {
@@ -1617,7 +1642,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT category AS \"Kategorie\", count(*) AS \"Tickets\", count(*) FILTER (WHERE done_at IS NULL) AS \"Offen\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"SLA Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"SLA Lösung\", avg(rating) AS \"Bewertung\", count(*) FILTER (WHERE reopened > 0) AS \"Wiedereröffnet\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 2 DESC"
+     "rawSql": "SELECT category AS \"Kategorie\", count(*) AS \"Tickets\", count(*) FILTER (WHERE done_at IS NULL) AS \"Offen\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 100.0 * avg(CASE WHEN response_sla_met THEN 1 ELSE 0 END) FILTER (WHERE response_sla_met IS NOT NULL) AS \"SLA Reaktion\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"SLA Lösung\", avg(rating) AS \"Bewertung\", count(*) FILTER (WHERE reopened > 0) AS \"Wiedereröffnet\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 2 DESC"
     }
    ],
    "fieldConfig": {
@@ -1815,7 +1840,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", count(*) AS \"Tickets\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
+     "rawSql": "SELECT CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", count(*) AS \"Tickets\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY priority ORDER BY array_position(ARRAY['critical','high','medium','low'], priority)"
     }
    ],
    "fieldConfig": {
@@ -1933,7 +1958,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", category AS \"Kategorie\", count(*) AS \"Tickets\", count(*) FILTER (WHERE done_at IS NULL) AS \"Offen\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"SLA Lösung\", count(*) FILTER (WHERE approval IS NOT NULL) AS \"mit Freigabe\", avg(rating) AS \"Bewertung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1, 2 ORDER BY 3 DESC"
+     "rawSql": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", category AS \"Kategorie\", count(*) AS \"Tickets\", count(*) FILTER (WHERE done_at IS NULL) AS \"Offen\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY first_response_min) AS \"Reaktion (Median)\", 60 * percentile_cont(0.5) WITHIN GROUP (ORDER BY resolution_min) AS \"Lösung (Median)\", 100.0 * avg(CASE WHEN resolution_sla_met THEN 1 ELSE 0 END) FILTER (WHERE resolution_sla_met IS NOT NULL) AS \"SLA Lösung\", count(*) FILTER (WHERE approval IS NOT NULL) AS \"mit Freigabe\", avg(rating) AS \"Bewertung\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1, 2 ORDER BY 3 DESC"
     }
    ],
    "fieldConfig": {
@@ -2094,7 +2119,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT (ARRAY['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'])[d] AS \"Tag\", count(*) FILTER (WHERE t.hour = 6) AS \"06\", count(*) FILTER (WHERE t.hour = 7) AS \"07\", count(*) FILTER (WHERE t.hour = 8) AS \"08\", count(*) FILTER (WHERE t.hour = 9) AS \"09\", count(*) FILTER (WHERE t.hour = 10) AS \"10\", count(*) FILTER (WHERE t.hour = 11) AS \"11\", count(*) FILTER (WHERE t.hour = 12) AS \"12\", count(*) FILTER (WHERE t.hour = 13) AS \"13\", count(*) FILTER (WHERE t.hour = 14) AS \"14\", count(*) FILTER (WHERE t.hour = 15) AS \"15\", count(*) FILTER (WHERE t.hour = 16) AS \"16\", count(*) FILTER (WHERE t.hour = 17) AS \"17\", count(*) FILTER (WHERE t.hour = 18) AS \"18\", count(*) FILTER (WHERE t.hour = 19) AS \"19\", count(t.*) AS \"Summe\" FROM generate_series(1, 7) d LEFT JOIN stats_tickets t ON t.weekday = d AND $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY d ORDER BY d"
+     "rawSql": "SELECT (ARRAY['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'])[d] AS \"Tag\", count(*) FILTER (WHERE t.hour = 6) AS \"06\", count(*) FILTER (WHERE t.hour = 7) AS \"07\", count(*) FILTER (WHERE t.hour = 8) AS \"08\", count(*) FILTER (WHERE t.hour = 9) AS \"09\", count(*) FILTER (WHERE t.hour = 10) AS \"10\", count(*) FILTER (WHERE t.hour = 11) AS \"11\", count(*) FILTER (WHERE t.hour = 12) AS \"12\", count(*) FILTER (WHERE t.hour = 13) AS \"13\", count(*) FILTER (WHERE t.hour = 14) AS \"14\", count(*) FILTER (WHERE t.hour = 15) AS \"15\", count(*) FILTER (WHERE t.hour = 16) AS \"16\", count(*) FILTER (WHERE t.hour = 17) AS \"17\", count(*) FILTER (WHERE t.hour = 18) AS \"18\", count(*) FILTER (WHERE t.hour = 19) AS \"19\", count(t.*) AS \"Summe\" FROM generate_series(1, 7) d LEFT JOIN stats_tickets t ON t.weekday = d AND $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($site) OR t.site IN ($site)) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY d ORDER BY d"
     }
    ],
    "fieldConfig": {
@@ -2183,7 +2208,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT lpad(h::text, 2, '0') || ' Uhr' AS \"Stunde\", count(t.*) AS \"Tickets\" FROM generate_series(0, 23) h LEFT JOIN stats_tickets t ON t.hour = h AND $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY h HAVING h BETWEEN 6 AND 19 OR count(t.*) > 0 ORDER BY h"
+     "rawSql": "SELECT lpad(h::text, 2, '0') || ' Uhr' AS \"Stunde\", count(t.*) AS \"Tickets\" FROM generate_series(0, 23) h LEFT JOIN stats_tickets t ON t.hour = h AND $__timeFilter(t.created_at) AND NOT t.merged AND ('*' IN ($site) OR t.site IN ($site)) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY h HAVING h BETWEEN 6 AND 19 OR count(t.*) > 0 ORDER BY h"
     }
    ],
    "fieldConfig": {
@@ -2256,7 +2281,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval IS NOT NULL"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval IS NOT NULL"
     }
    ],
    "fieldConfig": {
@@ -2310,7 +2335,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE approval = 'approved') / nullif(count(*) FILTER (WHERE approval IN ('approved','rejected')), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
+     "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE approval = 'approved') / nullif(count(*) FILTER (WHERE approval IN ('approved','rejected')), 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged"
     }
    ],
    "fieldConfig": {
@@ -2364,7 +2389,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval = 'rejected'"
+     "rawSql": "SELECT count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval = 'rejected'"
     }
    ],
    "fieldConfig": {
@@ -2418,7 +2443,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT 3600 * percentile_cont(0.5) WITHIN GROUP (ORDER BY approval_wait_h) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval_wait_h IS NOT NULL"
+     "rawSql": "SELECT 3600 * percentile_cont(0.5) WITHIN GROUP (ORDER BY approval_wait_h) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval_wait_h IS NOT NULL"
     }
    ],
    "fieldConfig": {
@@ -2472,7 +2497,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", count(*) AS \"Freigaben\", count(*) FILTER (WHERE approval = 'pending') AS \"Offen\", count(*) FILTER (WHERE approval = 'approved') AS \"Genehmigt\", count(*) FILTER (WHERE approval = 'rejected') AS \"Abgelehnt\", 3600 * percentile_cont(0.5) WITHIN GROUP (ORDER BY approval_wait_h) AS \"Wartezeit (Median)\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval IS NOT NULL GROUP BY 1 ORDER BY 2 DESC"
+     "rawSql": "SELECT coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", count(*) AS \"Freigaben\", count(*) FILTER (WHERE approval = 'pending') AS \"Offen\", count(*) FILTER (WHERE approval = 'approved') AS \"Genehmigt\", count(*) FILTER (WHERE approval = 'rejected') AS \"Abgelehnt\", 3600 * percentile_cont(0.5) WITHIN GROUP (ORDER BY approval_wait_h) AS \"Wartezeit (Median)\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged AND approval IS NOT NULL GROUP BY 1 ORDER BY 2 DESC"
     }
    ],
    "fieldConfig": {
@@ -2549,7 +2574,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT repeat('★', s) AS \"Sterne\", count(t.*) AS \"Anzahl\" FROM generate_series(5, 1, -1) s LEFT JOIN stats_tickets t ON t.rating = s AND $__timeFilter(t.created_at) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY s ORDER BY s DESC"
+     "rawSql": "SELECT repeat('★', s) AS \"Sterne\", count(t.*) AS \"Anzahl\" FROM generate_series(5, 1, -1) s LEFT JOIN stats_tickets t ON t.rating = s AND $__timeFilter(t.created_at) AND ('*' IN ($site) OR t.site IN ($site)) AND ('*' IN ($category) OR t.category_id IN ($category)) AND ('*' IN ($priority) OR t.priority IN ($priority)) AND ('*' IN ($item) OR coalesce(t.catalog_item, '(ohne Antrag)') IN ($item)) GROUP BY s ORDER BY s DESC"
     }
    ],
    "fieldConfig": {
@@ -2603,7 +2628,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series",
-     "rawSql": "SELECT $__timeGroupAlias(created_at, '1w'), avg(rating) AS \"Ø Sterne\", count(rating) AS \"Bewertungen\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin' AS time, avg(rating) AS \"Ø Sterne\", count(rating) AS \"Bewertungen\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -2713,7 +2738,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT x.label AS \"Merkmal\", x.n AS \"Tickets\" FROM (SELECT 1 AS o, 'Wiedereröffnet' AS label, count(*) FILTER (WHERE reopened > 0) AS n FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged UNION ALL SELECT 2, 'Zusammengeführt (Duplikat)', count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND merged UNION ALL SELECT 3, 'Gruppenantrag', count(*) FILTER (WHERE group_mode <> 'self') FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged UNION ALL SELECT 4, 'Ohne öffentliche Nachricht gelöst', count(*) FILTER (WHERE done_at IS NOT NULL AND public_messages = 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged) x ORDER BY x.o"
+     "rawSql": "SELECT x.label AS \"Merkmal\", x.n AS \"Tickets\" FROM (SELECT 1 AS o, 'Wiedereröffnet' AS label, count(*) FILTER (WHERE reopened > 0) AS n FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged UNION ALL SELECT 2, 'Zusammengeführt (Duplikat)', count(*) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND merged UNION ALL SELECT 3, 'Gruppenantrag', count(*) FILTER (WHERE group_mode <> 'self') FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged UNION ALL SELECT 4, 'Ohne öffentliche Nachricht gelöst', count(*) FILTER (WHERE done_at IS NOT NULL AND public_messages = 0) FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) AND NOT merged) x ORDER BY x.o"
     }
    ],
    "fieldConfig": {
@@ -2786,7 +2811,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT created_at AS \"Eingang\", category AS \"Kategorie\", coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", status_label AS \"Status\", 60 * first_response_min AS \"Erste Reaktion\", 60 * resolution_min AS \"Lösung\", CASE response_sla_met WHEN true THEN 'ja' WHEN false THEN 'nein' END AS \"SLA Reaktion\", CASE resolution_sla_met WHEN true THEN 'ja' WHEN false THEN 'nein' END AS \"SLA Lösung\", CASE approval WHEN 'pending' THEN 'offen' WHEN 'approved' THEN 'genehmigt' WHEN 'rejected' THEN 'abgelehnt' END AS \"Freigabe\", CASE WHEN group_mode <> 'self' THEN group_size END AS \"Gruppe\", reopened AS \"Wiedereröffnet\", public_messages AS \"Nachrichten\", rating AS \"Sterne\", merged AS \"Duplikat\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) ORDER BY created_at DESC LIMIT 2000"
+     "rawSql": "SELECT created_at AS \"Eingang\", category AS \"Kategorie\", coalesce(catalog_item, '(ohne Antrag)') AS \"Antrag\", CASE priority WHEN 'critical' THEN 'Kritisch' WHEN 'high' THEN 'Hoch' WHEN 'medium' THEN 'Mittel' ELSE 'Niedrig' END AS \"Priorität\", status_label AS \"Status\", 60 * first_response_min AS \"Erste Reaktion\", 60 * resolution_min AS \"Lösung\", CASE response_sla_met WHEN true THEN 'ja' WHEN false THEN 'nein' END AS \"SLA Reaktion\", CASE resolution_sla_met WHEN true THEN 'ja' WHEN false THEN 'nein' END AS \"SLA Lösung\", CASE approval WHEN 'pending' THEN 'offen' WHEN 'approved' THEN 'genehmigt' WHEN 'rejected' THEN 'abgelehnt' END AS \"Freigabe\", CASE WHEN group_mode <> 'self' THEN group_size END AS \"Gruppe\", reopened AS \"Wiedereröffnet\", public_messages AS \"Nachrichten\", rating AS \"Sterne\", merged AS \"Duplikat\" FROM stats_tickets WHERE $__timeFilter(created_at) AND ('*' IN ($site) OR site IN ($site)) AND ('*' IN ($category) OR category_id IN ($category)) AND ('*' IN ($priority) OR priority IN ($priority)) AND ('*' IN ($item) OR coalesce(catalog_item, '(ohne Antrag)') IN ($item)) ORDER BY created_at DESC LIMIT 2000"
     }
    ],
    "fieldConfig": {

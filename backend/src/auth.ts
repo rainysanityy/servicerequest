@@ -143,6 +143,9 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
     // Zertifikats-Push der Werkbank: eigene Prüfung (Dienstkonto-Token, IP) in routes/werkbankPush.ts
     if (req.url.startsWith('/api/integration/werkbank/')) return;
 
+    // Anmeldung an Grafana: Token des Clients „grafana“, eigene Prüfung in routes/grafana.ts
+    if (req.routeOptions.url === '/api/grafana/userinfo') return;
+
     const header = req.headers.authorization;
     if (!header || !/^Bearer [A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(header)) {
       throw new HttpError(401, 'Anmeldung erforderlich', 'unauthenticated');
