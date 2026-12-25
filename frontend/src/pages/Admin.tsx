@@ -105,7 +105,7 @@ function AccessLockAdmin() {
         </div>
       ) : null}
       <label className="checkbox"><input type="checkbox" checked={pilot} onChange={(e) => setPilot(e.target.checked)} />
-        {' '}Pilotgruppe trotz Sperre zulassen (<Link to="/admin/pilot">Pilotgruppe verwalten</Link>)</label>
+        <span>Pilotgruppe trotz Sperre zulassen (<Link to="/admin/pilot">Pilotgruppe verwalten</Link>)</span></label>
       <div className="field">
         <label htmlFor="lock-msg">Hinweis für Mitarbeitende (optional)</label>
         <textarea id="lock-msg" className="textarea" rows={2} maxLength={500} value={message} placeholder={l?.defaultMessage}
@@ -723,6 +723,7 @@ function ServiceHoursAdmin() {
       <ErrorBanner error={hours.error ?? s.error} />
       {hours.loading ? <ListSkeleton rows={3} /> : (
         <>
+          <div className="admin-cols">
           <div className="hours-grid">
             {days.map((d) => {
               const err = rangeError(d.ranges);
@@ -787,6 +788,7 @@ function ServiceHoursAdmin() {
             {hours.data?.upcoming?.length ? (
               <p className="body-s muted">Nächste geschlossene Tage (gespeicherter Stand): {hours.data.upcoming.map((c) => `${fmtDay(c.date)} ${c.label}`).join(' · ')}</p>
             ) : null}
+          </div>
           </div>
           <div className="field">
             <label htmlFor="hours-note">Hinweis (optional)</label>
@@ -1448,6 +1450,8 @@ interface AuditRow {
   id: string; ts: string; request_id: string | null; actor_sub: string | null; actor_name: string | null; actor_roles: string[];
   action: string; entity_type: string; entity_id: string | null; outcome: string; client_ip: string | null; details: unknown;
 }
+/** JSON in einer Zeile mit Leerzeichen – bricht in der Tabelle nur um, wenn der Platz nicht reicht. */
+const jsonLine = (v: unknown) => (JSON.stringify(v, null, 1) ?? '').replace(/\n\s*/g, ' ');
 function AuditAdmin() {
   const [f, setF] = useState({ action: '', actor: '', entity: '', outcome: '' });
   const [applied, setApplied] = useState(f);
@@ -1492,7 +1496,7 @@ function AuditAdmin() {
                 <td className="mono">{r.action}</td>
                 <td>{r.entity_type}<br /><span className="mono">{r.entity_id}</span></td>
                 <td><span className={`chip ${r.outcome === 'success' ? 'tone-success' : r.outcome === 'denied' ? 'tone-warning' : 'tone-error'}`}>{OUTCOME_LABEL[r.outcome] ?? r.outcome}</span></td>
-                <td><pre className="json">{JSON.stringify(r.details, null, 1)}</pre></td>
+                <td><pre className="json">{jsonLine(r.details)}</pre></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -1559,14 +1563,14 @@ export default function Admin() {
         </header>
         <Routes>
           <Route index element={<Overview />} />
-          <Route path="zugang" element={<div className="stack"><AccessLockAdmin /><MaintenanceAdmin /></div>} />
-          <Route path="mitteilungen" element={<div className="stack"><AnnouncementAdmin /><ChangelogAdmin /><PrivacyAdmin /></div>} />
+          <Route path="zugang" element={<div className="admin-cols"><AccessLockAdmin /><MaintenanceAdmin /></div>} />
+          <Route path="mitteilungen" element={<div className="admin-cols"><div className="stack"><AnnouncementAdmin /><ChangelogAdmin /></div><PrivacyAdmin /></div>} />
           <Route path="katalog" element={<CatalogAdmin />} />
           <Route path="workflow" element={<WorkflowAdmin />} />
           <Route path="sla" element={<SlaAdmin />} />
           <Route path="golive" element={<GoLiveAdmin />} />
           <Route path="dokumente" element={<DocumentsAdmin />} />
-          <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
+          <Route path="pilot" element={<div className="admin-cols wide-first"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />
           <Route path="links" element={<LinksAccessAdmin />} />
