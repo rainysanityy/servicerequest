@@ -1,10 +1,11 @@
 /**
  * Schlanke, barrierearme SVG/HTML-Diagramme (keine Fremdbibliothek, CSP-konform).
- * Regeln: dünne Marken (Balken ≤ 24px, 4px gerundetes Datenende, eckig an der Basislinie),
- * 2px-Linien, 2px Flächen-Abstand, dezentes Raster, Hover-Tooltip, Legende ab 2 Serien,
+ * Regeln: dünne Marken (Säulen ≤ 40px, 4px gerundetes Datenende, eckig an der Basislinie),
+ * 2px Flächen-Abstand, dezentes Raster, Hover-Tooltip, Legende ab 2 Serien,
+ * Kernaussage als Satz über der Grafik (note), laufende Zeiträume heller,
  * Tabellenansicht für jede Grafik. Farben über CSS-Variablen (--series-*, --ord-*).
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -28,21 +29,24 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-function niceMax(v: number): number {
-  if (v <= 4) return 4;
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
-  return 10 * p;
+/** Achse mit ganzen, runden Schritten (Anzahlen: keine Marken wie 2,5 oder 7,5). */
+export function countTicks(v: number, maxSteps = 5): number[] {
+  const top = Math.max(1, Math.ceil(v));
+  let step = 1;
+  for (let p = 1; top / step > maxSteps; p *= 10) step = [2 * p, 5 * p, 10 * p].find((c) => top / c <= maxSteps) ?? 10 * p;
+  return Array.from({ length: Math.max(2, Math.ceil(top / step)) + 1 }, (_, i) => i * step);
 }
 
-/** Tooltip, positioniert relativ zum Diagramm-Container. */
+/** Tooltip, positioniert relativ zum Diagramm-Container; bleibt seitlich innerhalb des Diagramms. */
 function Tip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    ref.current.style.left = `${x}px`;
-    ref.current.style.top = `${y}px`;
-  }, [x, y]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const half = el.offsetWidth / 2, w = el.parentElement?.clientWidth ?? 0;
+    el.style.left = `${w > 2 * half ? Math.max(half, Math.min(w - half, x)) : x}px`;
+    el.style.top = `${y}px`;
+  });
   return <div ref={ref} className="viz-tip" role="status">{children}</div>;
 }
 
@@ -62,12 +66,13 @@ export function VizSection({ icon, title, desc }: { icon: string; title: string;
   );
 }
 
-export function ChartCard({ title, subtitle, table, children, wide, icon }: {
-  title: string; subtitle?: string; table: TableSpec; children: ReactNode; wide?: boolean; icon?: string;
+/** `note`: die Kernaussage der Grafik als ein Satz, steht über der Grafik. */
+export function ChartCard({ title, subtitle, note, table, children, icon }: {
+  title: string; subtitle?: string; note?: ReactNode; table: TableSpec; children: ReactNode; icon?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <section className={`card viz ${wide ? 'viz-wide' : ''}`} aria-label={title}>
+    <section className="card viz" aria-label={title}>
       <header className="viz-head">
         {icon ? <span className="viz-head-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
         <div className="viz-head-text">
@@ -78,6 +83,7 @@ export function ChartCard({ title, subtitle, table, children, wide, icon }: {
           <Icon name={asTable ? 'chart' : 'list'} size={16} />{asTable ? 'Grafik' : 'Tabelle'}
         </button>
       </header>
+      {note ? <p className="viz-note">{note}</p> : null}
       {asTable ? (
         <div className="table-wrap"><table className="data">
           <thead><tr>{table.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
@@ -98,65 +104,87 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
   );
 }
 
+/** Säule mit gerundetem oberen Ende. */
+const column = (x: number, top: number, w: number, base: number) => {
+  const r = Math.min(4, base - top, w / 2);
+  return `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + w - r} Q${x + w},${top} ${x + w},${top + r} V${base} Z`;
+};
+
+function YAxis({ ticks, x1, x2, y }: { ticks: number[]; x1: number; x2: number; y: (v: number) => number }) {
+  return (
+    <>
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={x1} x2={x2} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-base' : 'viz-gridline'} />
+          <text x={x1 - 8} y={y(t) + 4} className="viz-tick" textAnchor="end">{fmtNum(t)}</text>
+        </g>
+      ))}
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ Säulen */
-export type BarDatum = { label: string; value: number; forecast?: boolean; lo?: number; hi?: number; note?: string };
-export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, label }: {
+/** `partial`: Zeitraum läuft noch (heller dargestellt, damit er nicht wie ein Einbruch wirkt). */
+export type BarDatum = { label: string; value: number; forecast?: boolean; partial?: boolean; lo?: number; hi?: number; note?: string };
+export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, label, average }: {
   data: BarDatum[]; color?: string; format?: (v: number) => string; height?: number; label: string;
+  /** Gestrichelte Vergleichslinie, z. B. Durchschnitt */
+  average?: { value: number; label: string };
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const L = 36, R = 8, T = 12, B = 26;
+  const L = 36, R = 8, T = 22, B = 26;
   const pw = w - L - R, ph = height - T - B;
-  const max = niceMax(Math.max(0, ...data.map((d) => Math.max(d.value, d.hi ?? 0))));
+  const ticks = countTicks(Math.max(0, ...data.map((d) => Math.max(d.value, d.hi ?? 0))));
+  const max = ticks[ticks.length - 1]!;
   const band = pw / Math.max(1, data.length);
   const firstForecast = data.findIndex((d) => d.forecast);
-  const bw = Math.min(24, band * 0.62);
-  const every = Math.max(1, Math.ceil((data.length * 44) / pw));
+  const bw = Math.min(40, band * 0.62);
+  // Werte direkt an die Säulen schreiben, solange sie nebeneinander passen
+  const caps = firstForecast < 0 && data.length <= 14 && band >= 22;
+  const every = Math.max(1, Math.ceil((data.length * (firstForecast < 0 ? 44 : 60)) / pw));
   const y = (v: number) => T + ph - (v / max) * ph;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const hv = hover !== null ? data[hover] : undefined;
   return (
     <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}`).join(', ')}`}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-base' : 'viz-gridline'} />
-            <text x={L - 6} y={y(t) + 4} className="viz-tick" textAnchor="end">{fmtNum(t)}</text>
-          </g>
-        ))}
+      <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}${d.partial ? ' (läuft noch)' : ''}`).join(', ')}`}>
+        <YAxis ticks={ticks} x1={L} x2={w - R} y={y} />
         {data.map((d, i) => {
           const x = L + i * band + (band - bw) / 2;
-          const top = y(d.value), h = T + ph - top, r = Math.min(4, h);
           return (
             <g key={d.label + i}>
-              {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} className="viz-hoverband" /> : null}
-              {d.value > 0 ? (
-                <path className={`viz-fill ${color}${d.forecast ? ' viz-forecast' : ''}`}
-                  d={`M${x},${T + ph} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${T + ph} Z`} />
-              ) : null}
+              {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} rx={6} className="viz-hoverband" /> : null}
+              {d.value > 0 ? <path className={`viz-fill ${color}${d.forecast || d.partial ? ' viz-forecast' : ''}`} d={column(x, y(d.value), bw, T + ph)} /> : null}
               {d.forecast && d.hi !== undefined && d.hi > (d.lo ?? 0) ? (
                 <g className="viz-whisker">
                   <line x1={x + bw / 2} x2={x + bw / 2} y1={y(d.lo ?? 0)} y2={y(d.hi)} />
-                  <line x1={x + bw / 2 - 3} x2={x + bw / 2 + 3} y1={y(d.hi)} y2={y(d.hi)} />
+                  <line x1={x + bw / 2 - 4} x2={x + bw / 2 + 4} y1={y(d.hi)} y2={y(d.hi)} />
                 </g>
               ) : null}
               {i === firstForecast && i > 0 ? (
                 <g>
-                  <line x1={L + i * band} x2={L + i * band} y1={T} y2={T + ph} className="viz-cross" />
-                  <text x={L + i * band + 4} y={T + 10} className="viz-tick">Prognose →</text>
+                  <line x1={L + i * band} x2={L + i * band} y1={4} y2={T + ph} className="viz-cross" />
+                  <text x={L + i * band - 6} y={13} className="viz-tick" textAnchor="end">bisher</text>
+                  <text x={L + i * band + 6} y={13} className="viz-tick">erwartet</text>
                 </g>
               ) : null}
               {i % every === 0 ? <text x={x + bw / 2} y={height - 8} className="viz-tick" textAnchor="middle">{d.label}</text> : null}
-              <rect x={L + i * band} y={T} width={band} height={ph + B} fill="transparent"
-                onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={-1} />
             </g>
           );
         })}
+        {average ? <line x1={L} x2={w - R} y1={y(average.value)} y2={y(average.value)} className="viz-ref" /> : null}
+        {caps ? data.map((d, i) => (d.value > 0
+          ? <text key={d.label + i} x={L + (i + 0.5) * band} y={y(d.value) - 6} className="viz-cap" textAnchor="middle">{format(d.value)}</text> : null)) : null}
+        {data.map((d, i) => (
+          <rect key={d.label + i} x={L + i * band} y={T} width={band} height={ph + B} fill="transparent" onMouseEnter={() => setHover(i)} />
+        ))}
       </svg>
+      {average ? <p className="viz-refkey"><span aria-hidden="true" />{average.label}: {format(average.value)}</p> : null}
       {hv && hover !== null ? (
         <Tip x={L + hover * band + band / 2} y={y(Math.max(hv.value, hv.hi ?? 0)) - 8}>
-          <strong>{hv.label}</strong><br />
-          {hv.forecast ? <>erwartet {format(hv.value)}{hv.hi !== undefined ? ` (${format(hv.lo ?? 0)}–${format(hv.hi)})` : ''}</> : format(hv.value)}
+          <strong>{hv.forecast ? `etwa ${format(hv.value)}` : format(hv.value)}</strong> · {hv.label}
+          {hv.forecast && hv.hi !== undefined ? <><br />wahrscheinlich {format(hv.lo ?? 0)} bis {format(hv.hi)}</> : null}
+          {hv.partial ? <><br />läuft noch</> : null}
           {hv.note ? <><br />{hv.note}</> : null}
         </Tip>
       ) : null}
@@ -164,163 +192,149 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 220, la
   );
 }
 
-/* ------------------------------------------------------------------ Linien */
-/** Weiche Kurve durch alle Punkte (monoton wie d3 curveMonotoneX): keine Überschwinger unter 0 oder über Spitzen. */
-export function smoothPath(pts: [number, number][]): string {
-  const n = pts.length;
-  if (n === 0) return '';
-  if (n < 3) return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join(' ');
-  const sl: number[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const dx = pts[i + 1]![0] - pts[i]![0];
-    sl.push(dx === 0 ? 0 : (pts[i + 1]![1] - pts[i]![1]) / dx);
-  }
-  const t: number[] = [sl[0]!];
-  for (let i = 1; i < n - 1; i++) {
-    const s0 = sl[i - 1]!, s1 = sl[i]!;
-    t.push(s0 * s1 <= 0 ? 0 : (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs((s0 + s1) / 2)));
-  }
-  t.push(sl[n - 2]!);
-  let d = `M${pts[0]![0]},${pts[0]![1]}`;
-  for (let i = 0; i < n - 1; i++) {
-    const [x0, y0] = pts[i]!, [x1, y1] = pts[i + 1]!;
-    const h = (x1 - x0) / 3;
-    d += ` C${x0 + h},${y0 + t[i]! * h} ${x1 - h},${y1 - t[i + 1]! * h} ${x1},${y1}`;
-  }
-  return d;
-}
-
-export function LineChart({ labels, series, height = 240, label }: {
+/* ------------------------------------------------------------------ Säulenpaare (zwei Reihen je Tag) */
+export function PairedBars({ labels, series, height = 260, label }: {
   labels: string[]; series: { name: string; values: number[]; color: string }[]; height?: number; label: string;
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const L = 36, R = 90, T = 12, B = 26;
+  const L = 36, R = 8, T = 12, B = 26;
   const pw = w - L - R, ph = height - T - B;
-  const n = labels.length;
-  const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)));
-  const x = (i: number) => L + (n <= 1 ? pw / 2 : (i / (n - 1)) * pw);
+  const ticks = countTicks(Math.max(0, ...series.flatMap((s) => s.values)));
+  const max = ticks[ticks.length - 1]!;
+  const band = pw / Math.max(1, labels.length);
+  const gap = band >= 14 ? 2 : 1;
+  const bw = Math.max(2, Math.min(16, (band * 0.72 - gap * (series.length - 1)) / series.length));
+  const group = bw * series.length + gap * (series.length - 1);
+  const every = Math.max(1, Math.ceil((labels.length * 44) / pw));
   const y = (v: number) => T + ph - (v / max) * ph;
-  const every = Math.max(1, Math.ceil((n * 44) / pw));
-  // Endbeschriftungen mit einfacher Kollisionsvermeidung
-  const ends = series.map((s) => ({ s, y: y(s.values[n - 1] ?? 0) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i]!.y - ends[i - 1]!.y < 14) ends[i]!.y = ends[i - 1]!.y + 14;
-  const onMove = (e: MouseEvent<SVGRectElement>) => {
-    const bx = (e.currentTarget.ownerSVGElement?.getBoundingClientRect().left ?? 0);
-    const i = Math.round(((e.clientX - bx - L) / pw) * (n - 1));
-    setHover(Math.max(0, Math.min(n - 1, i)));
-  };
   return (
-    <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
+    <div className="stack gap-xs">
       <Legend items={series.map((s) => ({ label: s.name, color: s.color }))} />
-      <svg width={w} height={height} role="img" aria-label={label}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <g key={f}>
-            <line x1={L} x2={L + pw} y1={y(f * max)} y2={y(f * max)} className={f === 0 ? 'viz-base' : 'viz-gridline'} />
-            <text x={L - 6} y={y(f * max) + 4} className="viz-tick" textAnchor="end">{fmtNum(f * max)}</text>
-          </g>
-        ))}
-        {labels.map((l, i) => (i % every === 0 ? <text key={l + i} x={x(i)} y={height - 8} className="viz-tick" textAnchor="middle">{l}</text> : null))}
-        {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ph} className="viz-cross" /> : null}
-        {series.map((s) => (
-          <g key={s.name}>
-            <path className={`viz-area ${s.color}`}
-              d={`${smoothPath(s.values.map((v, i) => [x(i), y(v)]))} L${x(n - 1)},${T + ph} L${x(0)},${T + ph} Z`} />
-            <path className={`viz-line ${s.color}`} fill="none" d={smoothPath(s.values.map((v, i) => [x(i), y(v)]))} />
-          </g>
-        ))}
-        {hover !== null ? series.map((s) => (
-          <circle key={s.name} cx={x(hover)} cy={y(s.values[hover] ?? 0)} r={4.5} className={`viz-dot ${s.color}`} />
-        )) : null}
-        {ends.map(({ s, y: ey }) => (
-          <text key={s.name} x={L + pw + 8} y={ey + 4} className="viz-endlabel">{s.name}</text>
-        ))}
-        <rect x={L} y={T} width={pw} height={ph} fill="transparent" onMouseMove={onMove} />
-      </svg>
-      {hover !== null ? (
-        <Tip x={x(hover)} y={T + 4}>
-          <strong>{labels[hover]}</strong>
-          {series.map((s) => <div key={s.name}><span className={`viz-key ${s.color}`} aria-hidden="true" />{s.name}: {fmtNum(s.values[hover] ?? 0)}</div>)}
-        </Tip>
-      ) : null}
+      <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
+        <svg width={w} height={height} role="img" aria-label={label}>
+          <YAxis ticks={ticks} x1={L} x2={w - R} y={y} />
+          {labels.map((l, i) => {
+            const x0 = L + i * band + (band - group) / 2;
+            return (
+              <g key={l + i}>
+                {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} rx={6} className="viz-hoverband" /> : null}
+                {series.map((s, si) => ((s.values[i] ?? 0) > 0
+                  ? <path key={s.name} className={`viz-fill ${s.color}`} d={column(x0 + si * (bw + gap), y(s.values[i] ?? 0), bw, T + ph)} /> : null))}
+                {i % every === 0 ? <text x={L + (i + 0.5) * band} y={height - 8} className="viz-tick" textAnchor="middle">{l}</text> : null}
+                <rect x={L + i * band} y={T} width={band} height={ph + B} fill="transparent" onMouseEnter={() => setHover(i)} />
+              </g>
+            );
+          })}
+        </svg>
+        {hover !== null ? (
+          <Tip x={L + (hover + 0.5) * band} y={y(Math.max(...series.map((s) => s.values[hover] ?? 0))) - 8}>
+            {labels[hover]}
+            {series.map((s) => <div key={s.name}><span className={`viz-key ${s.color}`} aria-hidden="true" /><strong>{fmtNum(s.values[hover] ?? 0)}</strong> {s.name}</div>)}
+          </Tip>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ Liegende Balken */
-export function HBarChart({ data, color = 'c1', format = fmtNum, label }: {
-  data: { label: string; value: number; hint?: string }[]; color?: string; format?: (v: number) => string; label: string;
+export type HBarDatum = { label: string; value: number | null; hint?: string; title?: string };
+/** `max` fest vorgeben (z. B. 100 bei Prozent), sonst füllt der größte Wert die Breite. `mark`: senkrechte Vergleichslinie (Ziel, Durchschnitt). */
+export function HBarChart({ data, color = 'c1', format = fmtNum, label, max: fixed, mark, empty = 'keine Daten' }: {
+  data: HBarDatum[]; color?: string; format?: (v: number) => string; label: string; max?: number;
+  mark?: { value: number; label: string }; empty?: string;
 }) {
-  const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
-  const [hover, setHover] = useState<number | null>(null);
+  const max = fixed ?? Math.max(mark?.value ?? 0, ...data.map((d) => d.value ?? 0));
+  const hints = data.some((d) => d.hint), long = data.some((d) => (d.hint?.length ?? 0) > 14);
   return (
-    <ul className="viz-hbars" aria-label={label}>
-      {data.map((d, i) => (
-        <li key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className={hover === i ? 'is-hover' : ''}>
-          <span className="viz-hlabel" title={d.label}>{d.label}</span>
-          <span className="viz-htrack"><HBar pct={(d.value / max) * 100} color={color} /></span>
-          <span className="viz-hval">{format(d.value)}{d.hint ? <span className="muted"> · {d.hint}</span> : null}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="viz-hwrap">
+      <ul className={`viz-hbars${hints ? ' has-hints' : ''}${long ? ' long-hints' : ''}`} aria-label={label}>
+        {data.map((d) => (
+          <li key={d.label} title={d.title}>
+            <span className="viz-hlabel">{d.label}</span>
+            <span className="viz-htrack">
+              {d.value !== null ? <Sized prop="width" value={max > 0 ? (d.value / max) * 100 : 0} className={`viz-hbar ${color}`} /> : null}
+              {mark && max > 0 ? <Sized prop="left" value={(mark.value / max) * 100} className="viz-hmark" /> : null}
+            </span>
+            <span className={`viz-hval${d.value === null ? ' is-empty' : ''}`}>{d.value === null ? empty : format(d.value)}</span>
+            {hints ? <span className="viz-hhint">{d.hint}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {mark ? <p className="viz-refkey is-vertical"><span aria-hidden="true" />{mark.label}: {format(mark.value)}</p> : null}
+    </div>
   );
 }
-function HBar({ pct, color }: { pct: number; color: string }) {
+/** Breite bzw. Position in Prozent – per Skript gesetzt, weil die CSP keine style-Attribute erlaubt. */
+function Sized({ prop, value, className }: { prop: 'width' | 'left'; value: number; className: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (ref.current) ref.current.style.width = `${Math.max(0, Math.min(100, pct))}%`; }, [pct]);
-  return <span ref={ref} className={`viz-hbar ${color}`} />;
+  useLayoutEffect(() => { if (ref.current) ref.current.style[prop] = `${Math.max(0, Math.min(100, value))}%`; }, [prop, value]);
+  return <span ref={ref} className={className} />;
 }
 
-/* ------------------------------------------------------------------ Segmentierter Balken (Anteile) */
-export function SegmentedBar({ parts, label }: { parts: { label: string; value: number; color: string }[]; label: string }) {
+/* ------------------------------------------------------------------ Anteile: Balken und Liste mit Zahlen */
+export function ShareList({ parts, label, empty = 'Keine Daten im Zeitraum.' }: {
+  parts: { label: string; value: number; color: string }[]; label: string; empty?: string;
+}) {
   const total = parts.reduce((a, p) => a + p.value, 0);
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  if (total === 0) return <p className="muted body-m mt-0 mb-0">{empty}</p>;
   const shown = parts.filter((p) => p.value > 0);
   return (
-    <div className="viz-seg-wrap">
-      {total === 0 ? <p className="muted body-m">Keine Daten im Zeitraum.</p> : (
+    <div className="viz-share" onMouseLeave={() => setHover(null)}>
+      {/* Ein einziger Teil ergäbe nur einen vollen Balken ohne Aussage */}
+      {shown.length > 1 ? (
         <div className="viz-seg" role="img" aria-label={`${label}: ${shown.map((p) => `${p.label} ${p.value}`).join(', ')}`}>
-          {shown.map((p, i) => (
-            <Seg key={p.label} grow={p.value} color={p.color} onEnter={() => setHover(i)} onLeave={() => setHover(null)}
-              text={p.value / total >= 0.1 ? `${Math.round((p.value / total) * 100)} %` : ''} active={hover === i} />
-          ))}
+          {shown.map((p) => <Seg key={p.label} grow={p.value} color={p.color} dim={hover !== null && hover !== p.label} onEnter={() => setHover(p.label)} />)}
         </div>
-      )}
-      <ul className="viz-legend viz-legend-values">
+      ) : null}
+      <ul className="viz-sharelist" aria-label={label}>
         {parts.map((p) => (
-          <li key={p.label}><span className={`viz-key ${p.color}`} aria-hidden="true" />{p.label}
-            <strong>{fmtNum(p.value)}</strong>{total > 0 ? <span className="muted">({Math.round((p.value / total) * 100)} %)</span> : null}
+          <li key={p.label} className={`${p.value === 0 ? 'is-zero' : ''}${hover === p.label ? ' is-hover' : ''}`} onMouseEnter={() => setHover(p.value > 0 ? p.label : null)}>
+            <span className={`viz-key ${p.color}`} aria-hidden="true" />
+            <span className="viz-share-name">{p.label}</span>
+            <strong>{fmtNum(p.value)}</strong>
+            <span className="viz-share-pct">{Math.round((p.value / total) * 100)} %</span>
           </li>
         ))}
       </ul>
     </div>
   );
 }
-function Seg({ grow, color, text, onEnter, onLeave, active }: {
-  grow: number; color: string; text: string; onEnter: () => void; onLeave: () => void; active: boolean;
-}) {
+function Seg({ grow, color, onEnter, dim }: { grow: number; color: string; onEnter: () => void; dim: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (ref.current) ref.current.style.flexGrow = String(grow); }, [grow]);
-  return <span ref={ref} className={`viz-seg-part ${color} ${active ? 'is-active' : ''}`} onMouseEnter={onEnter} onMouseLeave={onLeave}>{text}</span>;
+  useLayoutEffect(() => { if (ref.current) ref.current.style.flexGrow = String(grow); }, [grow]);
+  return <span ref={ref} className={`viz-seg-part ${color}${dim ? ' is-dim' : ''}`} onMouseEnter={onEnter} />;
 }
 
 /* ------------------------------------------------------------------ Kennzahl */
-export function StatTile({ label, value, hint, status, icon }: {
-  label: string; value: string; hint?: string; status?: 'good' | 'warning' | 'critical'; icon?: string;
+export type Rating = 'good' | 'warning' | 'critical';
+/** Kennzahl mit Erklärung. `goal`: Bewertung gegen einen Zielwert, als Balken mit Zielmarke und in Worten. */
+export function StatTile({ label, value, hint, icon, goal }: {
+  label: string; value: string; hint?: string; icon?: string;
+  goal?: { status: Rating; value: number; target: number; max: number; targetLabel: string };
 }) {
   return (
-    <div className={`viz-stat${status ? ` is-${status}` : ''}`}>
+    <div className={`viz-stat${goal ? ` is-${goal.status}` : ''}`}>
       <span className="viz-stat-top">
         <span className="label-l muted">{label}</span>
         {icon ? <span className="viz-stat-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
       </span>
       <span className="viz-stat-value">{value}</span>
-      {status ? (
-        <span className={`viz-status ${status}`}>
-          <Icon name={status === 'good' ? 'check' : 'warning'} size={16} />
-          {status === 'good' ? 'im Ziel' : status === 'warning' ? 'knapp unter Ziel' : 'unter Ziel'}
-        </span>
-      ) : hint ? <span className="body-s muted">{hint}</span> : null}
+      {hint ? <span className="body-s muted">{hint}</span> : null}
+      {goal ? (
+        <>
+          <span className="viz-meter" aria-hidden="true">
+            <Sized prop="width" value={(goal.value / goal.max) * 100} className={`viz-meter-fill ${goal.status}`} />
+            <Sized prop="left" value={(goal.target / goal.max) * 100} className="viz-hmark" />
+          </span>
+          <span className={`viz-status ${goal.status}`}>
+            <Icon name={goal.status === 'good' ? 'check' : 'warning'} size={16} />
+            {goal.status === 'good' ? 'im Ziel' : goal.status === 'warning' ? 'knapp unter Ziel' : 'unter Ziel'} ({goal.targetLabel})
+          </span>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -332,6 +346,7 @@ export function Heatmap({ rows, cols, cells, format = fmtNum, label, cellLabel }
 }) {
   const max = Math.max(0, ...cells.flat());
   return (
+    <>
     <div className="viz-heat" role="img" aria-label={label}
       ref={(el) => { if (el) el.style.gridTemplateColumns = `auto repeat(${cols.length}, minmax(0, 1fr))`; }}>
       <span />
@@ -344,11 +359,13 @@ export function Heatmap({ rows, cols, cells, format = fmtNum, label, cellLabel }
             const t = max > 0 ? v / max : 0;
             return (
               <span key={c} className="viz-heat-cell" title={cellLabel ? cellLabel(ri, ci, v) : `${r} ${c}: ${format(v)}`}
-                ref={(el) => { if (el) el.style.background = v > 0 ? `color-mix(in oklab, var(--c1) ${Math.round(12 + t * 88)}%, var(--md-sys-color-surface-container-low))` : ''; }} />
+                ref={(el) => { if (el) el.style.background = v > 0 ? `color-mix(in oklab, var(--c1) ${Math.round(18 + t * 82)}%, var(--md-sys-color-surface-container-low))` : ''; }} />
             );
           })}
         </Fragment>
       ))}
     </div>
+    <p className="viz-heat-key" aria-hidden="true">weniger<span className="viz-heat-scale" />mehr Tickets</p>
+    </>
   );
 }

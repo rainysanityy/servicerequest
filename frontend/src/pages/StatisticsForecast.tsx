@@ -46,7 +46,7 @@ export function ForecastSection() {
   return (
     <>
       <VizSection icon="trending" title="Prognosen"
-        desc={`Schätzung aus Wochentagsmuster, Trend und erledigten Vergleichstickets – Orientierung, keine Zusage · Stand ${new Date(f.generatedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`} />
+        desc={`Schätzung aus früheren Wochen und erledigten Vergleichstickets – zur Orientierung, keine Zusage · Stand ${new Date(f.generatedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`} />
       {!f.enough ? (
         <div className="banner tone-info"><Icon name="info" />
           <div>Für Aufkommens-Prognosen sind noch zu wenige Daten vorhanden ({f.historyDays} {f.historyDays === 1 ? 'Tag' : 'Tage'} Historie). Sie erscheinen ab 14 Tagen und 10 Tickets und werden mit jeder Woche genauer.
@@ -54,47 +54,53 @@ export function ForecastSection() {
         </div>
       ) : (
         <div className="viz-stats">
-          <StatTile icon="calendar_stats" label="Erwartet heute" value={today ? `${fmtNum(today.expected)}` : '–'} hint={today ? `Spanne ${today.lo}–${today.hi} · bisher ${f.todaySoFar}` : undefined} />
-          <StatTile icon="calendar" label="Erwartet nächste 7 Tage" value={fmtNum(f.week)} hint="neue Tickets" />
-          <StatTile icon="target" label="Treffergenauigkeit" value={f.backtest ? `± ${fmtNum(f.backtest.mae)}` : '–'}
-            hint={f.backtest ? `Tickets/Tag Abweichung in den letzten ${f.backtest.days} Tagen (Ø ${fmtNum(f.backtest.meanActual)}/Tag)` : 'noch kein Rückblick möglich'} />
-          <StatTile icon="alarm" label="Frist gefährdet" value={fmtNum(f.atRisk.length)} hint="offene Tickets, Risiko ≥ 50 %" />
+          <StatTile icon="calendar_stats" label="Erwartet heute" value={today ? `${fmtNum(today.expected)}` : '–'} 
+            hint={today ? `neue Tickets, ${today.closed ? 'Feier-/Schließtag' : `wahrscheinlich ${today.lo} bis ${today.hi}`} · bisher ${f.todaySoFar} eingegangen` : undefined} />
+          <StatTile icon="calendar" label="Erwartet nächste 7 Tage" value={fmtNum(f.week)} hint="neue Tickets insgesamt" />
+          <StatTile icon="target" label="Genauigkeit der Prognose" value={f.backtest ? `± ${fmtNum(f.backtest.mae)}` : '–'}
+            hint={f.backtest ? `Tickets pro Tag Abweichung in den letzten ${f.backtest.days} Tagen; eingegangen sind im Schnitt ${fmtNum(f.backtest.meanActual)} pro Tag` : 'noch kein Rückblick möglich'} />
+          <StatTile icon="alarm" label="Frist gefährdet" value={fmtNum(f.atRisk.length)} hint="offene Tickets, die ihre Frist eher verpassen als einhalten" />
         </div>
       )}
-      <div className="viz-grid">
-        {f.enough ? (
-          <ChartCard icon="chart" title="Ticketaufkommen: Ist und Prognose" subtitle="letzte 14 Tage und nächste 14 Tage · Strich = 80-%-Spanne" wide
+      {f.enough ? (
+        <div className={`viz-grid ${f.categories.length ? 'lead' : ''}`}>
+          <ChartCard icon="chart" title="Ticketaufkommen: Ist und Prognose" subtitle="neue Tickets pro Tag · letzte 14 und nächste 14 Tage"
+            note="Helle Säulen sind geschätzt. Der senkrechte Strich zeigt die Spanne, in der 8 von 10 Tagen liegen dürften."
             table={{ columns: ['Tag', 'Tickets', 'Spanne'], rows: bars.map((b) => [b.label + (b.forecast ? ' (Prognose)' : ''), fmtNum(b.value), b.forecast ? `${b.lo ?? 0}–${b.hi ?? 0}` : '']) }}>
-            <BarChart data={bars} label="Ticketaufkommen Ist und Prognose" />
+            <BarChart data={bars} label="Ticketaufkommen Ist und Prognose" height={280} />
           </ChartCard>
-        ) : null}
-        {f.enough && f.categories.length ? (
-          <ChartCard icon="category" title="Erwartet nach Kategorie" subtitle="nächste 7 Tage · Anteil der letzten 8 Wochen"
-            table={{ columns: ['Kategorie', 'Erwartet', 'Letzte 8 Wochen'], rows: f.categories.map((c) => [c.label, fmtNum(c.value), c.last8w]) }}>
-            <HBarChart data={f.categories.map((c) => ({ label: c.label, value: c.value, hint: `${c.last8w} in den letzten 8 Wochen` }))} label="Erwartete Tickets nach Kategorie" />
-          </ChartCard>
-        ) : null}
-        <ChartCard icon="alarm" title="Gefährdete Fristen" subtitle="offene Tickets, die nach Erfahrungswerten ihre Frist wahrscheinlich reißen"
+          {f.categories.length ? (
+            <ChartCard icon="category" title="Erwartet nach Kategorie" subtitle="neue Tickets, nächste 7 Tage"
+              note="Aufgeteilt nach dem Anteil jeder Kategorie in den letzten 8 Wochen."
+              table={{ columns: ['Kategorie', 'Erwartet', 'Letzte 8 Wochen'], rows: f.categories.map((c) => [c.label, fmtNum(c.value), c.last8w]) }}>
+              <HBarChart data={f.categories.map((c) => ({ label: c.label, value: c.value, title: `${c.last8w} in den letzten 8 Wochen` }))} label="Erwartete Tickets nach Kategorie" />
+            </ChartCard>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="viz-grid n2">
+        <ChartCard icon="alarm" title="Gefährdete Fristen" subtitle="offene Tickets, die ihre Frist nach bisheriger Erfahrung verpassen könnten"
+          note={f.atRisk.length ? 'Die Prozentzahl ist die geschätzte Wahrscheinlichkeit, dass die Frist verpasst wird.' : undefined}
           table={{ columns: ['Ticket', 'Risiko', 'Frist', 'Fällig'], rows: f.atRisk.map((r) => [`${r.number} ${r.title}`, `${Math.round(r.risk * 100)} %`, r.phase === 'response' ? 'Reaktion' : 'Lösung', new Date(r.dueAt).toLocaleString('de-DE')]) }}>
           {f.atRisk.length ? (
             <ul className="forecast-risk">
               {f.atRisk.map((r) => (
                 <li key={r.id} title={`Grundlage: ${r.n} erledigte Tickets (${r.basisLabel})`}>
                   <span className="sla-chip sla-risk">{Math.round(r.risk * 100)} %</span>
-                  <Link to={`/support/tickets/${r.id}`}><span className="mono">{r.number}</span> {r.title}</Link>
-                  <span className="body-s muted">{r.phase === 'response' ? 'Reaktion' : 'Lösung'} bis {new Date(r.dueAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · {PRIORITY_LABEL[r.priority] ?? r.priority}</span>
+                  <div>
+                    <Link to={`/support/tickets/${r.id}`}>{r.title}</Link>
+                    <p className="body-s muted"><span className="mono">{r.number}</span> · {PRIORITY_LABEL[r.priority] ?? r.priority} · {r.phase === 'response' ? 'erste Antwort' : 'Lösung'} fällig {new Date(r.dueAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</p>
+                  </div>
                 </li>
               ))}
             </ul>
           ) : <p className="muted body-m">Derzeit keine offenen Tickets mit erhöhtem Risiko.</p>}
         </ChartCard>
-        <ChartCard icon="flame" title="Spitzenzeiten" subtitle={`Ø neue Tickets je Stunde und Woche · letzte ${fmtNum(f.heatmap.weeks)} Wochen`} wide
+        <ChartCard icon="flame" title="Spitzenzeiten" subtitle={`durchschnittlich neue Tickets je Stunde · letzte ${fmtNum(f.heatmap.weeks)} Wochen`}
+          note={f.peaks.length ? <>Am meisten los ist <strong>{WD_LONG[f.peaks[0]!.weekday - 1]} von {f.peaks[0]!.hour} bis {f.peaks[0]!.hour + 2} Uhr</strong>{f.peaks.length > 1 ? <>, danach {f.peaks.slice(1).map((p) => `${WD_LONG[p.weekday - 1]} ${p.hour}–${p.hour + 2} Uhr`).join(' und ')}</> : null}.</> : undefined}
           table={{ columns: ['Wochentag', ...hours.map((h) => `${hh(h)} Uhr`)], rows: cells.map((r, i) => [WD_LONG[i]!, ...r.map((v) => fmtNum(v))]) }}>
           <Heatmap rows={WD} cols={hours.map((h) => hh(h))} cells={cells} label="Eingang je Wochentag und Stunde"
             cellLabel={(r, c, v) => `${WD_LONG[r]} ${hh(hours[c]!)}–${hh(hours[c]! + 1)} Uhr: Ø ${fmtNum(v)} Tickets`} />
-          {f.peaks.length ? (
-            <p className="body-m">Spitzen: {f.peaks.map((p) => `${WD_LONG[p.weekday - 1]} ${hh(p.hour)}–${hh(p.hour + 2)} Uhr (Ø ${fmtNum(p.perHour)}/Std.)`).join(' · ')}</p>
-          ) : null}
         </ChartCard>
       </div>
     </>

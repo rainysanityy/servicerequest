@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { APP_VERSION } from '../config.js';
 import { mustUser, requireRole } from '../auth.js';
 import { linkLevel } from '../linkAccess.js';
+import { rightsOf, scopeOf } from '../siteAccess.js';
 import { notFound, uuid } from '../util.js';
 
 export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
@@ -11,8 +12,18 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
 
   app.get('/api/me', { preHandler: anyRole }, async (req) => {
     const u = mustUser(req);
-    return { sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u) };
+    const scope = await scopeOf(pool, u);
+    return {
+      sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u),
+      // UHD: eigene Standorte und Rechte (Administration: alle Standorte, daher leer)
+      sites: scope.sites.map(({ id, name }) => ({ id, name })), rights: rightsOf(scope),
+    };
   });
+
+  /** Standorte zur Auswahl beim Antrag und bei der Weitergabe. */
+  app.get('/api/sites', { preHandler: anyRole }, async () => ({
+    items: (await pool.query('SELECT id, name FROM sites WHERE active ORDER BY sort_order, lower(name)')).rows,
+  }));
 
   /** Kleine Systeminfo für die Fußzeile der Startseite (Version, Code-Stand, Laufzeit). */
   app.get('/api/system/info', { preHandler: anyRole }, async () => ({

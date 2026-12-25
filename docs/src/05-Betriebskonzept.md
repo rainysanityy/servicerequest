@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.7"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -45,7 +45,7 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 
 | Dienst | Image / Technologie | Port (intern) | Benutzer | Persistenz |
 |---|---|---|---|---|
-| `proxy` | nginx-unprivileged 1.31 (eigenes Image) | 8443 / 8080 (publiziert) | 101 | – (Zertifikate read-only gemountet) |
+| `proxy` | nginx-unprivileged 1.31 (eigenes Image) | 8443 / 8080 (publiziert, per systemd-Socket), 9443 (nur intern) | 101 | – (Zertifikate read-only gemountet) |
 | `frontend` | React-SPA, nginx-unprivileged | 8080 | 101 | – |
 | `backend` | Node.js 22, Fastify 5, distroless | 3000 | 65532 | – |
 | `migrate` | wie Backend, einmaliger Job | – | 65532 | – |
@@ -62,6 +62,7 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 | `app` | internal | proxy, frontend, backend, keycloak, grafana |
 | `data` | internal | backend, migrate, db, grafana (nur Rolle `portal_grafana`) |
 | `iam-data` | internal | keycloak, keycloak-db |
+| `werkbank-egress` | bridge, nur bei Werkbank-Kopplung | backend (ausgehend, keine veröffentlichten Ports) |
 
 Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld leitet auf 8443/8080 des Proxys weiter) sowie **22/tcp** (SSH nur mit Schlüssel, max. 10 neue Verbindungen pro Minute; mit `ADMIN_CIDR` nur aus dem Admin-Netz).
 
@@ -71,6 +72,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 |---|---|---|
 | `/` | Frontend (SPA) | strikte CSP, nur GET/HEAD |
 | `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB |
+| `/api/integration/werkbank/tls` | Backend | Zertifikats-Empfang von der Admin-Werkbank, nur POST, ≤ 160 KB; ohne Einstellung 404 |
 | `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
 | `/auth/*` (sonstige, z. B. metrics) | gesperrt | 404 |
@@ -113,7 +115,7 @@ sudo /srv/srp/app/fedora-hardening/scripts/verify.sh     # alle Prüfungen PASS
 
 Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz.
 
-Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Podman (mit slirp4netns-Porttreiber zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
+Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Podman (Netz pasta, Proxy-Ports per systemd-Socket zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
 
 **Heap-Härtung (GrapheneOS hardened_malloc):** `harden.sh` richtet sie mit ein (Schritt 14d); auf einem bereits gehärteten Server nur diesen Schritt: `sudo /srv/srp/app/fedora-hardening/scripts/harden.sh --nur-hardened-malloc` (baut die Bibliothek aus `fedora-hardening/files/hardened_malloc`, Compiler nur für den Bau; startet `sshd`, `chronyd`, `rsyslog` einmal neu, offene SSH-Sitzungen bleiben). Die Container bringen sie im Image mit – nach dem Update (`scripts/update.sh`, baut neu) aktiv. Ist der Alpine-Spiegel beim Bau nicht erreichbar, entsteht das Image ohne die Bibliothek; `verify.sh` meldet das unter *hardened_malloc: Container*. Bricht ein Dienst mit einer `hardened_malloc`-Meldung ab, ist das ein erkannter Speicherfehler: als Sicherheitsvorfall behandeln, nicht einfach abschalten.
 
@@ -149,6 +151,7 @@ vi .env
 | `RETENTION_TICKET_DAYS` | Anonymisierung abgeschlossener Tickets | `1095` |
 | `RETENTION_AUDIT_DAYS` | Löschung Audit-Log | `365` |
 | `RETENTION_IP_DAYS` | Entfernung IP-Adressen | `90` |
+| `BACKUP_MODE` | `age` = eigene verschlüsselte Backups, `vm` = Sicherung über die Virtualisierung (dann kein eigenes Backup) | `age` |
 | `BACKUP_DIR` | Backup-Ziel | `/srv/backup/srp` |
 | `BACKUP_AGE_RECIPIENT` | age-Public-Key | `age1…` |
 | `BACKUP_RETENTION_DAYS` | Aufbewahrung Backups | `30` |
@@ -160,6 +163,9 @@ vi .env
 | `GRAFANA_IMAGE` / `GRAFANA_VERSION` | Bezugsquelle und Version von Grafana | `docker.io/grafana/grafana` / `13.4.0` |
 | `USE_PREBUILT` | Fertige Bündel aus dem Branch `prebuilt` statt npm-Build (Netze ohne npm) | `0` (setzt `prod-setup.sh` bei Bedarf automatisch) |
 | `KEYCLOAK_IMAGE` / `BACKEND_RUNTIME` | Bezugsquellen bei gesperrten Registries | `quay.io/keycloak/keycloak` / `distroless` |
+| `NPM_REGISTRY` / `APK_HTTP` | npm-Paketquelle bzw. Alpine-Pakete über HTTP, wenn der Proxy es verlangt (erkennt `prod-setup.sh`) | `https://registry.npmjs.org/` / `0` |
+| `SECURITY_REPORT_DIR` | Bericht der Server-Prüfung für *Administration → Sicherheit* | `/var/lib/srp-security` |
+| `WERKBANK_*`, `COMPOSE_FILE` | Kopplung mit der Admin-Werkbank (setzt `scripts/werkbank-kopplung.sh`) | leer = aus |
 
 ## Schritt 4 – TLS-Zertifikat
 
@@ -274,7 +280,13 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 | HTTP 429-Spitzen / Login-Fehler | ungewöhnlicher Anstieg | P2 (Sicherheit) |
 | AIDE-Abweichung, auditd `srp-secrets` | jede | P1 (Sicherheit) |
 
-**Logging:** Container loggen ins Journal des Kontos `srp` (Podman `log_driver = journald`, Rotation durch journald; `sudo srp-ctl logs <dienst>`). Proxy- und Backend-Logs sind JSON-strukturiert und enthalten die **Request-ID**, die auch im Audit-Log gespeichert wird (End-to-End-Korrelation). Die Weiterleitung an das zentrale SIEM erfolgt über einen Log-Shipper (z. B. Fluent Bit oder Vector, liest `~srp/.local/share/docker/containers/*/*-json.log`) sowie für Systemprotokolle per `systemd-journal-upload` oder rsyslog (TLS) – Konfiguration gemäß SIEM-Standard des Unternehmens.
+**Logging:** Container loggen ins Journal des Kontos `srp` (Podman `log_driver = journald`, Rotation durch journald; `sudo srp-ctl logs <dienst>`). Proxy- und Backend-Logs sind JSON-strukturiert und enthalten die **Request-ID**, die auch im Audit-Log gespeichert wird (End-to-End-Korrelation). 
+
+**Zentraler Log-Server:** rsyslog leitet Journal (samt Container-Protokollen) und auditd per TLS mit gegenseitiger Zertifikatsprüfung an den Log-Server weiter (Port 6514). Fällt er aus, puffert der Server bis zu 1 GB und sendet nach. Einrichten:
+
+1. `sudo fedora-hardening/scripts/werkbank-log-client.sh --csr <name>` – Antrag auf dem Log-Server signieren und das Ergebnis einspielen (Ablauf in `fedora-hardening/README.md`),
+2. `sudo LOG_SERVER=<log-server> fedora-hardening/scripts/harden.sh --nur-logserver`,
+3. `sudo fedora-hardening/scripts/werkbank-log-client.sh --test`; `verify.sh` prüft die Weiterleitung danach mit.
 
 ### Grafana (Kennzahlen-Dashboards)
 
@@ -310,7 +322,7 @@ Skalierung: Backend und Frontend sind zustandslos und können horizontal skalier
 
 | Merkmal | Ausprägung |
 |---|---|
-| Umfang | Portal-DB, Keycloak-DB (pg_dump, Custom-Format), Konfiguration (ohne Klartext-Secrets) |
+| Umfang | Portal-DB, Keycloak-DB (pg_dump, Custom-Format), hochgeladenes TLS-Zertifikat (falls vorhanden), Konfiguration (ohne Klartext-Secrets) |
 | Zeitpunkt | täglich 02:15 (`srp-backup.timer`, `Persistent=true`) |
 | Verschlüsselung | `age` mit Public Key; privater Schlüssel offline (Tresor, Vier-Augen) |
 | Integrität | `SHA256SUMS` je Sicherung |
@@ -361,7 +373,7 @@ cd /srv/srp/app
 ./scripts/update.sh /pfad/entpackt   # oder: entpacktes Release-Paket übernehmen
 ```
 
-`update.sh` führt nacheinander aus: Konfigurationsprüfung (`prod-preflight.sh --static`), verschlüsseltes Backup, Übernahme der neuen Version (`.env`, `secrets/`, `proxy/certs/`, Support-Kontakt und hochgeladenes Zertifikat bleiben erhalten), `docker compose build --pull`, `up -d` (Migrationen laufen vor dem Backend), Warten auf Bereitschaft, Smoke-Test und Go-Live-Prüfung. Der gesamte Ablauf wird in der CI bei jeder Änderung gegen eine frische Installation getestet.
+`update.sh` führt nacheinander aus: Konfigurationsprüfung (`prod-preflight.sh --static`), verschlüsseltes Backup, Übernahme der neuen Version (`.env`, `secrets/`, `proxy/certs/`, Support-Kontakt und hochgeladenes Zertifikat bleiben erhalten), Neubau der Images, Neustart der geänderten Dienste (Migrationen laufen vor dem Backend), Warten auf Bereitschaft, Smoke-Test und Go-Live-Prüfung. Der gesamte Ablauf wird in der CI bei jeder Änderung gegen eine frische Installation getestet.
 
 **Rollback:** `./scripts/update.sh <vorheriges Tag>`. Enthält das neue Release Datenbankmigrationen, ist ein Rollback nur per Restore der vorherigen Sicherung möglich – daher Migrationen grundsätzlich abwärtskompatibel gestalten (expand/contract).
 
@@ -375,7 +387,7 @@ cd /srv/srp/app
 
 | Objekt | Laufzeit / Rotation | Vorgehen |
 |---|---|---|
-| TLS-Zertifikat | gemäß PKI (≤ 1 Jahr) | **bevorzugt:** Admin-Oberfläche → *Zertifikat* → `.p12` hochladen (Prüfung, Austausch ohne Unterbrechung, Audit). Alternativ neue Dateien in `proxy/certs/` und `docker compose restart proxy` – ein hochgeladenes Zertifikat hat Vorrang. Ablauf überwachen (Ampel in der Oberfläche, `prod-preflight.sh`). |
+| TLS-Zertifikat | gemäß PKI (≤ 1 Jahr) | **bevorzugt:** Admin-Oberfläche → *Zertifikat* → `.p12` hochladen (Prüfung, Austausch ohne Unterbrechung, Audit). Alternativ neue Dateien in `proxy/certs/` und `sudo srp-ctl restart proxy` – ein hochgeladenes Zertifikat hat Vorrang. Ablauf überwachen (Ampel in der Oberfläche, `prod-preflight.sh`). |
 | Keycloak-Signaturschlüssel | jährlich | *Realm settings → Keys → Add provider (rsa-generated)*, alten Schlüssel nach Ablauf der Token-Laufzeit deaktivieren |
 | DB-Passwörter | jährlich / bei Personalwechsel | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
 | Grafana-Secrets | jährlich / bei Verdacht | siehe Informationssicherheitskonzept, Kap. „Secret-Rotation“ |
@@ -441,7 +453,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 |---|---|---|
 | Startseite lädt, Login-Schleife | Uhrzeit abweichend, falsche `PORTAL_HOSTNAME`/Redirect-URI | `chronyc tracking`; `.env` und Client-Redirect-URIs prüfen |
 | „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `sudo srp-ctl logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal` |
-| 502/504 vom Proxy | Upstream nicht healthy | `sudo srp-ctl status`, Logs des Dienstes, ggf. `restart` |
+| 502/504 vom Proxy | Upstream nicht healthy | `sudo srp-ctl status`, Logs des Dienstes, ggf. `restart`; neue Container-Adressen nach einem Neustart löst der Proxy selbst neu auf |
 | Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `sudo srp-ctl logs migrate`; Secrets prüfen |
 | Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health |
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
@@ -486,3 +498,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.5 | Dezember 2026 | Heap-Härtung (hardened_malloc): Einrichtung mit `harden.sh --nur-hardened-malloc`, Kontrolle nach Updates, Abbruch eines Dienstes als Sicherheitsvorfall |
 | 1.6 | Dezember 2026 | Betrieb auf AlmaLinux 10 mit rootless Podman (Quadlet, srp-ctl, Journal), Umzug per umzug-export/-import |
 | 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Honeypot-Datei, Geheimnisse mit TPM |
+| 1.8 | Dezember 2026 | Zentraler Log-Server, Netz und Pfad der Werkbank-Kopplung, weitere `.env`-Variablen (`BACKUP_MODE`, `WERKBANK_*` u. a.), hochgeladenes Zertifikat im Backup; Reste von Docker (slirp4netns, Logdateien, Compose-Befehle) ersetzt |

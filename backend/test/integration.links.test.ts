@@ -20,6 +20,11 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
   let pool: pg.Pool;
   let sign: (role: Who) => Promise<string>;
   let callNo = 1;
+  let site: string;
+  const uhdLinks = async (links: string) => {
+    const rights = (await call('admin', 'GET', '/api/admin/sites')).body['items'].find((s: { id: string }) => s.id === site).rights;
+    return call('admin', 'PUT', `/api/admin/sites/${site}/rights`, { ...rights, links });
+  };
   const call = async (role: Who, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
     const res = await app.inject({
       method, url, payload: body as object | undefined,
@@ -42,9 +47,13 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
+    // UHD-Konto einem eigenen Standort zuordnen; dessen Rolle steuert das Recht auf die Links
+    site = (await call('admin', 'POST', '/api/admin/sites', { name: `Links ${run}` })).body['id'] as string;
+    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2)', [`first-level-${run}`, site]);
   });
   afterAll(async () => {
-    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read', 'first-level': 'write' });
+    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read' });
+    await call('admin', 'POST', `/api/admin/sites/${site}/delete`, {});
     await app?.close();
     await pool?.end();
   });
@@ -82,16 +91,18 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
   it('Rechte ändert nur die Administration, sie wirken sofort', async () => {
     for (const r of ['user', 'first-level'] as const) {
       expect((await call(r, 'GET', '/api/admin/links-access')).status).toBe(403);
-      expect((await call(r, 'PUT', '/api/admin/links-access', { user: 'none', 'first-level': 'write' })).status).toBe(403);
+      expect((await call(r, 'PUT', '/api/admin/links-access', { user: 'none' })).status).toBe(403);
     }
-    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'write', 'first-level': 'write' })).status).toBe(400);
-    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'none', 'first-level': 'read' })).status).toBe(200);
+    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'write' })).status).toBe(400);
+    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'none' })).status).toBe(200);
+    expect((await uhdLinks('read')).status).toBe(200);
     expect((await call('user', 'GET', '/api/me')).body['links']).toBe('none');
     expect((await call('user', 'GET', '/api/links')).status).toBe(403);
     expect((await call('first-level', 'GET', '/api/links')).body['canEdit']).toBe(false);
     expect((await call('first-level', 'POST', '/api/links', link())).status).toBe(403);
     expect((await call('admin', 'GET', '/api/links')).body['canEdit']).toBe(true);
-    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read', 'first-level': 'write' });
+    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read' });
+    await uhdLinks('write');
     expect((await call('first-level', 'GET', '/api/links')).body['canEdit']).toBe(true);
   });
 

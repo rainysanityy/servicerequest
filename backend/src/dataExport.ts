@@ -41,7 +41,7 @@ const VIA: Record<string, string> = { approver: 'Freigabeperson', support: 'IT-S
 const EVENT: Record<string, string> = {
   created: 'Erstellt', status: 'Status geändert', priority: 'Priorität geändert', assigned: 'Zuständigkeit geändert',
   comment: 'Nachricht', withdrawn: 'Zurückgezogen', solution: 'Lösung', approval: 'Freigabe', beneficiary: 'Personen erledigt',
-  merged: 'Zusammengeführt', snoozed: 'Wiedervorlage',
+  merged: 'Zusammengeführt', snoozed: 'Wiedervorlage', site: 'Standort geändert',
 };
 const MOOD: Record<string, string> = { good: 'gut', neutral: 'neutral', bad: 'schlecht' };
 const VERIF: Record<string, string> = { requested: 'beantragt', approved: 'freigeschaltet', rejected: 'abgelehnt', revoked: 'aufgehoben' };
@@ -89,7 +89,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   const sub = o.sub;
   const now = o.now ?? new Date();
   const profile = (await db.query<Row>(
-    `SELECT sub, username, display_name, email, roles, first_seen, last_seen, privacy_version, privacy_accepted_at
+    `SELECT sub, username, display_name, email, roles, first_seen, last_seen, privacy_version, privacy_accepted_at,
+            ARRAY(SELECT s.name FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = user_profiles.sub ORDER BY s.sort_order) AS sites
        FROM user_profiles WHERE sub = $1`, [sub])).rows[0] ?? null;
   const username = String(profile?.['username'] ?? o.kcUser?.username ?? '');
   const email = String(profile?.['email'] ?? o.kcUser?.email ?? '').toLowerCase();
@@ -101,7 +102,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   // ---------------------------------------------------------------- eigene Tickets
   const tk = await q<Row>(db,
     `SELECT t.id, t.number, t.title, t.description, t.form_data, s.label AS status, t.priority,
-            c.name AS category, ci.name AS catalog_item, ci.form_schema, t.beneficiary_mode,
+            c.name AS category, ci.name AS catalog_item, ci.form_schema, t.beneficiary_mode, si.name AS site,
             t.requester_sub = $1 AS is_requester, t.created_by_sub = $1 AS created_by_me,
             t.created_at, t.updated_at, t.due_at, t.resolved_at, t.closed_at, t.anonymized,
             m.number AS merged_into
@@ -110,6 +111,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
        JOIN categories c ON c.id = t.category_id
        LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
        LEFT JOIN tickets m ON m.id = t.merged_into
+       LEFT JOIN sites si ON si.id = t.site_id
       WHERE t.requester_sub = $1 OR t.created_by_sub = $1
       ORDER BY t.created_at`, [sub]);
   note('tickets', tk.truncated);
@@ -151,6 +153,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       formularangaben: readableForm(t['form_data'], t['form_schema']),
       status: t['status'],
       prioritaet: tr(PRIO, t['priority']),
+      standort: t['site'] ?? null,
       kategorie: t['category'],
       katalogeintrag: t['catalog_item'] ?? null,
       ihre_rolle: !t['is_requester'] ? 'von Ihnen im Auftrag einer anderen Person angelegt'
@@ -276,7 +279,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     } : null,
     profil: profile ? {
       benutzername: profile['username'], anzeigename: profile['display_name'], e_mail: profile['email'] ?? null,
-      rollen: profile['roles'], erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
+      rollen: profile['roles'], standorte_im_uhd: profile['sites'], erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
       datenschutzerklaerung_bestaetigt: profile['privacy_accepted_at'] ? { version: profile['privacy_version'], am: iso(profile['privacy_accepted_at']) } : null,
     } : null,
     kontostatus: lc ? { beobachtet_seit: iso(lc['tracked_since']), wegen_inaktivitaet_gesperrt_am: iso(lc['locked_at']), entsperrt_am: iso(lc['unlocked_at']) } : null,

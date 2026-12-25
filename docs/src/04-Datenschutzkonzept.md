@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.6"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -62,7 +62,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername (bei neuen Konten die Personalnummer), Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
-| Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
+| Ticketdaten | Ticketnummer, Standort, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
 | Zufriedenheit | 1–5 Sterne, optionaler Kommentar, Zeitpunkt; einmal je Ticket, freiwillig | Eingabe der anfragenden Person | Z5 |
 | Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
 | Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
@@ -78,7 +78,9 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Feedback zum Portal | Stimmung, Freitext, aufgerufene Seite, Zeitpunkt, verfassende Person (entfällt bei „ohne Namen“), Erledigt-Vermerk; erledigt nach 365 Tagen gelöscht | Eingabe der Person | Z4, Verbesserung des Portals (Pilotbetrieb) |
 | Pilotgruppe | Personalnummer, Notiz, wer/wann eingetragen | Administration | Z4 (Zugriffskontrolle) |
 | Bestätigung der Datenschutzerklärung | bestätigte Version und Zeitpunkt je Konto; Audit-Eintrag | Klick der Person beim ersten Login | Z3 (Nachweis der Information nach Art. 13) |
-| Präferenzen | Farbmodus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
+| Vertretung bei Freigaben | E-Mail-Adressen der freigebenden Person und der Vertretung, Zeitraum | Eintrag der freigebenden Person | Z3 |
+| Lagerausgabe (nur bei Kopplung mit der Admin-Werkbank) | Name der empfangenden Person, bei Ausgabe an die anfragende Person zusätzlich deren Keycloak-ID und Anmeldename; Ticketnummer, Artikel bzw. Seriennummer, Menge, Notiz, Anmeldename der ausgebenden Person | UHD / Administration | Z1, Z3 |
+| Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
 
@@ -87,19 +89,21 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | alle Tickets, interne Notizen, E-Mail der anfragenden Person |
+| First-Level-Support (`first-level`) | Tickets der eigenen Standorte (und Tickets, die noch keinem Standort zugeordnet sind), interne Notizen, E-Mail der anfragenden Person; Konten, Abteilungsleitungen und Lager nur, soweit die UHD-Rolle des Standorts es erlaubt |
 | Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
+| Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
+| Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
 
 Eine Übermittlung an Dritte außerhalb des Unternehmens oder in Drittländer findet **nicht** statt. Das Portal lädt keine externen Ressourcen (Schriften, Skripte, CDNs, Analyse-Dienste).
 
 ## Cookies und Endgerätezugriff
 
-Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung; das Portal speichert die Darstellungspräferenz im `localStorage` des Browsers. Beides ist für den vom Nutzer ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstokens werden nur im Arbeitsspeicher gehalten.
+Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung; das Portal speichert die Darstellungspräferenz und Anzeigezustände (gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise) im `localStorage` des Browsers. Beides ist für den vom Nutzer ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstokens werden nur im Arbeitsspeicher gehalten.
 
 # Rechtsgrundlagen
 
@@ -147,7 +151,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Anonymisierter Statistik-Export | XML-Export (UHD/Admin) enthält nur Aggregate und strukturierte Ticketmerkmale (gerundete Zeitpunkte, laufende Nummer statt Ticketnummer); keine Personen, Adressen, Texte oder Bearbeitenden; jeder Export wird protokolliert; Weitergabe an externe Dienste nur nach Freigabe |
 | Prognosen ohne Personenbezug | Vorhersagen (Aufkommen, Fristrisiko, Dauer) nutzen nur Zeitpunkte, Kategorie, Katalogeintrag und Priorität von Tickets – keine Inhalte, keine bearbeitende Person; Dauer-Erfahrungswerte erst ab 8 Vergleichstickets und nur als Quantile; Berechnung im Portal, keine externen Dienste |
 | Anonymisierung statt Löschung | Abgeschlossene Tickets verlieren nach Fristablauf alle Inhalte und Personenbezüge; aggregierte Statistik bleibt möglich |
-| Befristete Berechtigungen | Formular erzwingt Ablaufdatum für Zugriffsrechte |
+| Befristete Berechtigungen | Das Formular für VPN-Zugänge erzwingt ein Ablaufdatum; bei Mail- und Fileservice-Rechten prüft der Support die Befristung |
 
 # Speicher- und Löschfristen
 
@@ -169,6 +173,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Keycloak-Anmeldeereignisse | 90 Tage | Realm-Einstellung `eventsExpiration` |
 | Gesperrte, unplausible Registrierungen | 30 Tage nach Sperrung | Löschung in Keycloak im Rahmen der monatlichen Admin-Checkliste |
 | System-/Containerprotokolle (journald) | 180 Tage | `MaxRetentionSec=180day` |
+| Protokolle auf dem zentralen Log-Server | nach dem Konzept des Log-Servers *[Frist mit DSB festlegen]* | Löschung auf dem Log-Server |
+| Lagerausgaben in der Admin-Werkbank | nach dem Konzept der Admin-Werkbank *[Frist mit DSB festlegen]* | Löschung in der Admin-Werkbank; der Löschlauf des Portals wirkt dort nicht |
 | Datensicherungen | 30 Tage rollierend (`BACKUP_RETENTION_DAYS`) | Rotation im Backup-Skript; Löschungen wirken spätestens nach 30 Tagen auch in Backups |
 | Darstellungspräferenz | bis zur Löschung durch den Nutzer | Browserdaten löschen |
 
@@ -186,7 +192,7 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung/Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe (Art. 17 Abs. 3 lit. b, e) entgegenstehen |
 | Einschränkung (Art. 18) | Kennzeichnung durch Administration, Ausschluss aus Löschlauf nach Abstimmung mit DSB |
 | Widerspruch (Art. 21) | Für auf Art. 6 Abs. 1 lit. f gestützte Verarbeitungen; Einzelfallprüfung durch DSB |
-| Datenübertragbarkeit (Art. 20) | Export der eigenen Tickets als JSON über die Administration (SQL-Export, siehe Betriebskonzept) |
+| Datenübertragbarkeit (Art. 20) | Maschinenlesbare Datei (JSON) über die Auskunftsfunktion unter *Admin → Benutzer & Rollen* |
 
 Anfragen werden über die/den DSB koordiniert und innerhalb **eines Monats** beantwortet (Art. 12 Abs. 3 DSGVO). Die Identität der anfragenden Person wird über das Unternehmenskonto geprüft.
 
@@ -206,7 +212,7 @@ Die Maßnahmen sind im *Informationssicherheitskonzept* detailliert beschrieben.
 |---|---|
 | **Vertraulichkeit – Zutritt** | Server im gesicherten Rechenzentrum, Zutrittskontrolle, Besucherregelung |
 | **Vertraulichkeit – Zugang** | Single Sign-On (Keycloak), Passwortrichtlinie, MFA für privilegierte Rollen, Brute-Force-Schutz, SSH nur mit Schlüssel (Rate-Limit, optional nur aus dem Admin-Netz), gesperrter Root-Login |
-| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
+| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Trennung des UHD nach Standorten mit Rechten je UHD-Rolle, Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
 | **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm |
 | **Pseudonymisierung / Verschlüsselung** | Pseudonyme Benutzer-IDs, TLS 1.2/1.3, LUKS2-verschlüsselte Datenpartition, age-verschlüsselte Backups |
 | **Integrität – Weitergabe** | TLS, HSTS, keine Übermittlung an Dritte |
@@ -263,3 +269,5 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.4 | Dezember 2026 | Datenschutzerklärung im Portal mit Bestätigung der Kenntnisnahme, Grafana (anonymisierte Sichten), Freischaltung von Abteilungsleitungen, Freigabe im Portal, Ticket im Auftrag, Zufriedenheit, Feedback zum Portal, Pilotgruppe, Hilfe-Assistent, Prognosen und XML-Export; zugehörige Fristen | DSB (ausstehend) |
 | 1.5 | Dezember 2026 | Auskunft nach Art. 15 als Datei im Portal (HTML/JSON, Handelnde Dritte nur als Rolle, interne Notizen nur nach Prüfung), Test-Tickets nur mit Kennzeichnung und ohne Benachrichtigungen | DSB (ausstehend) |
 | 1.6 | Dezember 2026 | Löschen eines Kontos entfernt Freischaltung, Vertretungen, Pilot-Eintrag und Benachrichtigungen; Inhalt der Audit-Einträge zur Kontolöschung (E-Mail, Begründung) benannt; Seite *Links* (keine personenbezogenen Daten) | DSB (ausstehend) |
+| 1.7 | Dezember 2026 | Admin-Werkbank und zentraler Log-Server als interne Empfänger, Lagerausgabe und Vertretungen als Datenkategorien, Datenübertragbarkeit über die Auskunftsdatei (JSON), Befristung von Berechtigungen richtiggestellt, Anzeigezustände im Browser | DSB (ausstehend) |
+| 1.8 | Dezember 2026 | Trennung des UHD nach Standorten: Standort als Ticketmerkmal, Zuordnung der UHD-Konten, engerer Empfängerkreis | DSB (ausstehend) |

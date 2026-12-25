@@ -6,6 +6,7 @@ import { withTx, type DbClient } from './db.js';
 import { conflict, forbidden, HttpError, notFound } from './util.js';
 import { allowedTargets, loadTransitions, statusTimestampsSql } from './workflow.js';
 import { isBeneficiary, loadBeneficiaries } from './beneficiaries.js';
+import { levelOf, scopeOf, seesSite } from './siteAccess.js';
 
 export interface TicketRow {
   id: string;
@@ -16,6 +17,7 @@ export interface TicketRow {
   assignee_sub: string | null;
   version: number;
   first_response_at: string | null;
+  site_id: string | null;
 }
 
 export const TICKET_LIST_COLUMNS = `
@@ -24,6 +26,7 @@ export const TICKET_LIST_COLUMNS = `
   t.requester_sub, rp.display_name AS requester_name,
   t.assignee_sub, ap.display_name AS assignee_name,
   t.response_due_at, t.due_at, t.first_response_at, t.created_at, t.updated_at, t.resolved_at, t.closed_at, t.version,
+  t.site_id, si.name AS site_name,
   t.beneficiary_mode, t.snoozed_until, t.snooze_note,
   (SELECT count(*)::int FROM ticket_beneficiaries b WHERE b.ticket_id = t.id) AS beneficiary_count,
   (NOT s.is_final AND t.status <> 'resolved' AND t.due_at IS NOT NULL AND t.due_at < now()) AS overdue`;
@@ -34,26 +37,36 @@ export const TICKET_LIST_JOINS = `
   JOIN categories c ON c.id = t.category_id
   LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
   JOIN user_profiles rp ON rp.sub = t.requester_sub
-  LEFT JOIN user_profiles ap ON ap.sub = t.assignee_sub`;
+  LEFT JOIN user_profiles ap ON ap.sub = t.assignee_sub
+  LEFT JOIN sites si ON si.id = t.site_id`;
 
-/** Lädt ein Ticket mit Sperre und prüft die Objektberechtigung (IDOR-Schutz). */
-export async function lockTicketForUser(db: DbClient, id: string, user: AuthUser): Promise<TicketRow> {
+/**
+ * Lädt ein Ticket mit Sperre und prüft die Objektberechtigung (IDOR-Schutz): anfragende Person oder Support des Standorts.
+ * actor = Person mit den Rollen, die für dieses Ticket gelten: Wer im UHD eines anderen Standorts arbeitet, ist beim
+ * eigenen Ticket nur anfragende Person (keine internen Notizen, keine Statuswechsel des Supports).
+ */
+export async function lockTicketForUser(db: DbClient, id: string, user: AuthUser): Promise<TicketRow & { actor: AuthUser }> {
   const { rows } = await db.query<TicketRow>(
-    `SELECT id, number, requester_sub, status, priority, assignee_sub, version, first_response_at
+    `SELECT id, number, requester_sub, status, priority, assignee_sub, version, first_response_at, site_id
        FROM tickets WHERE id = $1 FOR UPDATE`,
     [id],
   );
   const t = rows[0];
   if (!t) throw notFound();
-  if (t.requester_sub !== user.sub && !hasRole(user, 'first-level', 'admin')) {
-    // 404 statt 403: Existenz fremder Tickets nicht offenlegen
-    throw notFound();
-  }
+  const support = seesSite(await scopeOf(db, user), t.site_id);
+  // 404 statt 403: Existenz fremder Tickets nicht offenlegen
+  if (t.requester_sub !== user.sub && !support) throw notFound();
+  return { ...t, actor: support ? user : { ...user, roles: ['user'] } };
+}
+
+/** Wie lockTicketForUser, aber nur für den Support des Standorts (alle Routen unter /api/support). */
+export async function lockTicketForSupport(db: DbClient, id: string, user: AuthUser): Promise<TicketRow> {
+  const { actor, ...t } = await lockTicketForUser(db, id, user);
+  if (!hasRole(actor, 'first-level', 'admin')) throw notFound();
   return t;
 }
 
 export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) {
-  const isSupport = hasRole(user, 'first-level', 'admin');
   const { rows } = await db.query(
     `SELECT ${TICKET_LIST_COLUMNS}, t.description, t.form_data, t.anonymized,
             ci.form_schema, rp.email AS requester_email, t.merged_into,
@@ -66,6 +79,9 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
   const ticket = rows[0] as Record<string, unknown> | undefined;
   if (!ticket) throw notFound();
   const isRequester = ticket['requester_sub'] === user.sub;
+  const scope = await scopeOf(db, user);
+  const siteId = ticket['site_id'] as string | null;
+  const isSupport = seesSite(scope, siteId);
   // Begünstigte eines Gruppenantrags (gleiche E-Mail-Adresse) sehen eine reduzierte Ansicht:
   // Status, Verlauf der Statuswechsel und nur ihren eigenen Eintrag – keine Formulardaten, keine Nachrichten.
   if (!isRequester && !isSupport) {
@@ -91,6 +107,7 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
       beneficiaries: own,
       canComment: false,
       canInternalComment: false,
+      support: null,
     };
   }
 
@@ -122,7 +139,7 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
     [id],
   )).rows[0] ?? null;
   const transitions = await loadTransitions(db);
-  const targets = allowedTargets(transitions, String(ticket['status']), user, isRequester);
+  const targets = allowedTargets(transitions, String(ticket['status']), isSupport ? user : { ...user, roles: ['user'] }, isRequester);
   const statuses = await db.query('SELECT code, label FROM ticket_statuses');
   const labelOf = new Map(statuses.rows.map((s: { code: string; label: string }) => [s.code, s.label]));
 
@@ -140,6 +157,8 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
     approval,
     canComment: !ticket['is_final'],
     canInternalComment: isSupport,
+    // Bearbeitung durch den UHD des Standorts bzw. die Administration, mit den Rechten der dortigen Rolle
+    support: isSupport ? { stock: levelOf(scope, 'stock', siteId), transfer: levelOf(scope, 'transfer', siteId) } : null,
   };
 }
 
@@ -171,7 +190,7 @@ export async function changeStatus(
     const t = await lockTicketForUser(c, id, user);
     if (t.version !== expectedVersion) throw conflict();
     const transitions = await loadTransitions(c);
-    const targets = allowedTargets(transitions, t.status, user, t.requester_sub === user.sub);
+    const targets = allowedTargets(transitions, t.status, t.actor, t.requester_sub === user.sub);
     if (!targets.includes(to)) {
       await writeAudit(c, req, {
         action: 'ticket.status', entityType: 'ticket', entityId: t.number, outcome: 'denied',
@@ -187,14 +206,13 @@ export async function changeStatus(
     );
     await addEvent(c, id, user.sub, to === 'withdrawn' ? 'withdrawn' : 'status', t.status, to);
     if (comment) {
-      const role = t.requester_sub === user.sub && !hasRole(user, 'first-level', 'admin') ? 'user' : primaryRole(user);
       await c.query(
         'INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,false)',
-        [id, user.sub, role, comment],
+        [id, user.sub, primaryRole(t.actor), comment],
       );
     }
     // Jede Statusänderung durch den Support (z. B. Übernahme „In Bearbeitung“) gilt als erste Reaktion
-    await markFirstResponse(c, t, user);
+    await markFirstResponse(c, t, t.actor);
     await writeAudit(c, req, {
       action: 'ticket.status', entityType: 'ticket', entityId: t.number,
       details: { from: t.status, to, withComment: !!comment },

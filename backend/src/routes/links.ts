@@ -181,18 +181,16 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
     return { ok: true };
   });
 
-  /* ------------------------------------------------------------ Rechte (nur Administration) */
+  /* ------------------------------------------------------------ Sicht der Mitarbeitenden (UHD: Rechte je Standort) */
   app.get('/api/admin/links-access', { preHandler: admin }, async () => getLinkAccess(pool));
 
   app.put('/api/admin/links-access', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
     const b = LinkAccessBody.parse(req.body);
     await withTx(pool, async (c) => {
       const before = await getLinkAccess(c);
-      for (const role of ['user', 'first-level'] as const) {
-        await c.query(
-          `INSERT INTO portal_settings (key, value) VALUES ($1, $2)
-           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [`links.access.${role}`, b[role]]);
-      }
+      await c.query(
+        `INSERT INTO portal_settings (key, value) VALUES ('links.access.user', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [b.user]);
       await writeAudit(c, req, { action: 'admin.links.access', entityType: 'settings', entityId: 'links.access', details: { before, after: b } });
     });
     return b;

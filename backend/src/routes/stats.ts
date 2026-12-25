@@ -2,13 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
+import { allows, levelOf, requireRight, scopeOf, siteIds, siteSql } from '../siteAccess.js';
 import { writeAudit } from '../audit.js';
 import { buildExportXml, exportTickets } from '../statsExport.js';
 
 /**
  * Statistiken mit rollenabhängigem Umfang (serverseitig durchgesetzt):
  *  - user        → allgemeine Service-Kennzahlen + eigene Anfragen
- *  - first-level → zusätzlich operative Support-Kennzahlen
+ *  - first-level → zusätzlich operative Support-Kennzahlen der eigenen Standorte (nur mit Recht „Statistik“)
  *  - admin       → zusätzlich Katalog-, Nutzer- und Sicherheitskennzahlen
  *
  * Datenschutz (siehe Datenschutzkonzept): ausschließlich aggregierte Werte, keine
@@ -26,11 +27,13 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
-  const support = requireRole(pool, 'first-level', 'admin');
 
-  const compute = async (user: AuthUser, days: number): Promise<Record<string, unknown>> => {
+  /** need: verlangte Stufe im Bereich „Statistik“, damit Standorte in die Support-Kennzahlen eingehen */
+  const compute = async (user: AuthUser, days: number, need: 'read' | 'write' = 'read'): Promise<Record<string, unknown>> => {
     const bucket = days <= 90 ? 'day' : 'week';
-    const isSupport = hasRole(user, 'first-level', 'admin');
+    const access = await scopeOf(pool, user);
+    const isSupport = allows(levelOf(access, 'stats'), need);
+    const sites = siteIds(access, 'stats', need);
     const isAdmin = hasRole(user, 'admin');
     const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as T[];
 
@@ -86,39 +89,39 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     if (isSupport) {
       const [openByStatus, openByPriority, flow, slaByPriority, aging, categoryVolume, [ops]] = await Promise.all([
         q(`SELECT s.code, s.label, count(t.id)::int AS value FROM ticket_statuses s
-             LEFT JOIN tickets t ON t.status = s.code WHERE NOT s.is_final
-            GROUP BY s.code, s.label, s.sort_order ORDER BY s.sort_order`),
+             LEFT JOIN tickets t ON t.status = s.code AND ${siteSql(1)} WHERE NOT s.is_final
+            GROUP BY s.code, s.label, s.sort_order ORDER BY s.sort_order`, [sites]),
         q(`SELECT p.priority AS code, count(t.id)::int AS value
              FROM unnest(ARRAY['low','medium','high','critical']) WITH ORDINALITY AS p(priority, ord)
-             LEFT JOIN (SELECT t.priority, t.id FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final) t
+             LEFT JOIN (SELECT t.priority, t.id FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final AND ${siteSql(1)}) t
                ON t.priority = p.priority
-            GROUP BY p.priority, p.ord ORDER BY p.ord`),
+            GROUP BY p.priority, p.ord ORDER BY p.ord`, [sites]),
         q(`SELECT to_char(b.ts, 'DD.MM.') AS label,
-                  (SELECT count(*) FROM tickets t WHERE t.created_at >= b.ts AND t.created_at < b.ts + ('1 ' || $2)::interval)::int AS created,
-                  (SELECT count(*) FROM tickets t WHERE t.resolved_at >= b.ts AND t.resolved_at < b.ts + ('1 ' || $2)::interval)::int AS resolved
+                  (SELECT count(*) FROM tickets t WHERE t.created_at >= b.ts AND t.created_at < b.ts + ('1 ' || $2)::interval AND ${siteSql(3)})::int AS created,
+                  (SELECT count(*) FROM tickets t WHERE t.resolved_at >= b.ts AND t.resolved_at < b.ts + ('1 ' || $2)::interval AND ${siteSql(3)})::int AS resolved
              FROM generate_series(date_trunc($2, now() - make_interval(days => $1 - 1)), date_trunc($2, now()), ('1 ' || $2)::interval) AS b(ts)
-            ORDER BY b.ts`, [days, bucket]),
+            ORDER BY b.ts`, [days, bucket, sites]),
         q(`SELECT p.priority AS code,
                   count(t.id) FILTER (WHERE t.resolved_at IS NOT NULL)::int AS resolved,
                   round((100.0 * count(t.id) FILTER (WHERE t.resolved_at <= t.due_at) / NULLIF(count(t.id) FILTER (WHERE t.resolved_at IS NOT NULL), 0))::numeric, 1) AS sla_pct,
                   round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM t.first_response_at - t.created_at)) / 3600)::numeric, 1) AS median_first_response_h
              FROM unnest(ARRAY['low','medium','high','critical']) WITH ORDINALITY AS p(priority, ord)
-             LEFT JOIN tickets t ON t.priority = p.priority AND t.created_at >= now() - make_interval(days => $1)
-            GROUP BY p.priority, p.ord ORDER BY p.ord`, [days]),
+             LEFT JOIN tickets t ON t.priority = p.priority AND t.created_at >= now() - make_interval(days => $1) AND ${siteSql(2)}
+            GROUP BY p.priority, p.ord ORDER BY p.ord`, [days, sites]),
         q(`SELECT b.label, count(t.id)::int AS value
              FROM (VALUES (1, '< 1 Tag', 0, 1), (2, '1–3 Tage', 1, 3), (3, '3–7 Tage', 3, 7), (4, '7–14 Tage', 7, 14), (5, '> 14 Tage', 14, 100000))
                   AS b(ord, label, lo, hi)
              LEFT JOIN (SELECT t.id, extract(epoch FROM now() - t.created_at) / 86400 AS age
-                          FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final) t
+                          FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final AND ${siteSql(1)}) t
                ON t.age >= b.lo AND t.age < b.hi
-            GROUP BY b.ord, b.label ORDER BY b.ord`),
+            GROUP BY b.ord, b.label ORDER BY b.ord`, [sites]),
         q(`SELECT c.name AS label, count(t.id)::int AS value FROM categories c
-             LEFT JOIN tickets t ON t.category_id = c.id AND t.created_at >= now() - make_interval(days => $1)
-            WHERE c.active GROUP BY c.name, c.sort_order ORDER BY c.sort_order`, [days]),
+             LEFT JOIN tickets t ON t.category_id = c.id AND t.created_at >= now() - make_interval(days => $1) AND ${siteSql(2)}
+            WHERE c.active GROUP BY c.name, c.sort_order ORDER BY c.sort_order`, [days, sites]),
         q(`SELECT count(*) FILTER (WHERE t.assignee_sub IS NULL)::int AS unassigned,
                   count(*) FILTER (WHERE t.status <> 'resolved' AND t.due_at < now())::int AS overdue,
                   count(*) FILTER (WHERE t.status = 'waiting_for_user')::int AS waiting_for_user
-             FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final`),
+             FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE NOT s.is_final AND ${siteSql(1)}`, [sites]),
       ]);
       // Zufriedenheit (nur Durchschnitt/Verteilung; erst ab K_MIN Bewertungen)
       const fb = (await q<{ n: number; avg: string | null; d1: number; d2: number; d3: number; d4: number; d5: number; closed: number }>(
@@ -126,8 +129,9 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
                 count(*) FILTER (WHERE f.rating = 1)::int AS d1, count(*) FILTER (WHERE f.rating = 2)::int AS d2,
                 count(*) FILTER (WHERE f.rating = 3)::int AS d3, count(*) FILTER (WHERE f.rating = 4)::int AS d4,
                 count(*) FILTER (WHERE f.rating = 5)::int AS d5,
-                (SELECT count(*)::int FROM tickets t WHERE t.resolved_at >= now() - make_interval(days => $1) AND t.merged_into IS NULL) AS closed
-           FROM ticket_feedback f WHERE f.created_at >= now() - make_interval(days => $1)`, [days]))[0];
+                (SELECT count(*)::int FROM tickets t WHERE t.resolved_at >= now() - make_interval(days => $1) AND t.merged_into IS NULL AND ${siteSql(2)}) AS closed
+           FROM ticket_feedback f JOIN tickets t ON t.id = f.ticket_id
+          WHERE f.created_at >= now() - make_interval(days => $1) AND ${siteSql(2)}`, [days, sites]))[0];
       const feedback = fb && fb.n >= K_MIN
         ? { n: fb.n, avg: num(fb.avg), dist: [fb.d1, fb.d2, fb.d3, fb.d4, fb.d5], responseRate: fb.closed ? Math.round((fb.n / fb.closed) * 100) : null }
         : { n: fb?.n ?? 0, avg: null, dist: null, responseRate: null };
@@ -183,14 +187,14 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
    * Kennzahlen wie auf der Statistikseite (ohne Freitext) und je Ticket nur strukturierte Merkmale –
    * keine Namen, E-Mail-Adressen, Titel, Beschreibungen, Formularangaben, Nachrichten oder Bearbeitende.
    */
-  app.get('/api/stats/export.xml', { preHandler: support, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.get('/api/stats/export.xml', { preHandler: requireRight(pool, 'stats', 'write'), config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
     const user = mustUser(req);
     const { days, tickets } = ExportQuery.parse(req.query);
-    const stats = await compute(user, days);
+    const stats = await compute(user, days, 'write');
     const admin = stats['admin'] as Record<string, unknown> | undefined;
     if (admin) delete admin['feedbackComments'];                 // Freitext gehört nicht in den Export
     delete (stats['general'] as Record<string, unknown>)['mine'];   // eigene Tickets der exportierenden Person
-    const rows = tickets ? await exportTickets(pool, days) : [];
+    const rows = tickets ? await exportTickets(pool, days, siteIds(await scopeOf(pool, user), 'stats', 'write')) : [];
     await writeAudit(pool, req, { action: 'stats.export', entityType: 'stats', entityId: `${days}d`, details: { format: 'xml', tickets: rows.length } });
     const xml = buildExportXml({ days, generatedAt: new Date(), stats, tickets: rows });
     const stamp = new Date().toISOString().slice(0, 10);

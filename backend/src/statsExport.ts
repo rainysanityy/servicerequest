@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { siteSql } from './siteAccess.js';
 
 /**
  * Anonymisierter Statistik-Export als XML.
@@ -16,7 +17,7 @@ export interface ExportTicket {
   merged: boolean; snoozed: boolean; rating: number | null;
 }
 
-export async function exportTickets(pool: pg.Pool, days: number): Promise<ExportTicket[]> {
+export async function exportTickets(pool: pg.Pool, days: number, sites: string[] | null): Promise<ExportTicket[]> {
   const { rows } = await pool.query<{
     category: string; category_name: string; item: string | null; priority: string; status: string; final: boolean;
     created_hour: Date; first_response_min: string | null; resolution_min: string | null;
@@ -49,9 +50,9 @@ export async function exportTickets(pool: pg.Pool, days: number): Promise<Export
        LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
        LEFT JOIN ticket_approvals a ON a.ticket_id = t.id
        LEFT JOIN ticket_feedback f ON f.ticket_id = t.id
-      WHERE t.created_at >= now() - make_interval(days => $1)
+      WHERE t.created_at >= now() - make_interval(days => $1) AND ${siteSql(2)}
       ORDER BY t.created_at
-      LIMIT 50000`, [days]);
+      LIMIT 50000`, [days, sites]);
   return rows.map((r) => {
     const local = new Date(r.created_hour);
     return {
