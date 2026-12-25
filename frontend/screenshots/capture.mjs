@@ -248,6 +248,7 @@ function apiResponse(path, persona, method = "GET") {
     return { items, total: items.length, page: 1, pageSize: 15 };
   }
   if (p.startsWith('/api/tickets/')) return detail(SR_DETAIL, persona, persona !== P.anna);
+  if (p === '/api/support/stock') return { enabled: false, articles: [] }; // Werkbank-Kopplung ist standardmäßig aus
   if (p === '/api/support/stats') return { new: '3', unassigned: '2', mine: '5', waiting_for_user: '1', overdue: '1', critical: '1', resolved_7d: '42' };
   if (p === '/api/support/tickets') return { items: queue, total: queue.length, page: 1, pageSize: 20 };
   if (p === '/api/support/agents') return [P.uwe, P.alex].map((a) => ({ sub: a.sub, display_name: a.name, email: a.email }));
