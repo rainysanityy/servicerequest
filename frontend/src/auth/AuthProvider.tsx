@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Navigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { Me, Role } from '../api/types';
+import { SessionBanner } from '../components/SessionBanner';
 import { PageLoader } from '../components/ui';
 import { PrivacyGate, type PrivacyInfo } from '../components/Privacy';
 import { accountUrl, initKeycloak, loadRuntimeConfig, logout } from './keycloak';
@@ -91,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   if (!state) return <PageLoader label="Anmeldung über Keycloak …" />;
   if (privacy) return <PrivacyGate info={privacy} onAccepted={() => setPrivacy(null)} />;
-  return <AuthCtx.Provider value={state}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={state}>{children}<SessionBanner /></AuthCtx.Provider>;
 }
 
 export function useAuth(): AuthState {

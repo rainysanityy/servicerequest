@@ -1160,3 +1160,11 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
   .split > .stack > .stock-cards { order: 1; }
 }
 .stock-cards:empty { display: none; }
+
+/* Hinweis bei Störung der Anmeldung (components/SessionBanner): über allem, ohne den Inhalt zu verschieben */
+.session-banner-host { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(720px, calc(100vw - 24px)); pointer-events: none; }
+.session-banner { pointer-events: auto; align-items: center; box-shadow: var(--md-sys-elevation-3); }
+.session-banner > div { flex: 1; min-width: 0; }
+.session-banner > .btn { flex: none; color: inherit; }
+@media (max-width: 840px) { .session-banner-host { bottom: 92px; } }
+@media print { .session-banner-host { display: none; } }
