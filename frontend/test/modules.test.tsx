@@ -16,13 +16,13 @@ const signIn = (modules: ModuleLevels, ...roles: Role[]) => { auth.me = { ...tes
 afterEach(() => { auth.me = testUser; });
 const open = (path: string) => renderRoute(path, '*', <ThemeProvider><ModulesProvider><App /></ModulesProvider></ThemeProvider>);
 
-describe('Fahrzeuge und Räume abschalten', () => {
+describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   it.each([['/fahrzeuge/buchen'], ['/raeume']])('ausgeschaltet: %s gibt es auch für die Administration nicht', async (path) => {
     signIn({ fleet: 'off', rooms: 'off' }, 'first-level', 'admin');
     const { calls } = mockApi({});
     open(path);
     expect(await screen.findByText('Seite nicht gefunden')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Fahrzeuge|Räume/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Fahrzeugbuchung|Raumbuchung/ })).not.toBeInTheDocument();
     expect(calls.some((c) => /^\/api\/(fleet|rooms)/.test(c.path))).toBe(false);
   });
 
@@ -30,8 +30,8 @@ describe('Fahrzeuge und Räume abschalten', () => {
     signIn({ fleet: 'off', rooms: 'use' });
     mockApi({});
     open('/gibt-es-nicht');
-    expect((await screen.findAllByRole('link', { name: 'Räume' })).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: 'Fahrzeuge' })).not.toBeInTheDocument();
+    expect((await screen.findAllByRole('link', { name: 'Raumbuchung' })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Fahrzeugbuchung' })).not.toBeInTheDocument();
   });
 
   it('Ausschalten erst nach Rückfrage', async () => {
@@ -41,10 +41,10 @@ describe('Fahrzeuge und Räume abschalten', () => {
       'GET /api/admin/modules': state(true), 'PUT /api/admin/modules/fleet': state(false), 'GET /api/modules': { fleet: 'off', rooms: 'manage' },
     });
     renderRoute('/admin/bereiche', '*', <ModulesProvider><ModulesAdmin /></ModulesProvider>);
-    await userEvent.click(await screen.findByRole('switch', { name: 'Fahraufträge für alle sichtbar' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Fahrzeugbuchung für alle sichtbar' }));
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Fahraufträge ausschalten?' })).getByRole('button', { name: 'Ausschalten' }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Fahraufträge für alle sichtbar' })).not.toBeChecked());
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Fahrzeugbuchung ausschalten?' })).getByRole('button', { name: 'Ausschalten' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Fahrzeugbuchung für alle sichtbar' })).not.toBeChecked());
     expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/api/admin/modules/fleet', body: { enabled: false } });
     expect(screen.getByRole('switch', { name: 'Raumbuchung für alle sichtbar' })).toBeChecked();
   });

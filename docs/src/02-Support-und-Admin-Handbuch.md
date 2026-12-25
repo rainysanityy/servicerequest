@@ -219,9 +219,9 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 
 Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
 
-## Fahraufträge verwalten (KFZ-Stelle)
+## Fahrzeugbuchung verwalten (KFZ-Stelle)
 
-Verwalten dürfen die Personen, die unter **Admin → Fahrzeuge & Räume** eingetragen sind, und die Administration. Die Rolle UHD allein genügt nicht.
+Verwalten dürfen die Personen, die unter **Admin → Fahrzeug- & Raumbuchung** eingetragen sind, und die Administration. Die Rolle UHD allein genügt nicht.
 
 | Seite | Zweck |
 |---|---|
@@ -240,7 +240,7 @@ Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → PDF liegt vor → *
 - Dateien: PDF, JPG, PNG und WebP bis 8 MB. Große Fotos verkleinert der Browser vor dem Hochladen.
 - Ein Fahrzeug mit Verlauf wird nicht gelöscht, sondern **ausgemustert** (Haken *Im Bestand* entfernen).
 
-## Räume verwalten (Raumverwaltung)
+## Raumbuchung verwalten (Raumverwaltung)
 
 - **Räume verwalten:** Räume mit Ort, Plätzen und Ausstattung anlegen. *Buchungen müssen bestätigt werden* legt fest, ob ein Raum sofort gebucht oder erst angefragt wird.
 - **Anfragen:** Buchungen bestätigen oder mit Grund ablehnen.
@@ -359,14 +359,14 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 | Gruppe | Bereiche |
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
-| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen · Fahrzeuge & Räume |
+| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen · Fahrzeug- & Raumbuchung |
 | **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
-## Fahrzeuge & Räume ein- und ausschalten
+## Fahrzeug- & Raumbuchung ein- und ausschalten
 
-Unter **Admin → Fahrzeuge & Räume** hat jeder der beiden Bereiche einen eigenen Schalter *Für alle sichtbar*. Nach der Einrichtung sind beide eingeschaltet.
+Unter **Admin → Fahrzeug- & Raumbuchung** hat jeder der beiden Bereiche einen eigenen Schalter *Für alle sichtbar*. Nach der Einrichtung sind beide eingeschaltet.
 
 **Ausgeschaltet** sieht den Bereich niemand mehr, auch die Administration nicht: Menüpunkt, Seiten, Zähler und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*, die Statistik zählt den Bereich nicht mit. Die Daten bleiben gespeichert und sind nach dem Einschalten wieder da.
 

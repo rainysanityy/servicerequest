@@ -16,7 +16,7 @@ const unknown = <EmptyState icon="search" title="Seite nicht gefunden" />;
 export default function Fleet() {
   return useModules().levels.fleet === 'manage' ? <Office /> : (
     <>
-      <SubTabs label="Fahrzeuge" items={USER_TABS} />
+      <SubTabs label="Fahrzeugbuchung" items={USER_TABS} />
       <Routes>
         <Route index element={<Navigate to="buchen" replace />} />
         <Route path="buchen" element={<BookPage />} />
@@ -43,7 +43,7 @@ function Office() {
   const need = data?.trips.filter((t) => t.status === 'requested' || isLate(t)).length ?? 0;
   return (
     <>
-      <SubTabs label="Fahrzeuge" items={[
+      <SubTabs label="Fahrzeugbuchung" items={[
         { to: '/fahrzeuge', label: 'Übersicht', icon: 'home', end: true }, { to: '/fahrzeuge/auftraege', label: 'Fahraufträge', icon: 'ticket', count: need }, { to: '/fahrzeuge/belegung', label: 'Belegung', icon: 'calendar_stats' },
         { to: '/fahrzeuge/bestand', label: 'Bestand', icon: 'garage' }, { to: '/fahrzeuge/schaeden', label: 'Schäden', icon: 'car_crash' }, { to: '/fahrzeuge/sperren', label: 'Sperren', icon: 'lock' }, ...USER_TABS,
       ]} />

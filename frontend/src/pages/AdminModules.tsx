@@ -11,7 +11,7 @@ interface Person { sub: string; name: string; username: string }
 interface Area { enabled: boolean; managers: Person[] }
 type State = Record<ModuleId, Area>;
 const AREAS: { id: ModuleId; title: string; icon: string; to: string; text: string; team: string; teamText: string }[] = [
-  { id: 'fleet', title: 'Fahraufträge', icon: 'car', to: '/fahrzeuge', text: 'Fahrzeuge buchen, freigeben, ausgeben und zurücknehmen.',
+  { id: 'fleet', title: 'Fahrzeugbuchung', icon: 'car', to: '/fahrzeuge', text: 'Fahrzeuge buchen, freigeben, ausgeben und zurücknehmen.',
     team: 'KFZ-Stelle', teamText: 'gibt Buchungen frei und verwaltet Fahrzeuge, Fahraufträge, Schäden und Sperren' },
   { id: 'rooms', title: 'Raumbuchung', icon: 'door', to: '/raeume', text: 'Belegung ansehen und Räume buchen.',
     team: 'Raumverwaltung', teamText: 'legt Räume an, bestätigt Anfragen und sieht, wer gebucht hat' },

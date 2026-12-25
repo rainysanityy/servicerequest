@@ -40,8 +40,8 @@ function useNav(): NavEntry[] {
   ];
   if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
   const areas: NavEntry[] = [];
-  if (levels.fleet !== 'off') areas.push({ to: '/fahrzeuge', label: 'Fahrzeuge', icon: 'car' });
-  if (levels.rooms !== 'off') areas.push({ to: '/raeume', label: 'Räume', icon: 'door' });
+  if (levels.fleet !== 'off') areas.push({ to: '/fahrzeuge', label: 'Fahrzeugbuchung', icon: 'car' });
+  if (levels.rooms !== 'off') areas.push({ to: '/raeume', label: 'Raumbuchung', icon: 'door' });
   items.splice(items.length - 1, 0, ...areas);
   if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
   if (hasRole('first-level', 'admin')) {

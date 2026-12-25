@@ -27,7 +27,7 @@ export function BookPage() {
   const card = (v: FreeVehicle) => <><Photo id={v.photos[0]} icon={TYPES[v.type]?.[1] ?? 'car'} className="v-photo" /><span className="v-card-body"><strong>{v.name}</strong><span className="body-m muted">{spec(v)}</span></span></>;
   return (
     <>
-      <Head title="Fahrzeug buchen" text={`Hallo ${me.name.split(' ')[0]}, wann brauchen Sie ein Fahrzeug?`} />
+      <Head title="Fahrzeugbuchung" text={`Hallo ${me.name.split(' ')[0]}, wann brauchen Sie ein Fahrzeug?`} />
       <section className="card book-bar" aria-label="Zeitraum und Fahrzeug">
         <Field name="from" label="Abholung" type="datetime-local" value={s.from} onValue={(from) => setS({ ...s, from })} />
         <Field name="to" label="Rückgabe" type="datetime-local" value={s.to} min={s.from} onValue={(to) => setS({ ...s, to })} />

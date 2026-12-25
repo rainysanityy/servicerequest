@@ -340,7 +340,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       raum: b['room'], titel: b['title'], personen: b['persons'] ?? null, bemerkung: b['note'] || null, von: iso(b['starts_at']), bis: iso(b['ends_at']),
       status: tr(BOOKING, b['status']), begruendung: b['decision_note'] || null, erstellt_am: iso(b['created_at']),
     })),
-    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahraufträge' : 'Räume', seit: iso(m['created_at']) })),
+    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', seit: iso(m['created_at']) })),
     portal_feedback: portalFeedback.rows.map((f) => ({ am: iso(f['created_at']), stimmung: tr(MOOD, f['mood']), text: f['message'], seite: f['page'] ?? null, erledigt_am: iso(f['done_at']) })),
     protokoll: audit.rows.map((a) => ({
       zeit: iso(a['ts']), aktion: a['action'], objekt: `${a['entity_type']}${a['entity_id'] ? ` ${a['entity_id']}` : ''}`,
@@ -356,7 +356,7 @@ const LABEL: Record<string, string> = {
   auskunft: 'Über diese Auskunft', konto: 'Konto (zentrale Anmeldung)', profil: 'Profil im Portal', kontostatus: 'Kontostatus',
   pilotgruppe: 'Pilotgruppe', tickets: 'Ihre Tickets', als_beguenstigte_person: 'Tickets, in denen Sie als begünstigte Person stehen',
   freigaben: 'Freigaben', eigene_beitraege_in_anderen_tickets: 'Ihre Beiträge in Tickets anderer Personen',
-  benachrichtigungen: 'Benachrichtigungen', fahrauftraege: 'Fahraufträge', raumbuchungen: 'Raumbuchungen', verwaltung_von_bereichen: 'Verwaltung von Fahrzeugen und Räumen',
+  benachrichtigungen: 'Benachrichtigungen', fahrauftraege: 'Fahraufträge', raumbuchungen: 'Raumbuchungen', verwaltung_von_bereichen: 'Verwaltung von Fahrzeug- und Raumbuchung',
   zurueck_am: 'Zurück am', kilometer_rueckgabe: 'Kilometer bei Rückgabe', kilometer_ausgabe: 'Kilometer bei Ausgabe', bemerkung_rueckgabe: 'Bemerkung zur Rückgabe', portal_feedback: 'Feedback zum Portal', protokoll: 'Protokoll (Audit-Log)',
   e_mail: 'E-Mail', e_mail_bestaetigt: 'E-Mail bestätigt', prioritaet: 'Priorität', faellig_am: 'Fällig am', geloest_am: 'Gelöst am',
   freigabeperson_e_mail: 'Freigabeperson (E-Mail)', entschieden_ueber: 'Entschieden über',

@@ -1,5 +1,5 @@
 /**
- * Abschaltbare Bereiche: Fahraufträge ("fleet") und Raumbuchung ("rooms").
+ * Abschaltbare Bereiche: Fahrzeugbuchung ("fleet") und Raumbuchung ("rooms").
  * Ausgeschaltet sieht sie niemand: Die API antwortet auch der Administration mit 404, als gäbe es den Bereich nicht, und Glocke,
  * Navigation und Statistik lassen ihn weg. Der Schalter (routes/modules.ts) bleibt erreichbar, die Daten bleiben gespeichert.
  */

@@ -112,7 +112,7 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 
 | Bereich | Beschreibung |
 |---|---|
-| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*, je nach Einstellung auch *Fahrzeuge* und *Räume*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
+| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*, je nach Einstellung auch *Fahrzeugbuchung* und *Raumbuchung*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
 | **„Neue Anfrage“** (oben in der Navigationsleiste, auf Smartphones unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
@@ -348,9 +348,9 @@ Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), 
 
 Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
 
-## Fahrzeuge buchen
+## Fahrzeugbuchung
 
-*Fahrzeuge* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+*Fahrzeugbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
 
 1. Unter **Buchen** Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart wählen. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
 2. **Buchen** anklicken, Ziel, Zweck und Personenzahl eintragen. Den Fahrauftrag als PDF können Sie gleich oder später hochladen.
@@ -359,9 +359,9 @@ Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Allt
 
 Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder stornieren, solange das Fahrzeug nicht ausgegeben ist. Wer ein Fahrzeug sonst gebucht hat, sehen Sie nicht.
 
-## Räume buchen
+## Raumbuchung
 
-*Räume* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+*Raumbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
 
 - **Belegung** zeigt alle Räume als Tages- oder Wochenplan. Ein Klick in eine freie Zeit öffnet die Buchung; Räume lassen sich nach Plätzen und Ausstattung filtern.
 - Die meisten Räume sind sofort gebucht. Manche bestätigt die Raumverwaltung; bis dahin ist die Zeit für Sie vorgemerkt.

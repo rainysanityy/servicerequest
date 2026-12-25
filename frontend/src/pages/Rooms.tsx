@@ -30,7 +30,7 @@ export default function Rooms() {
   const open = useApi(() => (manager ? api.get<{ items: Mine[] }>('/api/rooms/requests') : Promise.resolve({ items: [] as Mine[] })), [manager, version]);
   return (
     <>
-      <SubTabs label="Räume" items={[
+      <SubTabs label="Raumbuchung" items={[
         { to: '/raeume', label: 'Belegung', icon: 'calendar_stats', end: true }, { to: '/raeume/meine', label: 'Meine Buchungen', icon: 'calendar' },
         ...(manager ? [{ to: '/raeume/anfragen', label: 'Anfragen', icon: 'user_check', count: open.data?.items.length ?? 0 }, { to: '/raeume/verwalten', label: 'Räume verwalten', icon: 'door' }] : []),
       ]} />
@@ -77,7 +77,7 @@ function PlanPage({ changed }: { changed: () => void }) {
   const free = () => { const s = first > today ? hour(9) : nextHour(); return { from: s, to: s + HOUR }; };
   return (
     <>
-      <Head title="Räume buchen" text={view === 'day' ? `${fDayShort(day)}${day.slice(0, 4)}: Klick in eine freie Zeit bucht den Raum.` : `Woche ${fDay(days[0]!)} bis ${fDay(days[6]!)}`}>
+      <Head title="Raumbuchung" text={view === 'day' ? `${fDayShort(day)}${day.slice(0, 4)}: Klick in eine freie Zeit bucht den Raum.` : `Woche ${fDay(days[0]!)} bis ${fDay(days[6]!)}`}>
         <button type="button" className="btn filled" disabled={!all.length} onClick={() => setDraft(free())}><Icon name="add" size={20} /> Raum buchen</button></Head>
       <div className="toolbar">
         <Segmented<'day' | 'week'> label="Zeitraum" value={view} onChange={setView} options={[{ value: 'day', label: 'Tag' }, { value: 'week', label: 'Woche' }]} />

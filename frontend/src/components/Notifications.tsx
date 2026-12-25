@@ -171,8 +171,8 @@ function kindIcon(kind: string): { icon: string; tone: string } {
 function accountTopic(kind: string): string {
   if (kind.startsWith('approver_')) return 'Abteilungsleitung';
   if (kind.startsWith('delegation_')) return 'Vertretung für Freigaben';
-  if (kind.startsWith('fleet_')) return 'Fahrzeuge';
-  if (kind.startsWith('rooms_')) return 'Räume';
+  if (kind.startsWith('fleet_')) return 'Fahrzeugbuchung';
+  if (kind.startsWith('rooms_')) return 'Raumbuchung';
   return 'Portal';
 }
 
