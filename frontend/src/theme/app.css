@@ -96,7 +96,7 @@ a { color: var(--md-sys-color-primary); }
   .nav-bar .nav-item { width: auto; flex: 1; }
   .fab-mobile { position: fixed; right: 16px; bottom: 96px; z-index: 21; }
 }
-@media (min-width: 841px) { .fab-mobile { display: none; } }
+@media (min-width: 841px) { .fab.fab-mobile { display: none; } }
 
 /* ---------------- Buttons (Expressive: Shape-Morph beim Drücken) ------------ */
 .btn {
@@ -847,7 +847,9 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 @media (max-width: 600px) { .todo-card { flex-wrap: wrap; } .todo-text strong { white-space: normal; } }
 
 /* ---------------- Administration: gruppierte Bereichsnavigation ---------------- */
-.admin-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; align-items: start; }
+/* Admin nutzt die Fensterbreite: Untermenü direkt an der Hauptnavigation, Inhalt daneben */
+.content:has(> .admin-layout) { max-width: 2100px; margin: 0; }
+.admin-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
 .admin-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 18px; padding-right: 16px; border-right: 1px solid var(--md-sys-color-outline-variant); }
 .admin-nav-title { margin: 0; }
 .admin-nav-group { display: flex; flex-direction: column; gap: 2px; }
@@ -860,6 +862,29 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .admin-head { margin: 0 0 20px; }
 .admin-head h2 { margin: 0 0 4px; }
 .admin-head p { margin: 0; }
+/* Absätze haben im Stapel schon den Abstand des Stapels, eigene Ränder würden ihn verdreifachen */
+.admin-main .stack > p, .admin-main .stack > div > p:only-child { margin: 0; }
+.admin-main .stack > .help { margin: -8px 0 0; }
+.admin-main .row.between > .row > .select { width: auto; }
+.admin-main .grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (min-width: 1001px) { :root .admin-main .field .textarea[rows='2'] { min-height: 76px; } }
+.admin-narrow { max-width: 900px; }
+/* Karten nebeneinander, sobald jede Spalte breit genug für Formulare und Tabellen ist */
+.admin-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.audit-groups { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 1700px) {
+  .admin-cols:not(.wide-first) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card .admin-cols { column-gap: 40px; }
+  .admin-main .row-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 36px; }
+  .audit-groups { display: block; columns: 2; column-gap: 16px; }
+  .audit-groups > .card { break-inside: avoid; margin-bottom: 16px; }
+}
+/* Dokumente und Pilotgruppe (Tabelle) brauchen mehr Platz je Spalte */
+@media (min-width: 1900px) {
+  .admin-main .doc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+  .admin-main .doc-item:nth-child(2) { border-top: none; }
+}
+@media (min-width: 2000px) { .admin-cols.wide-first { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); } }
 @media (max-width: 1000px) {
   .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .admin-nav { display: none; }

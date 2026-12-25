@@ -63,6 +63,7 @@ export function GoLiveAdmin() {
             )}
           </div>
 
+          <div className="admin-cols">
           <section className="card stack" aria-labelledby="gl-auto">
             <h3 id="gl-auto" className="title-m">Automatisch geprüft</h3>
             <ul className="golive-list">
@@ -95,6 +96,7 @@ export function GoLiveAdmin() {
               ))}
             </ul>
           </section>
+          </div>
         </>
       ) : null}
     </div>
