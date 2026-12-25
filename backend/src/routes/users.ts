@@ -7,6 +7,7 @@ import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type K
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
+import { cleanupDeletedAccount } from '../accountCleanup.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -179,6 +180,9 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     // Rechteentzug sofort wirksam machen (bestehende Tokens/Sitzungen beenden)
     const sessionsRevoked = RANK[body.role] < RANK[current] || otpRequired;
     if (sessionsRevoked) await k.logout(id);
+    // Rollen im Profil sofort nachziehen (Zuweisungsliste im Support), nicht erst bei der nächsten Anmeldung
+    await pool.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1',
+      [id, body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user']]);
 
     await writeAudit(pool, req, {
       action: 'admin.user.role', entityType: 'user', entityId: target.username,
@@ -253,9 +257,11 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       `SELECT count(*)::text AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.requester_sub = $1 AND NOT s.is_final`, [id]);
     await k.logout(id).catch(() => undefined);
     await k.deleteUser(id);
+    // Freischaltung, Vertretungen, Pilot-Eintrag und Meldungen entfernen, Rollen im Profil leeren
+    const cleanup = await cleanupDeletedAccount(pool, id, target.username);
     await writeAudit(pool, req, {
       action: 'admin.user.delete', entityType: 'user', entityId: target.username,
-      details: { reason: body.reason, role, email: target.email ?? null, openTickets: Number(open.rows[0]?.n ?? 0) },
+      details: { reason: body.reason, role, email: target.email ?? null, openTickets: Number(open.rows[0]?.n ?? 0), cleanup },
     });
     return { deleted: true, openTickets: Number(open.rows[0]?.n ?? 0) };
   });

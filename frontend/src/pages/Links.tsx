@@ -127,7 +127,7 @@ function LinkDialog({ open, link, preset, picked, cats, onClose, onSaved, onNewC
   const [pickSeen, setPickSeen] = useState(picked?.n ?? 0);
   if (picked && picked.n !== pickSeen) { setPickSeen(picked.n); setV({ ...v, category_id: picked.id }); }
   const { busy, error, save, setError } = useSaver();
-  const valid = v.title.trim() && /^https?:\/\/[^\s/]+/.test(v.url.trim());
+  const valid = v.title.trim() && /^https:\/\/[^\s/]+/i.test(v.url.trim());
   return (
     <>
     <Dialog open={open} title={link ? 'Link bearbeiten' : 'Link hinzufügen'} onClose={onClose}

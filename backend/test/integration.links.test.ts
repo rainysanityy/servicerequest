@@ -73,8 +73,8 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
     expect(audit.rows.map((r) => r.action)).toEqual(['link.create', 'link.update', 'link.delete']);
   });
 
-  it('nur http(s)-Adressen ohne Zugangsdaten', async () => {
-    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'ftp://x.example', 'https://u:p@x.example', 'intranet', 'https:x.example']) {
+  it('nur https-Adressen ohne Zugangsdaten', async () => {
+    for (const url of ['http://intranet.example', 'javascript:alert(1)', 'data:text/html,x', 'ftp://x.example', 'https://u:p@x.example', 'intranet', 'https:x.example']) {
       expect((await call('admin', 'POST', '/api/links', link({ url }))).status, url).toBe(400);
     }
   });

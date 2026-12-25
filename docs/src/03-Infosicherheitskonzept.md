@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.7"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -144,6 +144,8 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R24 | G 0.19 Offenlegung schützenswerter Informationen | Unbefugte sehen Kennzahlen in Grafana oder Grafana liest mehr Daten als nötig | Anmelde-Flow `grafana-zugang` weist Konten ohne Rolle `first-level` schon in Keycloak ab, zusätzlich strikte Rollenzuordnung in Grafana (sonst kein Zugang), eigene Anmeldemaske, anonymer Zugang, Snapshots und öffentliche Dashboards aus; DB-Rolle `portal_grafana` nur lesend auf `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (keine Namen, Titel, Texte); CI prüft Rechte und Anmeldung | gering |
 | R25 | G 0.32 Missbrauch von Berechtigungen | Support legt Tickets **im Auftrag** fremder Personen an, um Leistungen für sich zu erschleichen | Nur Rollen `first-level`/`admin`, Freigabepflicht bleibt bestehen, Vermerk „angelegt von …“ im Ticket, Benachrichtigung der betroffenen Person, Audit `ticket.create` mit `onBehalfOf` | gering |
 | R26 | G 0.40 Verhinderung von Diensten / G 0.18 Fehlplanung | Fehlbedienung der **Zugangssperre** bzw. des Pilotmodus sperrt Mitarbeitende aus | Rückfrage vor dem Sperren, UHD/Admin arbeiten weiter, sichtbarer Hinweis auf jeder Seite, Freigabe mit einem Klick, Audit `admin.access_lock.*`/`admin.pilot.*` | gering |
+| R27 | G 0.20 Informationen aus unzuverlässiger Quelle / G 0.36 Identitätsdiebstahl | Über die Seite **Links** verteilt ein (kompromittiertes) UHD- oder Admin-Konto einen Link auf eine gefälschte Anmeldeseite an alle Mitarbeitenden | Bearbeiten nur für Administration und – abschaltbar unter *Admin → Rechte: Links* – UHD (beide mit MFA-Pflicht); nur `https://`-Adressen ohne Zugangsdaten, kein `javascript:`/`data:`; Links öffnen in neuem Tab mit `noopener noreferrer`; jede Änderung mit Titel und Adresse im Audit-Log (`link.*`); das Portal lädt von den Zielen nichts nach | gering |
+| R28 | G 0.19 Offenlegung schützenswerter Informationen | Der Zertifikats-Empfang von der Werkbank (`/api/integration/werkbank/tls`, ohne Portal-Anmeldung erreichbar, Standard: aus) verrät Unangemeldeten Einzelheiten der Konfiguration | Abgelehnte Anfragen erhalten nur eine allgemeine Meldung; erlaubtes Netz, erwarteter Client und Aussteller stehen ausschließlich im Protokoll und im Audit-Log (`admin.tls.push`, *denied*); Rate Limit 10/min | gering |
 | R19 | G 0.18 Fehlplanung | VMs in falschem Netzsegment (z. B. DMZ) oder ohne Backup/Monitoring | Pflichtangaben Netzsegment, Verantwortliche/r, Laufzeit; Prüfung durch Betrieb vor Bereitstellung | gering |
 
 **Risikobehandlung:** Die mittleren Restrisiken R2, R5 und R20 werden durch organisatorische Maßnahmen (Kap. 7) weiter gesenkt und vom ISB im Rahmen der Freigabe akzeptiert.
@@ -171,7 +173,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Abteilungsleitung | Freigaben (auch in Vertretung) und Vertretungsregeln nur für Konten mit Eintrag in `approver_verifications` im Zustand *freigeschaltet*; Antrag durch die Person, Prüfung durch UHD/Administration, Ablehnung mit Begründung, Entzug beendet Vertretungen; Benachrichtigungen an Person und Prüfende; Audit `approver.*` | AC-2, AC-3, AC-5 |
 | Grafana | OIDC über eigenen Client `grafana` (PKCE + Secret), Rollen-Claim `portal_roles`: `admin` → Editor, `first-level` → Viewer, sonst Abweisung (strict) – zusätzlich Abweisung im Keycloak-Flow `grafana-zugang`; Grafana-eigene Anmeldung, Registrierung, anonymer Zugang, Snapshots und öffentliche Dashboards deaktiviert | AC-3, AC-6, IA-2 |
 | Zugangssperre / Pilot | Sperre für Rolle `user` mit HTTP 423 an jedem Endpunkt, optional Ausnahme für eine Pilotgruppe (Personalnummern in `pilot_users`); Wartungsfenster sperren automatisch | AC-3, CP-2 |
-| Rollenverwaltung | Admin-Oberfläche über Service-Account `portal-admin-api` (Client Credentials, Realm-beschränkt); sofortiges Beenden von Sitzungen bei Rechteentzug; Schutz vor Selbst-/Letzt-Admin-Herabstufung; Begründungspflicht im Audit | AC-2, AC-2(4), AC-6 |
+| Rollenverwaltung | Admin-Oberfläche über Service-Account `portal-admin-api` (Client Credentials, Realm-beschränkt); Beenden aller Sitzungen bei Rechteentzug, Sperre und Löschung (ein bereits ausgestelltes Zugriffstoken bleibt bis zum Ablauf gültig, höchstens 5 Minuten – das Backend prüft Tokens ohne Rückfrage bei Keycloak); beim Löschen eines Kontos entfallen zugleich Freischaltung als Abteilungsleitung, Vertretungen und Pilot-Eintrag, die Rollen im Portal-Profil werden geleert; Schutz vor Selbst-/Letzt-Admin-Herabstufung; Begründungspflicht im Audit | AC-2, AC-2(4), AC-6 |
 
 ## Anwendungssicherheit (OWASP Top 10)
 
@@ -348,3 +350,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.5 | Dezember 2026 | Heap-Härtung mit GrapheneOS hardened_malloc (Host-Dienste und Container) | ISB (ausstehend) |
 | 1.6 | Dezember 2026 | Plattform AlmaLinux 10, rootless Podman (Quadlet), SELinux-Trennung der Container, echte Client-IP per systemd-Socket | ISB (ausstehend) |
 | 1.7 | Dezember 2026 | Anwendungskontrolle (fapolicyd), Honeypot-Datei mit Alarm, Secrets nicht mehr in `.env`, Geheimnisse mit TPM |
+| 1.8 | Dezember 2026 | Seite *Links* (R27, nur `https://`), Zertifikats-Empfang ohne Konfigurationsangaben in Fehlermeldungen (R28), Rechteentzug: Restlaufzeit des Zugriffstokens benannt, Aufräumen beim Löschen von Konten | ISB (ausstehend) |

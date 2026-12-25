@@ -382,6 +382,12 @@ pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-
 
 .toolbar > .input { width: auto; flex: 1 1 200px; min-height: 40px; padding: 8px 16px; border-radius: var(--md-sys-shape-corner-full); }
 .card .row.between { flex-wrap: nowrap; }
+/* ausdrücklich umbrechende Kopfzeilen (row between wrap) bleiben auch in Karten umbrechend – sonst läuft der rechte Teil am Handy aus der Karte */
+.card .row.between.wrap { flex-wrap: wrap; }
+.card .row.between.wrap > .chip { height: auto; min-height: 32px; white-space: normal; }
+.card .row.between.wrap > .segmented { max-width: 100%; overflow-x: auto; }
+.card .row.between.wrap > .segmented button { flex: none; white-space: nowrap; }
+@media (max-width: 600px) { .card .row.between.wrap > .segmented button { padding: 0 10px; font-size: 13px; } }
 .segmented-sm button { height: 32px; padding: 0 12px; font-size: 13px; gap: 4px; }
 .chip-inline { margin-left: 8px; height: 22px; }
 
@@ -646,7 +652,9 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .locked-message { white-space: pre-line; }
 .card.outlined-error { box-shadow: inset 0 0 0 2px var(--md-sys-color-error); }
 .dup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.dup-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.dup-list li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: space-between; }
+.dup-list li > div { flex: 1 1 200px; min-width: 0; }
+.dup-list li > .btn { flex: none; margin-left: auto; }
 .gap-xs { gap: 2px; }
 .input.grow { flex: 1; min-width: 120px; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -967,6 +975,8 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .list-item { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; }
   .list-item > .avatar { display: none; }
   .list-item > .row > svg:last-child { display: none; }
+  /* Priorität und Status untereinander statt nebeneinander: mehr Platz für Titel und Angaben */
+  .list-item > .row { flex-direction: column; align-items: flex-end; gap: 6px; }
   .home-main .section-title.compact h2 { font-size: 18px; }
 }
 
@@ -1149,4 +1159,14 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 @media (max-width: 840px) {
   .nav-bar { overflow-x: auto; justify-content: safe space-around; }
   .nav-bar .nav-item { flex: 1 0 auto; min-width: 64px; }
+  /* Rand blendet aus, solange dort noch Punkte folgen (data-more setzt MobileNav) */
+  .nav-bar { scrollbar-width: none; }
+  .nav-bar::-webkit-scrollbar { display: none; }
+  .nav-bar::before, .nav-bar::after { content: ''; position: sticky; flex: none; align-self: stretch; width: 48px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+  .nav-bar::before { left: 0; margin-right: -48px; background: linear-gradient(to right, var(--md-sys-color-surface-container) 15%, transparent); }
+  .nav-bar::after { right: 0; margin-left: -48px; background: linear-gradient(to left, var(--md-sys-color-surface-container) 15%, transparent); }
+  .nav-bar[data-more='left']::before, .nav-bar[data-more='both']::before, .nav-bar[data-more='right']::after, .nav-bar[data-more='both']::after { opacity: 1; }
+  /* Ticket (Support): Lager-Karten unter die Nachrichten */
+  .split > .stack > .stock-cards { order: 1; }
 }
+.stock-cards:empty { display: none; }

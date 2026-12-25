@@ -14,17 +14,17 @@ import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 const MAX_LINKS = 500;
 const MAX_CATEGORIES = 100;
 
-/** Nur http(s) – sonst ließe sich z. B. javascript: als Link ablegen. */
+/** Nur https – kein javascript: o. Ä. und keine unverschlüsselten Ziele für alle Mitarbeitenden. */
 function isWebUrl(v: string): boolean {
   try {
     const u = new URL(v);
-    return /^https?:\/\//i.test(v) && (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password;
+    return /^https:\/\//i.test(v) && u.protocol === 'https:' && !u.username && !u.password;
   } catch { return false; }
 }
 
 const LinkBody = z.object({
   title: line(1, 80),
-  url: z.string().trim().max(1000).refine(isWebUrl, 'Bitte eine Adresse mit http:// oder https:// angeben (ohne Zugangsdaten)'),
+  url: z.string().trim().max(1000).refine(isWebUrl, 'Bitte eine Adresse mit https:// angeben (ohne Zugangsdaten)'),
   category_id: uuid.nullable().default(null),
   note: line(0, 200).default(''),
   icon: z.string().regex(/^[a-z0-9_]{0,40}$/).default(''),

@@ -61,8 +61,9 @@ export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOp
     if (allow && !allow.check(ip, isIPv4(ip) ? 'ipv4' : 'ipv6')) {
       await writeAudit(o.pool, req, { action: 'admin.tls.push', entityType: 'tls', outcome: 'denied', details: { reason: 'ip', ip } });
       req.log.warn({ ip, allow: o.allowCidr }, 'werkbank push rejected: ip not allowed');
-      // Die gesehene Adresse hilft beim Einrichten (z. B. NAT/Port-Weiterleitung zeigt eine andere IP als erwartet)
-      throw new HttpError(403, `Anfrage kam von ${ip}, erlaubt ist nur WERKBANK_PUSH_ALLOW_CIDR=${o.allowCidr}`, 'push_ip');
+      // Nach außen nur die gesehene Adresse (kennt die Gegenseite ohnehin; hilft bei NAT/Port-Weiterleitung).
+      // Das erlaubte Netz steht im Protokoll und im Audit-Log, nicht in der Antwort.
+      throw new HttpError(403, `Anfrage von ${ip} ist nicht zugelassen – Einzelheiten im Protokoll des Portals`, 'push_ip');
     }
     const h = req.headers.authorization ?? '';
     if (!/^Bearer [A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(h)) throw new HttpError(401, 'Anmeldung erforderlich', 'unauthenticated');
@@ -73,9 +74,10 @@ export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOp
       return String(payload['preferred_username'] ?? payload['client_id'] ?? payload.sub ?? o.clientId).slice(0, 120);
     } catch (err) {
       const why = (err as Error).message;
-      req.log.warn({ err: why, issuer: o.issuer }, 'werkbank push rejected: token');
+      req.log.warn({ err: why, issuer: o.issuer, clientId: o.clientId }, 'werkbank push rejected: token');
       await writeAudit(o.pool, req, { action: 'admin.tls.push', entityType: 'tls', outcome: 'denied', details: { reason: 'token', why: why.slice(0, 200) } });
-      throw new HttpError(401, `Token der Werkbank abgelehnt (${why.slice(0, 160)}). Erwartet: Client ${o.clientId}, Aussteller ${o.issuer}`, 'push_token');
+      // Grund, erwarteter Client und Aussteller stehen im Protokoll und im Audit-Log, nicht in der Antwort
+      throw new HttpError(401, 'Token der Werkbank abgelehnt – Einzelheiten im Protokoll des Portals', 'push_token');
     }
   };
 
