@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.6"
+version: "1.7"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -28,7 +28,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Tickets im Auftrag anlegen, an eine andere Dienststelle weitergeben | – | ✓ * | ✓ |
 | Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ * (nicht sich selbst) | ✓ (auch sich selbst) |
 | Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende * | ✓ |
-| Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
+| Grafana-Dashboards (nur mit Sicht auf alle Dienststellen) | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ * | ✓ |
 | Seite *Links* | ansehen | bearbeiten * | bearbeiten, Rechte vergeben |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
@@ -261,7 +261,13 @@ Jedes Ticket besitzt eine Versionsnummer. Ändert eine andere Person das Ticket 
 
 ## Statistik für den Support
 
-Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick den Bereich **Support-Betrieb**. Er zählt nur Tickets der eigenen Dienststellen; der Service-Überblick für alle Mitarbeitenden fasst alle Dienststellen zusammen. Ob eine UHD-Rolle den Bereich sieht und exportieren darf, legt die Administration fest.
+Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick den Bereich **Support-Betrieb**. Ob eine UHD-Rolle den Bereich sieht und exportieren darf, legt die Administration fest.
+
+**Dienststelle wählen:** Alle Zahlen, die Prognosen und der XML-Export gelten für die oben gewählte Dienststelle; ihr Name steht unter der Überschrift. Zur Auswahl stehen nur Ihre eigenen Dienststellen, einzeln oder zusammen (*Alle meine Dienststellen*). Wer alle Dienststellen einsehen darf, kann zusätzlich *Alle Dienststellen* und, falls es noch ältere Tickets ohne Zuordnung gibt, *Ohne Dienststelle* wählen. Bei nur einer Dienststelle entfällt die Auswahl.
+
+**Kleine Dienststellen:** Haben im Zeitraum weniger als drei verschiedene Personen Tickets gelöst, sind gelöste Tickets, Zeiten, SLA und Zufriedenheit ausgeblendet, weil sich sonst auf Einzelne schließen ließe. Damit sich die Werte auch nicht aus der Differenz errechnen lassen, kann das weitere Dienststellen mit betreffen. Offene Tickets und Eingang bleiben sichtbar. Oft hilft ein längerer Zeitraum.
+
+Als *offen* zählen nur ungelöste Tickets. Tage und Wochen beginnen um Mitternacht deutscher Zeit.
 
 | Grafik | Nutzen |
 |---|---|
@@ -279,16 +285,16 @@ Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und
 
 ### XML-Export (anonymisiert)
 
-**XML-Export (anonymisiert)** oben rechts auf der Statistikseite (UHD und Administration) lädt für den gewählten Zeitraum eine XML-Datei herunter – z. B. zur weiteren Auswertung in Tabellen- oder KI-Werkzeugen:
+**XML-Export (anonymisiert)** oben rechts auf der Statistikseite (UHD und Administration) lädt für den gewählten Zeitraum und die gewählte Dienststelle eine XML-Datei herunter – z. B. zur weiteren Auswertung in Tabellen- oder KI-Werkzeugen:
 
 * `<statistics>`: alle Kennzahlen der Seite (ohne Freitext-Kommentare und ohne „Meine Anfragen“),
-* `<tickets>`: je Ticket nur strukturierte Merkmale – laufende Nummer (nicht die Ticketnummer), Kategorie, Katalogeintrag, Priorität, Status, Erstellung auf volle Stunde gerundet mit Wochentag/Stunde, Zeit bis zur ersten Reaktion und bis zur Lösung, SLA eingehalten, Freigabe (Ergebnis, Wartezeit), Gruppenantrag, Wiedereröffnungen, Anzahl Nachrichten/Notizen, zusammengeführt, zurückgestellt, Sternebewertung.
+* `<tickets>`: je Ticket nur strukturierte Merkmale – laufende Nummer (nicht die Ticketnummer), Dienststelle (bei kleinen Dienststellen fehlen je nach Auswahl der Name oder Zeiten, SLA und Bewertung), Kategorie, Katalogeintrag, Priorität, Status, Erstellung auf volle Stunde gerundet mit Wochentag/Stunde, Zeit bis zur ersten Reaktion und bis zur Lösung, SLA eingehalten, Freigabe (Ergebnis, Wartezeit), Gruppenantrag, Wiedereröffnungen, Anzahl Nachrichten/Notizen, zusammengeführt, zurückgestellt, Sternebewertung.
 
 **Nicht enthalten** sind Namen, E-Mail-Adressen, anfragende, bearbeitende und freigebende Personen, Titel, Beschreibungen, Formularangaben, Nachrichten und Bewertungskommentare. Jeder Export steht im Audit-Log (`stats.export`). Auch anonymisierte Daten können bei sehr kleinen Fallzahlen Rückschlüsse erlauben – vor der Weitergabe an externe Dienste die Vorgaben des Datenschutzkonzepts beachten.
 
 ### Grafana-Dashboards
 
-**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt mit Ihrem Portal-Konto. **Zugang haben nur UHD und Portal-Administration** – andere Konten weist schon die Anmeldung ab („Grafana steht nur dem IT-Support (UHD) und der Portal-Administration zur Verfügung“). UHD sieht die Dashboards, Administratoren können zusätzlich eigene anlegen.
+**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt mit Ihrem Portal-Konto. **Zugang haben nur UHD und Portal-Administration mit Sicht auf alle Dienststellen**; nur sie sehen den Knopf, alle anderen weist die Anmeldung ab. UHD sieht die Dashboards, Administratoren können zusätzlich eigene anlegen. Das Portal prüft den Zugang bei jeder Anmeldung. Eine Grafana-Sitzung endet nach 8 Stunden: Wird jemandem die Sicht auf alle Dienststellen entzogen, wirkt das im Portal sofort, in Grafana spätestens nach 8 Stunden.
 
 Nach der Anmeldung öffnet sich direkt das Dashboard **Servicerequest – Auswertung**. Alle Zahlen gelten für den oben rechts gewählten Zeitraum (Standard: 30 Tage), „jetzt“ markiert den aktuellen Stand:
 
@@ -305,7 +311,7 @@ Nach der Anmeldung öffnet sich direkt das Dashboard **Servicerequest – Auswer
 
 Als *offen* gelten Tickets, die noch nicht gelöst sind. Zusammengeführte Duplikate zählen nur unter *Qualität*.
 
-Mit **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Die Dashboards fassen **alle Dienststellen** zusammen und kennen die Trennung nach Dienststellen nicht; jedes UHD-Konto kann sie öffnen. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
+Mit **Dienststelle**, **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Dienststellen, an denen in den letzten 90 Tagen weniger als drei Personen Tickets gelöst haben, erscheinen gemeinsam als *Kleine Dienststellen (zusammengefasst)*. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
 
 ### Prognosen
 
@@ -329,7 +335,7 @@ Den Admin-Bereich öffnen Sie über **Admin** in der Navigation. Er gliedert sic
 
 ## Statistik für Administratoren
 
-Administratoren sehen unter **Statistik** alle Bereiche: Service-Überblick, Support-Betrieb und zusätzlich **Administration**:
+Administratoren sehen unter **Statistik** alle Bereiche: Service-Überblick, Support-Betrieb und zusätzlich **Administration**. Katalogeinträge und Abschlüsse richten sich nach der gewählten Dienststelle; Benutzer, verweigerte Zugriffe und Audit-Aktionen gelten für das ganze Portal und stehen nur unter *Alle Dienststellen*:
 
 * **Benutzer gesamt, aktiv (30 Tage), UHD, Administratoren** sowie **Rollenverteilung**,
 * **Neue Benutzer pro Woche** (erste Anmeldung im Portal – zeigt z. B. Registrierungswellen),
@@ -668,7 +674,7 @@ Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abscha
 **Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen. Der *Nebenstandort* erscheint mit offenen Punkten, weil seine Zeiten und Fristen noch Kopien sind.
 :::
 
-Das Lager der Werkbank ist noch nicht nach Dienststellen getrennt; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Auch Grafana trennt noch nicht. Die Keycloak-Rolle `admin` gilt unverändert auch dort und in der Werkbank: Sie unterscheidet keine Dienststellen.
+Das Lager der Werkbank ist noch nicht nach Dienststellen getrennt; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Die Keycloak-Rolle `admin` gilt unverändert auch in der Werkbank: Sie unterscheidet keine Dienststellen. In Grafana kommt nur hinein, wer alle Dienststellen einsehen darf.
 
 ## TLS-Zertifikat austauschen
 
@@ -741,7 +747,7 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 | Sitzungen beenden | Users → Benutzer → Sessions → Sign out |
 | Anmeldeereignisse prüfen | Events → User events / Admin events |
 | Token-Laufzeiten, Passwortrichtlinie | Realm settings → Tokens / Authentication → Policies |
-| Grafana-Zugang | Clients → `grafana` (Anmelde-Flow `grafana-zugang`, nur Rolle `first-level`); wird von `keycloak-setup.sh` angelegt und abgeglichen |
+| Grafana-Zugang | Clients → `grafana` (Anmelde-Flow `grafana-zugang`, nur Rolle `first-level`; ob das Konto alle Dienststellen sehen darf, prüft danach das Portal); wird von `keycloak-setup.sh` angelegt und abgeglichen |
 
 ::: warning
 Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – aus allen Netzen (`all`) oder nur aus einem Admin-Netz erreichbar. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.

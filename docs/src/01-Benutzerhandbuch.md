@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.6"
+version: "1.7"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -419,7 +419,7 @@ Gelöste Tickets müssen Sie nicht bestätigen: Sie werden nach 7 Tagen automati
 
 # Statistik
 
-Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen**. Oben wählen Sie den Zeitraum (7 Tage, 30 Tage, 90 Tage, 12 Monate).
+Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen** ihrer Dienststelle; der Name steht unter der Überschrift. Haben Sie noch keine Dienststelle gewählt, erscheinen die Kennzahlen erst danach. Oben wählen Sie den Zeitraum (7 Tage, 30 Tage, 90 Tage, 12 Monate).
 
 | Kennzahl / Grafik | Bedeutung |
 |---|---|
@@ -427,7 +427,7 @@ Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Ser
 | SLA-Erfüllung | Anteil der Tickets, die innerhalb der vereinbarten Lösungszeit gelöst wurden – mit Hinweis *im Ziel* (≥ 90 %), *knapp unter Ziel* oder *unter Ziel* |
 | Ø Lösungszeit | Vom Absenden bis zur Lösung; Nächte und Wochenenden zählen mit |
 | Erste Antwort (Median) | Die Hälfte der Anfragen wurde schneller beantwortet, die andere langsamer |
-| Offene Tickets | Wie viele Tickets gerade offen sind |
+| Offene Tickets | Wie viele Tickets gerade noch nicht gelöst sind |
 | Gelöste Tickets pro Woche | Säulendiagramm der letzten 12 Wochen |
 | Ø Lösungszeit nach Kategorie | Wie lange z. B. Hardware- oder Berechtigungsanfragen im Mittel dauern |
 | Meine Anfragen nach Status | Ihre eigenen Tickets als Liste mit Anzahl und Anteil |
@@ -437,7 +437,7 @@ Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafike
 **Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
 
 ::: info
-Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.
+Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt. Haben an einer Dienststelle im Zeitraum weniger als drei Personen Tickets gelöst, blendet das Portal gelöste Tickets, Zeiten und SLA aus. Oft hilft dann ein längerer Zeitraum.
 :::
 
 # Häufige Fragen (FAQ)

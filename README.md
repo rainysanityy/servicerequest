@@ -65,6 +65,10 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/33-links.png" alt="Links"><br><sub><b>Links</b> – Kacheln nach Kategorien</sub></td>
     <td width="50%"><img src="docs/screenshots/32-admin-dokumente.png" alt="Admin: Dokumente"><br><sub><b>Administration</b> – Handbücher und Konzepte als PDF</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/34-admin-standorte.png" alt="Admin: Dienststellen und UHD-Rechte"><br><sub><b>Dienststellen</b> – eigener UHD je Dienststelle, Rechte je UHD-Rolle</sub></td>
+    <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
+  </tr>
 </table>
 
 <table>
@@ -139,7 +143,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
 - **Kopplung mit der Admin-Werkbank** (optional, Standard: aus): Lagerhinweis, Geräte und Zubehör direkt aus dem Ticket ausgeben, Karte *Lager* im Ticket
 - *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
-- **Statistik Support-Betrieb** (jede Kennzahl mit kurzer Erklärung, Zielwerte für SLA und Zufriedenheit) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
+- **Statistik Support-Betrieb** (jede Kennzahl mit kurzer Erklärung, Zielwerte für SLA und Zufriedenheit) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*, jeweils je Dienststelle filterbar
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
