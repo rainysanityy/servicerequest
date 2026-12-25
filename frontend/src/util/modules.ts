@@ -14,7 +14,7 @@ interface Area {
 export const AREAS: Area[] = [
   {
     id: 'fleet', title: 'Fahrzeugbuchung', icon: 'car', to: '/fahrzeuge', tone: 'tone-primary',
-    desc: 'Dienstfahrzeug für eine Fahrt anfragen und den Fahrauftrag hochladen.',
+    desc: 'Dienstfahrzeug für eine Fahrt suchen und anfragen.',
     keywords: 'kfz auto wagen dienstwagen dienstfahrzeug fuhrpark fahrauftrag fahrt dienstreise fahrzeug buchen reservieren',
     role: { name: 'Fahrzeugverwalter', text: 'Gibt Anfragen frei, gibt Fahrzeuge aus und nimmt sie zurück, führt Bestand, Schäden und Sperren.' },
   },

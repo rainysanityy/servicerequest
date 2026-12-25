@@ -353,11 +353,11 @@ Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Allt
 *Fahrzeugbuchung* steht im *Katalog* unter *Buchungen*, wenn die Administration den Bereich für Sie eingeschaltet hat.
 
 1. Unter **Buchen** Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart wählen. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
-2. **Buchen** anklicken, Ziel, Zweck und Personenzahl eintragen. Den Fahrauftrag als PDF können Sie gleich oder später hochladen.
+2. **Buchen** anklicken, Ziel, Zweck und Personenzahl eintragen. Unterlagen brauchen Sie dafür nicht hochzuladen.
 3. Die KFZ-Stelle gibt die Buchung frei oder lehnt sie mit Begründung ab. Bis dahin ist das Fahrzeug für Sie vorgemerkt. Das Ergebnis kommt über die Glocke.
-4. Schlüssel bei der KFZ-Stelle abholen und den Führerschein mitbringen. Ohne PDF gibt die KFZ-Stelle das Fahrzeug nicht aus.
+4. Schlüssel bei der KFZ-Stelle abholen und den Führerschein mitbringen.
 
-Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder stornieren, solange das Fahrzeug nicht ausgegeben ist. Wer ein Fahrzeug sonst gebucht hat, sehen Sie nicht.
+Unter **Meine Buchungen** sehen Sie den Stand oder stornieren, solange das Fahrzeug nicht ausgegeben ist. Wer ein Fahrzeug sonst gebucht hat, sehen Sie nicht.
 
 ## Raumbuchung
 

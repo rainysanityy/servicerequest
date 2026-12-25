@@ -7,7 +7,7 @@ import { Legend, Plan } from '../../components/Plan';
 import { EmptyState, Segmented } from '../../components/ui';
 import { addDays, dayKey, dayStart, fDay, fRange, fWhen, ms, weekday, WD } from '../../util/when';
 import {
-  barEnd, BLOCK_STATE, blockEnd, blockState, canEditDocs, daysTo, isLate, isOpen, isVoid, km, needsKm, todos, TRIP_STEPS, tripStart, tripStep, tripTone, tripWaiting, TYPE_OPTIONS, TYPES, VEHICLE_STATE,
+  barEnd, BLOCK_STATE, blockEnd, blockState, canChange, daysTo, isLate, isOpen, isVoid, km, needsKm, todos, TRIP_STEPS, tripStart, tripStep, tripTone, tripWaiting, TYPE_OPTIONS, TYPES, VEHICLE_STATE,
   type FileInfo, type Trip, type Vehicle, type VehicleState,
 } from './model';
 import { BlockRow, byStart, Chip, DamageRow, DueChip, FileRow, Head, Kv, Plate, Section, TripRow, upload, useFleet, VehicleCard, VehiclePhoto, VehicleRow, type DialogKind } from './shared';
@@ -129,7 +129,7 @@ export function VehiclePage() {
   const v = fleet.vehicles.find((x) => x.id === id);
   if (!v) return <EmptyState icon="search" title="Fahrzeug nicht gefunden"><Link className="btn tonal" to="/fahrzeuge/bestand">Zum Bestand</Link></EmptyState>;
   const t = fleet.outTrip(id), b = fleet.activeBlock(id);
-  const planned = fleet.trips.filter((x) => x.vehicle_id === id && canEditDocs(x)).sort(byStart);
+  const planned = fleet.trips.filter((x) => x.vehicle_id === id && canChange(x)).sort(byStart);
   const blocks = fleet.blocks.filter((x) => x.vehicle_id === id && blockState(x) !== 'done'), damages = fleet.openDamages(id);
   const due = (d: string | null) => (d ? <>{fDay(d)} {daysTo(d) <= 30 ? <DueChip n={daysTo(d)} /> : null}</> : '');
   const events: { at: number; icon: string; text: ReactNode }[] = [];
@@ -178,7 +178,7 @@ export function TripsPage() {
     .sort((a, b) => rank(a) - rank(b) || (rank(a) === 3 ? byStart(b, a) : byStart(a, b)));
   return (
     <>
-      <Head title="Fahraufträge" text="Anlegen, PDF hinterlegen, Fahrzeug ausgeben und zurücknehmen."><Btn d={{ kind: 'trip' }} icon="add" tone="filled">Neuer Fahrauftrag</Btn></Head>
+      <Head title="Fahraufträge" text="Anlegen, freigeben, Fahrzeug ausgeben und zurücknehmen."><Btn d={{ kind: 'trip' }} icon="add" tone="filled">Neuer Fahrauftrag</Btn></Head>
       <div className="toolbar"><Segmented label="Stand" value={f} onChange={setF} options={Object.entries(TRIP_FILTER).map(([value, [label]]) => ({ value, label }))} />{box('Nummer, Person, Ziel oder Kennzeichen')}</div>
       {list.length ? <div className="list compact two-cols">{list.map((t) => <TripRow key={t.id} t={t} />)}</div> : <EmptyState icon="ticket" title="Keine Fahraufträge für diese Filter" />}
     </>
@@ -193,7 +193,7 @@ export function TripPage() {
   const t = fleet.trips.find((x) => x.id === id);
   if (!t) return <EmptyState icon="search" title="Fahrauftrag nicht gefunden"><Link className="btn tonal" to="/fahrzeuge/auftraege">Zu den Fahraufträgen</Link></EmptyState>;
   const v = fleet.vehicle(t.vehicle_id), step = tripStep(t);
-  const hits = canEditDocs(t) ? fleet.conflicts(v.id, ms(t.starts_at), ms(t.ends_at), id) : [];
+  const hits = canChange(t) ? fleet.conflicts(v.id, ms(t.starts_at), ms(t.ends_at), id) : [];
   const damages = fleet.damages.filter((x) => x.trip_id === id);
   const add = (files: File[]) => { setBusy(true); void run(() => upload('trip', id, files, 'pdf'), files.length === 1 ? 'PDF hochgeladen' : `${files.length} PDFs hochgeladen`).finally(() => setBusy(false)); };
   return (
@@ -203,17 +203,16 @@ export function TripPage() {
         {t.status === 'requested' ? <><Btn d={{ kind: 'reject', id }} icon="close" tone="outlined">Ablehnen</Btn><Btn d={{ kind: 'trip', id }} icon="edit">Anderes Fahrzeug</Btn>
           <button type="button" className="btn filled" disabled={!!hits.length} onClick={() => void run(() => api.post(`/api/fleet/trips/${id}/approve`), `${t.number} freigegeben`)}><Icon name="check" size={20} /> Freigeben</button></> : null}
         {t.status === 'planned' ? <><Btn d={{ kind: 'cancel', id }} icon="close" tone="outlined">Stornieren</Btn><Btn d={{ kind: 'trip', id }} icon="edit">Bearbeiten</Btn>
-          <button type="button" className="btn filled" disabled={!t.files.length} title={t.files.length ? undefined : 'Erst den Fahrauftrag als PDF hochladen'} onClick={() => open({ kind: 'issue', id })}><Icon name="key" size={20} /> Fahrzeug ausgeben</button></> : null}
+          <button type="button" className="btn filled" onClick={() => open({ kind: 'issue', id })}><Icon name="key" size={20} /> Fahrzeug ausgeben</button></> : null}
         {t.status === 'out' ? <><Btn d={{ kind: 'extend', id }} icon="schedule">Verlängern</Btn><Btn d={{ kind: 'return', id }} icon="check" tone="filled">Rückgabe erfassen</Btn></> : null}
       </Head>
       {isVoid(t) ? null : <ol className={`t-steps${tripWaiting(t) ? ' waiting' : ''}`} aria-label="Fortschritt">{TRIP_STEPS.map((l, i) => (
         <li key={l} className={i < step - 1 ? 'done' : i === step - 1 ? 'current' : ''} aria-current={i === step - 1 ? 'step' : undefined}><span className="t-steps-bar" aria-hidden="true" /><span>{i === step - 1 && isLate(t) ? 'Rückgabe überfällig' : i === 0 && t.status === 'requested' ? 'Wartet auf Freigabe' : l}</span></li>))}</ol>}
       {hits.map((h) => <div key={h} className="banner tone-error mb-16"><Icon name="warning" /><div><strong>{v.plate} ist in dieser Zeit belegt:</strong> {h}. Bitte Fahrzeug oder Zeitraum ändern.</div></div>)}
-      {t.status === 'planned' && !t.files.length ? <div className="banner tone-warning mb-16"><Icon name="pdf" /><div><strong>Der Fahrauftrag als PDF fehlt noch.</strong> Das Fahrzeug kann erst danach ausgegeben werden.</div></div> : null}
       <div className="split"><div className="stack">
         <section className="card stack"><h2 className="title-l mt-0 mb-0">Dokumente</h2>
-          {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={(file) => open({ kind: 'view', file })} onDelete={canEditDocs(t) ? () => setDrop(f) : undefined} />)}</div> : isVoid(t) ? <p className="muted mt-0 mb-0">Keine Dokumente.</p> : null}
-          {isVoid(t) ? null : <DropZone kind="pdf" busy={busy} label={t.files.length ? 'Weiteres PDF hochladen' : 'Fahrauftrag als PDF hochladen'} onFiles={add} />}</section>
+          {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={(file) => open({ kind: 'view', file })} onDelete={canChange(t) ? () => setDrop(f) : undefined} />)}</div> : isVoid(t) ? <p className="muted mt-0 mb-0">Keine Dokumente.</p> : null}
+          {isVoid(t) ? null : <DropZone kind="pdf" busy={busy} label={t.files.length ? 'Weiteres PDF hochladen' : 'PDF hochladen (freiwillig)'} onFiles={add} />}</section>
         {t.issued_at ? <section className="card stack"><h2 className="title-l mt-0 mb-0">Ausgabe und Rückgabe</h2>
           <Kv rows={[['Ausgegeben', fWhen(t.issued_at)], ['Kilometer bei Ausgabe', needsKm(v) ? km(t.km_out) : ''], ['Tank / Ladung', t.tank_out], ['Zurück', t.returned_at ? fWhen(t.returned_at) : 'noch unterwegs'],
             ['Kilometer bei Rückgabe', t.returned_at && needsKm(v) ? `${km(t.km_in)} (${km((t.km_in ?? 0) - (t.km_out ?? 0))} gefahren)` : ''], ['Tank / Ladung bei Rückgabe', t.tank_in], ['Bemerkung', t.return_note]]} /></section> : null}

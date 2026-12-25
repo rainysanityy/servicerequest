@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
-import { Confirm, DropZone, Field, FormDialog, must, Photo, prepareFiles } from '../../components/forms';
+import { Confirm, Field, FormDialog, must, Photo } from '../../components/forms';
 import { Icon } from '../../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from '../../components/ui';
 import { addDays, dayKey, fRange, fromInput, fWhen, ms, toInput } from '../../util/when';
-import { canEditDocs, isLate, isOpen, isVoid, MY_STEPS, myStep, myTone, spec, TYPE_OPTIONS, TYPES, type FileInfo, type FreeVehicle, type MyTrip } from './model';
-import { Chip, FileRow, Head, ImageDialog, Kv, Progress, Section, sendFiles, upload, useRun } from './shared';
+import { canChange, isLate, isOpen, isVoid, MY_STEPS, myStep, myTone, spec, TYPE_OPTIONS, TYPES, type FileInfo, type FreeVehicle, type MyTrip } from './model';
+import { Chip, FileRow, Head, ImageDialog, Kv, Progress, Section, useRun } from './shared';
 
 /** Fahrzeug suchen und anfragen. Zeigt bewusst nur frei oder nicht frei, nie warum. */
 export function BookPage() {
@@ -57,13 +57,11 @@ function BookDialog({ v, from, to, seats, onClose }: { v: FreeVehicle; from: str
   const navigate = useNavigate();
   const snack = useSnackbar();
   return (
-    <FormDialog wide title={v.name} submit="Buchung anfragen" onClose={onClose} onSubmit={async (f, files) => {
+    <FormDialog wide title={v.name} submit="Buchung anfragen" onClose={onClose} onSubmit={async (f) => {
       must(Number(f['persons']) <= v.seats, `Dieses Fahrzeug hat nur ${v.seats} Sitze.`);
-      const ready = await prepareFiles(files, 'pdf');
-      const t = await api.post<{ id: string; number: string }>('/api/fleet/requests', { vehicle_id: v.id, starts_at: fromInput(from), ends_at: fromInput(to), dest: f['dest'], purpose: f['purpose'], persons: Number(f['persons']), note: f['note'] });
-      const failed = await sendFiles('trip', t.id, ready).then(() => false, () => true);
+      const t = await api.post<{ number: string }>('/api/fleet/requests', { vehicle_id: v.id, starts_at: fromInput(from), ends_at: fromInput(to), dest: f['dest'], purpose: f['purpose'], persons: Number(f['persons']), note: f['note'] });
       navigate('/fahrzeuge/meine');
-      snack(failed ? `${t.number} ist angefragt, aber das PDF kam nicht an. Bitte unter „Meine Buchungen“ noch einmal hochladen.` : `${t.number} angefragt`, failed);
+      snack(`${t.number} angefragt`);
     }}>
       <Photo id={pic} icon={TYPES[v.type]?.[1] ?? 'car'} className="v-photo" />
       {v.photos.length > 1 ? <div className="v-pick">{v.photos.map((p, i) => <button key={p} type="button" className="v-main" aria-label={`Bild ${i + 1} zeigen`} aria-pressed={p === pic} onClick={() => setPic(p)}><Photo id={p} icon="car" className="v-thumb" /></button>)}</div> : null}
@@ -73,7 +71,6 @@ function BookDialog({ v, from, to, seats, onClose }: { v: FreeVehicle; from: str
         <Field name="purpose" label="Zweck" required />
         <Field name="persons" label="Personen im Fahrzeug" type="number" required min={1} max={100} defaultValue={seats || 1} />
         <Field name="note" label="Bemerkung" maxLength={500} />
-        <div className="span-all"><DropZone kind="pdf" label="Fahrauftrag als PDF hochladen (auch später möglich)" /></div>
       </div>
       <p className="muted body-m mt-0 mb-0">Die KFZ-Stelle prüft die Anfrage. Bis dahin ist das Fahrzeug für Sie vorgemerkt.</p>
     </FormDialog>
@@ -88,8 +85,7 @@ export function MyTripsPage() {
     <button key={t.id} type="button" className="list-item" onClick={() => setOpenId(t.id)}>
       <Photo id={t.photo} icon={TYPES[t.type]?.[1] ?? 'car'} className="v-thumb" />
       <span className="stack"><span className="title-m">{t.vehicle_name} nach {t.dest}</span>
-        <span className="meta"><span className="mono">{t.number}</span><span>{fRange(t.starts_at, t.ends_at)}</span>
-          {t.status === 'planned' && !t.files.length ? <span className="sla-chip sla-warn"><Icon name="pdf" size={14} />PDF fehlt noch</span> : null}</span>
+        <span className="meta"><span className="mono">{t.number}</span><span>{fRange(t.starts_at, t.ends_at)}</span></span>
         {isVoid(t) ? null : <Progress steps={MY_STEPS} step={myStep(t)} waiting={t.status === 'requested' || isLate(t)} />}</span>
       <span className="row"><Chip tone={myTone(t)} /><Icon name="chevron" /></span>
     </button>
@@ -98,7 +94,7 @@ export function MyTripsPage() {
   const open = items.find((t) => t.id === openId);
   return (
     <>
-      <Head title="Meine Buchungen" text="Stand der Freigabe, Abholung und Unterlagen."><Link className="btn filled" to="/fahrzeuge/buchen"><Icon name="add" size={20} /> Fahrzeug buchen</Link></Head>
+      <Head title="Meine Buchungen" text="Stand der Freigabe, Abholung und Rückgabe."><Link className="btn filled" to="/fahrzeuge/buchen"><Icon name="add" size={20} /> Fahrzeug buchen</Link></Head>
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? <ListSkeleton rows={3} /> : !items.length ? <EmptyState icon="calendar" title="Noch keine Buchungen" /> : (
         <div className="stack">
@@ -112,11 +108,10 @@ export function MyTripsPage() {
 }
 
 function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; onClose: () => void }) {
-  const can = canEditDocs(t);
+  const can = canChange(t);
   const run = useRun(reload);
   const [view, setView] = useState<FileInfo | null>(null);
   const [stop, setStop] = useState(false);
-  const [busy, setBusy] = useState(false);
   if (stop) {
     return <Confirm title="Buchung stornieren?" text={`${t.vehicle_name}, ${fRange(t.starts_at, t.ends_at)}, wird wieder frei.`} label="Stornieren" onClose={onClose}
       onYes={async () => { await run(() => api.post(`/api/fleet/requests/${t.id}/withdraw`), 'Buchung storniert'); onClose(); }} />;
@@ -126,11 +121,9 @@ function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; o
       <div className="row"><span className="mono muted">{t.number}</span><Chip tone={myTone(t)} /></div>
       {t.photo ? <Photo id={t.photo} icon="car" className="v-photo" /> : null}
       {isVoid(t) && t.decision_note ? <div className="banner tone-error"><Icon name="info" /><div><strong>Grund:</strong> {t.decision_note}</div></div> : null}
-      {t.status === 'planned' ? <div className="banner tone-success"><Icon name="check" /><div><strong>Freigegeben.</strong> Schlüssel bitte bei der KFZ-Stelle abholen und den Führerschein mitbringen.{t.files.length ? '' : ' Der Fahrauftrag als PDF wird vorher noch gebraucht.'}</div></div> : null}
+      {t.status === 'planned' ? <div className="banner tone-success"><Icon name="check" /><div><strong>Freigegeben.</strong> Schlüssel bitte bei der KFZ-Stelle abholen und den Führerschein mitbringen.</div></div> : null}
       <Kv rows={[['Zeitraum', fRange(t.starts_at, t.ends_at)], ['Fahrzeug', `${t.vehicle_name}, ${spec(t)}`], ['Zweck', t.purpose], ['Personen', t.persons], ['Bemerkung', t.note]]} />
-      {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={setView} onDelete={can ? () => void run(() => api.post(`/api/fleet/files/${f.id}/delete`), 'Dokument entfernt') : undefined} />)}</div> : null}
-      {can ? <DropZone kind="pdf" busy={busy} label={t.files.length ? 'Weiteres PDF hochladen' : 'Fahrauftrag als PDF hochladen'}
-        onFiles={(files) => { setBusy(true); void run(() => upload('trip', t.id, files, 'pdf'), 'PDF hochgeladen').finally(() => setBusy(false)); }} /> : null}
+      {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={setView} />)}</div> : null}
       {view ? <ImageDialog file={view} onClose={() => setView(null)} /> : null}
     </FormDialog>
   );

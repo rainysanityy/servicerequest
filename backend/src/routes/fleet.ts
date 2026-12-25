@@ -1,6 +1,6 @@
 /**
  * Fahraufträge und Fuhrpark, Ablauf wie in der Fuhrparkverwaltung der KFZ-Stelle:
- * angefragt → geplant (freigegeben) → ausgegeben (nur mit Fahrauftrag als PDF) → zurück.
+ * angefragt → geplant (freigegeben) → ausgegeben → zurück.
  * Mitarbeitende sehen Fahrzeuge nur als frei oder nicht frei, dazu die eigenen Buchungen. Kennzeichen, fremde Fahrten,
  * Schäden und Sperrgründe sieht nur die KFZ-Stelle (module_managers) bzw. die Administration.
  */
@@ -333,7 +333,6 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     await change(async (c) => {
       const t = await trip(c, id);
       if (t.status !== 'planned') throw conflict('Der Stand des Fahrauftrags hat sich geändert. Bitte neu laden.');
-      if (!(await c.query('SELECT 1 FROM fleet_files WHERE trip_id = $1 LIMIT 1', [id])).rowCount) throw conflict('Bitte zuerst den Fahrauftrag als PDF hochladen.');
       if (t.ends_at.getTime() <= Date.now()) throw conflict('Der geplante Zeitraum ist schon vorbei. Bitte den Fahrauftrag zuerst bearbeiten.');
       const v = await vehicle(c, t.vehicle_id);
       await mustBeFree(c, v, new Date(), t.ends_at, id);
@@ -450,9 +449,9 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return { ok: true };
   });
 
-  /* ------------------------------------------------------------ Dateien (Inhalt als Base64; der Proxy erlaubt nur unter /api/fleet/files große Anfragen) */
-  app.post('/api/fleet/files', { bodyLimit: 12 * 1024 * 1024, config: { rateLimit: { max: 40, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const user = mustUser(req);
+  /* ------------------------------------------------------------ Dateien (Inhalt als Base64; der Proxy erlaubt nur unter /api/fleet/files große Anfragen).
+     Hochladen und entfernen kann nur die KFZ-Stelle; eigene Dokumente bleiben für die Person lesbar. */
+  app.post('/api/fleet/files', { preHandler: manage.preHandler, bodyLimit: 12 * 1024 * 1024, config: { rateLimit: { max: 40, timeWindow: '1 minute' } } }, async (req, reply) => {
     const b = FileBody.parse(req.body);
     const mime = sniff(b.data);
     if (!mime || (b.owner === 'trip' && mime !== 'application/pdf') || (b.owner === 'vehicle' && mime === 'application/pdf')) {
@@ -460,15 +459,12 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
         : `„${b.name}“ ist weder ein PDF noch ein Bild (JPG, PNG, WebP).`, 'bad_file');
     }
     const id = await change(async (c) => {
-      const manager = await isManager(c, 'fleet', user);
       let label: string;
       if (b.owner === 'trip') {
         const t = await trip(c, b.id);
-        if (!manager && t.driver_sub !== user.sub) throw notFound();
         if (['rejected', 'cancelled'].includes(t.status)) throw conflict('Zu dieser Buchung lässt sich nichts mehr hochladen.');
         label = t.number;
       } else {
-        if (!manager) throw notFound();
         const r = await c.query<{ label: string }>(b.owner === 'vehicle' ? 'SELECT plate AS label FROM fleet_vehicles WHERE id = $1' : 'SELECT number AS label FROM fleet_damages WHERE id = $1', [b.id]);
         if (!r.rows[0]) throw notFound();
         label = r.rows[0].label;
@@ -500,13 +496,12 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   });
 
   /** Dokumente eines ausgegebenen oder abgeschlossenen Fahrauftrags bleiben als Nachweis. */
-  app.post('/api/fleet/files/:id/delete', limit, async (req) => {
-    const user = mustUser(req);
+  app.post('/api/fleet/files/:id/delete', manage, async (req) => {
     const { id } = IdParams.parse(req.params);
     await change(async (c) => {
-      const f = (await c.query<{ name: string; status: string | null; driver_sub: string | null }>(
-        'SELECT f.name, t.status, t.driver_sub FROM fleet_files f LEFT JOIN fleet_trips t ON t.id = f.trip_id WHERE f.id = $1', [id])).rows[0];
-      if (!f || !((f.status && f.driver_sub === user.sub) || (await isManager(c, 'fleet', user)))) throw notFound();
+      const f = (await c.query<{ name: string; status: string | null }>(
+        'SELECT f.name, t.status FROM fleet_files f LEFT JOIN fleet_trips t ON t.id = f.trip_id WHERE f.id = $1', [id])).rows[0];
+      if (!f) throw notFound();
       if (f.status && !['requested', 'planned'].includes(f.status)) throw conflict('Dokumente eines ausgegebenen Fahrzeugs bleiben erhalten.');
       await c.query('DELETE FROM fleet_files WHERE id = $1', [id]);
       await writeAudit(c, req, { action: 'fleet.file.delete', entityType: 'fleet_file', entityId: id, details: { name: f.name } });
