@@ -266,11 +266,12 @@ Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick d
 | Grafik | Nutzen |
 |---|---|
 | Kennzahlen *Nicht zugewiesen*, *SLA überschritten*, *Warten auf Rückmeldung* | aktueller Handlungsbedarf |
-| Eingang und Erledigung (Linien) | Wächst der Rückstand? Neu eingegangene vs. gelöste Tickets pro Tag (bzw. Woche bei 12 Monaten) |
+| Zufriedenheit | Durchschnitt der Sterne, Ziel ab 4 von 5, dazu Zahl der Bewertungen und Verteilung |
+| Eingang und Erledigung (Säulenpaare) | Wächst der Rückstand? Neu eingegangene und gelöste Tickets je Tag, bei 90 Tagen je 7 Tage, bei 12 Monaten je 4 Wochen; die Tabelle zeigt alle Einzelwerte |
 | Offene Tickets nach Status / nach Priorität | Zusammensetzung der Queue |
 | Alter offener Tickets | Wie viele Tickets liegen länger als 7 bzw. 14 Tage? |
 | Neue Tickets nach Kategorie | Wofür wird die IT angefragt? |
-| SLA-Erfüllung nach Priorität | inkl. gelöster Anzahl und Median der Erstreaktion |
+| SLA-Erfüllung nach Priorität | mit gelöster Anzahl und Median der ersten Antwort; Marke beim Ziel von 90 %; „–“ heißt, dass es noch keine gelösten Tickets gibt |
 
 ::: info
 Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und Mitbestimmungsvorgaben). Kennzahlen dienen der Steuerung des Teams, nicht der Leistungskontrolle.
@@ -334,7 +335,7 @@ Administratoren sehen unter **Statistik** alle Bereiche: Service-Überblick, Sup
 * **Neue Benutzer pro Woche** (erste Anmeldung im Portal – zeigt z. B. Registrierungswellen),
 * **Top 10 Katalogeinträge** im Zeitraum (Grundlage für Katalogpflege und Standardlösungen),
 * **Abschlüsse nach Ergebnis** (geschlossen, abgelehnt, zurückgezogen),
-* **Verweigerte Zugriffe** pro Tag (Audit-Ergebnis *verweigert* – Ausreißer prüfen) und **häufigste Audit-Aktionen**.
+* **Verweigerte Zugriffe** pro Tag (Audit-Ergebnis *verweigert* – Ausreißer prüfen) und **häufigste Audit-Aktionen** (mit deutschen Namen, der technische Name steht in der Tabelle).
 
 Jede Grafik lässt sich als Tabelle anzeigen. Der Umfang wird serverseitig nach Rolle bestimmt.
 

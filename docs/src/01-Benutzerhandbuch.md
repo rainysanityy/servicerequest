@@ -130,7 +130,7 @@ Die Startseite passt auf einen Bildschirm und zeigt auf einen Blick:
 
 * oben Begrüßung und die Knöpfe **Neue Anfrage** und **Meine Tickets**,
 * **Was auf Sie wartet** – je Rückfrage des Service Desks eine Karte mit Knopf **Antworten**, für Abteilungsleitungen offene Freigaben mit Knopf **Entscheiden**; dazu Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
-* links **Meine offenen Tickets** (die fünf zuletzt aktualisierten) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
+* links **Meine offenen Tickets** (bis zu acht, die zuletzt aktualisierten zuerst) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
 * rechts **Anfrage stellen** mit allen Kategorien als kurze Liste und darunter **Häufig gebraucht** (direkte Links zu oft genutzten Anträgen),
 * darunter die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
 
@@ -425,12 +425,16 @@ Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Ser
 |---|---|
 | Gelöst | Anzahl gelöster Tickets im Zeitraum |
 | SLA-Erfüllung | Anteil der Tickets, die innerhalb der vereinbarten Lösungszeit gelöst wurden – mit Hinweis *im Ziel* (≥ 90 %), *knapp unter Ziel* oder *unter Ziel* |
-| Ø Lösungszeit, Median Erstreaktion | Wie lange die Lösung bzw. die erste Antwort der IT typischerweise dauert |
+| Ø Lösungszeit | Vom Absenden bis zur Lösung; Nächte und Wochenenden zählen mit |
+| Erste Antwort (Median) | Die Hälfte der Anfragen wurde schneller beantwortet, die andere langsamer |
+| Offene Tickets | Wie viele Tickets gerade offen sind |
 | Gelöste Tickets pro Woche | Säulendiagramm der letzten 12 Wochen |
 | Ø Lösungszeit nach Kategorie | Wie lange z. B. Hardware- oder Berechtigungsanfragen im Mittel dauern |
-| Meine Anfragen nach Status | Verteilung Ihrer eigenen Tickets |
+| Meine Anfragen nach Status | Ihre eigenen Tickets als Liste mit Anzahl und Anteil |
 
-**Bedienung:** Fahren Sie mit der Maus über eine Säule oder Linie, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
+Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafiken steht die wichtigste Aussage. Die Säule der laufenden Woche ist heller, weil die Woche noch nicht zu Ende ist.
+
+**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
 
 ::: info
 Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.
