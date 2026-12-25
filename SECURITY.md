@@ -17,7 +17,8 @@ Wir bestätigen den Eingang in der Regel innerhalb von 5 Arbeitstagen.
 
 | Version | Unterstützt |
 |---|---|
-| 1.0.x | ✓ |
+| 1.2.x | ✓ |
+| älter | – (bitte aktualisieren) |
 
 ## Hinweise für Betreiber
 
