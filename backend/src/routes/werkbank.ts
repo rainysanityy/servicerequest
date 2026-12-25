@@ -5,7 +5,8 @@ import type { FastifyInstance } from 'fastify';
 import type { FastifyBaseLogger } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole } from '../auth.js';
+import { mustUser } from '../auth.js';
+import { assertTicketRight, requireRight, scopeOf, seesSite } from '../siteAccess.js';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { HttpError, line } from '../util.js';
@@ -22,12 +23,13 @@ const IssueBody = z.object({
   positionId: z.string().uuid().default(() => randomUUID()),
 }).strict();
 
-/** Lager der Werkbank im Portal (nur UHD/Admin). Ohne Konfiguration: { enabled: false }. */
+/** Lager der Werkbank im Portal (Administration; UHD nach Rolle des Standorts). Ohne Konfiguration: { enabled: false }. */
 export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
   const { pool, wb } = opts;
-  const support = requireRole(pool, 'first-level', 'admin');
+  const read = requireRight(pool, 'stock', 'read');
+  const write = requireRight(pool, 'stock', 'write');
 
-  app.get('/api/support/stock', { preHandler: support }, async (req) => {
+  app.get('/api/support/stock', { preHandler: read }, async (req) => {
     if (!wb) return { enabled: false, articles: [] };
     try { return { enabled: true, articles: await wb.stock() }; }
     catch (e) {
@@ -36,18 +38,19 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     }
   });
 
-  app.get('/api/support/stock/:id/devices', { preHandler: support }, async (req) => {
+  app.get('/api/support/stock/:id/devices', { preHandler: read }, async (req) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     return wb.devices(z.string().uuid().parse((req.params as { id: string }).id));
   });
 
   // Lager im Ticket: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon hat
-  app.get('/api/support/tickets/:id/stock', { preHandler: support }, async (req) => {
+  app.get('/api/support/tickets/:id/stock', { preHandler: read }, async (req) => {
     if (!wb) return { enabled: false, ticket: [], person: [] };
     const id = z.string().uuid().parse((req.params as { id: string }).id);
-    const { rows } = await pool.query<{ number: string; requester_sub: string }>('SELECT number, requester_sub FROM tickets WHERE id = $1', [id]);
+    const { rows } = await pool.query<{ number: string; requester_sub: string; site_id: string | null }>('SELECT number, requester_sub, site_id FROM tickets WHERE id = $1', [id]);
     const t = rows[0];
-    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    if (!t || !seesSite(await scopeOf(pool, mustUser(req)), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    await assertTicketRight(pool, req, 'stock', 'read', t.site_id);
     try {
       const sub = /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? t.requester_sub : undefined;
       return { enabled: true, ...(await wb.issued(t.number, sub)) };
@@ -57,16 +60,17 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     }
   });
 
-  app.post('/api/support/tickets/:id/stock-issue', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/api/support/tickets/:id/stock-issue', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     const user = mustUser(req);
     const id = z.string().uuid().parse((req.params as { id: string }).id);
     const b = IssueBody.parse(req.body);
-    const { rows } = await pool.query<{ number: string; is_final: boolean; requester_sub: string; username: string | null; display_name: string | null }>(
-      `SELECT t.number, s.is_final, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
+    const { rows } = await pool.query<{ number: string; is_final: boolean; site_id: string | null; requester_sub: string; username: string | null; display_name: string | null }>(
+      `SELECT t.number, s.is_final, t.site_id, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
          LEFT JOIN user_profiles p ON p.sub = t.requester_sub WHERE t.id = $1`, [id]);
     const t = rows[0];
-    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    if (!t || !seesSite(await scopeOf(pool, user), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    await assertTicketRight(pool, req, 'stock', 'write', t.site_id);
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
     // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
     const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();

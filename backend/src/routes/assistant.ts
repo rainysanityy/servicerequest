@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { hasRole, mustUser, requireRole } from '../auth.js';
+import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { search, similarity, ticketNumber, tokens, urgency, type SearchDoc } from '../search.js';
+import { scopeOf, seesSite, siteIds, siteSql } from '../siteAccess.js';
 import { addEvent, primaryRole } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 import { statusTimestampsSql } from '../workflow.js';
@@ -118,12 +119,13 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
     const { q } = Ask.parse(req.query);
     const { articles, items, generalId } = await load(pool);
 
-    // Ticketnummer → Status (nur eigene bzw. für den Support alle; sonst so tun, als gäbe es sie nicht)
+    // Ticketnummer → Status (nur eigene bzw. für den Support die seiner Standorte; sonst so tun, als gäbe es sie nicht)
     const num = ticketNumber(q);
-    const isSupport = hasRole(user, 'first-level', 'admin');
     let ticket: TicketStatus | null = null;
     if (num) {
-      const [r] = await ticketStatus(pool, 't.number = $1 AND ($2::boolean OR t.requester_sub = $3)', [num, isSupport, user.sub], 1);
+      const scope = await scopeOf(pool, user);
+      const [r] = await ticketStatus(pool, `t.number = $1 AND (t.requester_sub = $2 OR ($3::boolean AND ${siteSql(4)}))`,
+        [num, user.sub, scope.support, siteIds(scope)], 1);
       ticket = r ?? null;
     }
     const statusIntent = !num && STATUS_INTENT.test(q);
@@ -154,17 +156,18 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
   /** Support: mögliche Duplikate eines Tickets (offen, letzte 60 Tage). */
   app.get('/api/support/tickets/:id/similar', { preHandler: support }, async (req) => {
     const { id } = IdParam.parse(req.params);
-    const self = (await pool.query<{ title: string; description: string; catalog_item_id: string | null; requester_sub: string }>(
-      `SELECT title, coalesce(description, '') AS description, catalog_item_id, requester_sub FROM tickets WHERE id = $1`, [id])).rows[0];
-    if (!self) throw notFound();
+    const scope = await scopeOf(pool, mustUser(req));
+    const self = (await pool.query<{ title: string; description: string; catalog_item_id: string | null; requester_sub: string; site_id: string | null }>(
+      `SELECT title, coalesce(description, '') AS description, catalog_item_id, requester_sub, site_id FROM tickets WHERE id = $1`, [id])).rows[0];
+    if (!self || !seesSite(scope, self.site_id)) throw notFound();
     const text = `${self.title} ${self.description.slice(0, 500)}`;
     const { rows } = await pool.query<{ id: string; number: string; title: string; description: string; catalog_item_id: string | null; requester_sub: string; requester_name: string | null; status_label: string; created_at: Date }>(
       `SELECT t.id, t.number, t.title, coalesce(t.description, '') AS description, t.catalog_item_id, t.requester_sub,
               rp.display_name AS requester_name, s.label AS status_label, t.created_at
          FROM tickets t JOIN ticket_statuses s ON s.code = t.status LEFT JOIN user_profiles rp ON rp.sub = t.requester_sub
         WHERE t.id <> $1 AND NOT s.is_final AND t.merged_into IS NULL AND NOT t.anonymized
-          AND t.created_at >= now() - interval '60 days'
-        ORDER BY t.created_at DESC LIMIT 500`, [id]);
+          AND t.created_at >= now() - interval '60 days' AND ${siteSql(2)}
+        ORDER BY t.created_at DESC LIMIT 500`, [id, siteIds(scope)]);
     const items = rows.map((r) => {
       const sameRequester = r.requester_sub === self.requester_sub;
       const sameItem = !!self.catalog_item_id && r.catalog_item_id === self.catalog_item_id;
@@ -183,13 +186,14 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
     if (id === targetId) throw new HttpError(422, 'Ein Ticket kann nicht mit sich selbst zusammengeführt werden', 'merge_self');
     return withTx(pool, async (c) => {
       // feste Sperrreihenfolge gegen Verklemmungen
-      const { rows } = await c.query<{ id: string; number: string; title: string; description: string | null; requester_sub: string; version: number; first_response_at: Date | null; merged_into: string | null; is_final: boolean; status: string; requester_name: string | null }>(
-        `SELECT t.id, t.number, t.title, t.description, t.requester_sub, t.version, t.first_response_at, t.merged_into, s.is_final, t.status,
+      const { rows } = await c.query<{ id: string; number: string; title: string; description: string | null; requester_sub: string; version: number; first_response_at: Date | null; merged_into: string | null; is_final: boolean; status: string; requester_name: string | null; site_id: string | null }>(
+        `SELECT t.id, t.number, t.title, t.description, t.requester_sub, t.version, t.first_response_at, t.merged_into, s.is_final, t.status, t.site_id,
                 rp.display_name AS requester_name
            FROM tickets t JOIN ticket_statuses s ON s.code = t.status LEFT JOIN user_profiles rp ON rp.sub = t.requester_sub
           WHERE t.id = ANY($1) ORDER BY t.id FOR UPDATE OF t`, [[id, targetId]]);
       const src = rows.find((r) => r.id === id), dst = rows.find((r) => r.id === targetId);
-      if (!src || !dst) throw notFound();
+      const scope = await scopeOf(c, user);
+      if (!src || !dst || !seesSite(scope, src.site_id) || !seesSite(scope, dst.site_id)) throw notFound();
       if (src.version !== version) throw conflict();
       if (src.is_final) throw new HttpError(422, 'Das Ticket ist bereits abgeschlossen', 'ticket_final');
       if (dst.is_final || dst.merged_into) throw new HttpError(422, `${dst.number} ist abgeschlossen – bitte ein offenes Ticket wählen`, 'merge_target_final');

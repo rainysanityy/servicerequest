@@ -3,7 +3,7 @@ import type { Db } from './db.js';
 /**
  * Nach dem Löschen eines Kontos in Keycloak: alles entfernen, womit die Person im Portal noch handeln
  * oder vorgeschlagen würde – Freischaltung als Abteilungsleitung, Vertretungen (eigene und für andere),
- * Eintrag in der Pilotgruppe, Benachrichtigungen – und die Rollen im Profil leeren (keine Zuweisung mehr).
+ * Eintrag in der Pilotgruppe, Zuordnung zu Standorten, Benachrichtigungen – und die Rollen im Profil leeren (keine Zuweisung mehr).
  * Tickets, Verlauf und Audit-Log bleiben als Nachweis; Name und E-Mail im Profil entfernt der Löschlauf
  * mit den Ticketfristen (apply_retention).
  */
@@ -18,6 +18,7 @@ export async function cleanupDeletedAccount(db: Db, sub: string, username?: stri
     : 0;
   const name = (username ?? p?.username ?? '').toLowerCase();
   const pilot = name ? ((await db.query('DELETE FROM pilot_users WHERE username = $1', [name])).rowCount ?? 0) > 0 : false;
+  await db.query('DELETE FROM user_sites WHERE sub = $1', [sub]);
   // zuletzt: das Ende einer Vertretung erzeugt noch eine Meldung an die gelöschte Person
   const notifications = (await db.query('DELETE FROM notifications WHERE recipient_sub = $1', [sub])).rowCount ?? 0;
   await db.query(`UPDATE user_profiles SET roles = '{}' WHERE sub = $1`, [sub]);
