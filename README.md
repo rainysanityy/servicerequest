@@ -34,7 +34,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/02-startseite-hell.png" alt="Startseite im Light Mode"><br><sub><b>Startseite</b> – Light Mode</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/03-katalog.png" alt="Service-Katalog"><br><sub><b>Service-Katalog</b> – 9 Kategorien mit Suche</sub></td>
+    <td width="50%"><img src="docs/screenshots/03-katalog.png" alt="Service-Katalog"><br><sub><b>Service-Katalog</b> – alle Anträge auf einen Blick, mit Suche</sub></td>
     <td width="50%"><img src="docs/screenshots/04-formular-onboarding.png" alt="Onboarding"><br><sub><b>Onboarding</b> – Hardware und Berechtigungen in einem Antrag</sub></td>
   </tr>
   <tr>

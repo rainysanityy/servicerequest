@@ -28,7 +28,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
       'SELECT id, name, description, icon FROM categories WHERE active ORDER BY sort_order, name',
     );
     const items = await pool.query(
-      `SELECT ci.id, ci.category_id, ci.name, ci.description, ci.requires_approval, ci.allow_group, ci.popular
+      `SELECT ci.id, ci.category_id, ci.name, ci.description, ci.requires_approval, ci.allow_group, ci.popular, ci.keywords
          FROM catalog_items ci JOIN categories c ON c.id = ci.category_id
         WHERE ci.active AND c.active ORDER BY ci.sort_order, ci.name`,
     );
