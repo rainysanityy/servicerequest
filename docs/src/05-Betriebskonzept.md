@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -293,11 +293,11 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 
 * **Adresse:** `https://<PORTAL_HOSTNAME>/grafana/`, in der Portal-Statistik über **In Grafana öffnen**.
 * **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Zugang nur für UHD und Administration mit Sicht auf alle Dienststellen, doppelt abgesichert: (1) Der Client `grafana` nutzt den eigenen Anmelde-Flow `grafana-zugang` – Konten ohne Realm-Rolle `first-level` weist Keycloak ab, auch bei bestehender Portal-Sitzung; (2) Grafana fragt bei jeder Anmeldung das Backend (`/api/grafana/userinfo`, internes Netz). Es liefert eine Rolle nur für Konten, die alle Dienststellen sehen dürfen (Administration → *Editor*, UHD → *Viewer*); ohne Rolle lehnt Grafana ab (`role_attribute_strict`). Sitzungen enden nach 8 Stunden, eine geänderte Zuordnung wirkt also spätestens dann. Ist das Backend nicht erreichbar, kommt niemand neu hinein. Client und Flow legt `scripts/keycloak-setup.sh` an bzw. gleicht sie ab (Secret `secrets/grafana_oidc_secret`). Die CI prüft beides mit echten Anmeldungen.
-* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 025, mit Spalte *Dienststelle*), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
+* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 025, mit Spalte *Rolle und Dienststelle*), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
 * **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt, *Servicerequest – Auswertung* ist die Startseite (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
 * **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
-* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Dienststellen → Konten zuordnen*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
+* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Benutzer & Rollen*, Spalte *Rolle und Dienststelle*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
@@ -462,8 +462,8 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
-| Admin-Konto sieht nur noch einen kleinen Teil des Admin-Bereichs | Einsicht beschränkt oder Dienststelle sieht nicht alle ein | *Admin → Dienststellen → Konten zuordnen*, Spalte *Sieht*: Ein anderer Admin wählt *Alle Dienststellen, auch neue* |
-| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Dienststellen → Konten zuordnen* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
+| Admin-Konto sieht nur noch einen kleinen Teil des Admin-Bereichs | Einsicht beschränkt oder nicht dem *Hauptstandort* zugeordnet | *Admin → Benutzer & Rollen*, Spalte *Rolle und Dienststelle*, **Ändern**: Ein anderer Admin wählt den *Hauptstandort* und *Alle Dienststellen, auch neue* |
+| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Benutzer & Rollen* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
 
@@ -480,7 +480,7 @@ DELETE FROM portal.user_view_limits
  WHERE sub = (SELECT sub FROM portal.user_profiles WHERE username = '<Personalnummer>');
 ```
 
-Liefert die erste Anweisung `INSERT 0 0` und war das Konto noch nicht zugeordnet, sieht keine Dienststelle mehr alle anderen: vorher `UPDATE portal.sites SET sees_all = true WHERE name = 'Hauptstandort';`. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
+`sees_all` kennzeichnet den *Hauptstandort*; genau eine Dienststelle hat es, und sie lässt sich nicht löschen. Liefert die erste Anweisung `INSERT 0 0`, war das Konto schon zugeordnet, oder die Personalnummer stimmt nicht. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
 
 # Anhang
 
@@ -522,3 +522,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.10 | Dezember 2026 | Grafana: Zugang nur mit Sicht auf alle Dienststellen, vom Portal geprüft; Sitzungen 8 Stunden; Sichten je Dienststelle (Migration 025) |
 | 1.11 | Dezember 2026 | Dienststellen und Lager je Dienststelle bei der Kopplung mit der Admin-Werkbank (Werkbank zuerst aktualisieren), neue Pfade unter *Admin → Dienststellen* |
 | 1.12 | Dezember 2026 | Einsicht je Person: Fehlerbild, Wiederherstellung und Übermittlung an die Admin-Werkbank |
+| 1.13 | Dezember 2026 | Zuordnung zu Dienststellen unter *Benutzer & Rollen*; nur der *Hauptstandort* sieht andere Dienststellen |

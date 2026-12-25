@@ -8,7 +8,7 @@ import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
 import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
-import { assertStillAdmin, createSite, deleteSite, keepOneActive, MAX_SITES, nameTaken, setUserSites, setUserViews, syncAccess } from '../sites.js';
+import { assertStillAdmin, createSite, deleteSite, keepOneActive, MAX_SITES, nameTaken, setStaffAccess, syncAccess, UserViews, type StaffAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
 import { viewLimits } from '../werkbank.js';
 import { invalidateSchedule } from '../workflow.js';
@@ -19,12 +19,11 @@ import { summarize } from './serviceHours.js';
 const IdParam = z.object({ id: uuid }).strict();
 const SubParam = z.object({ sub: z.string().min(1).max(255) }).strict();
 const CreateBody = z.object({ name: line(1, 60) }).strict();
-const UpdateBody = z.object({ name: line(1, 60), active: z.boolean(), seesAll: z.boolean() }).strict();
+const UpdateBody = z.object({ name: line(1, 60), active: z.boolean() }).strict();
 const OrderBody = z.object({ ids: z.array(uuid).min(1).max(MAX_SITES) }).strict();
 const ConfirmBody = z.object({ part: z.enum(['hours', 'sla']) }).strict();
-/** null = alle Dienststellen, auch künftige */
-const UserViewsBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES).nullable() }).strict();
-const UserSitesBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES) }).strict();
+const UserViewsBody = z.object({ siteIds: UserViews }).strict();
+const UserSitesBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES), views: UserViews.optional() }).strict();
 
 interface SiteFacts {
   id: string; name: string; active: boolean; sees_all: boolean; phone: string; hours_checked: boolean; sla_checked: boolean;
@@ -129,22 +128,14 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
     return { ok: true };
   });
 
-  /** Sicht einer Dienststelle geändert: wirksame Rollen der Konten dort und Zuweisungen nachziehen. */
-  const scopeChanged = async (c: pg.PoolClient, req: FastifyRequest, of: string | string[]) => {
-    const subs = typeof of === 'string' ? (await c.query<{ sub: string }>('SELECT sub FROM user_sites WHERE site_id = $1', [of])).rows.map((r) => r.sub) : of;
-    for (const sub of subs) await syncAccess(c, req, sub);
-    await assertStillAdmin(c, mustUser(req).sub);
-  };
-
   app.put('/api/admin/sites/:id', write, async (req) => {
     const { id } = IdParam.parse(req.params);
     const b = UpdateBody.parse(req.body);
     await withTx(pool, async (c) => {
       if (!b.active) await keepOneActive(c, id);
-      const before = (await c.query<{ name: string; active: boolean; sees_all: boolean }>('SELECT name, active, sees_all FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      const before = (await c.query<{ name: string; active: boolean }>('SELECT name, active FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!before) throw notFound();
-      await c.query('UPDATE sites SET name = $2, active = $3, sees_all = $4, updated_at = now() WHERE id = $1', [id, b.name, b.active, b.seesAll]).catch(nameTaken);
-      if (before.sees_all !== b.seesAll) await scopeChanged(c, req, id);
+      await c.query('UPDATE sites SET name = $2, active = $3, updated_at = now() WHERE id = $1', [id, b.name, b.active]).catch(nameTaken);
       await writeAudit(c, req, { action: 'admin.site.update', entityType: 'site', entityId: id, details: { before, after: b } });
     });
     void sendSites();
@@ -180,7 +171,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
     const { id } = IdParam.parse(req.params);
     await withTx(pool, async (c) => {
       const { name, staff } = await deleteSite(c, id);
-      await scopeChanged(c, req, staff);
+      for (const sub of staff) await syncAccess(c, req, sub);
       await writeAudit(c, req, { action: 'admin.site.delete', entityType: 'site', entityId: id, details: { name } });
     });
     invalidateAssistant();
@@ -189,32 +180,21 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
     return { ok: true };
   });
 
-  app.put('/api/admin/uhd-sites/:sub', write, async (req) => {
+  /** Dienststellen und Einsicht eines Kontos. Sich selbst kann niemand beschränken (assertStillAdmin). */
+  const saveAccess = async (req: FastifyRequest, action: string, access: StaffAccess) => {
     const { sub } = SubParam.parse(req.params);
-    const { siteIds } = UserSitesBody.parse(req.body);
-    const account = (await staffAccounts(pool, kc)).find((a) => a.sub === sub);
-    if (!account) throw new HttpError(404, 'Dieses Konto gehört nicht (mehr) zu UHD oder Administration', 'not_found');
-    return withTx(pool, async (c) => {
-      const r = await setUserSites(c, req, sub, siteIds);
-      await assertStillAdmin(c, mustUser(req).sub);
-      await writeAudit(c, req, { action: 'admin.user.sites', entityType: 'user', entityId: account.username, details: r });
-      return r;
-    });
-  });
-
-  /** Welche Dienststellen sieht ein Konto des Hauptstandorts? Sich selbst kann niemand beschränken (assertStillAdmin). */
-  app.put('/api/admin/site-views/:sub', write, async (req) => {
-    const { sub } = SubParam.parse(req.params);
-    const { siteIds } = UserViewsBody.parse(req.body);
     const account = (await staffAccounts(pool, kc)).find((a) => a.sub === sub);
     if (!account) throw new HttpError(404, 'Dieses Konto gehört nicht (mehr) zu UHD oder Administration', 'not_found');
     const r = await withTx(pool, async (c) => {
-      const done = await setUserViews(c, req, sub, siteIds);
+      const done = await setStaffAccess(c, req, sub, access);
       await assertStillAdmin(c, mustUser(req).sub);
-      await writeAudit(c, req, { action: 'admin.user.views', entityType: 'user', entityId: account.username, details: { ...done, views: done.views ?? 'alle' } });
+      await writeAudit(c, req, { action, entityType: 'user', entityId: account.username, details: { ...done, ...(done.views === null ? { views: 'alle' } : {}) } });
       return done;
     });
-    void sendSites();
+    // Die Werkbank bekommt mit den Dienststellen auch die beschränkten Konten
+    if (access.views !== undefined) void sendSites();
     return r;
-  });
+  };
+  app.put('/api/admin/uhd-sites/:sub', write, (req) => saveAccess(req, 'admin.user.sites', UserSitesBody.parse(req.body)));
+  app.put('/api/admin/site-views/:sub', write, (req) => saveAccess(req, 'admin.user.views', { views: UserViewsBody.parse(req.body).siteIds }));
 }

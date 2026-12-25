@@ -1256,6 +1256,10 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .site-actions .icon-btn { width: 36px; height: 36px; flex: none; }
 .plain-fieldset { border: 0; margin: 0; padding: 0; }
 .plain-fieldset .checkbox { min-height: 40px; }
+.plain-fieldset .view-sites { padding-left: 32px; }
+/* Benutzer & Rollen: Dienststelle unter der Rolle */
+.access-cell { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; max-width: 300px; margin-top: 6px; min-height: 32px; }
+.access-cell .btn { flex: none; }
 /* Auswahl der eigenen Dienststelle (Anmeldung, Benutzermenü) */
 .site-choice { display: grid; gap: 8px; max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; }
 .site-choice label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; cursor: pointer; }

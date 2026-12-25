@@ -402,7 +402,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     await pool.query("UPDATE tickets SET status = 'resolved' WHERE id = $1", [t.id]);
     expect(await site()).toMatchObject({ tickets: 1, open_tickets: 0, unassigned: 0, overdue: 0 });
 
-    expect((await call(ada, 'PUT', `/api/admin/sites/${id}`, { name: `Umbenannt ${run}`, active: false, seesAll: false })).status).toBe(200);
+    expect((await call(ada, 'PUT', `/api/admin/sites/${id}`, { name: `Umbenannt ${run}`, active: false })).status).toBe(200);
     expect((await call(otto, 'GET', `/api/tickets/${t.id}`)).body['ticket'].site_name).toBe(`Umbenannt ${run}`);
     expect((await call(anna, 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: id })).body['error']).toBe('invalid_site');
     expect((await call(ada, 'POST', `/api/admin/sites/${id}/delete`, {})).body['error']).toBe('site_in_use');
@@ -432,6 +432,14 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     await role({ role: 'user' });
     await role({ role: 'first-level' });
     expect(await siteIds()).toEqual([]);
+    // Rolle, Dienststelle und Einsicht in einem Schritt; ohne UHD-Rolle bleibt nichts davon
+    const views = async () => (await call(ada, 'GET', '/api/admin/sites')).body['accounts'].find((a: { sub: string }) => a.sub === neu)?.views;
+    await role({ role: 'user' });
+    expect((await role({ role: 'first-level', siteIds: [haupt], views: [neben] })).status).toBe(200);
+    expect([await siteIds(), await views()]).toEqual([[haupt], [neben]]);
+    await role({ role: 'user' });
+    await role({ role: 'first-level' });
+    expect([await siteIds(), await views()]).toEqual([[], null]);
     await role({ role: 'user' });
   });
 
@@ -485,7 +493,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
         expect([403, 404], url).toContain((await call(lena, 'GET', url)).status);
       }
       expect((await call(lena, 'PUT', `/api/admin/uhd-sites/${lena.sub}`, { siteIds: [top] })).status).toBe(403);
-      expect((await call(lena, 'PUT', `/api/admin/sites/${neben}`, { name: 'X', active: true, seesAll: true })).status).toBe(403);
+      expect((await call(lena, 'PUT', `/api/admin/sites/${neben}`, { name: 'X', active: true })).status).toBe(403);
       expect((await call(lena, 'PUT', `/api/admin/users/${lena.sub}/role`, { role: 'admin', siteIds: [top] })).status).toBe(403);
       expect((await call(lena, 'POST', `/api/admin/users/${anna.sub}/data-export`, { reason: 'Auskunft' })).status).toBe(403);
     });
@@ -554,17 +562,32 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
 
     it('niemand sperrt sich aus; Admin-Konten ohne Dienststelle haben keinen Zugriff', async () => {
       expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${ada.sub}`, { siteIds: [neben] })).body['error']).toBe('self_lockout');
-      expect((await call(ada, 'PUT', `/api/admin/sites/${top}`, { name: 'Hauptstandort', active: true, seesAll: false })).body['error']).toBe('self_lockout');
       expect((await call(ada, 'GET', '/api/admin/sites')).status).toBe(200);
       expect((await call(xaver, 'GET', '/api/me')).body['roles']).toEqual(['first-level', 'user']);
       expect((await call(xaver, 'GET', '/api/admin/sites')).status).toBe(403);
-      // Freigabe der Sicht wirkt sofort in beide Richtungen
+      // Nur der Hauptstandort sieht andere: nicht einstellbar, nicht löschbar, in der Datenbank eindeutig
+      expect((await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: true })).status).toBe(400);
+      expect((await call(ada, 'POST', `/api/admin/sites/${top}/delete`, {})).body['error']).toBe('main_site');
+      await expect(pool.query('UPDATE sites SET sees_all = TRUE WHERE id = $1', [neben])).rejects.toThrow(/sites_one_main_idx/);
+      // Wechsel zum Hauptstandort wirkt sofort in beide Richtungen
       const t = await create(haupt, 'Sicht');
       expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
-      await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: true });
+      await call(ada, 'PUT', `/api/admin/uhd-sites/${lena.sub}`, { siteIds: [neben, top] });
       expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(200);
-      await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: false });
+      await call(ada, 'PUT', `/api/admin/uhd-sites/${lena.sub}`, { siteIds: [neben] });
       expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+    });
+
+    it('Dienststelle und Einsicht zusammen ändern: Zuweisungen, die am Ende sichtbar sind, bleiben', async () => {
+      const otti = mk('otti', ['first-level']);
+      await call(otti, 'GET', '/api/me');
+      await call(ada, 'PUT', `/api/admin/uhd-sites/${otti.sub}`, { siteIds: [neben] });
+      const t = await create(neben, 'Bleibt zugewiesen');
+      expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: otti.sub, version: 1 })).status).toBe(200);
+      const r = await call(ada, 'PUT', `/api/admin/uhd-sites/${otti.sub}`, { siteIds: [top], views: [neben] });
+      expect(r.body).toMatchObject({ unassigned: 0 });
+      expect((await call(ada, 'GET', `/api/tickets/${t.id}`)).body['ticket'].assignee_sub).toBe(otti.sub);
+      await call(ada, 'PUT', `/api/admin/uhd-sites/${otti.sub}`, { siteIds: [], views: null });
     });
 
     it('Einsicht je Person: beschränkte Konten sehen nur Eigenes und Freigegebenes', async () => {

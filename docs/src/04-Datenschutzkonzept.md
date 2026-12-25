@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.10"
+version: "1.11"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -89,7 +89,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, bei Dienststellen mit Einsicht in alle (ausgeliefert: *Hauptstandort*) alle Tickets, je Konto auf einzelne Dienststellen beschränkbar; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
+| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, am *Hauptstandort* alle Tickets, je Konto auf einzelne Dienststellen beschränkbar; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
 | Administration einer Dienststelle | wie der UHD der eigenen Dienststelle mit allen Rechten; kein Audit-Log, keine Rollenverwaltung |
 | Portal-Administration (`admin` mit Einsicht in alle Dienststellen) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
@@ -275,3 +275,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.8 | Dezember 2026 | Trennung von UHD und Administration nach Dienststellen: Dienststelle als Merkmal von Ticket und Person (einmal selbst gewählt), Zuordnung der UHD- und Admin-Konten, engerer Empfängerkreis | DSB (ausstehend) |
 | 1.9 | Dezember 2026 | Statistik je Dienststelle mit Schutz kleiner Dienststellen (mindestens drei beteiligte Personen); Grafana nur mit Sicht auf alle Dienststellen | DSB (ausstehend) |
 | 1.10 | Dezember 2026 | Einsicht in andere Dienststellen je UHD- und Admin-Konto beschränkbar (engerer Empfängerkreis); Übermittlung dieser Beschränkung an die Admin-Werkbank | DSB (ausstehend) |
+| 1.11 | Dezember 2026 | Einsicht in andere Dienststellen nur noch am *Hauptstandort* möglich (engerer Empfängerkreis) | DSB (ausstehend) |

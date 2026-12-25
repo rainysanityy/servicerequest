@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.9"
+version: "1.10"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -41,9 +41,9 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 
 \* Standard. Die Administration kann diese Rechte je Dienststelle einschränken (*Admin → Dienststellen*, siehe Teil B).
 
-\*\* Wer zu einer Dienststelle gehört, die alle anderen einsieht (ausgeliefert: der *Hauptstandort*), sieht alle, außer das Konto ist beschränkt (siehe *Einsicht je Person*).
+\*\* Wer zum *Hauptstandort* gehört, sieht alle, außer das Konto ist beschränkt (siehe *Einsicht je Person*).
 
-*Ganzes Portal:* nur Admins einer Dienststelle, die alle anderen einsieht, ohne Beschränkung. Übrige Admins verwalten nur ihre eigene Dienststelle.
+*Ganzes Portal:* nur Admins des *Hauptstandorts* ohne Beschränkung. Übrige Admins verwalten nur ihre eigene Dienststelle.
 
 Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
 
@@ -553,14 +553,14 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 
 **Übersicht:** Drei Karten zeigen die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit zugehöriger Keycloak-Gruppe und Anzahl der Mitglieder. Warnungen weisen auf fehlende oder zu viele Administratoren sowie lange inaktive Admin-Konten hin.
 
-**Benutzer suchen:** Suche nach Name, Benutzername (Personalnummer) oder E-Mail. Die Tabelle zeigt Person mit Benutzername und E-Mail (inkl. Hinweis *E-Mail nicht bestätigt*), Status (*aktiv* / *gesperrt*), bei UHD und Admin zusätzlich **2FA aktiv** bzw. **2FA fehlt**, und die Rolle im Portal. Rechts stehen die Aktionen als Symbole: **Schlüssel** (Passwort & 2FA), **Schild** (2FA erzwingen, nur wenn nötig), **Schloss** (Sperren bzw. Haken zum Entsperren), **Download** (DSGVO-Auskunft) und **Papierkorb** (Konto löschen); der Name erscheint beim Darüberfahren.
+**Benutzer suchen:** Suche nach Name, Benutzername (Personalnummer) oder E-Mail. Die Tabelle zeigt Person mit Benutzername und E-Mail (inkl. Hinweis *E-Mail nicht bestätigt*), Status (*aktiv* / *gesperrt*), bei UHD und Admin zusätzlich **2FA aktiv** bzw. **2FA fehlt**, die Rolle im Portal und darunter die **Dienststelle**: bei UHD und Admin die zugeordneten mit dem, was die Person darüber hinaus sieht, bei Mitarbeitenden die selbst gewählte. Mit den Auswahlfeldern neben der Suche filtern Sie nach Rolle, Status und Dienststelle, auch nach Konten *Ohne Dienststelle*. Rechts stehen die Aktionen als Symbole: **Schlüssel** (Passwort & 2FA), **Schild** (2FA erzwingen, nur wenn nötig), **Schloss** (Sperren bzw. Haken zum Entsperren), **Download** (DSGVO-Auskunft) und **Papierkorb** (Konto löschen); der Name erscheint beim Darüberfahren.
 
 **Konten ohne Zwei-Faktor:** Hat ein UHD- oder Admin-Konto keinen zweiten Faktor eingerichtet, erscheint oben eine **rote Warnung** mit allen betroffenen Konten (unabhängig von Suche und Seite) und deren Stand: *gesperrt*, *Einrichtung beim nächsten Login angefordert* oder *Einrichtung nicht angefordert*. Administratoren sehen zusätzlich einen Hinweis auf der **Startseite**. Mit **2FA anfordern** wird die Person sofort abgemeldet und muss den zweiten Faktor bei der nächsten Anmeldung einrichten (Audit `admin.user.require_otp`).
 
 **Rolle vergeben:**
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen*). Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
+2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen*). Beim *Hauptstandort* legen Sie zusätzlich fest, welche anderen sie sieht. Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
 3. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
 4. **Bestätigen**.
 
@@ -570,6 +570,13 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 | Niedrigere Rolle (z. B. Admin → UHD) | **alle Sitzungen der Person werden sofort beendet**, die neue Rolle gilt ab der nächsten Anmeldung |
 | Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet |
 | Entsperren | Anmeldung wieder möglich |
+
+**Dienststellen einer Person:** In der Spalte *Rolle und Dienststelle* auf **Ändern** klicken, ankreuzen, **Speichern**. Es gilt sofort und ohne neue Anmeldung.
+
+- **Gehört zu:** eine oder mehrere Dienststellen. Wird eine herausgenommen, verliert die Person den Zugriff und die Zuweisung an deren offenen Tickets.
+- **Darf außerdem sehen:** erscheint nur bei Personen des *Hauptstandorts* (siehe *Einsicht je Person* im Abschnitt *Dienststellen*). Die eigene Einsicht kann nur ein anderer Admin ändern.
+
+Ist die Benutzerverwaltung nicht eingerichtet, zeigt die Seite trotzdem alle UHD- und Admin-Konten, damit Sie Dienststellen zuordnen können.
 
 **Schutzregeln (serverseitig erzwungen):**
 
@@ -632,8 +639,8 @@ Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle
 
 | Reiter | Inhalt |
 |---|---|
-| Überblick | Einrichtung mit offenen Punkten, Name, *Beim Antrag wählbar*, *Sieht alle anderen Dienststellen*, Löschen |
-| Team | UHD- und Admin-Konten hinzufügen oder herausnehmen |
+| Überblick | Einrichtung mit offenen Punkten, Name, *Beim Antrag wählbar*, Löschen |
+| Team | UHD- und Admin-Konten hinzufügen oder herausnehmen; wer vom *Hauptstandort* diese Dienststelle sieht |
 | UHD-Rechte | Rechte der UHD-Rolle dieser Dienststelle |
 | Zeiten & Fristen | Servicezeiten, Schließtage, Telefonnummer, SLA-Fristen |
 | Hinweis | Hinweisbanner nur für diese Dienststelle |
@@ -643,11 +650,11 @@ Das Lager und Dienststellen, die nur die Werkbank nutzen, verwalten Sie in der W
 
 **Neue Dienststelle:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Danach öffnet sich ihre Seite mit den offenen Punkten. Stimmen die Startwerte, genügt **Passt so**; auch Speichern erledigt den Punkt. Ist die Admin-Werkbank gekoppelt, geht das Anlegen auch dort: Sie fragt gleich, ob die Dienststelle ein eigenes Ticketsystem hat, und legt sie bei *Ja* hier mit an.
 
-**Ändern und löschen:** Umbenennen ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Die Reihenfolge ändern Sie mit den Pfeilen auf den Karten. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
+**Ändern und löschen:** Umbenennen ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Die Reihenfolge ändern Sie mit den Pfeilen auf den Karten. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets und nicht beim *Hauptstandort*; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
 
-**Wer sieht was:** Der Schalter **Sieht alle anderen Dienststellen** legt fest, ob UHD und Admins einer Dienststelle auch die übrigen einsehen und bearbeiten. Ausgeliefert ist er nur beim *Hauptstandort* an; neue Dienststellen sehen nur sich selbst.
+**Wer sieht was:** Nur der *Hauptstandort* sieht andere Dienststellen. Alle übrigen, auch neue, sehen nur sich selbst; das lässt sich nicht umstellen. Der *Hauptstandort* bleibt das auch nach einer Umbenennung.
 
-| | Dienststelle sieht alle anderen | übrige Dienststellen |
+| | *Hauptstandort* | übrige Dienststellen |
 |---|---|---|
 | UHD | Tickets, Konten und Abteilungsleitungen aller Dienststellen | nur die der eigenen |
 | Admin | verwaltet das ganze Portal | wie der UHD mit allen Rechten, dazu im Admin-Bereich nur *Mitteilungen* (Hinweisbanner), *SLA & Servicezeiten* und *Lösungen & Vorlagen* der eigenen Dienststelle |
@@ -657,7 +664,7 @@ Konten gehören zu der Dienststelle, die die Person bei der Anmeldung gewählt h
 **Einsicht je Person:** Sie legen fest, wer vom *Hauptstandort* welche andere Dienststelle sieht. Ohne Einstellung sehen alle Konten dort alles, auch neue Dienststellen.
 
 - **An der Dienststelle:** *Admin → Dienststellen → Nebenstandort → Team*. Unter **Wer sieht Nebenstandort noch?** hat jedes Konto des *Hauptstandorts* einen Schalter.
-- **An der Person:** im Reiter *Konten zuordnen* in der Spalte *Sieht* auf **Ändern**: *Alle Dienststellen, auch neue* oder *Nur ausgewählte*.
+- **An der Person:** *Admin → Benutzer & Rollen*, in der Spalte *Rolle und Dienststelle* auf **Ändern**: *Alle Dienststellen, auch neue* oder *Nur ausgewählte*.
 
 Wer beschränkt ist,
 
@@ -682,12 +689,12 @@ Ein **beschränkter Admin** verwaltet nur noch die eigene Dienststelle, auch wen
 
 Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abschaltbar. Rechte gelten sofort, das Portal prüft sie bei jeder Anfrage auf dem Server; Menüpunkte ändern sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, in einem Ticket das der Ticket-Dienststelle. Die Rechte gelten für den UHD; Admins haben an ihren Dienststellen immer alle.
 
-**Konten zuordnen:** Der Reiter *Konten zuordnen* zeigt alle UHD- und Admin-Konten mit ihren Dienststellen; ein Klick ordnet zu oder nimmt heraus. Wird eine Dienststelle herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an deren offenen Tickets.
+**Konten zuordnen:** unter *Admin → Benutzer & Rollen* je Person (siehe *Dienststellen einer Person*) oder im Reiter *Team* der Dienststelle.
 
 **Hinweise oben in der Übersicht:** Konten ohne Dienststelle (sehen keine Tickets, Admins auch keinen Admin-Bereich) und offene Tickets ohne Dienststelle. Die Go-live-Checkliste prüft ebenfalls, ob jede Dienststelle einen UHD hat.
 
 ::: info
-**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen. Der *Nebenstandort* erscheint mit offenen Punkten, weil seine Zeiten und Fristen noch Kopien sind.
+**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten unter *Benutzer & Rollen* auf ihre Dienststelle eingrenzen. Der *Nebenstandort* erscheint mit offenen Punkten, weil seine Zeiten und Fristen noch Kopien sind.
 :::
 
 Die Keycloak-Rolle `admin` gilt unverändert auch in der Werkbank: Sie unterscheidet keine Dienststellen. In Grafana kommt nur hinein, wer alle Dienststellen einsehen darf.
