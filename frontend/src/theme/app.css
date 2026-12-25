@@ -96,7 +96,7 @@ a { color: var(--md-sys-color-primary); }
   .nav-bar .nav-item { width: auto; flex: 1; }
   .fab-mobile { position: fixed; right: 16px; bottom: 96px; z-index: 21; }
 }
-@media (min-width: 841px) { .fab-mobile { display: none; } }
+@media (min-width: 841px) { .fab.fab-mobile { display: none; } }
 
 /* ---------------- Buttons (Expressive: Shape-Morph beim Drücken) ------------ */
 .btn {
