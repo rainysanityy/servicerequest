@@ -41,7 +41,7 @@ function NotFound() {
 
 /** Ausgeschaltete Bereiche sehen aus wie eine Adresse, die es nicht gibt. */
 function IfModule({ id, children }: { id: ModuleId; children: ReactNode }) {
-  return useModules().levels[id] === 'off' ? <NotFound /> : <>{children}</>;
+  return useModules().level(id) === 'off' ? <NotFound /> : <>{children}</>;
 }
 
 export default function App() {

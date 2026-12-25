@@ -6,16 +6,11 @@ import { Confirm } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
 import { ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
-import { MODULE_ROLE_LABEL } from '../util/format';
+import { AREAS } from '../util/modules';
 
 interface Person { sub: string; name: string; username: string }
-interface Area { enabled: boolean; managers: Person[] }
+interface Area { enabled: boolean; sidebar: boolean; managers: Person[] }
 type State = Record<ModuleId, Area>;
-const AREAS: { id: ModuleId; title: string; icon: string; to: string; text: string }[] = [
-  { id: 'fleet', title: 'Fahrzeugbuchung', icon: 'car', to: '/fahrzeuge', text: 'Fahrzeuge buchen, freigeben, ausgeben und zurücknehmen.' },
-  { id: 'rooms', title: 'Raumbuchung', icon: 'door', to: '/raeume', text: 'Belegung ansehen und Räume buchen.' },
-];
-
 /** Schalter der Buchungsbereiche; bleibt für die Administration erreichbar, auch wenn ein Bereich aus ist. */
 export function ModulesAdmin() {
   const cur = useApi(() => api.get<State>('/api/admin/modules'), []);
@@ -34,25 +29,32 @@ function AreaCard({ area, state, onChange }: { area: (typeof AREAS)[number]; sta
   const [ask, setAsk] = useState(false);
   const url = `/api/admin/modules/${area.id}`;
   const turn = (enabled: boolean) => s.save(async () => { onChange(await api.put<State>(url, { enabled })); refresh(); }, `${area.title} ${enabled ? 'eingeschaltet' : 'ausgeschaltet'}`);
+  const menu = (sidebar: boolean) => s.save(async () => { onChange(await api.put<State>(url, { sidebar })); refresh(); }, `${area.title} ${sidebar ? 'in der Seitenleiste eingeblendet' : 'aus der Seitenleiste ausgeblendet'}`);
   return (
     <section className="card stack" aria-labelledby={`mod-${area.id}`}>
       <div className="row between">
         <h3 id={`mod-${area.id}`} className="title-l row mt-0 mb-0"><Icon name={area.icon} /> {area.title}</h3>
         <span className={`chip ${state.enabled ? 'tone-success' : 'tone-neutral'}`}>{state.enabled ? 'eingeschaltet' : 'ausgeschaltet'}</span>
       </div>
-      <p className="body-m muted mt-0 mb-0">{area.text}</p>
+      <p className="body-m muted mt-0 mb-0">{area.desc}</p>
       <ErrorBanner error={s.error} />
       <label className="notif-switch">
-        <span className="body-m"><strong>Für alle sichtbar</strong><br />
-          <span className="muted">{state.enabled ? <>Menüpunkt und Seite <Link to={area.to}>{area.title}</Link> sind da.</> : 'Niemand sieht den Bereich, auch Sie selbst nicht. Die Daten bleiben gespeichert.'}</span></span>
-        <input type="checkbox" role="switch" className="switch" aria-label={`${area.title} für alle sichtbar`} checked={state.enabled} disabled={s.busy}
+        <span className="body-m"><strong>Eingeschaltet</strong><br />
+          <span className="muted">{state.enabled ? <>Alle können die <Link to={area.to}>{area.title}</Link> nutzen.</> : 'Niemand sieht den Bereich, auch Sie selbst nicht. Die Daten bleiben gespeichert.'}</span></span>
+        <input type="checkbox" role="switch" className="switch" aria-label={`${area.title} einschalten`} checked={state.enabled} disabled={s.busy}
           onChange={(e) => (e.target.checked ? void turn(true) : setAsk(true))} />
       </label>
       {state.enabled ? <>
+        <label className="notif-switch">
+          <span className="body-m"><strong>In der Seitenleiste zeigen</strong><br />
+            <span className="muted">{state.sidebar ? 'Der Menüpunkt ist bei allen da.' : 'Kein Menüpunkt, der Bereich steht nur im Katalog unter „Buchungen“.'}</span></span>
+          <input type="checkbox" role="switch" className="switch" aria-label={`${area.title} in der Seitenleiste zeigen`} checked={state.sidebar} disabled={s.busy}
+            onChange={(e) => void menu(e.target.checked)} />
+        </label>
         <hr />
         <div className="row between">
-          <h4 className="title-m mt-0 mb-0">Rolle {MODULE_ROLE_LABEL[area.id]}</h4>
-          <Link className="btn tonal small" to="/admin/rollen" aria-label={`Rolle ${MODULE_ROLE_LABEL[area.id]} vergeben`}>Rolle vergeben</Link>
+          <h4 className="title-m mt-0 mb-0">Rolle {area.role}</h4>
+          <Link className="btn tonal small" to="/admin/rollen" aria-label={`Rolle ${area.role} vergeben`}>Rolle vergeben</Link>
         </div>
         {state.managers.length ? (
           <ul className="side-list">{state.managers.map((p) => <li key={p.sub}><strong>{p.name}</strong> <span className="body-s muted">{p.username}</span></li>)}</ul>
@@ -60,7 +62,7 @@ function AreaCard({ area, state, onChange }: { area: (typeof AREAS)[number]; sta
       </> : null}
       {ask ? (
         <Confirm title={`${area.title} ausschalten?`} label="Ausschalten" onClose={() => setAsk(false)}
-          text="Menüpunkt, Seiten und Meldungen verschwinden sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da."
+          text="Menüpunkt, Katalogeintrag, Seiten und Meldungen verschwinden sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da."
           onYes={async () => { await turn(false); setAsk(false); }} />
       ) : null}
     </section>

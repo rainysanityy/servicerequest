@@ -14,7 +14,7 @@ const USER_TABS = [{ to: '/fahrzeuge/buchen', label: 'Buchen', icon: 'car' }, { 
 const unknown = <EmptyState icon="search" title="Seite nicht gefunden" />;
 
 export default function Fleet() {
-  return useModules().levels.fleet === 'manage' ? <Office /> : (
+  return useModules().level('fleet') === 'manage' ? <Office /> : (
     <>
       <SubTabs label="Fahrzeugbuchung" items={USER_TABS} />
       <Routes>

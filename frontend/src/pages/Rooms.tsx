@@ -23,7 +23,7 @@ const roomSpec = (r: Room) => [`${r.seats} ${r.seats === 1 ? 'Platz' : 'Plätze'
 const loadRooms = (from: number, to: number) => api.get<RoomsData>('/api/rooms', { from: new Date(from).toISOString(), to: new Date(to).toISOString() });
 
 export default function Rooms() {
-  const manager = useModules().levels.rooms === 'manage';
+  const manager = useModules().level('rooms') === 'manage';
   // Zähler für offene Anfragen; „version“ lädt nach jeder Änderung neu
   const [version, setVersion] = useState(0);
   const changed = () => setVersion((n) => n + 1);
@@ -167,7 +167,7 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
 
 /** Eigene Buchung oder – für die Raumverwaltung – jede Buchung: ansehen, ändern, entscheiden, stornieren. */
 function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
-  const manager = useModules().levels.rooms === 'manage';
+  const manager = useModules().level('rooms') === 'manage';
   const [step, setStep] = useState<'info' | 'edit' | 'cancel' | 'reject'>('info');
   const run = useRun(onDone);
   const list = useApi(() => (rooms ? Promise.resolve(rooms) : loadRooms(ms(b.starts_at), ms(b.ends_at)).then((d) => d.rooms)), []);

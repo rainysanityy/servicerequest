@@ -12,14 +12,33 @@ import { forbidden, HttpError, notFound } from './util.js';
 
 export const MODULES = ['fleet', 'rooms'] as const;
 export type ModuleId = (typeof MODULES)[number];
+export const isModule = (s: string): s is ModuleId => (MODULES as readonly string[]).includes(s);
 /** off = ausgeschaltet, use = buchen, manage = zusätzlich verwalten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
+/** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar */
+export interface ModuleState { level: ModuleLevel; sidebar: boolean }
+
+/** Ein Wert je Bereich */
+export const perModule = <T>(of: (m: ModuleId) => T) => Object.fromEntries(MODULES.map((m) => [m, of(m)])) as Record<ModuleId, T>;
 
 /** Nur ein ausdrückliches „on“ schaltet ein: Bei einer unlesbaren Einstellung bleibt der Bereich verborgen. */
 export async function enabledModules(db: DbClient): Promise<Record<ModuleId, boolean>> {
-  const { rows } = await db.query<{ key: string }>(`SELECT key FROM portal_settings WHERE key IN ('module.fleet', 'module.rooms') AND value = 'on'`);
+  const { rows } = await db.query<{ key: string }>(`SELECT key FROM portal_settings WHERE key = ANY($1) AND value = 'on'`, [MODULES.map((m) => `module.${m}`)]);
   const on = new Set(rows.map((r) => r.key));
-  return { fleet: on.has('module.fleet'), rooms: on.has('module.rooms') };
+  return perModule((m) => on.has(`module.${m}`));
+}
+
+/** Der Menüpunkt ist da, solange er nicht ausdrücklich ausgeblendet ist. */
+export async function sidebarModules(db: DbClient): Promise<Record<ModuleId, boolean>> {
+  const { rows } = await db.query<{ key: string }>(`SELECT key FROM portal_settings WHERE key = ANY($1) AND value = 'off'`, [MODULES.map((m) => `module.${m}.sidebar`)]);
+  const off = new Set(rows.map((r) => r.key));
+  return perModule((m) => !off.has(`module.${m}.sidebar`));
+}
+
+/** Stand für die Oberfläche. Bei ausgeschalteten Bereichen steht nichts über den Menüpunkt darin. */
+export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<ModuleId, ModuleState>> {
+  const [levels, sidebar] = [await moduleLevels(db, user), await sidebarModules(db)];
+  return perModule((m) => ({ level: levels[m], sidebar: levels[m] !== 'off' && sidebar[m] }));
 }
 
 export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record<ModuleId, ModuleLevel>> {
@@ -27,8 +46,7 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
   const managed = hasRole(user, 'admin')
     ? new Set<string>(MODULES)
     : new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
-  const level = (m: ModuleId): ModuleLevel => (!on[m] ? 'off' : managed.has(m) ? 'manage' : 'use');
-  return { fleet: level('fleet'), rooms: level('rooms') };
+  return perModule((m) => (!on[m] ? 'off' : managed.has(m) ? 'manage' : 'use'));
 }
 
 /** onRequest-Hook für alle Routen eines Bereichs (nach der Anmeldung, vor dem Lesen des Inhalts). */
@@ -58,8 +76,7 @@ export function requireManager(pool: Db, module: ModuleId) {
 /** Konten mit der Rolle Fahrzeug- bzw. Raumverwaltung (vergeben unter Benutzer & Rollen) */
 export async function managersByModule(db: DbClient): Promise<Record<ModuleId, Set<string>>> {
   const { rows } = await db.query<{ module: ModuleId; sub: string }>('SELECT module, sub FROM module_managers');
-  const of = (m: ModuleId) => new Set(rows.filter((r) => r.module === m).map((r) => r.sub));
-  return { fleet: of('fleet'), rooms: of('rooms') };
+  return perModule((m) => new Set(rows.filter((r) => r.module === m).map((r) => r.sub)));
 }
 
 /** Wer Meldungen des Bereichs bekommt: Konten mit der Rolle, sonst die Administration. */
@@ -85,7 +102,7 @@ export const NOTIFICATION_VISIBLE =
 
 /** SQL-Bedingung für Auswertungen: Protokolleinträge ausgeschalteter Bereiche nicht mitzählen (das Audit-Log selbst bleibt vollständig). */
 export const AUDIT_ACTION_VISIBLE =
-  `NOT EXISTS (SELECT 1 FROM (VALUES ('fleet'), ('rooms')) AS m(id)
+  `NOT EXISTS (SELECT 1 FROM (VALUES ${MODULES.map((m) => `('${m}')`).join(', ')}) AS m(id)
                 WHERE audit_log.action LIKE m.id || '.%'
                   AND NOT EXISTS (SELECT 1 FROM portal_settings ps WHERE ps.key = 'module.' || m.id AND ps.value = 'on'))`;
 
