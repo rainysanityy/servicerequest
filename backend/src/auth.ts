@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import type pg from 'pg';
 import { cleanLine, forbidden, HttpError } from './util.js';
 import { DEFAULT_LOCK_MESSAGE, getAccessLock, isPilotUser } from './accessLock.js';
@@ -34,11 +34,21 @@ export interface AuthOptions {
 
 export function remoteJwks(url: string): JWTVerifyGetKey {
   // Fest konfigurierte JWKS-URL (kein Nutzer-Input -> kein SSRF)
-  return createRemoteJWKSet(new URL(url), {
+  const keys = createRemoteJWKSet(new URL(url), {
     timeoutDuration: 5_000,
     cooldownDuration: 30_000,
     cacheMaxAge: 10 * 60_000,
   });
+  return async (header, token) => {
+    try {
+      return await keys(header, token);
+    } catch (err) {
+      // Keycloak nicht erreichbar ist kein ungültiges Token: 503 statt 401, sonst meldet die Oberfläche alle ab
+      const answered = err instanceof joseErrors.JOSEError && !(err instanceof joseErrors.JWKSTimeout) && err.code !== 'ERR_JOSE_GENERIC';
+      if (answered) throw err;
+      throw new HttpError(503, 'Der Anmeldedienst ist gerade nicht erreichbar', 'auth_unavailable');
+    }
+  };
 }
 
 /** Extrahiert ausschließlich bekannte Realm-Rollen (Allowlist). */
@@ -116,6 +126,7 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
       req.user = await verifyAccessToken(header.slice(7), opts);
     } catch (err) {
       req.log.warn({ err: (err as Error).name }, 'token verification failed');
+      if (err instanceof HttpError && err.statusCode === 503) throw err;
       throw new HttpError(401, 'Ungültiges oder abgelaufenes Token', 'invalid_token');
     }
     if (req.user.roles.length === 0) {
