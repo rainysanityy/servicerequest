@@ -155,7 +155,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   registerAuth(app, opts.pool, opts.auth);
 
-  await app.register(catalogRoutes, { pool: opts.pool });
+  await app.register(catalogRoutes, { pool: opts.pool, kc: opts.kc ?? null });
   await app.register(ticketRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
   await app.register(approvalRoutes, { pool: opts.pool });
   await app.register(approverRoutes, { pool: opts.pool });

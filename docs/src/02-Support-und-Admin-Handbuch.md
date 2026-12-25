@@ -571,7 +571,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 | Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet |
 | Entsperren | Anmeldung wieder möglich |
 
-**Dienststellen einer Person:** Bei UHD und Admin steht in der Spalte *Rolle und Dienststelle* immer der Knopf **Ändern**. Ankreuzen, **Speichern**; es gilt sofort und ohne neue Anmeldung. Mitarbeitende wählen ihre Dienststelle selbst.
+**Dienststellen einer Person:** Bei UHD und Admin steht in der Spalte *Rolle und Dienststelle* immer der Knopf **Ändern**. Ankreuzen, **Speichern**; es gilt sofort und ohne neue Anmeldung. Mitarbeitende wählen ihre Dienststelle selbst, beim Erstellen des Kontos oder nach der Anmeldung. Die Liste dort zeigt immer die Dienststellen, die *Beim Antrag wählbar* sind.
 
 - **Gehört zu:** eine oder mehrere Dienststellen. Wird eine herausgenommen, verliert die Person den Zugriff und die Zuweisung an deren offenen Tickets.
 - **Darf außerdem sehen:** erscheint nur bei Personen des *Hauptstandorts* (siehe *Einsicht je Person* im Abschnitt *Dienststellen*). Die eigene Einsicht kann nur ein anderer Admin ändern.

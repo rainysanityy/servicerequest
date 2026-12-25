@@ -29,6 +29,8 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   let sign: (u: U) => Promise<string>;
   let haupt: string, neben: string, item: string;
   let sentViews: unknown;
+  // bei der Registrierung in Keycloak gewählte Dienststelle
+  const registered = new Map<string, string>();
   let unknownSite = '';
   const issuedFrom: string[] = [];
   let callNo = 0;
@@ -62,7 +64,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       groupMemberIds: async (g: string) => new Set(groups.get(g)),
       addToGroup: async (id: string, g: string) => { groups.get(g)!.add(id); },
       removeFromGroup: async (id: string, g: string) => { groups.get(g)!.delete(id); },
-      getUser: async (id: string) => ({ id, username: `kc-${id.slice(0, 4)}`, enabled: true }),
+      getUser: async (id: string) => ({ id, username: `kc-${id.slice(0, 4)}`, enabled: true, ...(registered.has(id) ? { attributes: { dienststelle: [registered.get(id)] } } : {}) }),
       searchUsers: async () => ({ users: [], total: 0 }),
       credentials: async () => [], requireOtpSetup: async () => false, logout: async () => undefined,
       effectiveAdminIds: async () => new Set([ada.sub, 'x']),
@@ -398,6 +400,27 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     await role({ role: 'first-level', siteIds: [haupt] });
     expect([await siteIds(), await views()]).toEqual([[haupt], null]);
     await role({ role: 'user' });
+  });
+
+  it('bei der Registrierung gewählte Dienststelle gilt ab der ersten Anmeldung, ungültige fragt das Portal ab', async () => {
+    // Liste für das Registrierungsformular: ohne Anmeldung, nur Kennung und Name der wählbaren
+    const list = await app.inject({ url: '/api/public/sites' });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toContainEqual({ id: neben, name: expect.any(String) });
+    expect((await app.inject({ url: '/api/sites' })).statusCode).toBe(401);
+
+    const neu = mk('neu', ['user']), falsch = mk('falsch', ['user']), alt = mk('alt', ['user']);
+    registered.set(neu.sub, neben).set(falsch.sub, randomUUID());
+    const me = async (u: U) => (await call(u, 'GET', '/api/me')).body;
+    expect(await me(neu)).toMatchObject({ homeSite: { id: neben }, chooseSite: false, roles: ['user'], sites: [], seesAllSites: false });
+    expect(await me(falsch)).toMatchObject({ homeSite: null, chooseSite: true });
+    // Änderung im Portal gilt; ein älteres Konto übernimmt nichts mehr
+    expect((await call(neu, 'PUT', '/api/me/site', { siteId: haupt })).status).toBe(200);
+    expect((await me(neu))['homeSite'].id).toBe(haupt);
+    expect(await me(alt)).toMatchObject({ chooseSite: true });
+    await pool.query("UPDATE user_profiles SET first_seen = now() - interval '2 days' WHERE sub = $1", [alt.sub]);
+    registered.set(alt.sub, neben);
+    expect(await me(alt)).toMatchObject({ homeSite: null, chooseSite: true });
   });
 
   describe('Nebenstandort sieht nichts vom Hauptstandort, umgekehrt schon', () => {

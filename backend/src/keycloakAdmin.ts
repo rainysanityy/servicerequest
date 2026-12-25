@@ -30,6 +30,7 @@ export interface KcUser {
   enabled: boolean;
   createdTimestamp?: number;
   requiredActions?: string[];
+  attributes?: Record<string, string[]>;
 }
 
 interface KcGroup {

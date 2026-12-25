@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.7"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -75,7 +75,8 @@ Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 
 1. Öffnen Sie die Portal-Adresse. Auf der Anmeldeseite klicken Sie auf **„Registrieren“**.
 2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, Ihre Personalnummer** (8 Ziffern, beginnt mit 1, 6 oder 9 – sie ist Ihr Anmeldename; angemeldet wird ausschließlich mit der Personalnummer, nicht mit der E-Mail-Adresse) und ein **Passwort** ein.
-3. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
+3. Wählen Sie Ihre **Dienststelle** aus der Liste. Sie ist danach in Ihren Anträgen vorausgewählt. Gibt es nur eine, entfällt die Auswahl.
+4. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
 
 ::: info
 Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firma.de`). Das Formular zeigt die zulässige Domain unter dem E-Mail-Feld an und lehnt private Adressen schon beim Absenden ab. Ist ein älteres Konto noch mit privater Adresse angelegt, zeigt das Portal nach der Anmeldung **„E-Mail-Adresse ändern“** und **„Abmelden“** an. Verwenden Sie ausschließlich Ihre eigene Adresse – neue Konten werden von der IT gesichtet. Rollen für den Support (UHD) oder die Administration werden nicht bei der Registrierung vergeben, sondern von der Portal-Administration zugewiesen.
@@ -99,7 +100,7 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 
 ## Dienststelle auswählen
 
-Gibt es mehrere Dienststellen, fragt das Portal bei der ersten Anmeldung einmal: **Zu welcher Dienststelle gehören Sie?** Danach sehen Sie Servicezeiten, Telefonnummer, Hinweise, Anleitungen und Links Ihrer Dienststelle, und in Anträgen ist sie vorausgewählt. Ändern können Sie die Auswahl jederzeit im Benutzermenü unter **Meine Dienststelle**. Vorhandene Tickets bleiben beim bisherigen Service Desk.
+Ihre Dienststelle wählen Sie beim Erstellen des Kontos. Haben Sie noch keine und gibt es mehrere, fragt das Portal nach der Anmeldung einmal: **Zu welcher Dienststelle gehören Sie?** Danach sehen Sie Servicezeiten, Telefonnummer, Hinweise, Anleitungen und Links Ihrer Dienststelle, und in Anträgen ist sie vorausgewählt. Ändern können Sie die Auswahl jederzeit im Benutzermenü unter **Meine Dienststelle**. Vorhandene Tickets bleiben beim bisherigen Service Desk.
 
 ## Abmelden und Konto verwalten
 

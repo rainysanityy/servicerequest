@@ -220,7 +220,7 @@ sudo srp-ctl ./scripts/prod-setup.sh
 |---|---|
 | `scripts/prod-setup.sh` | geführte Produktiv-Einrichtung (wiederholbar) |
 | `scripts/prod-preflight.sh` | Go-Live-Prüfung: Platzhalter, Zertifikat, Demo-Reste, SELinux, Rootless, Backup, Issuer |
-| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), Personalnummer als Anmeldename, erstes Portal-Admin-Konto |
+| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), Personalnummer als Anmeldename, Dienststelle bei der Registrierung, erstes Portal-Admin-Konto |
 | `scripts/update.sh` | Update auf neue Version: Prüfung, Backup, Übernahme, Build, Neustart, Smoke-Test |
 | `scripts/smoke-test.sh` | Funktions- und Sicherheitsprüfung nach Deployment/Update |
 
