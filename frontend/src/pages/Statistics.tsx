@@ -162,8 +162,8 @@ export default function Statistics() {
       ) : null}
       {hidden ? (
         <div className="banner tone-info"><Icon name="lock" />
-          <div><strong>Gelöste Tickets, Zeiten, SLA und Zufriedenheit sind hier ausgeblendet.</strong> Zu wenige Personen haben {span} Tickets gelöst,
-            aus den Zahlen ließe sich auf Einzelne schließen. Oft hilft ein längerer Zeitraum.</div>
+          <div><strong>Gelöste Tickets, Zeiten, SLA und Zufriedenheit sind hier ausgeblendet.</strong> An dieser oder einer anderen Dienststelle haben {span} zu wenige Personen
+            Tickets gelöst, aus den Zahlen ließe sich auf Einzelne schließen. Oft hilft ein längerer Zeitraum{data?.sites[0]?.id === 'all' && me.seesAllSites ? ' oder die Auswahl „Alle Dienststellen“' : ''}.</div>
         </div>
       ) : null}
 
@@ -180,7 +180,7 @@ export default function Statistics() {
             <StatTile icon="message_question" label="Erste Antwort (Median)" value={fmtHours(g.medianFirstResponseHours)} hint="die Hälfte der Anfragen wurde schneller beantwortet, die andere langsamer" />
             <StatTile icon="ticket" label="Offene Tickets" value={fmtNum(g.openNow)} hint="im Moment noch nicht gelöst" />
           </div> : null}
-          <div className={`viz-grid ${showPerf ? 'n3 taper' : hidden ? 'n2' : ''}`}>
+          <div className={`viz-grid ${showPerf ? 'n3 taper' : hidden ? 'n2 top' : ''}`}>
             {showPerf ? <>
             <ChartCard icon="chart" title="Gelöste Tickets pro Woche" subtitle="letzte 12 Wochen, Datum = Wochenbeginn" table={tbl(g.resolvedWeekly, 'Woche ab')}
               note="Die letzte Säule ist heller, weil die Woche noch läuft.">
