@@ -308,12 +308,24 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     expect((await call(ada, 'POST', '/api/admin/sites', { name: `neu ${run}` })).status).toBe(409);
     const get = async () => (await call(ada, 'GET', '/api/admin/sites')).body;
     const site = async () => (await get())['items'].find((s: { id: string }) => s.id === id);
-    expect(await site()).toMatchObject({ active: true, rights: FULL, tickets: 0 });
+    expect(await site()).toMatchObject({ active: true, rights: FULL, tickets: 0, hours_checked: false, sla_checked: false, announcement: false });
+    // Startwerte: bestätigen oder durch Speichern festlegen
+    expect((await call(hugo, 'POST', `/api/admin/sites/${id}/confirm`, { part: 'sla' })).status).toBe(403);
+    expect((await call(ada, 'POST', `/api/admin/sites/${id}/confirm`, { part: 'sla' })).status).toBe(200);
+    const days = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, ranges: weekday === 1 ? [{ open: '09:00', close: '12:00' }] : [] }));
+    expect((await call(ada, 'PUT', '/api/admin/service-hours', { siteId: id, phone: '4711', days })).status).toBe(200);
+    expect(await site()).toMatchObject({ hours_checked: true, sla_checked: true, phone: '4711', hours: 'Mo 09:00–12:00' });
     await call(ada, 'PUT', `/api/admin/uhd-sites/${otto.sub}`, { siteIds: [id] });
     expect((await get())['accounts'].find((a: { sub: string }) => a.sub === otto.sub).siteIds).toEqual([id]);
     const t = await create(id, 'An der neuen Dienststelle');
     expect((await call(otto, 'GET', `/api/support/tickets?site=${id}`)).body['total']).toBe(1);
     expect((await call(hugo, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+    // Zahlen der Übersicht: offene Arbeit, gelöste Tickets zählen nicht
+    expect(await site()).toMatchObject({ tickets: 1, open_tickets: 1, unassigned: 1, overdue: 0 });
+    await pool.query("UPDATE tickets SET due_at = now() - interval '1 hour' WHERE id = $1", [t.id]);
+    expect(await site()).toMatchObject({ overdue: 1 });
+    await pool.query("UPDATE tickets SET status = 'resolved' WHERE id = $1", [t.id]);
+    expect(await site()).toMatchObject({ tickets: 1, open_tickets: 0, unassigned: 0, overdue: 0 });
 
     expect((await call(ada, 'PUT', `/api/admin/sites/${id}`, { name: `Umbenannt ${run}`, active: false, seesAll: false })).status).toBe(200);
     expect((await call(otto, 'GET', `/api/tickets/${t.id}`)).body['ticket'].site_name).toBe(`Umbenannt ${run}`);

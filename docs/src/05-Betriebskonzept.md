@@ -296,7 +296,7 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 * **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt, *Servicerequest – Auswertung* ist die Startseite (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
 * **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
-* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Dienststellen & UHD-Rechte*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
+* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Dienststellen → Konten zuordnen*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
@@ -461,7 +461,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
-| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Dienststellen & UHD-Rechte* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
+| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Dienststellen → Konten zuordnen* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
 

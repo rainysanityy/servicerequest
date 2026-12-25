@@ -22,6 +22,7 @@ const LABEL: Record<string, string> = {
   'admin.user.sites': 'Konto einer Dienststelle zugeordnet',
   'admin.site.create': 'Dienststelle angelegt',
   'admin.site.update': 'Dienststelle geändert',
+  'admin.site.confirm': 'Startwerte einer Dienststelle bestätigt',
   'admin.site.rights': 'Rechte einer UHD-Rolle geändert',
   'admin.site.delete': 'Dienststelle gelöscht',
   'link.create': 'Link angelegt',

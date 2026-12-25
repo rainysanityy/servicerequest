@@ -22,33 +22,73 @@ const both = { items: [haupt, neben] };
 const uhd: Me = { ...testUser, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], rights: rights('write') };
 const admin: Me = { ...uhd, roles: ['user', 'first-level', 'admin'], sites: [], seesAllSites: true };
 const siteAdmin: Me = { ...uhd, roles: ['user', 'first-level', 'site-admin'], sites: [neben] };
-const row = (s: typeof haupt, over = {}) => ({ ...s, active: true, sees_all: s.id === 's1', people: 0, tickets: 0, open_tickets: 0, rights: rights('write'), ...over });
+const row = (s: typeof haupt, over = {}) => ({
+  ...s, active: true, sees_all: s.id === 's1', people: 0, tickets: 0, open_tickets: 0, unassigned: 0, overdue: 0, approvals: 0, rights: rights('write'),
+  phone: '4711', hours: 'Mo–Fr 08:00–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, ...over,
+});
 
 beforeEach(() => { auth.me = testUser; });
 
-describe('Administration → Dienststellen & UHD-Rechte', () => {
-  const info = { items: [row(haupt, { tickets: 4, open_tickets: 3 }), row(neben)], accounts: [{ sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'] }], linksForUsers: 'read', openWithoutSite: 0 };
-  const open = (routes = {}) => {
+describe('Administration → Dienststellen', () => {
+  const uwe = { sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'] };
+  const info = {
+    items: [row(haupt, { tickets: 4, open_tickets: 3, overdue: 1 }), row(neben, { phone: '', hours_checked: false, sla_checked: false })],
+    accounts: [uwe], linksForUsers: 'read', openWithoutSite: 0, werkbankUrl: null as string | null,
+  };
+  const open = (path = '', routes = {}, data: object = info) => {
     auth.me = admin;
-    const api = mockApi({ 'GET /api/admin/sites': info, ...routes });
-    renderRoute('/admin/standorte', '/admin/standorte', <SitesAdmin />);
+    const api = mockApi({ 'GET /api/admin/sites': data, ...routes });
+    renderRoute(`/admin/dienststellen${path}`, '/admin/dienststellen/*', <SitesAdmin />);
     return api;
   };
 
-  it('legt eine Dienststelle an und warnt, solange ihr ein UHD fehlt', async () => {
-    const { calls } = open({ 'POST /api/admin/sites': { id: 's3' } });
-    expect(await screen.findByText(/Ohne UHD: Nebenstandort/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Dienststelle hinzufügen' }));
+  it('zeigt je Dienststelle Zahlen, Team und was noch fehlt', async () => {
+    open('', {}, { ...info, werkbankUrl: 'https://werkbank.test/einstellungen/standorte' });
+    const h = await screen.findByRole('region', { name: 'Hauptstandort' }), n = screen.getByRole('region', { name: 'Nebenstandort' });
+    expect(within(h).getByRole('link', { name: 'Hauptstandort: 1 Überfällig' })).toHaveAttribute('href', '/support?site=s1&overdue=true&snoozed=all');
+    expect(within(h).getByText('Uwe Hansen')).toBeInTheDocument();
+    expect(within(h).getByText('Vollständig eingerichtet')).toBeInTheDocument();
+    expect(within(n).getAllByRole('link', { name: /für Nebenstandort einrichten/ }).map((a) => a.textContent)).toEqual(['Team', 'Telefonnummer', 'Servicezeiten', 'SLA-Fristen']);
+    expect(screen.getByRole('link', { name: 'in der Werkbank verwalten' })).toHaveAttribute('href', 'https://werkbank.test/einstellungen/standorte');
+  });
+
+  it('öffnet nach dem Anlegen die Seite der neuen Dienststelle', async () => {
+    const data = { ...info, items: [...info.items] };
+    const { calls } = open('', { 'POST /api/admin/sites': () => { data.items.push(row({ id: 's3', name: 'Lager Nord' }, { hours_checked: false })); return { id: 's3' }; } }, data);
+    await userEvent.click(await screen.findByRole('button', { name: 'Dienststelle hinzufügen' }));
     const dialog = screen.getByRole('dialog', { name: 'Dienststelle hinzufügen' });
     expect(within(dialog).getByRole('button', { name: 'Anlegen' })).toBeDisabled();
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lager Nord');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
-    expect(await screen.findByText('Dienststelle „Lager Nord“ angelegt')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Lager Nord' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Einrichtung' })).toHaveTextContent('Noch niemand zugeordnet');
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/admin/sites', body: { name: 'Lager Nord' } });
   });
 
+  it('bestätigt Startwerte ohne Umweg', async () => {
+    const { calls } = open('/s2', { 'POST /api/admin/sites/s2/confirm': { ok: true } });
+    await userEvent.click(await screen.findByRole('button', { name: 'SLA-Fristen: Startwerte passen' }));
+    expect(await screen.findByText('SLA-Fristen übernommen')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ part: 'sla' });
+  });
+
+  it('Seite der Dienststelle: Team ergänzen', async () => {
+    const { calls } = open('/s2/team', { 'PUT /api/admin/uhd-sites/u-9': { sites: [], unassigned: 0 } });
+    await userEvent.selectOptions(await screen.findByLabelText('Konto hinzufügen'), 'u-9');
+    await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    expect(await screen.findByText('Uwe Hansen gehört jetzt zu Nebenstandort')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ siteIds: ['s1', 's2'] });
+  });
+
+  it('Dienststelle mit Tickets ist nicht löschbar; unbekannte führt zur Übersicht', async () => {
+    open('/s1');
+    expect(await screen.findByRole('button', { name: 'Dienststelle löschen' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Andere Dienststelle öffnen'), 's2');
+    expect(await screen.findByRole('button', { name: 'Dienststelle löschen' })).toBeEnabled();
+  });
+
   it('speichert nur die Rolle der geänderten Dienststelle', async () => {
-    const { calls } = open({ 'PUT /api/admin/sites/s2/rights': {} });
+    const { calls } = open('/rechte', { 'PUT /api/admin/sites/s2/rights': {} });
     const save = await screen.findByRole('button', { name: 'Rechte speichern' });
     expect(save).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Support-Statistik: UHD Nebenstandort'), 'none');
@@ -57,24 +97,18 @@ describe('Administration → Dienststellen & UHD-Rechte', () => {
     expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/admin/sites/s2/rights', body: rights('write', { stats: 'none' }) }]);
   });
 
-  it('ordnet Konten zu; Dienststelle mit Tickets ist nicht löschbar', async () => {
-    const { calls } = open({ 'PUT /api/admin/uhd-sites/u-9': { sites: [], unassigned: 2 } });
+  it('ordnet Konten im Vergleich zu', async () => {
+    const { calls } = open('/konten', { 'PUT /api/admin/uhd-sites/u-9': { sites: [], unassigned: 2 } });
     const group = await screen.findByRole('group', { name: 'Dienststellen von Uwe Hansen' });
     expect(within(group).getByRole('button', { name: 'Hauptstandort' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(group).getByRole('button', { name: 'Nebenstandort' }));
     expect(await screen.findByText(/2 offene Tickets sind jetzt nicht mehr zugewiesen/)).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ siteIds: ['s1', 's2'] });
-    expect(screen.getByRole('button', { name: 'Hauptstandort löschen' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Nebenstandort löschen' })).toBeEnabled();
   });
-});
 
-describe('Einsicht in alle Dienststellen', () => {
-  it('wird erst nach Rückfrage gegeben', async () => {
-    auth.me = admin;
-    const { calls } = mockApi({ 'GET /api/admin/sites': { items: [row(haupt), row(neben)], accounts: [], linksForUsers: 'read', openWithoutSite: 0 }, 'PUT /api/admin/sites/s2': { ok: true } });
-    renderRoute('/admin/standorte', '/admin/standorte', <SitesAdmin />);
-    await userEvent.click(await screen.findByRole('switch', { name: 'Nebenstandort sieht alle anderen Dienststellen' }));
+  it('gibt Einsicht in alle Dienststellen erst nach Rückfrage', async () => {
+    const { calls } = open('/s2', { 'PUT /api/admin/sites/s2': { ok: true } });
+    await userEvent.click(await screen.findByRole('switch', { name: 'Sieht alle anderen Dienststellen' }));
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
     await userEvent.click(within(screen.getByRole('dialog', { name: /alle Dienststellen einsehen/ })).getByRole('button', { name: 'Einsicht geben' }));
     expect(await screen.findByText('Nebenstandort sieht jetzt alle Dienststellen ein')).toBeInTheDocument();

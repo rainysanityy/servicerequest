@@ -218,6 +218,7 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
         [p, b.name, b.responseMinutes, b.resolutionMinutes, b.businessHoursOnly, b.siteId],
       );
       if (!rowCount) throw notFound();
+      await c.query('UPDATE sites SET sla_checked = TRUE WHERE id = $1', [b.siteId]);
       await writeAudit(c, req, { action: 'admin.sla.update', entityType: 'sla', entityId: p, details: b });
       return { ok: true };
     });

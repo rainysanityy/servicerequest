@@ -113,7 +113,7 @@ export default function SupportQueue() {
       <StockAlert state={stock.data} />
       {!seesAll && !me.sites.length ? (
         <div className="banner tone-warning" role="status"><Icon name="warning" />
-          <div><strong>Ihr Konto gehört noch zu keiner Dienststelle.</strong> Deshalb sehen Sie hier keine Tickets. Die Administration kann Ihr Konto unter „Dienststellen &amp; UHD-Rechte“ zuordnen.</div></div>
+          <div><strong>Ihr Konto gehört noch zu keiner Dienststelle.</strong> Deshalb sehen Sie hier keine Tickets. Die Administration kann Ihr Konto unter „Dienststellen“ zuordnen.</div></div>
       ) : null}
 
       <div className="queue-tiles" role="group" aria-label="Kennzahlen und Schnellfilter">

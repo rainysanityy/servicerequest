@@ -1,4 +1,4 @@
-/** Administration → Dienststellen & UHD-Rechte: Liste der Dienststellen, Rechte der UHD-Rollen, Zuordnung der Konten. */
+/** Administration → Dienststellen: Übersicht und Pflege der Dienststellen, Rechte der UHD-Rollen, Zuordnung der Konten. */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -11,15 +11,23 @@ import { readRights, UhdRightsBody } from '../siteAccess.js';
 import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
 import { invalidateSchedule } from '../workflow.js';
+import { isActive, type Announcement } from './announcement.js';
 import { invalidateAssistant } from './assistant.js';
+import { summarize } from './serviceHours.js';
 
 const IdParam = z.object({ id: uuid }).strict();
 const SubParam = z.object({ sub: z.string().min(1).max(255) }).strict();
 const CreateBody = z.object({ name: line(1, 60) }).strict();
 const UpdateBody = z.object({ name: line(1, 60), active: z.boolean(), seesAll: z.boolean() }).strict();
 const OrderBody = z.object({ ids: z.array(uuid).min(1).max(MAX_SITES) }).strict();
+const ConfirmBody = z.object({ part: z.enum(['hours', 'sla']) }).strict();
 const UserSitesBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES) }).strict();
 
+interface SiteFacts {
+  id: string; name: string; active: boolean; sees_all: boolean; phone: string; hours_checked: boolean; sla_checked: boolean;
+  tickets: number; open_tickets: number; unassigned: number; overdue: number; people: number; approvals: number;
+  solutions: number; templates: number; links: number;
+}
 interface StaffAccount { sub: string; name: string; username: string; admin: boolean; siteIds: string[] }
 
 /** UHD- und Admin-Konten, auch solche, die sich noch nie im Portal angemeldet haben (nur mit Benutzerverwaltung). */
@@ -46,26 +54,54 @@ async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<S
   return known.map((k) => ({ ...k, siteIds: bySub.get(k.sub) ?? [] })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-export async function siteRoutes(app: FastifyInstance, { pool, kc, sendSites }: { pool: pg.Pool; kc: KeycloakAdmin | null; sendSites: () => Promise<void> }) {
+interface Options { pool: pg.Pool; kc: KeycloakAdmin | null; werkbankUrl: string | null; sendSites: () => Promise<void> }
+
+export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, sendSites }: Options) {
   const read = { preHandler: requireRole(pool, 'admin') };
   const write = { ...read, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
+  /**
+   * Übersicht aller Dienststellen. Tickets: nur offene Arbeit (ohne gelöste, wie in der Statistik), keine Auswertung gelöster Tickets
+   * (Leistungswerte kleiner Teams zeigt nur die Statistik, mit Mindestzahl an Personen).
+   */
   app.get('/api/admin/sites', read, async () => {
-    const [sites, accounts, links, open] = await Promise.all([
-      pool.query<{ id: string; name: string; active: boolean; sees_all: boolean; uhd_rights: unknown; people: number; tickets: number; open_tickets: number }>(
-        `SELECT s.id, s.name, s.active, s.sees_all, s.uhd_rights, count(t.id)::int AS tickets,
+    const [sites, ranges, accounts, links, open] = await Promise.all([
+      pool.query<SiteFacts & { uhd_rights: unknown; announcement: Announcement | null }>(
+        `SELECT s.id, s.name, s.active, s.sees_all, s.uhd_rights, s.phone, s.hours_checked, s.sla_checked, s.announcement,
+                coalesce(t.tickets, 0) AS tickets, coalesce(t.open_tickets, 0) AS open_tickets,
+                coalesce(t.unassigned, 0) AS unassigned, coalesce(t.overdue, 0) AS overdue,
                 (SELECT count(*)::int FROM user_profiles p WHERE p.home_site_id = s.id) AS people,
-                (count(t.id) FILTER (WHERE NOT st.is_final))::int AS open_tickets
-           FROM sites s LEFT JOIN tickets t ON t.site_id = s.id LEFT JOIN ticket_statuses st ON st.code = t.status
-          GROUP BY s.id ORDER BY s.sort_order, lower(s.name)`),
+                (SELECT count(*)::int FROM approver_verifications v JOIN user_profiles p ON p.sub = v.sub
+                  WHERE v.state = 'requested' AND p.home_site_id = s.id) AS approvals,
+                (SELECT count(*)::int FROM standard_solutions x WHERE x.site_id = s.id) AS solutions,
+                (SELECT count(*)::int FROM reply_templates x WHERE x.site_id = s.id) AS templates,
+                (SELECT count(*)::int FROM links x WHERE x.site_id = s.id) AS links
+           FROM sites s
+           LEFT JOIN (SELECT t.site_id, count(*)::int AS tickets,
+                             (count(*) FILTER (WHERE NOT st.is_final AND t.status <> 'resolved'))::int AS open_tickets,
+                             (count(*) FILTER (WHERE NOT st.is_final AND t.status <> 'resolved' AND t.assignee_sub IS NULL))::int AS unassigned,
+                             (count(*) FILTER (WHERE NOT st.is_final AND t.status <> 'resolved' AND t.due_at < now()))::int AS overdue
+                        FROM tickets t JOIN ticket_statuses st ON st.code = t.status GROUP BY t.site_id) t ON t.site_id = s.id
+          ORDER BY s.sort_order, lower(s.name)`),
+      pool.query<{ site_id: string; weekday: number; open: string; close: string }>(
+        `SELECT site_id, weekday, to_char(open_time, 'HH24:MI') AS open, to_char(close_time, 'HH24:MI') AS close
+           FROM service_hour_ranges ORDER BY weekday, open_time`),
       staffAccounts(pool, kc),
       getLinkAccess(pool),
       pool.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.site_id IS NULL AND NOT s.is_final`),
     ]);
     return {
-      items: sites.rows.map(({ uhd_rights, ...s }) => ({ ...s, rights: readRights(uhd_rights) })),
+      items: sites.rows.map(({ uhd_rights, announcement, ...s }) => {
+        const own = ranges.rows.filter((r) => r.site_id === s.id);
+        return {
+          ...s, rights: readRights(uhd_rights), announcement: isActive(announcement),
+          hours: own.length ? summarize([1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, ranges: own.filter((r) => r.weekday === weekday) }))) : null,
+        };
+      }),
       accounts, linksForUsers: links.user, openWithoutSite: open.rows[0]!.n,
+      // Lager und Dienststellen ohne Ticketsystem verwaltet die Werkbank
+      werkbankUrl: werkbankUrl && new URL('/einstellungen/standorte', werkbankUrl).href,
     };
   });
 
@@ -127,6 +163,19 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, sendSites }: 
       await writeAudit(c, req, { action: 'admin.site.rights', entityType: 'site', entityId: id, details: { site: s.name, before: readRights(s.uhd_rights), after: rights } });
     });
     return rights;
+  });
+
+  /** Startwerte unverändert übernehmen; Speichern der Zeiten bzw. Fristen bestätigt sie ebenfalls. */
+  app.post('/api/admin/sites/:id/confirm', write, async (req) => {
+    const { id } = IdParam.parse(req.params);
+    const { part } = ConfirmBody.parse(req.body);
+    await withTx(pool, async (c) => {
+      const s = (await c.query<{ name: string }>(
+        `UPDATE sites SET ${part === 'hours' ? 'hours_checked' : 'sla_checked'} = TRUE, updated_at = now() WHERE id = $1 RETURNING name`, [id])).rows[0];
+      if (!s) throw notFound();
+      await writeAudit(c, req, { action: 'admin.site.confirm', entityType: 'site', entityId: id, details: { site: s.name, part } });
+    });
+    return { ok: true };
   });
 
   app.post('/api/admin/sites/:id/delete', write, async (req) => {

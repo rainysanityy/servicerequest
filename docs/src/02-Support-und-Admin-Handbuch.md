@@ -39,7 +39,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ganzes Portal |
 | Zugangssperre, Pilotgruppe, Wartung, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ganzes Portal |
 
-\* Standard. Die Administration kann diese Rechte je Dienststelle einschränken (*Admin → Dienststellen & UHD-Rechte*, siehe Teil B).
+\* Standard. Die Administration kann diese Rechte je Dienststelle einschränken (*Admin → Dienststellen*, siehe Teil B).
 
 \*\* Wer zu einer Dienststelle gehört, die alle anderen einsieht (ausgeliefert: der *Hauptstandort*), sieht alle.
 
@@ -231,7 +231,7 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 - **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
 - Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
 
-Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Dienststellen & UHD-Rechte** ein, für den UHD je Dienststelle. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
+Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Dienststellen → UHD-Rechte** ein, für den UHD je Dienststelle. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
 
 **Je Dienststelle:** Ein Link gilt für alle Dienststellen oder nur für eine (*Sichtbar für*). Mitarbeitende sehen die gemeinsamen und die ihrer Dienststelle. Gemeinsame Links sowie Reihenfolge und Namen der Kategorien pflegt nur, wer alle Dienststellen einsieht; alle anderen pflegen die Links ihrer eigenen.
 
@@ -353,7 +353,7 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
 | **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
-| **Konten & Sicherheit** | Benutzer & Rollen · Dienststellen & UHD-Rechte · Zertifikat · Sicherheit · Audit-Log |
+| **Konten & Sicherheit** | Benutzer & Rollen · Dienststellen · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
@@ -558,7 +558,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 **Rolle vergeben:**
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen & UHD-Rechte*). Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
+2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen*). Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
 3. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
 4. **Bestätigen**.
 
@@ -616,13 +616,34 @@ Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nu
 * **Testdaten vor dem Go-live entfernen:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/reset-tickets.sh` – löscht alle Tickets samt Kommentaren und Verlauf, die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Benutzerkonten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert (nur vor dem Go-live). Bestätigung durch Eingabe von `LÖSCHEN`; vorher VM-Snapshot anlegen.
 * **Werkszustand vor dem Go-live:** `./scripts/factory-reset.sh` (als `srp` in `/srv/srp/app`, vorher VM-Snapshot) löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch Admin/UHD) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; anschließend fragt das Skript die Personalnummer, E-Mail und den Namen für das erste Admin-Konto ab.
 
-## Dienststellen & UHD-Rechte
+## Dienststellen
 
-Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle einmal bei der ersten Anmeldung; im Antrag ist sie vorausgewählt und änderbar. Ausgeliefert werden **Hauptstandort** und **Nebenstandort**.
+Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle einmal bei der ersten Anmeldung; im Antrag ist sie vorausgewählt und änderbar. Ausgeliefert werden **Hauptstandort** und **Nebenstandort**. Den Bereich sehen nur Admins, die das ganze Portal verwalten.
 
-**Dienststellen pflegen:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Werte der ersten Dienststelle); danach Konten zuordnen und Rechte und Zeiten anpassen. Umbenennen und Sortieren ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
+**Übersicht:** Jede Dienststelle hat eine Karte:
 
-**Wer sieht was:** Der Schalter **Sieht alle anderen** legt fest, ob UHD und Admins einer Dienststelle auch die übrigen einsehen und bearbeiten. Ausgeliefert ist er nur beim *Hauptstandort* an; neue Dienststellen sehen nur sich selbst.
+* **Zahlen** – offene (ohne gelöste), überfällige und nicht zugewiesene Tickets sowie *Wartende Konten* (Anträge auf Freischaltung als Abteilungsleitung). Ein Klick öffnet die passende Liste; die Support-Queue zeigt dort auch gelöste, noch nicht abgeschlossene Tickets.
+* **Team, Mitarbeitende, Telefon, Servicezeiten** auf einen Blick.
+* **Noch einzurichten** – was der Dienststelle fehlt: Team, eigene Telefonnummer, Servicezeiten oder SLA-Fristen. Ein Klick führt direkt zur Einstellung.
+
+**Verwalten** öffnet die Seite der Dienststelle. Oben rechts wechseln Sie zu einer anderen, ohne den Reiter zu verlassen:
+
+| Reiter | Inhalt |
+|---|---|
+| Überblick | Einrichtung mit offenen Punkten, Name, *Beim Antrag wählbar*, *Sieht alle anderen Dienststellen*, Löschen |
+| Team | UHD- und Admin-Konten hinzufügen oder herausnehmen |
+| UHD-Rechte | Rechte der UHD-Rolle dieser Dienststelle |
+| Zeiten & Fristen | Servicezeiten, Schließtage, Telefonnummer, SLA-Fristen |
+| Hinweis | Hinweisbanner nur für diese Dienststelle |
+| Lösungen & Vorlagen | eigene Einträge zuerst, danach die gemeinsamen |
+
+Das Lager und Dienststellen, die nur die Werkbank nutzen, verwalten Sie in der Werkbank; bei gekoppelter Werkbank führt ein Link dorthin.
+
+**Neue Dienststelle:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Danach öffnet sich ihre Seite mit den offenen Punkten. Stimmen die Startwerte, genügt **Passt so**; auch Speichern erledigt den Punkt.
+
+**Ändern und löschen:** Umbenennen ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Die Reihenfolge ändern Sie mit den Pfeilen auf den Karten. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
+
+**Wer sieht was:** Der Schalter **Sieht alle anderen Dienststellen** legt fest, ob UHD und Admins einer Dienststelle auch die übrigen einsehen und bearbeiten. Ausgeliefert ist er nur beim *Hauptstandort* an; neue Dienststellen sehen nur sich selbst.
 
 | | Dienststelle sieht alle anderen | übrige Dienststellen |
 |---|---|---|
@@ -631,7 +652,7 @@ Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle
 
 Konten gehören zu der Dienststelle, die die Person bei der Anmeldung gewählt hat. Personen ohne Auswahl und Tickets ohne Dienststelle sieht nur, wer alle Dienststellen einsieht. Gemeinsam bleiben Katalog, Status und Workflow, Link-Kategorien, Zugangssperre, Wartung und Datenschutzerklärung. Mindestens ein Admin-Konto muss das ganze Portal verwalten; das Portal verhindert, dass Sie sich diesen Zugriff selbst nehmen.
 
-**Rechte je UHD-Rolle:** Die Tabelle zeigt je Dienststelle eine Spalte:
+**Rechte je UHD-Rolle:** Der Reiter *UHD-Rechte* der Übersicht vergleicht alle Dienststellen, je eine Spalte:
 
 | Bereich | Stufen |
 |---|---|
@@ -645,12 +666,12 @@ Konten gehören zu der Dienststelle, die die Person bei der Anmeldung gewählt h
 
 Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abschaltbar. Rechte gelten sofort, das Portal prüft sie bei jeder Anfrage auf dem Server; Menüpunkte ändern sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, in einem Ticket das der Ticket-Dienststelle. Die Rechte gelten für den UHD; Admins haben an ihren Dienststellen immer alle.
 
-**Konten zuordnen:** Je UHD- und Admin-Konto die Dienststellen anklicken. Wird eine Dienststelle herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an deren offenen Tickets.
+**Konten zuordnen:** Der Reiter *Konten zuordnen* zeigt alle UHD- und Admin-Konten mit ihren Dienststellen; ein Klick ordnet zu oder nimmt heraus. Wird eine Dienststelle herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an deren offenen Tickets.
 
-**Hinweise oben auf der Seite:** Dienststelle ohne UHD (Tickets dorthin sieht nur, wer alle einsieht), Konten ohne Dienststelle (sehen keine Tickets, Admins auch keinen Admin-Bereich) und offene Tickets ohne Dienststelle. Die Go-live-Checkliste prüft ebenfalls, ob jede Dienststelle einen UHD hat.
+**Hinweise oben in der Übersicht:** Konten ohne Dienststelle (sehen keine Tickets, Admins auch keinen Admin-Bereich) und offene Tickets ohne Dienststelle. Die Go-live-Checkliste prüft ebenfalls, ob jede Dienststelle einen UHD hat.
 
 ::: info
-**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen.
+**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen. Der *Nebenstandort* erscheint mit offenen Punkten, weil seine Zeiten und Fristen noch Kopien sind.
 :::
 
 Das Portal zeigt das Lager der Werkbank noch nicht je Dienststelle; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Die Keycloak-Rolle `admin` gilt unverändert auch in der Werkbank: Sie unterscheidet keine Dienststellen. In Grafana kommt nur hinein, wer alle Dienststellen einsehen darf.
@@ -698,7 +719,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Recht der Mitarbeitenden auf die Seite *Links* |
-| `admin.site.create`, `.update`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site`, `user.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben, eigene Dienststelle gewählt |
+| `admin.site.create`, `.update`, `.confirm`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site`, `user.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben, eigene Dienststelle gewählt |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |
@@ -753,7 +774,7 @@ Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – au
 
 ## Quartalsweise (Administration)
 
-- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen) mit Dienststellen und Rechten der UHD-Rollen (*Dienststellen & UHD-Rechte*), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
+- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen) mit Dienststellen und Rechten der UHD-Rollen (*Dienststellen*), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
 - [ ] Warnung *Konten ohne Zwei-Faktor* in *Benutzer & Rollen* abarbeiten (2FA anfordern oder Rolle entziehen)
 - [ ] Neu registrierte Konten sichten (wöchentlich); unplausible Konten sperren
 - [ ] Keycloak: inaktive Konten, Admin-Konten, Clients und Redirect-URIs prüfen

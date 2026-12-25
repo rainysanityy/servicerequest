@@ -129,7 +129,7 @@ export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool:
     const body = Body.parse(req.body);
     await assertManages(pool, req, body.siteId);
     const result = await withTx(pool, async (c) => {
-      const site = await c.query('UPDATE sites SET phone = $2, hours_note = $3, holidays = $4, updated_at = now() WHERE id = $1',
+      const site = await c.query('UPDATE sites SET phone = $2, hours_note = $3, holidays = $4, hours_checked = TRUE, updated_at = now() WHERE id = $1',
         [body.siteId, body.phone, body.note, body.holidays]);
       if (!site.rowCount) throw notFound();
       await c.query('DELETE FROM service_hour_ranges WHERE site_id = $1', [body.siteId]);

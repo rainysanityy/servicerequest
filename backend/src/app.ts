@@ -170,7 +170,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(linkRoutes, { pool: opts.pool });
   await app.register(grafanaRoutes, { pool: opts.pool, auth: opts.auth });
   const sendSites = siteSender(opts.pool, opts.werkbank ?? null, app.log);
-  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, sendSites });
+  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, werkbankUrl: opts.werkbank?.o.baseUrl ?? null, sendSites });
   if (opts.werkbank) {
     let timer: NodeJS.Timeout | undefined;
     app.addHook('onListen', async () => { void sendSites(); timer = setInterval(() => void sendSites(), 15 * 60_000); timer.unref(); });
