@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
-import { BarChart, ChartCard, fmtHours, fmtNum, HBarChart, LineChart, SegmentedBar, StatTile, VizSection } from '../components/charts';
+import { BarChart, ChartCard, fmtHours, fmtNum, HBarChart, PairedBars, type Rating, ShareList, StatTile, VizSection } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, Segmented, Skeleton, useApi } from '../components/ui';
+import { auditLabel } from '../util/auditLabels';
 import { PRIORITY_LABEL } from '../util/format';
 import { may } from '../util/rights';
 import { ForecastSection } from './StatisticsForecast';
@@ -45,14 +46,48 @@ const STATUS_SLOT: Record<string, string> = {
 };
 const PRIO_SLOT: Record<string, string> = { low: 'o1', medium: 'o2', high: 'o3', critical: 'o4' };
 const RANGES = [
-  { value: '7', label: '7 Tage' }, { value: '30', label: '30 Tage' },
-  { value: '90', label: '90 Tage' }, { value: '365', label: '12 Monate' },
+  { value: '7', label: '7 Tage', span: 'in den letzten 7 Tagen' }, { value: '30', label: '30 Tage', span: 'in den letzten 30 Tagen' },
+  { value: '90', label: '90 Tage', span: 'in den letzten 90 Tagen' }, { value: '365', label: '12 Monate', span: 'in den letzten 12 Monaten' },
 ] as const;
 
-function slaStatus(p: number | null): 'good' | 'warning' | 'critical' | undefined {
-  if (p === null) return undefined;
-  return p >= 90 ? 'good' : p >= 75 ? 'warning' : 'critical';
+// Zielwerte für die Bewertung in Worten (im Ziel / knapp unter Ziel / unter Ziel)
+const SLA_GOAL = 90, SLA_NEAR = 75, STAR_GOAL = 4, STAR_NEAR = 3;
+const rate = (v: number, goal: number, near: number): Rating => (v >= goal ? 'good' : v >= near ? 'warning' : 'critical');
+const count = (n: number, one: string, many: string) => `${fmtNum(n)} ${n === 1 ? one : many}`;
+const sum = (v: number[]) => v.reduce((x, y) => x + y, 0);
+const byValue = <T extends { value: number }>(rows: T[]) => [...rows].sort((x, y) => y.value - x.value);
+/** Der letzte Abschnitt (heute bzw. diese Woche) ist noch nicht zu Ende. */
+const running = (rows: Row[]) => rows.map((r, i) => ({ ...r, partial: i === rows.length - 1 }));
+/** Durchschnitt der abgeschlossenen Wochen, ohne die laufende. */
+const fullWeeksAvg = (rows: Row[]) => (rows.length > 1 ? sum(rows.slice(0, -1).map((r) => r.value)) / (rows.length - 1) : 0);
+
+const flowSeries = (flow: { created: number; resolved: number }[]) => [
+  { name: 'Neu eingegangen', values: flow.map((f) => f.created), color: 'c1' }, { name: 'Gelöst', values: flow.map((f) => f.resolved), color: 'c2' }];
+/**
+ * Lange Zeiträume in gleich große Abschnitte summieren (von heute rückwärts), sonst sind die Säulen nicht mehr lesbar:
+ * 90 Tage je 7 Tage, 12 Monate je 4 Wochen. Ein angefangener erster Abschnitt unter halber Länge entfällt,
+ * er sähe wie ein Einbruch aus. Die Tabelle zeigt weiterhin jeden Tag bzw. jede Woche.
+ */
+export function flowBuckets(flow: { label: string; created: number; resolved: number }[], size: number) {
+  const out: typeof flow = [];
+  for (let end = flow.length; end > 0; end -= size) {
+    const part = flow.slice(Math.max(0, end - size), end);
+    if (part.length * 2 < size) break;
+    out.unshift({ label: part[0]!.label, created: sum(part.map((f) => f.created)), resolved: sum(part.map((f) => f.resolved)) });
+  }
+  return out;
 }
+const FLOW = {
+  7: { size: 1, unit: '7 Tage · Tickets pro Tag' }, 30: { size: 1, unit: '30 Tage · Tickets pro Tag' },
+  90: { size: 7, unit: '90 Tage · Tickets je 7 Tage, Datum = erster Tag' }, 365: { size: 4, unit: '12 Monate · Tickets je 4 Wochen, Datum = erster Tag' },
+};
+function flowNote(flow: { created: number; resolved: number }[]) {
+  const diff = sum(flow.map((f) => f.created)) - sum(flow.map((f) => f.resolved));
+  if (diff === 0) return 'Es wurden genauso viele Tickets gelöst, wie neu eingegangen sind.';
+  return diff > 0 ? <>Es kamen <strong>{count(diff, 'Ticket', 'Tickets')} mehr herein</strong>, als gelöst wurden.</>
+    : <>Es wurden <strong>{count(-diff, 'Ticket', 'Tickets')} mehr gelöst</strong>, als neu eingegangen sind.</>;
+}
+
 const tbl = (rows: Row[], col: string, fmt: (v: number) => string = fmtNum) => ({ columns: [col, 'Wert'], rows: rows.map((r) => [r.label, fmt(r.value)]) });
 
 /** Anonymisierter XML-Export (UHD/Admin), z. B. zur Auswertung in KI-Werkzeugen. */
@@ -78,10 +113,14 @@ export default function Statistics() {
   const [days, setDays] = useState<'7' | '30' | '90' | '365'>('30');
   const { data, error, loading } = useApi(() => api.get<Stats>('/api/stats', { days }), [days]);
   const g = data?.general, s = data?.support, a = data?.admin;
-  const rangeLabel = RANGES.find((r) => r.value === days)!.label;
+  const { label: rangeLabel, span } = RANGES.find((r) => r.value === days)!;
+  const slowest = byValue(g?.resolutionByCategory ?? []);
+  const old = sum((s?.aging ?? []).slice(3).map((r) => r.value)); // Gruppen 7–14 und > 14 Tage
+  const flow = flowBuckets(s?.flow ?? [], FLOW[days].size);
+  const newUsers = sum((a?.usersWeekly ?? []).map((r) => r.value)), denied = sum((a?.deniedFlow ?? []).map((r) => r.value));
 
   return (
-    <>
+    <div className="viz-page">
       <div className="page-head compact">
         <div>
           <h1 className="headline-l">Statistik</h1>
@@ -106,29 +145,35 @@ export default function Statistics() {
       <ErrorBanner error={error} />
 
       {loading && !data ? (
-        <div className="viz-grid">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={280} radius={28} />)}</div>
+        <div className="viz-grid n2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={280} radius={28} />)}</div>
       ) : g ? (
         <>
-          <VizSection icon="chart" title="Service-Überblick" desc={`Wie schnell und zuverlässig Anfragen erledigt werden · ${rangeLabel}`} />
+          <VizSection icon="chart" title="Service-Überblick" desc={`Wie schnell und zuverlässig Anfragen erledigt werden – ${span}`} />
           <div className="viz-stats">
-            <StatTile icon="check" label={`Gelöst (${rangeLabel})`} value={fmtNum(g.resolved)} />
-            <StatTile icon="target" label="SLA-Erfüllung" value={g.slaPct === null ? '–' : `${fmtNum(g.slaPct)} %`} status={slaStatus(g.slaPct)} />
-            <StatTile icon="stopwatch" label="Ø Lösungszeit" value={fmtHours(g.avgResolutionHours)} hint="Erstellung bis Lösung" />
-            <StatTile icon="message_question" label="Median Erstreaktion" value={fmtHours(g.medianFirstResponseHours)} hint="bis zur ersten Antwort" />
-            <StatTile icon="ticket" label="Offene Tickets (gesamt)" value={fmtNum(g.openNow)} hint="aktueller Stand" />
+            <StatTile icon="check" label="Gelöst" value={fmtNum(g.resolved)} hint={`Tickets ${span}`} />
+            <StatTile icon="target" label="SLA-Erfüllung" value={g.slaPct === null ? '–' : `${fmtNum(g.slaPct)} %`} hint="der Tickets rechtzeitig vor Ablauf der Frist gelöst"
+              goal={g.slaPct === null ? undefined : { status: rate(g.slaPct, SLA_GOAL, SLA_NEAR), value: g.slaPct, target: SLA_GOAL, max: 100, targetLabel: `ab ${SLA_GOAL}\u00a0%` }} />
+            <StatTile icon="stopwatch" label="Ø Lösungszeit" value={fmtHours(g.avgResolutionHours)} hint="vom Absenden bis zur Lösung, Nächte und Wochenenden zählen mit" />
+            <StatTile icon="message_question" label="Erste Antwort (Median)" value={fmtHours(g.medianFirstResponseHours)} hint="die Hälfte der Anfragen wurde schneller beantwortet, die andere langsamer" />
+            <StatTile icon="ticket" label="Offene Tickets" value={fmtNum(g.openNow)} hint="im Moment, einschließlich gelöster, die noch nicht bestätigt sind" />
           </div>
-          <div className="viz-grid">
-            <ChartCard icon="chart" title="Gelöste Tickets pro Woche" subtitle="letzte 12 Wochen, Wochenbeginn" table={tbl(g.resolvedWeekly, 'Woche ab')}>
-              <BarChart data={g.resolvedWeekly} label="Gelöste Tickets pro Woche" />
+          <div className="viz-grid n3 taper">
+            <ChartCard icon="chart" title="Gelöste Tickets pro Woche" subtitle="letzte 12 Wochen, Datum = Wochenbeginn" table={tbl(g.resolvedWeekly, 'Woche ab')}
+              note="Die letzte Säule ist heller, weil die Woche noch läuft.">
+              <BarChart data={running(g.resolvedWeekly)} label="Gelöste Tickets pro Woche"
+                average={sum(g.resolvedWeekly.map((r) => r.value)) ? { value: fullWeeksAvg(g.resolvedWeekly), label: 'Durchschnitt der vollen Wochen' } : undefined} />
             </ChartCard>
-            <ChartCard icon="stopwatch" title="Ø Lösungszeit nach Kategorie" subtitle={`${rangeLabel} · nur Kategorien mit ≥ 3 Tickets`}
-              table={{ columns: ['Kategorie', 'Ø Lösungszeit', 'Tickets'], rows: g.resolutionByCategory.map((r) => [r.label, fmtHours(r.value), r.n]) }}>
-              {g.resolutionByCategory.length ? (
-                <HBarChart data={g.resolutionByCategory.map((r) => ({ label: r.label, value: r.value, hint: `${r.n} Tickets` }))} format={fmtHours} label="Ø Lösungszeit nach Kategorie" />
+            <ChartCard icon="stopwatch" title="Ø Lösungszeit nach Kategorie" subtitle={`${rangeLabel} · nur Kategorien ab 3 Tickets`}
+              note={slowest.length > 1 ? <>Am längsten dauert <strong>{slowest[0]!.label}</strong>, am schnellsten geht <strong>{slowest[slowest.length - 1]!.label}</strong>.</> : undefined}
+              table={{ columns: ['Kategorie', 'Ø Lösungszeit', 'Tickets'], rows: slowest.map((r) => [r.label, fmtHours(r.value), r.n]) }}>
+              {slowest.length ? (
+                <HBarChart data={slowest.map((r) => ({ label: r.label, value: r.value, hint: `${r.n} Tickets` }))} format={fmtHours} label="Ø Lösungszeit nach Kategorie"
+                  mark={g.avgResolutionHours !== null ? { value: g.avgResolutionHours, label: 'Durchschnitt aller Tickets' } : undefined} />
               ) : <p className="muted body-m">Zu wenige Daten im Zeitraum.</p>}
             </ChartCard>
-            <ChartCard icon="ticket" title="Meine Anfragen nach Status" subtitle="alle eigenen Tickets" table={{ columns: ['Status', 'Anzahl'], rows: g.mine.map((m) => [m.label, m.value]) }} wide>
-              <SegmentedBar label="Meine Anfragen" parts={g.mine.filter((m) => m.value > 0).map((m) => ({ label: m.label, value: m.value, color: STATUS_SLOT[m.code] ?? 'c1' }))} />
+            <ChartCard icon="ticket" title="Meine Anfragen nach Status" subtitle="alle eigenen Tickets seit Beginn" table={{ columns: ['Status', 'Anzahl'], rows: g.mine.map((m) => [m.label, m.value]) }}>
+              <ShareList label="Meine Anfragen" empty="Sie haben noch keine Anfragen gestellt."
+                parts={g.mine.filter((m) => m.value > 0).map((m) => ({ label: m.label, value: m.value, color: STATUS_SLOT[m.code] ?? 'c1' }))} />
             </ChartCard>
           </div>
 
@@ -136,41 +181,48 @@ export default function Statistics() {
             <>
               <VizSection icon="support" title="Support-Betrieb" desc="Was gerade offen ist, was hereinkommt und wie zufrieden die Anfragenden sind" />
               <div className="viz-stats">
-                <StatTile icon="user_off" label="Nicht zugewiesen" value={fmtNum(s.unassigned)} hint="offene Tickets" />
-                <StatTile icon="alarm" label="SLA überschritten" value={fmtNum(s.overdue)} hint="offen, Lösungsfrist abgelaufen" />
-                <StatTile icon="hourglass" label="Warten auf Rückmeldung" value={fmtNum(s.waitingForUser)} hint="Status Rückfrage" />
-                <StatTile icon="star" label="Zufriedenheit" value={s.feedback?.avg != null ? `${fmtNum(s.feedback.avg)} / 5` : '–'}
-                  hint={s.feedback?.avg != null ? `${s.feedback.n} Bewertungen${s.feedback.responseRate != null ? ` · ${s.feedback.responseRate} % beteiligt` : ''}` : `noch zu wenige Bewertungen (${s.feedback?.n ?? 0})`}
-                  status={s.feedback?.avg == null ? undefined : s.feedback.avg >= 4 ? 'good' : s.feedback.avg >= 3 ? 'warning' : 'critical'} />
+                <StatTile icon="user_off" label="Nicht zugewiesen" value={fmtNum(s.unassigned)} hint="offene Tickets, die noch niemand übernommen hat" />
+                <StatTile icon="alarm" label="SLA überschritten" value={fmtNum(s.overdue)} hint="ungelöste Tickets, deren Lösungsfrist abgelaufen ist" />
+                <StatTile icon="hourglass" label="Warten auf Rückmeldung" value={fmtNum(s.waitingForUser)} hint="Rückfrage gestellt, die anfragende Person ist am Zug" />
+                <StatTile icon="star" label="Zufriedenheit" value={s.feedback?.avg != null ? `${fmtNum(s.feedback.avg)} von 5` : '–'}
+                  hint={s.feedback?.avg != null ? `${s.feedback.n} Bewertungen${s.feedback.responseRate != null ? ` · ${s.feedback.responseRate} % haben bewertet` : ''}` : `noch zu wenige Bewertungen (${s.feedback?.n ?? 0})`}
+                  goal={s.feedback?.avg == null ? undefined : { status: rate(s.feedback.avg, STAR_GOAL, STAR_NEAR), value: s.feedback.avg, target: STAR_GOAL, max: 5, targetLabel: `ab ${STAR_GOAL} Sternen` }} />
               </div>
-              <div className="viz-grid">
-                <ChartCard icon="chart_line" title="Eingang und Erledigung" subtitle={`${rangeLabel} · ${Number(days) <= 90 ? 'pro Tag' : 'pro Woche'}`} wide
+              <div className={`viz-grid ${s.feedback?.dist ? 'lead' : ''}`}>
+                <ChartCard icon="chart_line" title="Eingang und Erledigung" subtitle={FLOW[days].unit} note={flowNote(flow)}
                   table={{ columns: ['Zeitraum', 'Neu', 'Gelöst'], rows: s.flow.map((f) => [f.label, f.created, f.resolved]) }}>
-                  <LineChart label="Eingang und Erledigung" labels={s.flow.map((f) => f.label)}
-                    series={[{ name: 'Neu eingegangen', values: s.flow.map((f) => f.created), color: 'c1' }, { name: 'Gelöst', values: s.flow.map((f) => f.resolved), color: 'c2' }]} />
+                  <PairedBars label="Eingang und Erledigung" labels={flow.map((f) => f.label)} series={flowSeries(flow)} />
                 </ChartCard>
                 {s.feedback?.dist ? (
-                  <ChartCard icon="star" title="Zufriedenheit" subtitle={`${rangeLabel} · Sterne nach Abschluss`}
+                  <ChartCard icon="star" title="Zufriedenheit" subtitle={`${rangeLabel} · Sterne nach Abschluss, 5 ist am besten`}
+                    note={<><strong>{sum(s.feedback.dist.slice(3))} von {s.feedback.n}</strong> Bewertungen haben 4 oder 5 Sterne.</>}
                     table={{ columns: ['Sterne', 'Anzahl'], rows: s.feedback.dist.map((v, i) => [`${i + 1} ★`, v]) }}>
-                    <BarChart data={s.feedback.dist.map((v, i) => ({ label: `${i + 1} ★`, value: v }))} label="Verteilung der Bewertungen" />
+                    <HBarChart data={s.feedback.dist.map((v, i) => ({ label: `${i + 1} ★`, value: v })).reverse()} label="Verteilung der Bewertungen" />
                   </ChartCard>
                 ) : null}
-                <ChartCard icon="list_check" title="Offene Tickets nach Status" table={{ columns: ['Status', 'Anzahl'], rows: s.openByStatus.map((m) => [m.label, m.value]) }}>
-                  <SegmentedBar label="Offene Tickets nach Status" parts={s.openByStatus.map((m) => ({ label: m.label, value: m.value, color: STATUS_SLOT[m.code] ?? 'c1' }))} />
+              </div>
+              <div className="viz-grid n3">
+                <ChartCard icon="list_check" title="Offene Tickets nach Status" subtitle="im Moment" table={{ columns: ['Status', 'Anzahl'], rows: s.openByStatus.map((m) => [m.label, m.value]) }}>
+                  <ShareList label="Offene Tickets nach Status" empty="Keine offenen Tickets." parts={s.openByStatus.map((m) => ({ label: m.code === 'resolved' ? `${m.label}, noch nicht bestätigt` : m.label, value: m.value, color: STATUS_SLOT[m.code] ?? 'c1' }))} />
                 </ChartCard>
-                <ChartCard icon="flame" title="Offene Tickets nach Priorität" table={{ columns: ['Priorität', 'Anzahl'], rows: s.openByPriority.map((p) => [PRIORITY_LABEL[p.code] ?? p.code, p.value]) }}>
-                  <SegmentedBar label="Offene Tickets nach Priorität" parts={s.openByPriority.map((p) => ({ label: PRIORITY_LABEL[p.code] ?? p.code, value: p.value, color: PRIO_SLOT[p.code] ?? 'o2' }))} />
+                <ChartCard icon="flame" title="Offene Tickets nach Priorität" subtitle="im Moment" table={{ columns: ['Priorität', 'Anzahl'], rows: s.openByPriority.map((p) => [PRIORITY_LABEL[p.code] ?? p.code, p.value]) }}>
+                  <ShareList label="Offene Tickets nach Priorität" empty="Keine offenen Tickets." parts={s.openByPriority.map((p) => ({ label: PRIORITY_LABEL[p.code] ?? p.code, value: p.value, color: PRIO_SLOT[p.code] ?? 'o2' }))} />
                 </ChartCard>
-                <ChartCard icon="hourglass" title="Alter offener Tickets" subtitle="seit Erstellung" table={tbl(s.aging, 'Alter')}>
-                  <BarChart data={s.aging} label="Alter offener Tickets" />
+                <ChartCard icon="hourglass" title="Alter offener Tickets" subtitle="Zeit seit dem Absenden, im Moment" table={tbl(s.aging, 'Alter')}
+                  note={old === 0 ? 'Kein offenes Ticket ist älter als 7 Tage.' : <><strong>{count(old, 'offenes Ticket ist', 'offene Tickets sind')}</strong> älter als 7 Tage.</>}>
+                  <HBarChart data={s.aging} label="Alter offener Tickets" />
                 </ChartCard>
-                <ChartCard icon="category" title="Neue Tickets nach Kategorie" subtitle={rangeLabel} table={tbl(s.categoryVolume, 'Kategorie')}>
-                  <HBarChart data={s.categoryVolume} label="Neue Tickets nach Kategorie" />
+              </div>
+              <div className="viz-grid n2">
+                <ChartCard icon="category" title="Neue Tickets nach Kategorie" subtitle={rangeLabel} table={tbl(byValue(s.categoryVolume), 'Kategorie')}>
+                  <HBarChart data={byValue(s.categoryVolume)} label="Neue Tickets nach Kategorie" />
                 </ChartCard>
-                <ChartCard icon="target" title="SLA-Erfüllung nach Priorität" subtitle={`${rangeLabel} · gelöste Tickets`} wide
-                  table={{ columns: ['Priorität', 'SLA-Erfüllung', 'Gelöst', 'Median Erstreaktion'], rows: s.slaByPriority.map((p) => [PRIORITY_LABEL[p.code] ?? p.code, p.sla_pct === null ? '–' : `${fmtNum(p.sla_pct)} %`, p.resolved, fmtHours(p.median_first_response_h)]) }}>
-                  <HBarChart label="SLA-Erfüllung nach Priorität" format={(v) => `${fmtNum(v)} %`}
-                    data={s.slaByPriority.map((p) => ({ label: PRIORITY_LABEL[p.code] ?? p.code, value: p.sla_pct ?? 0, hint: `${p.resolved} gelöst · Erstreaktion ${fmtHours(p.median_first_response_h)}` }))} />
+                <ChartCard icon="target" title="SLA-Erfüllung nach Priorität" subtitle={`Tickets, die ${span} eingegangen und schon gelöst sind`}
+                  note="Der Balken zeigt, wie viel Prozent rechtzeitig vor Ablauf der Frist gelöst wurden."
+                  table={{ columns: ['Priorität', 'SLA-Erfüllung', 'Gelöst', 'Erste Antwort (Median)'], rows: s.slaByPriority.map((p) => [PRIORITY_LABEL[p.code] ?? p.code, p.sla_pct === null ? '–' : `${fmtNum(p.sla_pct)} %`, p.resolved, fmtHours(p.median_first_response_h)]) }}>
+                  <HBarChart label="SLA-Erfüllung nach Priorität" format={(v) => `${fmtNum(v)} %`} max={100} mark={{ value: SLA_GOAL, label: 'Ziel' }} empty="–"
+                    data={s.slaByPriority.map((p) => ({ label: PRIORITY_LABEL[p.code] ?? p.code, value: p.sla_pct,
+                      hint: `${p.resolved ? `${p.resolved} gelöst` : 'noch keins gelöst'}${p.median_first_response_h === null ? '' : ` · erste Antwort nach ${fmtHours(p.median_first_response_h)}`}` }))} />
                 </ChartCard>
               </div>
               <ForecastSection />
@@ -181,46 +233,60 @@ export default function Statistics() {
             <>
               <VizSection icon="settings" title="Administration" desc="Katalognutzung, Benutzer und Sicherheit" />
               <div className="viz-stats">
-                <StatTile icon="group" label="Benutzer gesamt" value={fmtNum(a.users.total)} hint="mit Portal-Anmeldung" />
-                <StatTile icon="activity" label="Aktiv (30 Tage)" value={fmtNum(a.users.active_30d)} />
-                <StatTile icon="support" label="UHD" value={fmtNum(a.users.uhd)} />
-                <StatTile icon="admin" label="Administratoren" value={fmtNum(a.users.admins)} />
+                <StatTile icon="group" label="Benutzer gesamt" value={fmtNum(a.users.total)} hint="haben sich mindestens einmal angemeldet" />
+                <StatTile icon="activity" label="Aktiv" value={fmtNum(a.users.active_30d)} hint="in den letzten 30 Tagen im Portal gewesen" />
+                <StatTile icon="support" label="UHD" value={fmtNum(a.users.uhd)} hint="Konten, die Tickets bearbeiten" />
+                <StatTile icon="admin" label="Administratoren" value={fmtNum(a.users.admins)} hint="Konten mit vollem Zugriff" />
               </div>
-              <div className="viz-grid">
-                <ChartCard icon="trophy" title="Top 10 Katalogeinträge" subtitle={rangeLabel} table={tbl(a.topItems, 'Katalogeintrag')}>
+              <div className="viz-grid n3">
+                <ChartCard icon="trophy" title="Top 10 Katalogeinträge" subtitle={`${rangeLabel} · neue Tickets je Antrag`} table={tbl(a.topItems, 'Katalogeintrag')}>
                   {a.topItems.length ? <HBarChart data={a.topItems} label="Top 10 Katalogeinträge" /> : <p className="muted body-m">Keine Tickets im Zeitraum.</p>}
                 </ChartCard>
-                <ChartCard icon="chart_pie" title="Abschlüsse nach Ergebnis" subtitle={rangeLabel} table={{ columns: ['Ergebnis', 'Anzahl'], rows: a.outcomes.map((o) => [o.label, o.value]) }}>
-                  <SegmentedBar label="Abschlüsse" parts={a.outcomes.map((o) => ({ label: o.label, value: o.value, color: STATUS_SLOT[o.code] ?? 'c6' }))} />
+                <ChartCard icon="history" title="Häufigste Audit-Aktionen" subtitle={`${rangeLabel} · was im Portal am häufigsten protokolliert wurde`}
+                  table={{ columns: ['Aktion', 'Technischer Name', 'Wert'], rows: a.topActions.map((r) => [auditLabel(r.label), r.label, r.value]) }}>
+                  <HBarChart data={a.topActions.map((r) => ({ label: auditLabel(r.label), value: r.value, title: r.label }))} label="Häufigste Audit-Aktionen" />
                 </ChartCard>
-                <ChartCard icon="user_check" title="Neue Benutzer pro Woche" subtitle="erste Anmeldung · letzte 12 Wochen" table={tbl(a.usersWeekly, 'Woche ab')}>
-                  <BarChart data={a.usersWeekly} label="Neue Benutzer pro Woche" />
-                </ChartCard>
-                <ChartCard icon="users_group" title="Rollenverteilung" table={{ columns: ['Rolle', 'Anzahl'], rows: [['Mitarbeitende', a.users.users], ['UHD', a.users.uhd], ['Administration', a.users.admins]] }}>
-                  <SegmentedBar label="Rollenverteilung" parts={[
-                    { label: 'Mitarbeitende', value: a.users.users, color: 'c1' },
-                    { label: 'UHD', value: a.users.uhd, color: 'c2' },
-                    { label: 'Administration', value: a.users.admins, color: 'c3' }]} />
-                </ChartCard>
-                <ChartCard icon="shield_x" title="Verweigerte Zugriffe" subtitle={`${rangeLabel} · Audit-Ergebnis „verweigert“`} table={tbl(a.deniedFlow, 'Zeitraum')}>
-                  <BarChart data={a.deniedFlow} label="Verweigerte Zugriffe" />
-                </ChartCard>
-                {a.feedbackComments?.length ? (
-                  <ChartCard icon="chat" title="Kommentare zur Zufriedenheit" subtitle={`${rangeLabel} · neueste 10`} wide
-                    table={{ columns: ['Ticket', 'Sterne', 'Kommentar'], rows: a.feedbackComments.map((c) => [c.number, c.rating, c.comment]) }}>
-                    <ul className="plain-list">
-                      {a.feedbackComments.map((c) => <li key={c.number} className="body-m"><span className="mono muted">{c.number}</span> {'★'.repeat(c.rating)}{'☆'.repeat(5 - c.rating)} „{c.comment}“</li>)}
-                    </ul>
+                <div className="viz-col">
+                  <ChartCard icon="chart_pie" title="Abschlüsse nach Ergebnis" subtitle={rangeLabel} table={{ columns: ['Ergebnis', 'Anzahl'], rows: a.outcomes.map((o) => [o.label, o.value]) }}>
+                    <ShareList label="Abschlüsse" parts={a.outcomes.map((o) => ({ label: o.label, value: o.value, color: STATUS_SLOT[o.code] ?? 'c6' }))} />
                   </ChartCard>
-                ) : null}
-                <ChartCard icon="history" title="Häufigste Audit-Aktionen" subtitle={rangeLabel} table={tbl(a.topActions, 'Aktion')}>
-                  <HBarChart data={a.topActions} label="Häufigste Audit-Aktionen" />
+                  <ChartCard icon="users_group" title="Rollenverteilung" subtitle="alle Benutzer" table={{ columns: ['Rolle', 'Anzahl'], rows: [['Mitarbeitende', a.users.users], ['UHD', a.users.uhd], ['Administration', a.users.admins]] }}>
+                    <ShareList label="Rollenverteilung" parts={[
+                      { label: 'Mitarbeitende', value: a.users.users, color: 'c1' },
+                      { label: 'UHD', value: a.users.uhd, color: 'c2' },
+                      { label: 'Administration', value: a.users.admins, color: 'c3' }]} />
+                  </ChartCard>
+                </div>
+              </div>
+              <div className="viz-grid n2">
+                <ChartCard icon="user_check" title="Neue Benutzer pro Woche" subtitle="erste Anmeldung im Portal · letzte 12 Wochen, Datum = Wochenbeginn" table={tbl(a.usersWeekly, 'Woche ab')}
+                  note={<><strong>{count(newUsers, 'Person hat', 'Personen haben')}</strong> sich in den letzten 12 Wochen zum ersten Mal angemeldet.</>}>
+                  <BarChart data={running(a.usersWeekly)} label="Neue Benutzer pro Woche" height={200} />
+                </ChartCard>
+                <ChartCard icon="shield_x" title="Verweigerte Zugriffe" subtitle={`${rangeLabel} · ${Number(days) <= 90 ? 'pro Tag' : 'pro Woche'}, laut Audit-Log`} table={tbl(a.deniedFlow, 'Zeitraum')}
+                  note={denied === 0 ? 'Kein Zugriff wurde abgewiesen.' : <><strong>{count(denied, 'Zugriff wurde', 'Zugriffe wurden')}</strong> abgewiesen, weil die Berechtigung fehlte. Einzelne sind normal, Häufungen bitte im Audit-Log prüfen.</>}>
+                  <BarChart data={a.deniedFlow} label="Verweigerte Zugriffe" height={200} />
                 </ChartCard>
               </div>
+              {a.feedbackComments?.length ? (
+                <div className="viz-grid">
+                  <ChartCard icon="chat" title="Kommentare zur Zufriedenheit" subtitle={`${rangeLabel} · neueste 10`}
+                    table={{ columns: ['Ticket', 'Sterne', 'Kommentar'], rows: a.feedbackComments.map((c) => [c.number, c.rating, c.comment]) }}>
+                    <ul className="viz-comments">
+                      {a.feedbackComments.map((c) => (
+                        <li key={c.number}>
+                          <span className="viz-stars" role="img" aria-label={`${c.rating} von 5 Sternen`}>{'★'.repeat(c.rating)}<span>{'★'.repeat(5 - c.rating)}</span></span>
+                          <span>„{c.comment}“ <span className="mono muted body-s">{c.number}</span></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </ChartCard>
+                </div>
+              ) : null}
             </>
           ) : null}
         </>
       ) : null}
-    </>
+    </div>
   );
 }
