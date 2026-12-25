@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '../src/api/types';
@@ -80,17 +80,6 @@ describe('Administration → Dienststellen', () => {
       await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Beschränken' }));
       expect(body(calls)).toEqual([{ siteIds: [] }]);
     });
-    it('Dialog bei „Konten zuordnen“: nur ausgewählte', async () => {
-      const petra = { ...uwe, sub: 'u-3', name: 'Petra Lang', siteIds: ['s2'] };
-      const { calls } = open('/konten', put, { ...info, items: [...info.items, nord], accounts: [other, petra] });
-      await userEvent.click(await screen.findByRole('button', { name: 'Einsicht von Uwe Hansen ändern' }));
-      expect(screen.queryByRole('button', { name: 'Einsicht von Petra Lang ändern' })).toBeNull();
-      await userEvent.click(screen.getByRole('radio', { name: 'Nur ausgewählte' }));
-      expect(screen.getByRole('checkbox', { name: 'Hauptstandort (eigene)' })).toBeDisabled();
-      await userEvent.click(screen.getByRole('checkbox', { name: 'Lager Nord' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-      expect(body(calls)).toEqual([{ siteIds: ['s3'] }]);
-    });
   });
 
   it('öffnet nach dem Anlegen die Seite der neuen Dienststelle', async () => {
@@ -138,22 +127,75 @@ describe('Administration → Dienststellen', () => {
     expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/admin/sites/s2/rights', body: rights('write', { stats: 'none' }) }]);
   });
 
-  it('ordnet Konten im Vergleich zu', async () => {
-    const { calls } = open('/konten', { 'PUT /api/admin/uhd-sites/u-9': { sites: [], unassigned: 2 } });
-    const group = await screen.findByRole('group', { name: 'Dienststellen von Uwe Hansen' });
-    expect(within(group).getByRole('button', { name: 'Hauptstandort' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(within(group).getByRole('button', { name: 'Nebenstandort' }));
-    expect(await screen.findByText(/2 offene Tickets sind jetzt nicht mehr zugewiesen/)).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ siteIds: ['s1', 's2'] });
+  it('kein Schalter für die Einsicht; der Hauptstandort ist nicht löschbar; alte Adresse führt zu Benutzer & Rollen', async () => {
+    open('/s1', {}, { ...info, items: [row(haupt), row(neben)] });
+    expect(await screen.findByRole('button', { name: 'Dienststelle löschen' })).toBeDisabled();
+    expect(screen.queryByRole('switch', { name: /Sieht alle/ })).toBeNull();
+    cleanup();
+    open('/konten');
+    expect(await screen.findByTestId('location')).toHaveTextContent('/admin/rollen');
   });
+});
 
-  it('gibt Einsicht in alle Dienststellen erst nach Rückfrage', async () => {
-    const { calls } = open('/s2', { 'PUT /api/admin/sites/s2': { ok: true } });
-    await userEvent.click(await screen.findByRole('switch', { name: 'Sieht alle anderen Dienststellen' }));
-    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-    await userEvent.click(within(screen.getByRole('dialog', { name: /alle Dienststellen einsehen/ })).getByRole('button', { name: 'Einsicht geben' }));
-    expect(await screen.findByText('Nebenstandort sieht jetzt alle Dienststellen ein')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ name: 'Nebenstandort', active: true, seesAll: true });
+describe('Administration → Benutzer & Rollen: Dienststellen', () => {
+  const nord = { id: 's3', name: 'Lager Nord' };
+  const items = [row(haupt), row(neben), row(nord)];
+  const account = (id: string, name: string, admin: boolean, siteIds: string[], views: string[] | null = null) => ({ sub: id, name, username: id, admin, siteIds, views });
+  const accounts = [account('u-2', 'Uwe Hansen', false, ['s1']), account('u-3', 'Petra Lang', true, ['s2']), account('u-9', 'Ich Selbst', true, ['s1'])];
+  const user = (id: string, name: string, role: string, homeSite: string | null = null) => ({ id, username: id, name, email: null, enabled: true, emailVerified: true, createdAt: null, role, homeSite, otp: true, otpPending: false, lockedInactiveAt: null, lastSeen: null });
+  const open = (enabled = true, path = '') => {
+    auth.me = admin;
+    const asked: URLSearchParams[] = [];
+    const api = mockApi({
+      'GET /api/admin/sites': { items, accounts }, 'GET /api/admin/users/status': { enabled },
+      'GET /api/admin/users': ({ url }: { url: URL }) => {
+        asked.push(url.searchParams);
+        return { items: [user('u-2', 'Uwe Hansen', 'first-level'), user('u-3', 'Petra Lang', 'admin'), user('u-9', 'Ich Selbst', 'admin'), user('u-4', 'Nina Kurz', 'user', 'Nebenstandort')], total: 4, page: 1, pageSize: 20, counts: { user: 1, 'first-level': 1, admin: 2 }, missingOtp: [] };
+      },
+      'PUT /api/admin/uhd-sites/u-2': { sites: [], views: [], unassigned: 2 }, 'PUT /api/admin/users/u-4/role': { role: 'first-level', changed: true, otpSetupRequired: false },
+    });
+    renderRoute(`/admin/rollen${path}`, '/admin/*', <Admin />);
+    return { ...api, asked };
+  };
+  const edit = async (name: string) => { await userEvent.click(await screen.findByRole('button', { name: `Dienststellen von ${name} ändern` })); return within(screen.getByRole('dialog')); };
+
+  it('ordnet zu und beschränkt die Einsicht in einem Schritt', async () => {
+    const { calls } = open();
+    const d = await edit('Uwe Hansen');
+    await userEvent.click(d.getByRole('radio', { name: 'Nur ausgewählte' }));
+    await userEvent.click(d.getByRole('checkbox', { name: 'Lager Nord sehen' }));
+    await userEvent.click(d.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/2 offene Tickets sind jetzt nicht mehr zugewiesen/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ siteIds: ['s1'], views: ['s3'] });
+  });
+  it('andere Dienststellen haben keine einstellbare Einsicht, das eigene Konto keine änderbare', async () => {
+    open();
+    const d = await edit('Petra Lang');
+    expect(d.queryByRole('radio')).toBeNull();
+    await userEvent.click(d.getByRole('checkbox', { name: 'Nebenstandort' }));
+    expect(d.getByRole('button', { name: 'Speichern' })).toBeDisabled(); // Admin ohne Dienststelle
+    await userEvent.click(d.getByRole('button', { name: 'Abbrechen' }));
+    expect((await edit('Ich Selbst')).getByRole('radio', { name: 'Nur ausgewählte' })).toBeDisabled();
+  });
+  it('Rolle vergeben: Dienststelle und Einsicht gehen mit', async () => {
+    const { calls } = open();
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Rolle für Nina Kurz' })).getByRole('button', { name: 'UHD' }));
+    const d = within(screen.getByRole('dialog'));
+    await userEvent.click(d.getByRole('checkbox', { name: 'Hauptstandort' }));
+    await userEvent.click(d.getByRole('radio', { name: 'Nur ausgewählte' }));
+    await userEvent.type(d.getByRole('textbox'), 'SR-1234');
+    await userEvent.click(d.getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ role: 'first-level', reason: 'SR-1234', siteIds: ['s1'], views: [] }));
+  });
+  it('filtert nach Dienststelle und übernimmt die Suche aus der Adresse', async () => {
+    const { asked } = open(true, '?q=u-3');
+    await userEvent.selectOptions(await screen.findByLabelText('Dienststelle'), 'none');
+    await waitFor(() => expect(asked.at(-1)?.get('site')).toBe('none'));
+    expect(asked.every((q) => q.get('q') === 'u-3')).toBe(true);
+  });
+  it('ohne Benutzerverwaltung lassen sich Konten trotzdem zuordnen', async () => {
+    open(false);
+    expect((await edit('Uwe Hansen')).getByRole('checkbox', { name: 'Hauptstandort' })).toBeChecked();
   });
 });
 

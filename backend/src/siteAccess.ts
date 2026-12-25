@@ -2,7 +2,7 @@
  * Dienststellen (im Code: sites) und UHD-Rollen (Administration → Dienststellen & Rechte).
  *
  * Zugriffsregel: UHD- und Admin-Konten gehören zu Dienststellen (user_sites) und sehen nur deren Tickets, Personen und
- * Einstellungen. Gehört ein Konto zu einer Dienststelle mit sees_all (anfangs die erste), sieht es alle, außer es ist auf
+ * Einstellungen. Nur eine Dienststelle, der Hauptstandort, hat sees_all: Wer dazugehört, sieht alle, außer das Konto ist auf
  * einzelne beschränkt (user_view_limits). Tickets und Personen ohne Dienststelle sieht nur, wer alle sieht. Beides
  * verrechnet die Sicht staff_sites; Gegenstück in der Datenbank: support_sees_site(), beide in Migration 027.
  * Welche Admins das ganze Portal verwalten und welche nur ihre Dienststellen, entscheidet effectiveRoles() in auth.ts.
