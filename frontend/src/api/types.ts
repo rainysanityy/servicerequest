@@ -8,7 +8,15 @@ export interface Me {
   name: string;
   email: string | null;
   roles: Role[];
+  /** Recht auf die Seite „Links“ */
+  links: LinkLevel;
 }
+
+export type LinkLevel = 'none' | 'read' | 'write';
+export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
+/** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */
+export interface LinkCategory { id: string; parent_id: string | null; name: string; color: string }
+export interface LinkList { canEdit: boolean; links: LinkItem[]; categories: LinkCategory[] }
 
 export interface WhenCond { field: string; equals: string | boolean }
 export interface FieldOption { value: string; label: string }

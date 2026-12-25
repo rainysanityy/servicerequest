@@ -112,7 +112,7 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 
 | Bereich | Beschreibung |
 |---|---|
-| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
+| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
 | **„Neue Anfrage“** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
@@ -343,6 +343,10 @@ Unter **Meine Tickets** sehen Sie alle Ihre Anfragen.
 * Jede Zeile zeigt Titel, Ticketnummer, Katalogeintrag, letzte Aktualisierung und den **Status-Chip**. Ein **farbiger Punkt** vor dem Titel bedeutet: Es gibt Neuigkeiten, die Sie noch nicht angesehen haben.
 
 Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), erhalten Sie eine Benachrichtigung; im Ticket steht, wer es angelegt hat. Sie bearbeiten es wie Ihre eigenen Anfragen.
+
+## Links
+
+Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
 
 ## Feedback zum Portal
 

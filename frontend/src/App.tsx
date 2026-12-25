@@ -14,6 +14,7 @@ const SupportQueue = lazy(() => import('./pages/SupportQueue'));
 const SupportUsers = lazy(() => import('./pages/SupportUsers'));
 const Approvals = lazy(() => import('./pages/Approvals'));
 const Admin = lazy(() => import('./pages/Admin'));
+const Links = lazy(() => import('./pages/Links'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 const PrivacyPage = lazy(() => import('./components/Privacy').then((m) => ({ default: m.PrivacyPage })));
 
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/anfrage/:itemId" element={<RequestForm />} />
           <Route path="/tickets" element={<MyTickets />} />
           <Route path="/tickets/:id" element={<TicketDetail />} />
+          <Route path="/links" element={<Links />} />
           <Route path="/statistik" element={<Statistics />} />
           <Route path="/support" element={<RequireRole roles={['first-level', 'admin']}><SupportQueue /></RequireRole>} />
           <Route path="/freigaben" element={<Approvals />} />

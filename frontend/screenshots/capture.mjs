@@ -19,9 +19,9 @@ const inH = (h) => new Date(now + h * 3600_000).toISOString();
 
 // ------------------------------------------------------------------ Personen
 const PERSONAS = {
-  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'] },
-  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'] },
-  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'] },
+  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read' },
+  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write' },
+  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'], links: 'write' },
 };
 
 // ------------------------------------------------------------------ Stammdaten

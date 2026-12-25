@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
+import { LinksAccessAdmin } from './AdminLinks';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
@@ -1521,6 +1522,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
+    { to: '/admin/links', label: 'Rechte: Links', icon: 'bookmark', desc: 'Wer die Seite „Links“ sehen und bearbeiten darf.' },
     { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
     { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
     { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
@@ -1567,6 +1569,7 @@ export default function Admin() {
           <Route path="pilot" element={<div className="stack"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />
+          <Route path="links" element={<LinksAccessAdmin />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />
           <Route path="sicherheit" element={<SecurityAdmin />} />
           <Route path="audit" element={<AuditAdmin />} />

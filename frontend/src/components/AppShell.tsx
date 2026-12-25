@@ -16,7 +16,7 @@ import { NotificationBell, NotificationsProvider, useNotifications } from './Not
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
 function useNav(): NavEntry[] {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { pathname } = useLocation();
   // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
   const [approvals, setApprovals] = useState(0);
@@ -36,6 +36,7 @@ function useNav(): NavEntry[] {
     { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
   if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
+  if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
     items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });

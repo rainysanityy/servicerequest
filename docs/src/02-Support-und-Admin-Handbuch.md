@@ -29,6 +29,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende | ✓ |
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | XML-Export, Prognosen in der Statistik | – | ✓ | ✓ |
+| Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte vergeben |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Status, Workflow, SLA, Standardlösungen pflegen | – | – | ✓ |
@@ -205,6 +206,16 @@ Die anfragende Person kann das Ticket **erneut öffnen** (→ *In Bearbeitung*);
 
 Status **Abgelehnt** mit verständlicher Begründung und ggf. Alternative (z. B. „Bitte Standardmodell beantragen“). Abgelehnte Tickets können nur Administratoren wieder öffnen.
 
+## Links für Mitarbeitende pflegen
+
+Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admin-Werkbank:
+
+- **Link hinzufügen:** Titel, Adresse (`http://` oder `https://`), dazu optional Kategorie, Notiz und Symbol. Bearbeiten und Löschen über den Stift auf der Kachel.
+- **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
+- Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
+
+Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
+
 ## Lager der Admin-Werkbank
 
 Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
@@ -316,7 +327,7 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
 | **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
-| **Konten & Sicherheit** | Benutzer & Rollen · Zertifikat · Sicherheit · Audit-Log |
+| **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
@@ -614,6 +625,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `approver.request`, `.approve`, `.reject`, `.revoke`, `.delete` | Freischaltung als Abteilungsleitung |
 | `ticket.merge`, `ticket.snooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live |
+| `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht |

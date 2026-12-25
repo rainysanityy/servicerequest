@@ -8,7 +8,7 @@ export const keycloakMock = {
 };
 
 export const testUser: Me = {
-  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'],
+  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read',
 };
 
 /** Angemeldete Person für useAuth (Rollen je Test änderbar). */

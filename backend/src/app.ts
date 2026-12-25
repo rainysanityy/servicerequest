@@ -16,6 +16,7 @@ import { securityRoutes } from './routes/security.js';
 import { documentRoutes } from './routes/documents.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
+import { linkRoutes } from './routes/links.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
 import { assistantRoutes } from './routes/assistant.js';
@@ -164,6 +165,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(notificationRoutes, { pool: opts.pool });
   await app.register(serviceHoursRoutes, { pool: opts.pool });
   await app.register(announcementRoutes, { pool: opts.pool });
+  await app.register(linkRoutes, { pool: opts.pool });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });

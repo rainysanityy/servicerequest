@@ -4,7 +4,7 @@
 #   Löscht:   alle Tickets (inkl. Kommentare, Verlauf, Freigaben, Gruppenanträge), Benachrichtigungen,
 #             Benutzerprofile, Audit-Log, Inaktivitäts-Daten sowie ALLE Konten im Portal-Realm (Keycloak)
 #             und dessen Anmelde-/Admin-Ereignisse.
-#   Behält:   Katalog & Formulare, Status/Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat,
+#   Behält:   Katalog & Formulare, Status/Workflow, SLA, Servicezeiten, Standardlösungen, Links, Zertifikat,
 #             Konfiguration (.env, Secrets) und den Keycloak-Master-Admin.
 #   Danach:   erstes Admin-Konto mit Personalnummer anlegen (wird abgefragt).
 #
@@ -26,7 +26,7 @@ echo "WERKSZUSTAND – folgendes wird endgültig gelöscht:"
 echo "  • $(val 'SELECT count(*) FROM portal.tickets') Tickets mit Kommentaren, Verlauf, Freigaben und Gruppenanträgen"
 echo "  • $(val 'SELECT count(*) FROM portal.user_profiles') Benutzerprofile, $(val 'SELECT count(*) FROM portal.audit_log') Audit-Einträge, alle Benachrichtigungen"
 echo "  • ALLE Konten im Portal (Keycloak), auch Admin- und UHD-Konten, sowie deren Anmeldeprotokoll"
-echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat, Konfiguration."
+echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Zertifikat, Konfiguration."
 echo
 read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans || ans=""
 [[ "$ans" == "WERKSZUSTAND" ]] || { echo "Abgebrochen."; exit 1; }
