@@ -43,7 +43,7 @@ export function SitesAdmin() {
       ) : null}
       {d.openWithoutSite ? (
         <div className="banner tone-info" role="status"><Icon name="info" />
-          <div>{d.openWithoutSite === 1 ? '1 offenes Ticket hat' : `${d.openWithoutSite} offene Tickets haben`} noch keinen Standort, weil sie vor der Trennung entstanden sind. Jeder UHD sieht sie und kann sie im Ticket unter „Standort“ zuordnen.</div></div>
+          <div>{d.openWithoutSite === 1 ? '1 offenes Ticket' : `${d.openWithoutSite} offene Tickets`} aus der Zeit vor der Trennung nach Standorten {d.openWithoutSite === 1 ? 'hat' : 'haben'} noch keinen Standort. Bis zur Zuordnung im Ticket unter „Standort“ sieht jeder UHD {d.openWithoutSite === 1 ? 'es' : 'sie'}.</div></div>
       ) : null}
       <SiteList items={d.items} uhd={uhd} reload={info.reload} />
       <SiteRights items={d.items} reload={info.reload} />

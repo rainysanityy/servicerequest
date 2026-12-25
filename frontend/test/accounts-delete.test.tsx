@@ -8,7 +8,7 @@ import { auth, rights, testUser } from './mocks';
 vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMock);
 vi.mock('../src/auth/AuthProvider', async () => (await import('./mocks')).authMock);
 
-const admin = { ...testUser, sub: 'adm-1', username: '91234567', name: 'Ada Admin', roles: ['user', 'first-level', 'admin'] } as typeof testUser;
+const admin = { ...testUser, sub: 'adm-1', username: '91234567', name: 'Ada Admin', roles: ['user', 'first-level', 'admin'], rights: rights('write') } as typeof testUser;
 const rows = [
   { id: 'adm-1', username: '91234567', name: 'Ada Admin', email: 'ada@firma.de', enabled: true, role: 'admin' },
   { id: 'u-2', username: '61000002', name: 'Bert Nutzer', email: 'bert@firma.de', enabled: true, role: 'user' },
