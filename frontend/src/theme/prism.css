@@ -177,6 +177,7 @@
 :root[data-look='prism'] .mood-select button[data-mood='bad'] { --mood: var(--md-sys-color-error); --mood-bg: var(--md-sys-color-error-container); --mood-on: var(--md-sys-color-on-error-container); }
 :root[data-look='prism'] .mood-select button > svg { color: var(--mood); }
 :root[data-look='prism'] .mood-select button[aria-pressed='true'] { background: var(--mood-bg); color: var(--mood-on); box-shadow: 0 0 0 1.5px var(--mood); }
+@media (max-width: 600px) { :root[data-look='prism'] .mood-select button { flex: auto; justify-content: center; padding: 0 6px; white-space: nowrap; } }
 :root[data-look='prism'] .switch:checked { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
 
 /* Tabellen */
