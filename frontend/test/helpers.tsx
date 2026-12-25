@@ -12,9 +12,7 @@ type Handler = (req: { method: string; url: URL; body: unknown }) => Reply;
  * Ersetzt fetch durch eine Routentabelle ("GET /api/catalog" → Antwort).
  * Unbekannte Routen antworten mit 404, damit Nebenaufrufe (Prognose, Vorschläge) die Tests nicht stören.
  */
-export function mockApi(given: Record<string, Reply | Handler>) {
-  // eine Dienststelle = keine Auswahl im Antrag; Tests zu Dienststellen geben eigene an
-  const routes: Record<string, Reply | Handler> = { 'GET /api/sites': { items: [{ id: 's1', name: 'Hauptstandort' }] }, ...given };
+export function mockApi(routes: Record<string, Reply | Handler>) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');

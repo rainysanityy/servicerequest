@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
-import type { Agent, Beneficiary, FieldDef, Priority, SiteRef, Solution, TicketDetail as TD, Approval } from '../api/types';
+import type { Agent, Beneficiary, FieldDef, Priority, Solution, TicketDetail as TD, Approval } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { DuplicatesPanel } from '../components/Duplicates';
 import { FeedbackCard, SnoozeControl, useReplyTemplates } from '../components/TicketExtras';
@@ -10,7 +10,7 @@ import { TicketEta } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { StockAlert, StockIssueCard, TicketStockCard, useStock } from '../components/WerkbankStock';
 import { useNotifications } from '../components/Notifications';
-import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, TicketSteps, useApi, useSaver, useSnackbar } from '../components/ui';
+import { Dialog, ErrorBanner, PageLoader, PriorityLabel, SlaChip, StatusChip, TicketSteps, useApi, useSnackbar } from '../components/ui';
 import { fmtDate, fmtDateTime, PRIORITY_LABEL } from '../util/format';
 
 const USER_ACTION_LABEL: Record<string, { label: string; icon: string; style: string }> = {
@@ -28,13 +28,10 @@ export function renderValue(f: FieldDef, v: unknown): string {
 
 export default function TicketDetail({ supportView = false }: { supportView?: boolean }) {
   const { id = '' } = useParams();
-  const { me } = useAuth();
+  const { me, hasRole } = useAuth();
   const snack = useSnackbar();
-  const navigate = useNavigate();
+  const isSupport = hasRole('first-level', 'admin');
   const detail = useApi(() => api.get<TD>(`/api/tickets/${encodeURIComponent(id)}`), [id]);
-  // Bearbeiten darf nur der UHD der Ticket-Dienststelle bzw. die Administration; das entscheidet der Server je Ticket
-  const support = detail.data?.support ?? null;
-  const isSupport = !!support;
   const statuses = useApi(() => api.get<{ code: string; label: string }[]>('/api/statuses'), []);
   const agents = useApi(() => (isSupport ? api.get<Agent[]>('/api/support/agents') : Promise.resolve([])), [isSupport]);
   const catId = detail.data?.ticket.category_id;
@@ -49,11 +46,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const [pendingComment, setPendingComment] = useState('');
   const [solutionId, setSolutionId] = useState('');
   const templates = useReplyTemplates(isSupport);
-  // Lösungen und Vorlagen: gemeinsame und die der Dienststelle des Tickets
-  const forSite = (x: { site_id: string | null }) => !x.site_id || x.site_id === detail.data?.ticket.site_id;
   // Lager der Admin-Werkbank (nur wenn gekoppelt; sonst enabled=false und nichts wird angezeigt)
-  const siteId = detail.data?.ticket.site_id;
-  const stock = useStock(!!support && support.stock !== 'none' && !!siteId, siteId);
+  const stock = useStock(isSupport);
   const [stockVersion, setStockVersion] = useState(0);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
@@ -203,7 +197,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
           {/* am Handy unter den Nachrichten (CSS order): Antworten ist der häufigere Schritt */}
           {showSupportPanel ? (
             <div className="stack stock-cards">
-              {support?.stock === 'write' && !t.is_final ? <StockIssueCard key={`${t.id}:${siteId}`} ticketId={t.id} requesterName={t.requester_name} stock={stock.data?.sites[0]} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
+              {showSupportPanel && !t.is_final ? <StockIssueCard key={t.id} ticketId={t.id} requesterName={t.requester_name} state={stock.data} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
               {showSupportPanel && stock.data?.enabled ? <TicketStockCard ticketId={t.id} ticketNumber={t.number ?? ""} requesterName={t.requester_name} version={stockVersion} /> : null}
             </div>
           ) : null}
@@ -213,7 +207,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             closedHint={isBeneficiaryView ? null : 'Das Ticket ist abgeschlossen. Für ein neues Anliegen stellen Sie bitte eine neue Anfrage.'}
             requesterFirstName={t.requester_name.split(' ')[0] ?? t.requester_name}
             busy={busy} onSend={sendComment}
-            templates={canInternalComment ? templates.data?.items.filter(forSite) : undefined}
+            templates={canInternalComment ? templates.data?.items : undefined}
             placeholders={{ name: t.requester_name, number: t.number, title: t.title, dueAt: t.due_at, status: t.status_label, agent: me.name, item: t.item_name }} />
           {showSupportPanel ? null : detailsCard(false)}
         </div>
@@ -227,7 +221,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                 <select id="assignee" className="select" value={t.assignee_sub ?? ''} disabled={busy}
                   onChange={(e) => void run(() => api.post(`/api/support/tickets/${t.id}/assign`, { assigneeSub: e.target.value || null, version: t.version }), 'Zuweisung gespeichert')}>
                   <option value="">– nicht zugewiesen –</option>
-                  {(agents.data ?? []).filter((a) => !t.site_id || !a.site_ids || a.site_ids.includes(t.site_id) || a.sub === t.assignee_sub).map((a) => <option key={a.sub} value={a.sub}>{a.display_name}</option>)}
+                  {(agents.data ?? []).map((a) => <option key={a.sub} value={a.sub}>{a.display_name}</option>)}
                 </select>
                 {t.assignee_sub !== me.sub ? (
                   <button className="btn text small" disabled={busy}
@@ -254,17 +248,13 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                   ))}
                 </div>
               </div>
-              {support?.transfer === 'write' && !t.is_final ? (
-                <SiteTransfer ticketId={t.id} version={t.version} siteId={t.site_id ?? null} siteName={t.site_name ?? null}
-                  onDone={(visible, name) => { if (visible) detail.reload(); else { snack(`${t.number} liegt jetzt beim UHD ${name}`); navigate('/support', { replace: true }); } }} />
-              ) : null}
-              {(solutions.data ?? []).some(forSite) && allowedTransitions.some((a) => a.code === 'resolved') ? (
+              {(solutions.data ?? []).length > 0 && allowedTransitions.some((a) => a.code === 'resolved') ? (
                 <div className="field">
                   <label htmlFor="sol">Standardlösung anwenden</label>
                   <div className="row">
                     <select id="sol" className="select" value={solutionId} onChange={(e) => setSolutionId(e.target.value)}>
                       <option value="">Bitte wählen …</option>
-                      {solutions.data!.filter(forSite).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+                      {solutions.data!.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </select>
                     <button className="btn tonal" disabled={!solutionId || busy}
                       onClick={() => void run(() => api.post(`/api/support/tickets/${t.id}/apply-solution`, { solutionId, version: t.version }), 'Lösung gesendet, Ticket gelöst')}>
@@ -285,7 +275,6 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             <dl className="kv">
               <div className="kv-row"><dt>Status</dt><dd>{t.status_label}</dd></div>
               <div className="kv-row"><dt>Priorität</dt><dd>{PRIORITY_LABEL[t.priority]}</dd></div>
-              {t.site_name || showSupportPanel ? <div className="kv-row"><dt>Dienststelle</dt><dd>{t.site_name ?? 'noch nicht zugeordnet'}</dd></div> : null}
               <div className="kv-row"><dt>Angefragt von</dt><dd>{t.requester_name}{t.requester_email ? <><br /><span className="body-s muted">{t.requester_email}</span></> : null}</dd></div>
               <div className="kv-row"><dt>Bearbeitung</dt><dd>{t.assignee_name ?? 'Noch nicht zugewiesen'}</dd></div>
               {showSupportPanel ? <div className="kv-row"><dt>Reaktion bis</dt><dd>{fmtDateTime(t.response_due_at)}{t.first_response_at ? ' ✓' : ''}</dd></div> : null}
@@ -315,55 +304,6 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
         )}
       </Dialog>
     </>
-  );
-}
-
-/** Ticket einer Dienststelle zuordnen oder an eine andere weitergeben (mit Rückfrage, weil es dann aus der eigenen Queue verschwinden kann). */
-function SiteTransfer({ ticketId, version, siteId, siteName, onDone }: {
-  ticketId: string; version: number; siteId: string | null; siteName: string | null; onDone: (visible: boolean, name: string) => void;
-}) {
-  const { me } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [to, setTo] = useState('');
-  const sites = useApi(() => api.get<{ items: SiteRef[] }>('/api/sites'), []);
-  const s = useSaver();
-  const targets = (sites.data?.items ?? []).filter((x) => x.id !== siteId);
-  if (!targets.length) return null;
-  const target = targets.find((x) => x.id === to);
-  const keeps = me.seesAllSites || me.viewSites.some((x) => x.id === to);
-  const submit = () => {
-    if (!target) return;
-    let visible = true;
-    void s.save(async () => { visible = (await api.post<{ visible: boolean }>(`/api/support/tickets/${ticketId}/site`, { siteId: to, version })).visible; },
-      siteId ? 'Ticket weitergegeben' : 'Dienststelle zugeordnet', () => { setOpen(false); onDone(visible, target.name); });
-  };
-  return (
-    <div className="stack gap-sm">
-      <span className="label-l">Dienststelle</span>
-      <div className="row between wrap">
-        <span>{siteName ?? 'noch nicht zugeordnet'}</span>
-        <button className="btn tonal small" onClick={() => { setTo(targets.length === 1 ? targets[0]!.id : ''); s.setError(null); setOpen(true); }}>
-          <Icon name="building" size={18} /> {siteId ? 'Weitergeben' : 'Zuordnen'}
-        </button>
-      </div>
-      <Dialog open={open} title={siteId ? 'An andere Dienststelle weitergeben' : 'Dienststelle zuordnen'} onClose={() => setOpen(false)}
-        actions={<>
-          <button className="btn text" onClick={() => setOpen(false)}>Abbrechen</button>
-          <button className="btn filled" disabled={s.busy || !target} onClick={submit}>{siteId ? 'Weitergeben' : 'Zuordnen'}</button>
-        </>}>
-        <ErrorBanner error={s.error} />
-        <div className="field">
-          <label htmlFor="site-to">Neue Dienststelle</label>
-          <select id="site-to" className="select" value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="">Bitte wählen …</option>
-            {targets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </div>
-        <p className="body-m muted">{target && !keeps
-          ? `Danach sieht nur noch der UHD ${target.name} das Ticket. Sie verlieren den Zugriff, die Zuweisung wird aufgehoben.`
-          : 'Wer das Ticket an der neuen Dienststelle nicht mehr sehen darf, verliert Zugriff und Zuweisung.'} Der Verlauf und interne Notizen gehen mit.</p>
-      </Dialog>
-    </div>
   );
 }
 

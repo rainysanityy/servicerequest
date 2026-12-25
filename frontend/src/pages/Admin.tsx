@@ -1,25 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
-import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority } from '../api/types';
+import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
-import { AccessCell, AccessDialog as StaffAccessDialog, AccessFields, seesAll, SiteCell, type Access, type StaffAccount, type StaffSite } from '../components/StaffAccess';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
-import { SitesAdmin } from './AdminSites';
-import { AnnouncementAdmin, Help, ReplyTemplatesAdmin, SiteTabs, SlaAdmin, SolutionsAdmin, toLocalInput } from './AdminSiteSettings';
+import { LinksAccessAdmin } from './AdminLinks';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
+import { PLACEHOLDER_HELP } from '../util/placeholders';
 import { AccessDialog } from '../components/AccessDialog';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { PrivacyAdmin } from '../components/Privacy';
-import type { AccessLock } from '../components/Announcement';
+import { AnnouncementView, LEVEL_LABEL, type AccessLock, type Announcement } from '../components/Announcement';
 import { DynamicForm, validateAll, type FormValues } from '../components/DynamicForm';
+
+/* =============================================================== Hilfen */
+/** Erklärtext eingeklappt – die Seite bleibt ruhig, Details bei Bedarf. */
+function Help({ children }: { children: React.ReactNode }) {
+  return <details className="help"><summary><Icon name="info" size={16} /> Mehr dazu</summary><div className="body-s">{children}</div></details>;
+}
 
 /* =============================================================== Übersicht */
 interface SystemInfo {
@@ -215,6 +220,13 @@ function MaintenanceAdmin() {
 }
 
 /* ---------------------------------------------------------------- Hinweisbanner */
+type BannerLevel = Announcement['level'];
+function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 /** Wie lange Einträge unter „Neuigkeiten“ sichtbar bleiben. */
 function ChangelogAdmin() {
   const cur = useApi(() => api.get<{ changelogDays?: number }>('/api/announcement'), []);
@@ -238,6 +250,55 @@ function ChangelogAdmin() {
       <div className="row">
         <button className="btn filled" disabled={s.busy || !valid || n === cur.data?.changelogDays}
           onClick={() => void s.save(() => api.put('/api/admin/changelog', { days: n }), 'Zeitraum für Neuigkeiten gespeichert', cur.reload)}>Speichern</button>
+      </div>
+    </section>
+  );
+}
+
+function AnnouncementAdmin() {
+  const cur = useApi(() => api.get<{ announcement: Announcement | null; active: boolean }>('/api/admin/announcement'), []);
+  const [text, setText] = useState('');
+  const [level, setLevel] = useState<BannerLevel>('info');
+  const [until, setUntil] = useState('');
+  const s = useSaver();
+  useEffect(() => {
+    const a = cur.data?.announcement;
+    setText(a?.text ?? ''); setLevel(a?.level ?? 'info'); setUntil(toLocalInput(a?.until ?? null));
+  }, [cur.data]);
+  const untilIso = until ? new Date(until).toISOString() : null;
+  const pastUntil = !!untilIso && new Date(untilIso).getTime() <= Date.now();
+  const save = (clear = false) => s.save(
+    () => api.put('/api/admin/announcement', clear ? { text: '', level: 'info', until: null } : { text: text.trim(), level, until: untilIso }),
+    clear ? 'Hinweisbanner entfernt' : 'Hinweisbanner veröffentlicht', cur.reload);
+  return (
+    <section className="card stack" aria-labelledby="ann-title">
+      <div className="row between wrap">
+        <h2 id="ann-title" className="title-l row"><Icon name="notifications" /> Hinweisbanner</h2>
+        {cur.data ? <span className={`chip ${cur.data.active ? 'tone-success' : 'tone-neutral'}`}>{cur.data.active ? 'wird angezeigt' : 'aus'}</span> : null}
+      </div>
+      <p className="body-m muted">Banner über jeder Seite für alle Angemeldeten, z. B. bei einer Störung.</p>
+      <Help>„Information“ und „Warnung“ können Nutzende ausblenden, bis der Text geändert wird; „Störung“ bleibt immer sichtbar.</Help>
+      <ErrorBanner error={cur.error ?? s.error} />
+      <div className="field">
+        <label htmlFor="ann-text">Text</label>
+        <textarea id="ann-text" className="textarea" maxLength={500} rows={2} value={text}
+          placeholder="z. B. Am Freitag ab 16:00 Uhr Wartungsarbeiten – das Portal ist ca. 30 Minuten nicht erreichbar."
+          onChange={(e) => setText(e.target.value)} />
+        <span className="supporting">{text.length}/500</span>
+      </div>
+      <div className="form-grid">
+        <div className="field"><label htmlFor="ann-level">Art</label>
+          <select id="ann-level" className="select" value={level} onChange={(e) => setLevel(e.target.value as BannerLevel)}>
+            {(Object.keys(LEVEL_LABEL) as BannerLevel[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+          </select></div>
+        <div className={`field ${pastUntil ? 'invalid' : ''}`}><label htmlFor="ann-until">Automatisch ausblenden ab (optional)</label>
+          <input id="ann-until" type="datetime-local" className="input" value={until} onChange={(e) => setUntil(e.target.value)} />
+          {pastUntil ? <span className="supporting">Zeitpunkt liegt in der Vergangenheit – das Banner wäre sofort aus.</span> : null}</div>
+      </div>
+      {text.trim() ? <AnnouncementView a={{ text: text.trim(), level, until: untilIso }} /> : null}
+      <div className="row between wrap">
+        <button className="btn text" disabled={s.busy || !cur.data?.announcement} onClick={() => void save(true)}><Icon name="delete" size={18} /> Entfernen</button>
+        <button className="btn filled" disabled={s.busy || !text.trim() || pastUntil} onClick={() => void save()}><Icon name="send" size={18} /> Veröffentlichen</button>
       </div>
     </section>
   );
@@ -564,6 +625,307 @@ function WorkflowAdmin() {
   );
 }
 
+/* =============================================================== SLA */
+interface Sla { priority: Priority; name: string; response_minutes: number; resolution_minutes: number; business_hours_only: boolean }
+function SlaAdmin() {
+  const sla = useApi(() => api.get<Sla[]>('/api/admin/sla'), []);
+  const [rows, setRows] = useState<Sla[]>([]);
+  const s = useSaver();
+  useEffect(() => { if (sla.data) setRows(sla.data); }, [sla.data]);
+  if (sla.loading) return <ListSkeleton />;
+  const upd = (p: Priority, patch: Partial<Sla>) => setRows((r) => r.map((x) => (x.priority === p ? { ...x, ...patch } : x)));
+  return (
+    <div className="stack">
+      <ErrorBanner error={sla.error ?? s.error} />
+      <ServiceHoursAdmin />
+      <h2 className="headline-s">SLA-Fristen</h2>
+      <p className="body-m muted">Fristen je Priorität in Minuten.</p>
+      <Help>„Nur Geschäftszeiten“ zählt nur die oben eingetragenen Servicezeiten. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</Help>
+      <div className="table-wrap"><table className="data">
+        <thead><tr><th>Priorität</th><th>Bezeichnung</th><th>Reaktion (min)</th><th>Lösung (min)</th><th>Nur Geschäftszeiten</th><th /></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.priority}>
+            <td><span className={`prio ${r.priority}`}>{PRIORITY_LABEL[r.priority]}</span></td>
+            <td><input aria-label="Bezeichnung" className="input" value={r.name} maxLength={80} onChange={(e) => upd(r.priority, { name: e.target.value })} /></td>
+            <td><input aria-label="Reaktionszeit" type="number" min={1} className="input" value={r.response_minutes} onChange={(e) => upd(r.priority, { response_minutes: Number(e.target.value) })} /></td>
+            <td><input aria-label="Lösungszeit" type="number" min={1} className="input" value={r.resolution_minutes} onChange={(e) => upd(r.priority, { resolution_minutes: Number(e.target.value) })} /></td>
+            <td><input aria-label="Nur Geschäftszeiten" type="checkbox" className="switch" checked={r.business_hours_only} onChange={(e) => upd(r.priority, { business_hours_only: e.target.checked })} /></td>
+            <td><button className="btn tonal small" disabled={s.busy} onClick={() => void s.save(() => api.put(`/api/admin/sla/${r.priority}`, {
+              name: r.name, responseMinutes: r.response_minutes, resolutionMinutes: r.resolution_minutes, businessHoursOnly: r.business_hours_only,
+            }), `SLA „${PRIORITY_LABEL[r.priority]}“ gespeichert`, sla.reload)}>Speichern</button></td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </div>
+  );
+}
+
+/* =============================================================== Servicezeiten */
+interface HoursRange { open: string; close: string }
+interface HoursDay { weekday: number; ranges: HoursRange[] }
+interface Closure { date: string; label: string; kind?: 'holiday' | 'custom' }
+interface Hours {
+  days: HoursDay[]; note: string; summary: string; openNow: boolean;
+  holidays: boolean; closures: Closure[]; upcoming: Closure[]; closedToday: string | null;
+}
+const fmtDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+/** Fehlertext für einen Tag: Ende vor Beginn oder überschneidende Zeitfenster */
+function rangeError(ranges: HoursRange[]): string | null {
+  const sorted = [...ranges].sort((x, y) => x.open.localeCompare(y.open));
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i]!;
+    if (!r.open || !r.close) return 'Beginn und Ende angeben';
+    if (r.open >= r.close) return `Ende muss nach dem Beginn liegen (${r.open}–${r.close})`;
+    const prev = sorted[i - 1];
+    if (prev && r.open < prev.close) return 'Zeitfenster überschneiden sich';
+  }
+  return null;
+}
+
+function ServiceHoursAdmin() {
+  const hours = useApi(() => api.get<Hours>('/api/service-hours'), []);
+  const [days, setDays] = useState<HoursDay[]>([]);
+  const [note, setNote] = useState('');
+  const [holidays, setHolidays] = useState(true);
+  const [closures, setClosures] = useState<Closure[]>([]);
+  const [newDate, setNewDate] = useState('');
+  const [newLabel, setNewLabel] = useState('');
+  const s = useSaver();
+  useEffect(() => {
+    if (hours.data) {
+      setDays(hours.data.days); setNote(hours.data.note);
+      setHolidays(hours.data.holidays ?? true); setClosures(hours.data.closures ?? []);
+    }
+  }, [hours.data]);
+  const addClosure = () => {
+    if (!newDate || !newLabel.trim()) return;
+    setClosures((c) => [...c.filter((x) => x.date !== newDate), { date: newDate, label: newLabel.trim() }].sort((a, b) => a.date.localeCompare(b.date)));
+    setNewDate(''); setNewLabel('');
+  };
+  const setRanges = (w: number, ranges: HoursRange[]) => setDays((d) => d.map((x) => (x.weekday === w ? { ...x, ranges } : x)));
+  const invalid = days.some((d) => rangeError(d.ranges) !== null);
+  const copyMonday = () => {
+    const mo = days.find((d) => d.weekday === 1);
+    if (mo) setDays((d) => d.map((x) => (x.weekday <= 5 ? { ...x, ranges: mo.ranges.map((r) => ({ ...r })) } : x)));
+  };
+  const sortedForSave = () => days.map((d) => ({ weekday: d.weekday, ranges: [...d.ranges].sort((x, y) => x.open.localeCompare(y.open)) }));
+
+  return (
+    <section className="card stack" aria-labelledby="hours-title">
+      <div className="row between wrap">
+        <h2 id="hours-title" className="headline-s">Servicezeiten</h2>
+        {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : hours.data.closedToday ? `heute geschlossen (${hours.data.closedToday})` : 'jetzt geschlossen'}</span> : null}
+      </div>
+      <p className="body-m muted">Wann der Service Desk erreichbar ist – je Tag ein oder mehrere Zeitfenster.</p>
+      <Help>Z. B. 07:30–12:00 und 13:00–16:00 für eine Mittagspause. Die Zeiten stehen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</Help>
+      <ErrorBanner error={hours.error ?? s.error} />
+      {hours.loading ? <ListSkeleton rows={3} /> : (
+        <>
+          <div className="admin-cols">
+          <div className="hours-grid">
+            {days.map((d) => {
+              const err = rangeError(d.ranges);
+              const name = WEEKDAYS[d.weekday - 1];
+              return (
+                <div key={d.weekday} className="hours-row">
+                  <div className="row">
+                    <input type="checkbox" className="switch" aria-label={`${name} geöffnet`} checked={d.ranges.length > 0}
+                      onChange={(e) => setRanges(d.weekday, e.target.checked ? [{ open: '08:00', close: '16:00' }] : [])} />
+                    <strong>{name}</strong>
+                  </div>
+                  <div className="stack gap-sm">
+                    {d.ranges.length === 0 ? <span className="muted">geschlossen</span> : d.ranges.map((r, i) => (
+                      <div key={i} className="row hours-range">
+                        <input type="time" className="input" aria-label={`${name} Zeitfenster ${i + 1} von`} value={r.open} step={300}
+                          onChange={(e) => setRanges(d.weekday, d.ranges.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} />
+                        <span aria-hidden="true">–</span>
+                        <input type="time" className="input" aria-label={`${name} Zeitfenster ${i + 1} bis`} value={r.close} step={300}
+                          onChange={(e) => setRanges(d.weekday, d.ranges.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} />
+                        {d.ranges.length > 1 ? (
+                          <button type="button" className="icon-btn" aria-label={`${name} Zeitfenster ${i + 1} entfernen`} title="Zeitfenster entfernen"
+                            onClick={() => setRanges(d.weekday, d.ranges.filter((_, j) => j !== i))}><Icon name="close" size={18} /></button>
+                        ) : null}
+                      </div>
+                    ))}
+                    {d.ranges.length > 0 && d.ranges.length < 4 ? (
+                      <button type="button" className="btn text small" onClick={() => {
+                        const sorted = [...d.ranges].sort((x, y) => x.open.localeCompare(y.open));
+                        const last = sorted[sorted.length - 1]!;
+                        const h = Math.min(23, Number(last.close.slice(0, 2)) + 1);
+                        setRanges(d.weekday, [...d.ranges, { open: `${String(h).padStart(2, '0')}:00`, close: `${String(Math.min(23, h + 3)).padStart(2, '0')}:00` }]);
+                      }}><Icon name="add" size={16} />Zeitfenster (z. B. nach der Mittagspause)</button>
+                    ) : null}
+                    {err ? <span className="body-s text-error">{err}</span> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="stack gap-sm">
+            <h3 className="title-m">Feiertage &amp; Schließtage</h3>
+            <label className="checkbox"><input type="checkbox" checked={holidays} onChange={(e) => setHolidays(e.target.checked)} />
+              Bundesweite gesetzliche Feiertage als geschlossen behandeln (Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, 1./2. Weihnachtstag)</label>
+            <p className="body-s muted">Zusätzliche Schließtage – z. B. Landesfeiertage, Brückentage, Heiligabend/Silvester oder Betriebsruhe. An diesen Tagen laufen keine SLA-Fristen (bei „Nur Geschäftszeiten“) und die Startseite zeigt „geschlossen“.</p>
+            {closures.length ? (
+              <ul className="closure-list">
+                {closures.map((c) => (
+                  <li key={c.date}>
+                    <span className="mono">{fmtDay(c.date)}</span><span>{c.label}</span>
+                    <button type="button" className="icon-btn" aria-label={`Schließtag ${c.label} am ${fmtDay(c.date)} entfernen`} title="Entfernen"
+                      onClick={() => setClosures((x) => x.filter((y) => y.date !== c.date))}><Icon name="close" size={18} /></button>
+                  </li>
+                ))}
+              </ul>
+            ) : <span className="body-s muted">Keine zusätzlichen Schließtage eingetragen.</span>}
+            <div className="row wrap">
+              <input type="date" className="input" aria-label="Datum des Schließtags" value={newDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setNewDate(e.target.value)} />
+              <input className="input" aria-label="Bezeichnung des Schließtags" maxLength={100} placeholder="z. B. Brückentag" value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addClosure(); } }} />
+              <button type="button" className="btn tonal small" disabled={!newDate || !newLabel.trim()} onClick={addClosure}><Icon name="add" size={16} />Schließtag</button>
+            </div>
+            {hours.data?.upcoming?.length ? (
+              <p className="body-s muted">Nächste geschlossene Tage (gespeicherter Stand): {hours.data.upcoming.map((c) => `${fmtDay(c.date)} ${c.label}`).join(' · ')}</p>
+            ) : null}
+          </div>
+          </div>
+          <div className="field">
+            <label htmlFor="hours-note">Hinweis (optional)</label>
+            <input id="hours-note" className="input" maxLength={300} value={note} placeholder="z. B. Außerhalb der Servicezeiten: Bereitschaft über die Wache"
+              onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <div className="row between wrap">
+            <button className="btn text small" onClick={copyMonday}><Icon name="history" size={16} />Montag auf Di–Fr übernehmen</button>
+            <button className="btn filled" disabled={s.busy || invalid} onClick={() => void s.save(
+              () => api.put('/api/admin/service-hours', { days: sortedForSave(), note, holidays, closures: closures.map(({ date, label }) => ({ date, label })) }), 'Servicezeiten gespeichert', hours.reload)}>Speichern</button>
+          </div>
+          {hours.data ? <p className="body-s muted">Anzeige auf der Startseite: {hours.data.summary}{hours.data.note ? ` – ${hours.data.note}` : ''}</p> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+/* =============================================================== Lösungen */
+function SolutionsAdmin() {
+  const sol = useApi(() => api.get<Solution[]>('/api/admin/solutions'), []);
+  const cats = useApi(() => api.get<AdminCategory[]>('/api/admin/categories'), []);
+  const [edit, setEdit] = useState<(Solution & { active: boolean; self_service: boolean; keywords: string }) | null>(null);
+  const [filter, setFilter] = useState<'all' | 'self' | 'support'>('all');
+  const s = useSaver();
+  const shown = (sol.data ?? []).filter((x) => filter === 'all' || (filter === 'self') === !!x.self_service);
+  return (
+    <div className="stack">
+      <div className="row between wrap">
+        <h2 className="headline-s">Standardlösungen &amp; Selbsthilfe</h2>
+        <div className="row wrap">
+          <select className="select" aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <option value="all">Alle</option><option value="self">Selbsthilfe-Artikel</option><option value="support">Nur Support-Textbausteine</option>
+          </select>
+          <button className="btn filled" onClick={() => setEdit({ id: '', category_id: null, title: '', body: '', active: true, self_service: false, keywords: '' })}><Icon name="add" /> Neu</button>
+        </div>
+      </div>
+      <p className="body-m muted">Textbausteine zum Lösen von Tickets; als Selbsthilfe markierte schlägt auch der Hilfe-Assistent vor.</p>
+      <Help>Selbsthilfe-Artikel als Anleitung zum Selbermachen formulieren. Änderungen wirken im Assistenten nach spätestens einer Minute.</Help>
+      <ErrorBanner error={sol.error} />
+      {sol.loading ? <ListSkeleton /> : shown.length ? (
+        <div className="grid cols-2">{shown.map((x) => (
+          <div key={x.id} className="card stack">
+            <span className="row between"><span className="title-m">{x.title}</span>
+              <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => setEdit({ ...x, active: x.active ?? true, self_service: !!x.self_service, keywords: x.keywords ?? '' })}><Icon name="edit" /></button></span>
+            <span className="row wrap"><span className="chip tone-secondary">{x.category_id ?? 'alle Kategorien'}</span>
+              {x.self_service ? <span className="chip tone-tertiary">Selbsthilfe</span> : null}
+              {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}</span>
+            <p className="body-m muted pre">{x.body}</p>
+          </div>
+        ))}</div>
+      ) : <EmptyState title="Noch keine Standardlösungen" />}
+      <Dialog open={!!edit} title={edit?.id ? 'Lösung bearbeiten' : 'Neue Lösung'} onClose={() => setEdit(null)}
+        actions={<><button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy} onClick={() => edit && void s.save(() => {
+            const body = { categoryId: edit.category_id, title: edit.title, body: edit.body, active: edit.active, selfService: edit.self_service, keywords: edit.keywords };
+            return edit.id ? api.put(`/api/admin/solutions/${edit.id}`, body) : api.post('/api/admin/solutions', body);
+          }, 'Lösung gespeichert', () => { setEdit(null); sol.reload(); })}>Speichern</button></>}>
+        {edit ? (
+          <>
+            <ErrorBanner error={s.error} />
+            <div className="field"><label htmlFor="so-t">Titel</label><input id="so-t" className="input" maxLength={120} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="so-c">Kategorie</label>
+              <select id="so-c" className="select" value={edit.category_id ?? ''} onChange={(e) => setEdit({ ...edit, category_id: e.target.value || null })}>
+                <option value="">Alle Kategorien</option>
+                {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></div>
+            <div className="field"><label htmlFor="so-b">{edit.self_service ? 'Anleitung (Text an die anfragende Person)' : 'Text an die anfragende Person'}</label><textarea id="so-b" className="textarea" maxLength={5000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></div>
+            <label className="checkbox"><input type="checkbox" checked={edit.self_service} onChange={(e) => setEdit({ ...edit, self_service: e.target.checked })} /> Selbsthilfe – der Assistent schlägt den Text Mitarbeitenden vor</label>
+            {edit.self_service ? (
+              <div className="field"><label htmlFor="so-k">Suchbegriffe (optional)</label>
+                <input id="so-k" className="input" maxLength={500} value={edit.keywords} placeholder="z. B. drucker toner papierstau scanner" onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
+                <span className="supporting">Wörter, mit denen Mitarbeitende das Problem beschreiben würden.</span></div>
+            ) : null}
+            <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
+          </>
+        ) : null}
+      </Dialog>
+    </div>
+  );
+}
+
+/* =============================================================== Antwortvorlagen */
+interface AdminTemplate { id: string; title: string; body: string; active: boolean; sort_order: number }
+function ReplyTemplatesAdmin() {
+  const list = useApi(() => api.get<{ items: AdminTemplate[] }>('/api/admin/reply-templates'), []);
+  const [edit, setEdit] = useState<(Omit<AdminTemplate, 'id'> & { id?: string }) | null>(null);
+  const [del, setDel] = useState<AdminTemplate | null>(null);
+  const s = useSaver();
+  return (
+    <div className="stack">
+      <div className="row between wrap">
+        <h2 className="headline-s">Antwortvorlagen</h2>
+        <button className="btn filled" onClick={() => { s.setError(null); setEdit({ title: '', body: 'Hallo {Name},\n\n\n\nViele Grüße\n{Bearbeiter}', active: true, sort_order: 0 }); }}><Icon name="add" /> Neu</button>
+      </div>
+      <p className="body-m muted">Fertige Antworten, die der Support im Ticket über „Vorlage einfügen“ übernimmt.</p>
+      <Help>Platzhalter: {PLACEHOLDER_HELP}. Standardlösungen unterstützen dieselben Platzhalter.</Help>
+      <ErrorBanner error={list.error} />
+      {list.loading ? <ListSkeleton /> : list.data?.items.length ? (
+        <div className="grid cols-2">{list.data.items.map((x) => (
+          <div key={x.id} className="card stack">
+            <span className="row between"><span className="title-m">{x.title}</span>
+              <span className="row nowrap">
+                <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => { s.setError(null); setEdit(x); }}><Icon name="edit" /></button>
+                <button className="icon-btn danger-text" aria-label={`${x.title} löschen`} onClick={() => setDel(x)}><Icon name="delete" /></button>
+              </span></span>
+            {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}
+            <p className="body-m muted pre">{x.body}</p>
+          </div>
+        ))}</div>
+      ) : <EmptyState title="Noch keine Antwortvorlagen" />}
+      <Dialog open={!!edit} title={edit?.id ? 'Vorlage bearbeiten' : 'Neue Vorlage'} onClose={() => setEdit(null)}
+        actions={<><button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy || !edit?.title.trim() || !edit?.body.trim()} onClick={() => edit && void s.save(() => {
+            const body = { title: edit.title.trim(), body: edit.body, active: edit.active, sortOrder: edit.sort_order };
+            return edit.id ? api.put(`/api/admin/reply-templates/${edit.id}`, body) : api.post('/api/admin/reply-templates', body);
+          }, 'Vorlage gespeichert', () => { setEdit(null); list.reload(); })}>Speichern</button></>}>
+        {edit ? (
+          <>
+            <ErrorBanner error={s.error} />
+            <div className="field"><label htmlFor="rt-t">Titel</label><input id="rt-t" className="input" maxLength={120} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rt-b">Text</label><textarea id="rt-b" className="textarea" rows={8} maxLength={5000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
+              <span className="supporting">Platzhalter: {PLACEHOLDER_HELP}</span></div>
+            <div className="field"><label htmlFor="rt-o">Reihenfolge</label><input id="rt-o" type="number" className="input" value={edit.sort_order} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) || 0 })} /></div>
+            <label className="checkbox"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktiv</label>
+          </>
+        ) : null}
+      </Dialog>
+      <Dialog open={!!del} title="Vorlage löschen?" onClose={() => setDel(null)}
+        actions={<><button className="btn text" onClick={() => setDel(null)}>Abbrechen</button>
+          <button className="btn filled danger" disabled={s.busy} onClick={() => del && void s.save(() => api.post(`/api/admin/reply-templates/${del.id}/delete`), 'Vorlage gelöscht', () => { setDel(null); list.reload(); })}>Löschen</button></>}>
+        <p className="body-m">„{del?.title}“ wird gelöscht.</p>
+      </Dialog>
+    </div>
+  );
+}
+
 /* =============================================================== Feldbausteine */
 type Block = { label: string; icon: string; fields: (names: (base: string) => string) => FieldDef[] };
 const PN_FIELD = { pattern: '^[169][0-9]{7}$', maxLength: 8, help: '8 Ziffern, beginnt mit 1, 6 oder 9' };
@@ -744,8 +1106,6 @@ interface KcUserRow {
   } | null;
   /** wegen Inaktivität vom täglichen Job gesperrt (sonst null) */
   lockedInactiveAt?: string | null;
-  /** eigene Dienststelle der Person */
-  homeSite?: string | null;
   /** letzte Anmeldung/Aktivität im Portal; null = noch nie angemeldet */
   lastLoginAt?: string | null;
 }
@@ -870,26 +1230,17 @@ function UsersAdmin() {
   const { me } = useAuth();
   const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
-  // ?q=…: Link von der Übersicht der Dienststellen direkt zur Person
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
+  const [q, setQ] = useState('');
   const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
-  const [site, setSite] = useState('all');
-  const [applied, setApplied] = useState(q);
+  const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
   const enabled = status.data?.enabled === true;
   const list = useApi(
-    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status, site }) : Promise.resolve(null)),
-    [applied, page, enabled, filter, site],
+    () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }) : Promise.resolve(null)),
+    [applied, page, enabled, filter],
   );
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
   const [reason, setReason] = useState('');
-  const sites = useApi(() => api.get<{ items: StaffSite[]; accounts: StaffAccount[] }>('/api/admin/sites'), []);
-  const siteList = sites.data?.items ?? [];
-  const staff = (id: string) => sites.data?.accounts.find((a) => a.sub === id);
-  // Dienststellen beim Wechsel zu UHD oder Admin: ohne Zuordnung hätte das Konto keinen Zugriff
-  const [grant, setGrant] = useState<Access>({ siteIds: [], views: null });
-  const [editSites, setEditSites] = useState<StaffAccount | null>(null);
   const [access, setAccess] = useState<KcUserRow | null>(null);
   const [del, setDel] = useState<KcUserRow | null>(null);
   const [exp, setExp] = useState<KcUserRow | null>(null);
@@ -905,10 +1256,10 @@ function UsersAdmin() {
     const p = pending;
     void s.save(
       () => (p.role
-        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason, ...(p.role !== 'user' ? grant : {}) })
+        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason })
         : api.put(`/api/admin/users/${p.user.id}/enabled`, { enabled: !!p.enable, reason })),
       p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
-      () => { setPending(null); setReason(''); list.reload(); info.reload(); sites.reload(); },
+      () => { setPending(null); setReason(''); list.reload(); info.reload(); },
     );
   };
 
@@ -934,21 +1285,6 @@ function UsersAdmin() {
         </div>
       ) : null}
 
-      {/* Rollen kommen dann aus Keycloak, die Dienststellen aber immer aus dem Portal */}
-      {status.data && !enabled ? (
-        <section className="card stack" aria-labelledby="staff-title">
-          <h3 id="staff-title" className="title-l row gap-sm"><Icon name="users_group" /> UHD und Administration</h3>
-          <ErrorBanner error={sites.error} />
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>Person</th><th>Rolle im Portal</th><th>Dienststelle</th></tr></thead>
-            <tbody>{(sites.data?.accounts ?? []).map((a) => (
-              <tr key={a.sub}><td><strong>{a.name}</strong><br /><span className="mono body-s muted">{a.username}</span></td><td>{a.admin ? 'Admin' : 'UHD'}</td>
-                <td><AccessCell a={a} items={siteList} onEdit={() => setEditSites(a)} /></td></tr>
-            ))}</tbody>
-          </table></div>
-        </section>
-      ) : null}
-
       {enabled ? (
         <>
           <div className="toolbar">
@@ -957,16 +1293,8 @@ function UsersAdmin() {
               <label htmlFor="u-search" className="sr-only">Benutzer suchen</label>
               <input id="u-search" className="input" type="search" placeholder="Name, Benutzername oder E-Mail" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <UserFilters idPrefix="u-search" value={filter} onChange={(f) => { setPage(1); setFilter(f); if (f === NO_FILTER) setSite('all'); }} />
-            {siteList.length > 1 ? <>
-              <label className="sr-only" htmlFor="u-search-site">Dienststelle</label>
-              <select id="u-search-site" className="select" value={site} onChange={(e) => { setPage(1); setSite(e.target.value); }}>
-                <option value="all">Alle Dienststellen</option>
-                {siteList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                <option value="none">Ohne Dienststelle</option>
-              </select>
-            </> : null}
-            <button className="icon-btn" aria-label="Aktualisieren" onClick={() => { list.reload(); sites.reload(); }}><Icon name="refresh" /></button>
+            <UserFilters idPrefix="u-search" value={filter} onChange={(f) => { setPage(1); setFilter(f); }} />
+            <button className="icon-btn" aria-label="Aktualisieren" onClick={list.reload}><Icon name="refresh" /></button>
           </div>
           <ErrorBanner error={list.error ?? s.error} />
           {list.data?.inactivity && list.data.inactivity.lockAfterDays > 0 ? (
@@ -1009,7 +1337,7 @@ function UsersAdmin() {
           {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
             <>
               <div className="table-wrap"><table className="data">
-                <thead><tr><th>Person</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle und Dienststelle</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
+                <thead><tr><th>Person</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle im Portal</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
                 <tbody>{list.data.items.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
@@ -1033,13 +1361,11 @@ function UsersAdmin() {
                       <div className="segmented segmented-sm" role="group" aria-label={`Rolle für ${u.name}`}>
                         {ROLE_OPTIONS.map((r) => (
                           <button key={r.value} type="button" aria-pressed={u.role === r.value} disabled={s.busy}
-                            onClick={() => { if (u.role !== r.value) { setReason(''); const a = staff(u.id); const own = siteList.length === 1 ? siteList : siteList.filter((x) => (a?.siteIds.length ? a.siteIds.includes(x.id) : x.name === u.homeSite)); setGrant({ siteIds: own.map((x) => x.id), views: a?.views ?? null }); setPending({ user: u, role: r.value }); } }}>
+                            onClick={() => { if (u.role !== r.value) { setReason(''); setPending({ user: u, role: r.value }); } }}>
                             {u.role === r.value ? <Icon name="check" size={16} /> : null}{r.label}
                           </button>
                         ))}
                       </div>
-                      {u.role === 'user' ? <div className="access-cell body-s">{u.homeSite ?? <span className="muted">Noch keine Dienststelle gewählt</span>}</div>
-                        : staff(u.id) ? <AccessCell a={staff(u.id)!} items={siteList} onEdit={() => setEditSites(staff(u.id)!)} /> : <SiteCell name={u.name} />}
                     </td>
                     <td>
                       <div className="row-actions">
@@ -1084,7 +1410,6 @@ function UsersAdmin() {
         </>
       ) : null}
 
-      {editSites ? <StaffAccessDialog a={editSites} items={siteList} self={editSites.sub === me.sub} onClose={() => setEditSites(null)} onSaved={() => { sites.reload(); list.reload(); }} /> : null}
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
       {exp ? <DataExportDialog user={exp} onClose={() => setExp(null)} /> : null}
 
@@ -1093,7 +1418,7 @@ function UsersAdmin() {
       <Dialog open={!!pending} title={pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
         actions={<>
           <button className="btn text" onClick={() => setPending(null)}>Abbrechen</button>
-          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy || (!!pending?.role && pending.role !== 'user' && !grant.siteIds.length)} onClick={confirm}>Bestätigen</button>
+          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy} onClick={confirm}>Bestätigen</button>
         </>}>
         {pending ? (
           <>
@@ -1103,17 +1428,12 @@ function UsersAdmin() {
                 ? <><strong>{pending.user.name}</strong>: {ROLE_LABEL[pending.user.role]} → <strong>{ROLE_LABEL[pending.role]}</strong></>
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
-            {pending.role === 'first-level' || pending.role === 'admin' ? (
-              <AccessFields value={grant} onChange={setGrant} items={siteList} admin={pending.role === 'admin'} required />
-            ) : null}
             {(pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
               : pending.role === 'admin' || pending.role === 'first-level'
                 ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
                 : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
-            {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" /><div>{seesAll(grant, siteList)
-              ? 'Verwaltet das ganze Portal: alle Dienststellen, Audit-Log, Katalog, Workflow und Benutzerverwaltung.'
-              : 'Verwaltet nur die Dienststellen, zu denen das Konto gehört: Tickets, Konten, Zeiten, Fristen, Hinweis, Lösungen, Vorlagen und Links.'} Zwei-Faktor-Authentisierung ist Pflicht.</div></div> : null}
+            {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" />Administratoren haben Zugriff auf Audit-Log, Katalog, Workflow und Benutzerverwaltung. Zwei-Faktor-Authentisierung ist Pflicht.</div> : null}
             <div className="field">
               <label htmlFor="r-reason">Begründung / Ticketnummer (wird im Audit-Log gespeichert)</label>
               <input id="r-reason" className="input" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="z. B. SR-001234, Wechsel ins UHD-Team" />
@@ -1188,13 +1508,12 @@ function AuditAdmin() {
 }
 
 /* =============================================================== Rahmen */
-/** site: auch für die Administration einzelner Dienststellen */
-interface Section { to: string; label: string; icon: string; desc: string; end?: boolean; site?: string }
+interface Section { to: string; label: string; icon: string; desc: string; end?: boolean }
 const GROUPS: { title: string; items: Section[] }[] = [
   { title: 'Betrieb', items: [
     { to: '/admin', label: 'Übersicht', icon: 'dns', end: true, desc: 'Kennzahlen und Systemzustand auf einen Blick.' },
     { to: '/admin/zugang', label: 'Zugang & Wartung', icon: 'lock', desc: 'Portal für Mitarbeitende sperren oder eine Wartung planen.' },
-    { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.', site: 'Hinweisbanner für die eigene Dienststelle.' },
+    { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.' },
     { to: '/admin/golive', label: 'Go-live', icon: 'check', desc: 'Checkliste vor dem Start für alle.' },
     { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat', desc: 'Pilotgruppe verwalten und Rückmeldungen auswerten.' },
     { to: '/admin/dokumente', label: 'Dokumente', icon: 'certificate', desc: 'Handbücher und Konzepte in der installierten Fassung.' },
@@ -1202,32 +1521,28 @@ const GROUPS: { title: string; items: Section[] }[] = [
   { title: 'Service', items: [
     { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category', desc: 'Kategorien, Anträge und ihre Formularfelder.' },
     { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
-    { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage je Dienststelle.', site: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
-    { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.', site: 'Eigene Lösungen und Vorlagen; die gemeinsamen pflegt die Administration des Portals.' },
+    { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
+    { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
-    { to: '/admin/dienststellen', label: 'Dienststellen', icon: 'building', desc: 'Alle Dienststellen im Blick: offene Tickets, Team, Einrichtung und Einstellungen.' },
+    { to: '/admin/links', label: 'Rechte: Links', icon: 'bookmark', desc: 'Wer die Seite „Links“ sehen und bearbeiten darf.' },
     { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
     { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
     { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
   ] },
 ];
-const SITE_GROUPS = GROUPS.map((g) => ({ ...g, items: g.items.flatMap((x) => (x.site ? [{ ...x, desc: x.site }] : [])) })).filter((g) => g.items.length);
+const SECTIONS = GROUPS.flatMap((g) => g.items);
 
 export default function Admin() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { hasRole } = useAuth();
-  const portal = hasRole('admin');
-  const groups = portal ? GROUPS : SITE_GROUPS;
-  const sections = groups.flatMap((g) => g.items);
-  const cur = [...sections].sort((a, b) => b.to.length - a.to.length).find((x) => (x.end ? pathname === x.to || pathname === `${x.to}/` : pathname.startsWith(x.to))) ?? sections[0]!;
+  const cur = [...SECTIONS].sort((a, b) => b.to.length - a.to.length).find((x) => (x.end ? pathname === x.to || pathname === `${x.to}/` : pathname.startsWith(x.to))) ?? SECTIONS[0]!;
   return (
     <div className="admin-layout">
       <nav className="admin-nav" aria-label="Admin-Bereiche">
         <h1 className="title-l admin-nav-title">Administration</h1>
-        {groups.map((g) => (
+        {GROUPS.map((g) => (
           <div key={g.title} className="admin-nav-group">
             <span className="label-m muted">{g.title}</span>
             {g.items.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="admin-nav-item"><Icon name={t.icon} size={18} />{t.label}</NavLink>)}
@@ -1239,37 +1554,30 @@ export default function Admin() {
           <span className="title-l" aria-hidden="true">Administration</span>
           <label htmlFor="admin-section" className="label-m muted">Bereich</label>
           <select id="admin-section" className="select" value={cur.to} onChange={(e) => navigate(e.target.value)}>
-            {groups.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((t) => <option key={t.to} value={t.to}>{t.label}</option>)}</optgroup>)}
+            {GROUPS.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((t) => <option key={t.to} value={t.to}>{t.label}</option>)}</optgroup>)}
           </select>
         </div>
         <header className="admin-head">
           <h2 className="headline-m">{cur.label}</h2>
           <p className="muted body-m">{cur.desc}</p>
         </header>
-        {portal ? <Routes>
+        <Routes>
           <Route index element={<Overview />} />
           <Route path="zugang" element={<div className="admin-cols"><AccessLockAdmin /><MaintenanceAdmin /></div>} />
           <Route path="mitteilungen" element={<div className="admin-cols"><div className="stack"><AnnouncementAdmin /><ChangelogAdmin /></div><PrivacyAdmin /></div>} />
           <Route path="katalog" element={<CatalogAdmin />} />
           <Route path="workflow" element={<WorkflowAdmin />} />
-          <Route path="sla" element={<SiteTabs label="Dienststelle">{(site) => <SlaAdmin key={site.id} site={site} />}</SiteTabs>} />
+          <Route path="sla" element={<SlaAdmin />} />
           <Route path="golive" element={<GoLiveAdmin />} />
           <Route path="dokumente" element={<DocumentsAdmin />} />
           <Route path="pilot" element={<div className="admin-cols wide-first"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />
-          <Route path="dienststellen/*" element={<SitesAdmin />} />
-          <Route path="standorte" element={<Navigate to="/admin/dienststellen" replace />} />
-          <Route path="links" element={<Navigate to="/admin/dienststellen/rechte" replace />} />
+          <Route path="links" element={<LinksAccessAdmin />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />
           <Route path="sicherheit" element={<SecurityAdmin />} />
           <Route path="audit" element={<AuditAdmin />} />
-        </Routes> : <Routes>
-          <Route path="mitteilungen" element={<AnnouncementAdmin />} />
-          <Route path="sla" element={<SiteTabs label="Dienststelle">{(site) => <SlaAdmin key={site.id} site={site} />}</SiteTabs>} />
-          <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
-          <Route path="*" element={<Navigate to="/admin/mitteilungen" replace />} />
-        </Routes>}
+        </Routes>
       </div>
     </div>
   );

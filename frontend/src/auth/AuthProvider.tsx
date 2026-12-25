@@ -1,9 +1,8 @@
-import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
-import type { Me, Role, SiteRef } from '../api/types';
+import type { Me, Role } from '../api/types';
 import { SessionBanner } from '../components/SessionBanner';
-import { HomeSiteGate } from '../components/HomeSite';
 import { PageLoader } from '../components/ui';
 import { PrivacyGate, type PrivacyInfo } from '../components/Privacy';
 import { accountUrl, initKeycloak, loadRuntimeConfig, logout } from './keycloak';
@@ -11,8 +10,6 @@ import { accountUrl, initKeycloak, loadRuntimeConfig, logout } from './keycloak'
 interface AuthState {
   me: Me;
   hasRole: (...roles: Role[]) => boolean;
-  /** nach dem Ändern der eigenen Dienststelle */
-  setHomeSite: (site: SiteRef) => void;
 }
 
 const AuthCtx = createContext<AuthState | null>(null);
@@ -31,7 +28,7 @@ function bootstrapOnce(): Promise<Me> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null>(null);
+  const [state, setState] = useState<AuthState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
   // Datenschutzerklärung beim ersten Login bzw. nach neuer Version bestätigen lassen
@@ -41,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     bootstrapOnce().then(async (me) => {
       const p = await api.get<PrivacyInfo>('/api/privacy').catch(() => null);
       if (p?.required) setPrivacy(p);
-      setMe(me);
+      setState({ me, hasRole: (...roles) => me.roles.some((r) => roles.includes(r)) });
     }).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : 'Anmeldung fehlgeschlagen');
       setCode(e instanceof ApiError ? e.code : null);
@@ -53,11 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('srp:portal-locked', onLocked);
     return () => window.removeEventListener('srp:portal-locked', onLocked);
   }, []);
-
-  const state = useMemo<AuthState | null>(() => me && {
-    me, hasRole: (...roles) => me.roles.some((r) => roles.includes(r)),
-    setHomeSite: (homeSite) => setMe({ ...me, homeSite, chooseSite: false }),
-  }, [me]);
 
   if (error && code === 'portal_locked') {
     return (
@@ -100,9 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   if (!state) return <PageLoader label="Anmeldung über Keycloak …" />;
   if (privacy) return <PrivacyGate info={privacy} onAccepted={() => setPrivacy(null)} />;
-  if (state.me.chooseSite) return <HomeSiteGate sites={state.me.homeChoices} onChosen={state.setHomeSite} />;
-  // key: nach einem Wechsel der Dienststelle laden alle Seiten ihre Daten neu
-  return <AuthCtx.Provider value={state}><Fragment key={state.me.homeSite?.id}>{children}</Fragment><SessionBanner /></AuthCtx.Provider>;
+  return <AuthCtx.Provider value={state}>{children}<SessionBanner /></AuthCtx.Provider>;
 }
 
 export function useAuth(): AuthState {

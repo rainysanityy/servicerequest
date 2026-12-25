@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { fmtDateTime } from '../util/format';
-import { may } from '../util/rights';
 import { Icon } from './Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from './ui';
 
@@ -101,8 +100,6 @@ export function VerificationCard({ waiting, onChange }: { waiting: number; onCha
 
 interface Row extends Verification {
   sub: string; name: string; username: string; email: string | null; roles: string[]; pending_approvals: number;
-  /** eigene Dienststelle der Person */
-  site_name: string | null;
 }
 const STATE: Record<VerificationState, { label: string; tone: string }> = {
   requested: { label: 'beantragt', tone: 'tone-warning' },
@@ -120,7 +117,6 @@ type Action = 'approve' | 'reject' | 'revoke' | 'delete';
 export function ApproverVerifications() {
   const { me, hasRole } = useAuth();
   const isAdmin = hasRole('admin');
-  const canEdit = may(me, 'approvers', 'write');
   const [filter, setFilter] = useState<Filter | null>(null);
   const [q, setQ] = useState('');
   const list = useApi(() => api.get<{ items: Row[]; counts: { requested: number; approved: number; closed: number } }>(
@@ -188,7 +184,7 @@ export function ApproverVerifications() {
             return (
               <tr key={r.sub}>
                 <td><strong>{r.name}</strong><br /><span className="body-s muted">{r.email ?? '–'} · <span className="mono">{r.username}</span></span></td>
-                <td>{r.department}{(me.seesAllSites || me.viewSites.length > 1) && r.site_name ? <div className="body-s muted">{r.site_name}</div> : null}{r.note ? <div className="body-s muted">„{r.note}“</div> : null}</td>
+                <td>{r.department}{r.note ? <div className="body-s muted">„{r.note}“</div> : null}</td>
                 <td>
                   {r.state === 'requested' ? <span className="body-s">{fmtDateTime(r.requested_at)}</span>
                     : r.state === 'approved' ? <span className="body-s">{r.decided_at ? fmtDateTime(r.decided_at) : '–'}{r.decided_by_name ? <><br /><span className="muted">von {r.decided_by_name}</span></> : null}</span>
@@ -199,7 +195,7 @@ export function ApproverVerifications() {
                 <td>{r.pending_approvals > 0 ? <span className="chip tone-warning">{r.pending_approvals}</span> : '–'}</td>
                 <td>
                   <span className="row">
-                    {!canEdit ? null : r.state === 'requested' ? (
+                    {r.state === 'requested' ? (
                       <>
                         <button className="btn small filled" disabled={self} title={selfTitle} onClick={() => open(r, 'approve')}><Icon name="check" size={16} />Freischalten</button>
                         <button className="btn small outlined" disabled={self} title={selfTitle} onClick={() => open(r, 'reject')}>Ablehnen</button>

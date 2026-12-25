@@ -204,7 +204,7 @@ jobs:
           PGPASSWORD: apppw
         run: |
           npm ci --ignore-scripts
-          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts test/integration.sites.test.ts test/integration.stats.test.ts
+          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts test/integration.stats.test.ts test/integration.stock.test.ts test/integration.admin-hold.test.ts
 
 
   keycloak:
@@ -258,15 +258,13 @@ jobs:
           grep -q 'Ihre 8-stellige Personalnummer' reg.html || { echo 'Hinweis Personalnummer fehlt'; exit 1; }
           # Keycloak kodiert @ als &#64;
           grep -qE 'Nur dienstliche Adresse: (@|&#64;)firma.example' reg.html || { echo 'Hinweis E-Mail fehlt'; exit 1; }
-          grep -q 'id="dienststelle"' reg.html || { echo 'Feld Dienststelle fehlt'; exit 1; }
           ACTION=$(grep -o 'id="kc-register-form"[^>]*action="[^"]*"' reg.html | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
           test -n "$ACTION"
           curl -s -c jar -b jar -H 'Accept-Language: de' -o res.html "$ACTION" \
             --data-urlencode username=ci.privat --data-urlencode email=ci.privat@gmail.com \
-            --data-urlencode firstName=Ci --data-urlencode lastName=Privat --data-urlencode dienststelle=Freitext \
+            --data-urlencode firstName=Ci --data-urlencode lastName=Privat \
             --data-urlencode password=Ci-Test-Pass-2026! --data-urlencode password-confirm=Ci-Test-Pass-2026!
           grep -q 'dienstliche E-Mail-Adresse verwenden' res.html || { echo 'Domain-Fehlermeldung fehlt'; grep -io 'kc-feedback[^<]*<[^<]*' res.html | head; exit 1; }
-          grep -q 'Dienststelle aus der Liste' res.html || { echo 'Freitext als Dienststelle nicht abgelehnt'; exit 1; }
           grep -q '8-stellige Personalnummer' res.html || { echo 'Fehlermeldung Personalnummer fehlt'; exit 1; }
           ADM=$(curl -sf -d grant_type=password -d client_id=admin-cli -d username=bootstrap -d password=bootstrap \
             "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token)
@@ -558,7 +556,7 @@ jobs:
           # Datenbank: nur die Sichten stats_*, keine Tabellen, nur lesend
           GPW=$(cat secrets/grafana_db_password)
           g() { docker compose exec -T -e PGPASSWORD="$GPW" db psql -h 127.0.0.1 -U portal_grafana -d portal -v ON_ERROR_STOP=1 -qtA "$@"; }
-          test "$(g -c 'SELECT count(DISTINCT day) FROM stats_backlog_daily')" = 401
+          test "$(g -c 'SELECT count(*) FROM stats_backlog_daily')" = 401
           if g -c 'SELECT count(*) FROM tickets' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
           if g -c 'SELECT count(*) FROM user_profiles' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
           test "$(g -c 'SHOW transaction_read_only')" = on

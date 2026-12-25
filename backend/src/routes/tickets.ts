@@ -2,8 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole } from '../auth.js';
-import { allows, levelOf, requireRight, scopeOf, seesSite, personSql, siteIds } from '../siteAccess.js';
-import { siteForNewTicket } from '../sites.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { parseFormData, type FormSchema } from '../formSchema.js';
@@ -29,8 +27,6 @@ const CreateTicket = z
     beneficiaries: BeneficiariesInput.optional(),
     // Nur UHD/Administration: Ticket im Auftrag einer anderen Person anlegen (z. B. nach einem Anruf)
     onBehalfOf: z.string().min(1).max(255).optional(),
-    // Dienststelle, deren UHD das Ticket bearbeitet; darf nur fehlen, wenn es keine Auswahl gibt
-    siteId: uuid.optional(),
   })
   .strict();
 const PeopleQuery = z.object({ q: z.string().trim().min(2).max(100) }).strict();
@@ -84,9 +80,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     const user = mustUser(req);
     const body = CreateTicket.parse(req.body);
     const onBehalf = body.onBehalfOf && body.onBehalfOf !== user.sub ? body.onBehalfOf : null;
-    const scope = await scopeOf(pool, user);
-    if (onBehalf && !allows(levelOf(scope, 'onbehalf'), 'write')) {
-      throw new HttpError(403, 'Sie dürfen keine Tickets für andere Personen anlegen', 'forbidden');
+    if (onBehalf && !hasRole(user, 'first-level', 'admin')) {
+      throw new HttpError(403, 'Tickets für andere Personen legt nur der Service Desk an', 'forbidden');
     }
 
     const result = await withTx(pool, async (c) => {
@@ -94,8 +89,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       let requester = { sub: user.sub, email: user.email, name: user.name || user.username, username: user.username };
       if (onBehalf) {
         const p = (await c.query<{ sub: string; email: string | null; display_name: string; username: string }>(
-          `SELECT sub, email, display_name, username FROM user_profiles WHERE sub = $1 AND ${personSql(2, 'user_profiles')}`,
-          [onBehalf, siteIds(scope, 'onbehalf', 'write')])).rows[0];
+          'SELECT sub, email, display_name, username FROM user_profiles WHERE sub = $1', [onBehalf])).rows[0];
         if (!p) throw new HttpError(422, 'Diese Person hat noch kein Portal-Konto (noch nie angemeldet)', 'person_unknown');
         requester = { sub: p.sub, email: p.email ?? '', name: p.display_name, username: p.username };
       }
@@ -135,15 +129,14 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
         checkBeneficiaries(group, allowedEmailDomains);
       }
 
-      const siteId = await siteForNewTicket(c, body.siteId);
       const now = new Date();
-      const sla = await slaFor(c, prio, now, siteId);
+      const sla = await slaFor(c, prio, now);
       const ins = await c.query<{ id: string; number: string }>(
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
-                              priority, status, response_due_at, due_at, beneficiary_mode, created_by_sub, first_response_at, site_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11,$12, CASE WHEN $12::text IS NULL THEN NULL ELSE now() END, $13) RETURNING id, number`,
+                              priority, status, response_due_at, due_at, beneficiary_mode, created_by_sub, first_response_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11,$12, CASE WHEN $12::text IS NULL THEN NULL ELSE now() END) RETURNING id, number`,
         [requester.sub, it.category_id, it.id, body.title ?? autoTitle(it.name, body.description, it.form_schema as FormSchema, formData), body.description, JSON.stringify(formData), prio, sla.responseDueAt, sla.dueAt, status,
-          group?.mode ?? 'self', onBehalf ? user.sub : null, siteId],
+          group?.mode ?? 'self', onBehalf ? user.sub : null],
       );
       const t = ins.rows[0]!;
       await addEvent(c, t.id, user.sub, 'created', null, status);
@@ -161,27 +154,26 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       await writeAudit(c, req, {
         action: 'ticket.create', entityType: 'ticket', entityId: t.number,
         details: {
-          category: it.category_id, item: it.id, priority: prio, site: siteId, approvalRequested: !!approver,
+          category: it.category_id, item: it.id, priority: prio, approvalRequested: !!approver,
           ...(onBehalf ? { onBehalfOf: requester.username } : {}),
           ...(group ? { beneficiaryMode: group.mode, beneficiaries: beneficiaryCount } : {}),
         },
       });
-      // im Auftrag für eine andere Dienststelle angelegt: Die anlegende Person kann das Ticket danach nicht öffnen
-      return { ...t, visible: !onBehalf || seesSite(scope, siteId) };
+      return t;
     });
     reply.code(201);
     return result;
   });
 
   // ---- Personensuche für „Ticket im Auftrag“ (UHD/Administration) ----------
-  app.get('/api/support/people', { preHandler: requireRight(pool, 'onbehalf', 'write') }, async (req) => {
+  app.get('/api/support/people', { preHandler: requireRole(pool, 'first-level', 'admin') }, async (req) => {
     const { q } = PeopleQuery.parse(req.query);
     const like = `%${likeEscape(q)}%`;
     const { rows } = await pool.query(
-      `SELECT sub, display_name AS name, username, lower(email) AS email, home_site_id
+      `SELECT sub, display_name AS name, username, lower(email) AS email
          FROM user_profiles
-        WHERE (display_name ILIKE $1 OR username ILIKE $1 OR email ILIKE $1) AND ${personSql(2, 'user_profiles')}
-        ORDER BY display_name LIMIT 10`, [like, siteIds(await scopeOf(pool, mustUser(req)), 'onbehalf', 'write')]);
+        WHERE display_name ILIKE $1 OR username ILIKE $1 OR email ILIKE $1
+        ORDER BY display_name LIMIT 10`, [like]);
     return { items: rows };
   });
 
@@ -238,9 +230,9 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
         WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = ANY($1::text[]) AND t.requester_sub <> $2`,
       [await approverEmailsFor(pool, user.email), user.sub],
     );
-    const vr = allows(levelOf(await scopeOf(pool, user), 'approvers'), 'read')
-      ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
-          WHERE v.state = 'requested' AND v.sub <> $1 AND ${personSql(2)}`, [user.sub, siteIds(await scopeOf(pool, user), 'approvers')])).rows[0]?.n ?? '0'
+    const support = user.roles.some((r) => r === 'first-level' || r === 'admin');
+    const vr = support
+      ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications WHERE state = 'requested' AND sub <> $1`, [user.sub])).rows[0]?.n ?? '0'
       : undefined;
     return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0', ...(vr !== undefined ? { approver_requests: vr } : {}) };
   });
@@ -264,18 +256,18 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     await withTx(pool, async (c) => {
       const t = await lockTicketForUser(c, id, user);
       const isRequester = t.requester_sub === user.sub;
-      const isSupport = hasRole(t.actor, 'first-level', 'admin');
+      const isSupport = user.roles.includes('first-level') || user.roles.includes('admin');
       if (body.internal && !isSupport) throw new HttpError(403, 'Interne Notizen sind dem Support vorbehalten', 'forbidden');
       const st = await c.query<{ is_final: boolean }>('SELECT is_final FROM ticket_statuses WHERE code = $1', [t.status]);
       assertNotFinal(!!st.rows[0]?.is_final);
 
-      const role = primaryRole(t.actor);
+      const role = isRequester && !isSupport ? 'user' : primaryRole(user);
       await c.query(
         'INSERT INTO ticket_comments (ticket_id, author_sub, author_role, body, internal) VALUES ($1,$2,$3,$4,$5)',
         [id, user.sub, role, body.body, body.internal],
       );
       await addEvent(c, id, user.sub, 'comment', null, body.internal ? 'internal' : 'public');
-      if (!body.internal) await markFirstResponse(c, t, t.actor);
+      if (!body.internal) await markFirstResponse(c, t, user);
 
       // Antwort auf Rückfrage -> Ticket geht automatisch zurück an den Support
       // Nachricht der anfragenden Person holt ein zurückgestelltes Ticket sofort zurück in die Queue

@@ -2,35 +2,34 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SnackbarProvider } from '../src/components/ui';
-import { StockAlert, StockIssueCard, type SiteStock } from '../src/components/WerkbankStock';
+import { StockAlert, StockIssueCard, type StockState } from '../src/components/WerkbankStock';
 import { mockApi } from './helpers';
 
 vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMock);
 
 const article = (name: string, in_stock: number) => ({ id: name, category: '', manufacturer: '', name, serialized: false, min_quantity: 3, in_stock, low: in_stock < 3, empty: in_stock === 0 });
-const site = (name: string, over: Partial<SiteStock> = {}): SiteStock => ({ id: name, name, articles: [], ...over });
-const text = (...sites: SiteStock[]) => { render(<StockAlert state={{ enabled: true, sites }} />); return screen.queryByRole('status')?.textContent; };
+const stockState = (over: Partial<StockState> = {}): StockState => ({ enabled: true, articles: [], ...over });
+const text = (state: StockState, compact = false) => { render(<StockAlert state={state} compact={compact} />); return screen.queryByRole('status')?.textContent; };
 
-it('Lagerhinweis nennt die Dienststelle, sobald es mehrere gibt', () => {
-  expect(text(site('Haupt', { articles: [article('Dock', 0)] }), site('Neben', { articles: [article('Maus', 1), article('Kabel', 9)] })))
-    .toBe('Haupt: Nicht mehr auf Lager: Dock. Neben: Fast leer: Maus (1/3).');
+it('Lagerhinweis nennt Leeres und fast Leeres', () => {
+  expect(text(stockState({ articles: [article('Dock', 0), article('Maus', 1), article('Kabel', 9)] }))).toBe('Nicht mehr auf Lager: Dock. Fast leer: Maus (1/3).');
 });
-it('eine Dienststelle: ohne Namen', () => { expect(text(site('Neben', { articles: [article('Maus', 1)] }))).toBe('Fast leer: Maus (1/3).'); });
-it('Ausfall der Werkbank steht nur einmal da', () => { expect(text(site('Haupt', { error: 'Weg.' }), site('Neben', { error: 'Weg.' }))).toBe('Weg.'); });
-it('nichts knapp: kein Hinweis', () => { expect(text(site('Haupt', { articles: [article('Dock', 5)] }))).toBeUndefined(); });
+it('Kurzform im Ticket', () => { expect(text(stockState({ articles: [article('Maus', 1)] }), true)).toBe('1 Artikel unter Mindestbestand.'); });
+it('Ausfall der Werkbank', () => { expect(text(stockState({ error: 'Weg.' }))).toBe('Weg.'); });
+it('nichts knapp: kein Hinweis', () => { expect(text(stockState({ articles: [article('Dock', 5)] }))).toBeUndefined(); });
 
 describe('Ausgeben im Ticket', () => {
   const ISSUE = 'POST /api/support/tickets/t1/stock-issue';
   interface Item { positionId: string; articleId: string; deviceId?: string; quantity?: number }
   const items = (body: unknown) => (body as { items: Item[] }).items;
-  const stock = site('Haupt', { articles: [{ ...article('Laptop', 2), serialized: true }, article('Headset', 9), article('Dock', 0)] });
+  const state = stockState({ articles: [{ ...article('Laptop', 2), serialized: true }, article('Headset', 9), article('Dock', 0)] });
   const setup = (reply: (list: Item[]) => unknown) => {
     const onIssued = vi.fn();
     const { calls } = mockApi({
       'GET /api/support/stock/Laptop/devices': [{ id: 'd1', serial_no: 'SN-1', asset_tag: '' }, { id: 'd2', serial_no: 'SN-2', asset_tag: '' }],
       [ISSUE]: ({ body }: { body: unknown }) => reply(items(body)),
     });
-    render(<SnackbarProvider><StockIssueCard ticketId="t1" requesterName="Anna" stock={stock} onIssued={onIssued} /></SnackbarProvider>);
+    render(<SnackbarProvider><StockIssueCard ticketId="t1" requesterName="Anna" state={state} onIssued={onIssued} /></SnackbarProvider>);
     const user = userEvent.setup();
     return { user, onIssued, sent: () => calls.filter((c) => c.method === 'POST').map((c) => c.body),
       add: (name: string) => user.selectOptions(screen.getByLabelText(/auswählen|Weiteres/), name), rows: () => screen.queryAllByRole('listitem') };

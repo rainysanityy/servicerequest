@@ -66,8 +66,8 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/32-admin-dokumente.png" alt="Admin: Dokumente"><br><sub><b>Administration</b> – Handbücher und Konzepte als PDF</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/34-admin-standorte.png" alt="Admin: Übersicht der Dienststellen"><br><sub><b>Dienststellen</b> – offene Tickets, Team und Einrichtung auf einen Blick</sub></td>
     <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -143,12 +143,11 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
 - **Kopplung mit der Admin-Werkbank** (optional, Standard: aus): Lagerhinweis, Geräte und Zubehör direkt aus dem Ticket ausgeben, Karte *Lager* im Ticket
 - *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
-- **Statistik Support-Betrieb** (jede Kennzahl mit kurzer Erklärung, Zielwerte für SLA und Zufriedenheit) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*, jeweils je Dienststelle filterbar
+- **Statistik Support-Betrieb** (jede Kennzahl mit kurzer Erklärung, Zielwerte für SLA und Zufriedenheit) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
-- **Dienststellen**: Übersicht aller Dienststellen (offene Tickets, Team, fehlende Einrichtung) und je Dienststelle eine Seite mit allen Einstellungen; anlegen, Rechte je UHD-Rolle; nur der Hauptstandort sieht andere, je Person einstellbar; Zuordnung der Konten unter *Benutzer & Rollen*; Tickets sieht nur der UHD der gewählten Dienststelle
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
 - **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit; optional rollt die Admin-Werkbank das Zertifikat selbst aus
@@ -220,7 +219,7 @@ sudo srp-ctl ./scripts/prod-setup.sh
 |---|---|
 | `scripts/prod-setup.sh` | geführte Produktiv-Einrichtung (wiederholbar) |
 | `scripts/prod-preflight.sh` | Go-Live-Prüfung: Platzhalter, Zertifikat, Demo-Reste, SELinux, Rootless, Backup, Issuer |
-| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), Personalnummer als Anmeldename, Dienststelle bei der Registrierung, erstes Portal-Admin-Konto |
+| `scripts/keycloak-setup.sh` | Keycloak: 2FA-Pflicht für Rolle `first-level` (UHD + Admin), Personalnummer als Anmeldename, erstes Portal-Admin-Konto |
 | `scripts/update.sh` | Update auf neue Version: Prüfung, Backup, Übernahme, Build, Neustart, Smoke-Test |
 | `scripts/smoke-test.sh` | Funktions- und Sicherheitsprüfung nach Deployment/Update |
 
@@ -232,12 +231,12 @@ inkl. fehlerhaftem Zertifikat, Backup, Restore und `update.sh` – läuft in der
 | Realm-Rolle | Keycloak-Gruppe | Berechtigungen |
 |---|---|---|
 | `user` | `/Mitarbeitende` | Katalog, Requests erstellen, eigene Tickets einsehen/kommentieren, erneut öffnen, zurückziehen, bewerten |
-| `first-level` | `/IT-UHD` | zusätzlich Support-Queue der eigenen Dienststellen, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
+| `first-level` | `/IT-UHD` | zusätzlich Support-Queue, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
 | `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Benutzer & Rollen, Pilot & Feedback, Zugangssperre, Audit-Log, Sicherheit, Zertifikat, Grafana (bearbeiten) |
 
 **Abteilungsleitung** ist keine Keycloak-Rolle, sondern eine Freischaltung im Portal: Die Person beantragt sie unter *Freigaben*, UHD oder Administration prüfen und schalten frei (Tabelle `approver_verifications`). Erst dann kann sie Freigaben entscheiden und Vertretungen eintragen.
 
-Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404, beim UHD auch Tickets anderer Dienststellen). Die Oberfläche blendet nur aus.
+Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404). Die Oberfläche blendet nur aus.
 
 ## Sicherheit
 

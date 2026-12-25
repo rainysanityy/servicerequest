@@ -3,15 +3,11 @@ import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload, t
 import type pg from 'pg';
 import { cleanLine, forbidden, HttpError } from './util.js';
 import { DEFAULT_LOCK_MESSAGE, getAccessLock, isPilotUser } from './accessLock.js';
+import { adminsOnHold } from './adminHold.js';
 import { writeAudit } from './audit.js';
-import type { DbClient } from './db.js';
 
 export const ROLES = ['user', 'first-level', 'admin'] as const;
-/**
- * Zusätzlich zu den Keycloak-Rollen vergibt das Portal 'site-admin': Administration einer Dienststelle, die andere nicht
- * einsehen darf. Solche Konten verlieren hier 'admin', portalweite Routen lehnen sie damit von selbst ab.
- */
-export type Role = (typeof ROLES)[number] | 'site-admin';
+export type Role = (typeof ROLES)[number];
 
 export interface AuthUser {
   sub: string;
@@ -60,7 +56,7 @@ export function remoteJwks(url: string): JWTVerifyGetKey {
 export function extractRoles(payload: JWTPayload): Role[] {
   const realmAccess = payload['realm_access'] as { roles?: unknown } | undefined;
   const raw = Array.isArray(realmAccess?.roles) ? realmAccess.roles : [];
-  const roles = raw.filter((r): r is (typeof ROLES)[number] => typeof r === 'string' && (ROLES as readonly string[]).includes(r));
+  const roles = raw.filter((r): r is Role => typeof r === 'string' && (ROLES as readonly string[]).includes(r));
   // Rollen-Hierarchie: admin ⊃ first-level ⊃ user (Portal-Sicht)
   const set = new Set<Role>(roles);
   if (set.has('admin')) set.add('first-level');
@@ -111,25 +107,6 @@ async function syncProfile(pool: pg.Pool, user: AuthUser): Promise<void> {
 }
 
 /**
- * Wirksame Rollen eines Admin-Kontos nach seinen Dienststellen (user_sites):
- *  - eine davon sieht alle ein und das Konto ist nicht beschränkt (staff_sites.sees_all): Administration des ganzen Portals
- *  - sonst: Administration der eigenen Dienststellen
- *  - keine: UHD-Konto ohne Dienststelle, bis jemand es zuordnet. Ausnahme: Solange noch niemand das ganze Portal
- *    verwaltet (Neuinstallation, Werksreset), bleibt es bei der vollen Administration, sonst käme niemand hinein.
- */
-export async function effectiveRoles(db: DbClient, sub: string, roles: Role[]): Promise<Role[]> {
-  if (!roles.includes('admin')) return roles;
-  const { rows } = await db.query<{ sees_all: boolean }>(
-    'SELECT sees_all FROM staff_sites WHERE sub = $1', [sub]);
-  if (rows.some((r) => r.sees_all)) return roles;
-  if (rows.length) return ['site-admin', 'first-level', 'user'];
-  const other = await db.query(
-    `SELECT 1 FROM user_profiles p JOIN staff_sites s ON s.sub = p.sub AND s.sees_all
-      WHERE 'admin' = ANY(p.roles) LIMIT 1`);
-  return other.rowCount ? ['first-level', 'user'] : roles;
-}
-
-/**
  * Registriert die Authentifizierung für alle /api-Routen außer /api/health*.
  * Jede Anfrage MUSS ein gültiges Bearer-Token tragen (Zero Trust).
  */
@@ -138,13 +115,10 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
 
   app.addHook('onRequest', async (req: FastifyRequest) => {
     if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
-    // Öffentlich, für Anmeldung und Registrierung: Datenschutzerklärung als Text und die Namen der wählbaren Dienststellen
-    if (req.url === '/api/public/privacy.txt' || req.url === '/api/public/sites') return;
+    // einzige öffentliche Ressource: die Datenschutzerklärung als Text (Link auf der Anmeldeseite)
+    if (req.url === '/api/public/privacy.txt') return;
     // Zertifikats-Push der Werkbank: eigene Prüfung (Dienstkonto-Token, IP) in routes/werkbankPush.ts
     if (req.url.startsWith('/api/integration/werkbank/')) return;
-
-    // Anmeldung an Grafana: Token des Clients „grafana“, eigene Prüfung in routes/grafana.ts
-    if (req.routeOptions.url === '/api/grafana/userinfo') return;
 
     const header = req.headers.authorization;
     if (!header || !/^Bearer [A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/.test(header)) {
@@ -157,7 +131,7 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
       if (err instanceof HttpError && err.statusCode === 503) throw err;
       throw new HttpError(401, 'Ungültiges oder abgelaufenes Token', 'invalid_token');
     }
-    req.user.roles = await effectiveRoles(pool, req.user.sub, req.user.roles);
+    if (req.user.roles.includes('admin') && (await adminsOnHold(pool, [req.user.sub])).size) req.user.roles = ['first-level', 'user'];
     if (req.user.roles.length === 0) {
       await writeAudit(pool, req, {
         action: 'auth.denied', entityType: 'route', entityId: req.routeOptions.url ?? req.url, outcome: 'denied',

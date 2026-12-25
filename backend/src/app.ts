@@ -16,8 +16,6 @@ import { securityRoutes } from './routes/security.js';
 import { documentRoutes } from './routes/documents.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
-import { siteRoutes } from './routes/sites.js';
-import { grafanaRoutes } from './routes/grafana.js';
 import { linkRoutes } from './routes/links.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
@@ -32,7 +30,7 @@ import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
 import { werkbankRoutes } from './routes/werkbank.js';
 import { werkbankPushRoutes } from './routes/werkbankPush.js';
-import { siteSender, type WerkbankClient } from './werkbank.js';
+import type { WerkbankClient } from './werkbank.js';
 import { notificationRoutes } from './routes/notifications.js';
 
 export interface BuildOptions {
@@ -155,7 +153,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   registerAuth(app, opts.pool, opts.auth);
 
-  await app.register(catalogRoutes, { pool: opts.pool, kc: opts.kc ?? null });
+  await app.register(catalogRoutes, { pool: opts.pool });
   await app.register(ticketRoutes, { pool: opts.pool, allowedEmailDomains: opts.auth.allowedEmailDomains ?? [] });
   await app.register(approvalRoutes, { pool: opts.pool });
   await app.register(approverRoutes, { pool: opts.pool });
@@ -168,14 +166,6 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(serviceHoursRoutes, { pool: opts.pool });
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(linkRoutes, { pool: opts.pool });
-  await app.register(grafanaRoutes, { pool: opts.pool, auth: opts.auth });
-  const sendSites = siteSender(opts.pool, opts.werkbank ?? null, app.log);
-  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, werkbankUrl: opts.werkbank?.o.baseUrl ?? null, sendSites });
-  if (opts.werkbank) {
-    let timer: NodeJS.Timeout | undefined;
-    app.addHook('onListen', async () => { void sendSites(); timer = setInterval(() => void sendSites(), 15 * 60_000); timer.unref(); });
-    app.addHook('onClose', async () => { clearInterval(timer); });
-  }
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });
@@ -184,7 +174,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
     await app.register(goLiveRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit, pnPattern: opts.personnelNoPattern ?? '^[169][0-9]{7}$' });
   }
-  await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, sendSites, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
+  await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
   await app.register(werkbankRoutes, { pool: opts.pool, wb: opts.werkbank ?? null });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }
@@ -193,8 +183,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   });
   await app.register(werkbankPushRoutes, {
     pool: opts.pool, clientId: opts.werkbankPush?.clientId ?? '', allowCidr: opts.werkbankPush?.allowCidr ?? '',
-    issuer: opts.auth.issuer, jwks: opts.auth.jwks, dir: opts.tls?.dir ?? '/tls', hostname: tlsHost, sendSites,
+    issuer: opts.auth.issuer, jwks: opts.auth.jwks, dir: opts.tls?.dir ?? '/tls', hostname: tlsHost,
   });
+
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: 'not_found', message: 'Nicht gefunden' });

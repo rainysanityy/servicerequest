@@ -189,8 +189,8 @@ async function setupMfa(realmName, role, what) {
 }
 
 // ------------------------------------------------------- 0d. Grafana-Client
-// Vertraulicher Client mit Code-Flow + PKCE. Der flache Claim "portal_roles" nennt dem Portal die Realm-Rollen; es
-// entscheidet bei der Anmeldung über die Grafana-Rolle (nur mit Sicht auf alle Dienststellen, backend/src/routes/grafana.ts).
+// Vertraulicher Client mit Code-Flow + PKCE. Grafana ordnet die Realm-Rollen zu (admin → Editor,
+// first-level → Viewer, sonst kein Zugang); dafür ein flacher Claim "portal_roles" in ID-Token und Userinfo.
 if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
   const origin = `https://${env('PORTAL_HOSTNAME')}`;
   const want = {
@@ -321,16 +321,10 @@ if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
       if (mail.annotations) delete mail.annotations.inputHelperTextAfter;
     }
   }
-  // Dienststelle: Kennung aus der Liste des Portals. Das Theme (js/look.js) macht daraus eine Auswahl. Hier nicht "required",
-  // sonst fragte Keycloak auch bestehende Konten beim Anmelden danach; wer keine hat, wählt sie im Portal.
-  const site = {
-    name: 'dienststelle', displayName: 'Dienststelle', multivalued: false,
-    validations: { length: { max: 36 }, pattern: { pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', 'error-message': 'Bitte Ihre Dienststelle aus der Liste auswählen.' } },
-    permissions: { view: ['admin', 'user'], edit: ['admin', 'user'] },
-  };
-  if (attr('dienststelle')) Object.assign(attr('dienststelle'), site); else up.attributes.push(site);
+  // Dienststelle bei der Registrierung ist zurückgestellt: das Feld wieder entfernen, falls es schon angelegt war
+  up.attributes = up.attributes.filter((a) => a.name !== 'dienststelle');
   await api('PUT', '/users/profile', up);
-  log(`✓ Registrierung: Hinweise, Dienststelle und Domain-Prüfung${domains.length ? ` (${domains.join(', ')})` : ' (keine Domain-Einschränkung)'}`);
+  log(`✓ Registrierung: Hinweise und Domain-Prüfung${domains.length ? ` (${domains.join(', ')})` : ' (keine Domain-Einschränkung)'}`);
 }
 
 // ------------------------------------------------------- 0. Adressen des SPA-Clients

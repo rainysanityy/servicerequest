@@ -1,22 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole } from '../auth.js';
+import { requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
-import { withTx, type DbClient } from '../db.js';
-import { assertManages, homeSite } from '../siteAccess.js';
-import { line, notFound, text, uuid } from '../util.js';
+import { withTx } from '../db.js';
+import { line, text } from '../util.js';
 import { dayKey, germanHolidays, type Closure } from '../holidays.js';
 import { invalidateSchedule } from '../workflow.js';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit im Format HH:MM');
 const Range = z.object({ open: time, close: time }).strict();
-export const SitePhone = z.string().trim().max(60).regex(/^[0-9+ /().,;:A-Za-zÄÖÜäöüß-]*$/, 'Telefonnummer enthält ungültige Zeichen').default('');
 const Body = z.object({
-  siteId: uuid,
-  /** Service Desk dieser Dienststelle; leer = Nummer aus der Installation */
-  phone: SitePhone,
   days: z.array(z.object({
     weekday: z.number().int().min(1).max(7),
     ranges: z.array(Range).max(4),           // z. B. vormittags und nachmittags (Mittagspause)
@@ -63,23 +58,20 @@ export function summarize(days: Day[]): string {
   return parts.length ? parts.join(' · ') : 'derzeit keine Servicezeiten';
 }
 
-async function load(db: DbClient, siteId: string, now = new Date()) {
-  const site = (await db.query<{ id: string; name: string; phone: string; hours_note: string; holidays: boolean }>(
-    'SELECT id, name, phone, hours_note, holidays FROM sites WHERE id = $1', [siteId])).rows[0];
-  if (!site) throw notFound();
+async function load(db: pg.Pool | pg.PoolClient, now = new Date()) {
   const { rows } = await db.query<{ weekday: number; open: string; close: string }>(
     `SELECT weekday, to_char(open_time, 'HH24:MI') AS open, to_char(close_time, 'HH24:MI') AS close
-       FROM service_hour_ranges WHERE site_id = $1 ORDER BY weekday, open_time`, [siteId]);
+       FROM service_hour_ranges ORDER BY weekday, open_time`);
   const days: Day[] = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
     weekday, ranges: rows.filter((r) => r.weekday === weekday).map(({ open, close }) => ({ open, close })),
   }));
+  const settings = new Map((await db.query<{ key: string; value: string }>(
+    `SELECT key, value FROM portal_settings WHERE key IN ('service_hours.note', 'service_hours.holidays')`)).rows.map((r) => [r.key, r.value]));
+  const holidays = settings.get('service_hours.holidays') !== 'off';
+  const today = dayKey(now);
   const closures = (await db.query<{ date: string; label: string }>(
-    `SELECT to_char(day, 'YYYY-MM-DD') AS date, label FROM service_closures WHERE site_id = $1 AND day >= $2::date ORDER BY day`, [siteId, dayKey(now)])).rows;
-  const next = upcoming(days, site.holidays, closures, now);
-  return {
-    site: { id: site.id, name: site.name }, phone: site.phone, days, note: site.hours_note, summary: summarize(days),
-    holidays: site.holidays, closures, ...next, openNow: !next.closedToday && openNow(days, now),
-  };
+    `SELECT to_char(day, 'YYYY-MM-DD') AS date, label FROM service_closures WHERE day >= $1::date ORDER BY day`, [today])).rows;
+  return { days, note: settings.get('service_hours.note') ?? '', summary: summarize(days), holidays, closures, ...upcoming(days, holidays, closures, now) };
 }
 
 /**
@@ -110,45 +102,38 @@ export function openNow(days: Day[], now = new Date()): boolean {
 
 export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
-  const admin = requireRole(pool, 'admin', 'site-admin');
+  const admin = requireRole(pool, 'admin');
 
-  /** Zeiten der eigenen Dienststelle; solange keine gewählt ist, die der ersten. */
-  app.get('/api/service-hours', { preHandler: anyRole }, async (req) => {
-    const home = await homeSite(pool, mustUser(req).sub);
-    const id = home?.id ?? (await pool.query<{ id: string }>('SELECT id FROM sites WHERE active ORDER BY sort_order, lower(name) LIMIT 1')).rows[0]?.id;
-    if (!id) throw notFound();
-    return load(pool, id);
-  });
-
-  app.get('/api/admin/service-hours', { preHandler: admin }, async (req) => {
-    const { siteId } = z.object({ siteId: uuid }).strict().parse(req.query);
-    await assertManages(pool, req, siteId);
-    return load(pool, siteId);
+  app.get('/api/service-hours', { preHandler: anyRole }, async () => {
+    const r = await load(pool);
+    return { ...r, openNow: !r.closedToday && openNow(r.days) };
   });
 
   app.put('/api/admin/service-hours', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
     const body = Body.parse(req.body);
-    await assertManages(pool, req, body.siteId);
     const result = await withTx(pool, async (c) => {
-      const site = await c.query('UPDATE sites SET phone = $2, hours_note = $3, holidays = $4, hours_checked = TRUE, updated_at = now() WHERE id = $1',
-        [body.siteId, body.phone, body.note, body.holidays]);
-      if (!site.rowCount) throw notFound();
-      await c.query('DELETE FROM service_hour_ranges WHERE site_id = $1', [body.siteId]);
+      await c.query('DELETE FROM service_hour_ranges');
       for (const d of body.days) {
         for (const r of d.ranges) {
-          await c.query('INSERT INTO service_hour_ranges (site_id, weekday, open_time, close_time) VALUES ($1, $2, $3, $4)', [body.siteId, d.weekday, r.open, r.close]);
+          await c.query('INSERT INTO service_hour_ranges (weekday, open_time, close_time) VALUES ($1, $2, $3)', [d.weekday, r.open, r.close]);
         }
       }
-      await c.query('DELETE FROM service_closures WHERE site_id = $1', [body.siteId]);
-      for (const cl of body.closures) await c.query('INSERT INTO service_closures (site_id, day, label) VALUES ($1, $2, $3)', [body.siteId, cl.date, cl.label]);
-      const r = await load(c, body.siteId);
+      await c.query(
+        `INSERT INTO portal_settings (key, value) VALUES ('service_hours.note', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [body.note]);
+      await c.query(
+        `INSERT INTO portal_settings (key, value) VALUES ('service_hours.holidays', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [body.holidays ? 'on' : 'off']);
+      await c.query('DELETE FROM service_closures');
+      for (const cl of body.closures) await c.query('INSERT INTO service_closures (day, label) VALUES ($1, $2)', [cl.date, cl.label]);
+      const r = await load(c);
       await writeAudit(c, req, {
         action: 'admin.service_hours.update', entityType: 'settings', entityId: 'service_hours',
-        details: { site: r.site.name, phone: body.phone, summary: r.summary, note: body.note, holidays: body.holidays, closures: body.closures.length },
+        details: { summary: r.summary, note: body.note, holidays: body.holidays, closures: body.closures.length },
       });
       return r;
     });
     invalidateSchedule();
-    return result;
+    return { ...result, openNow: !result.closedToday && openNow(result.days) };
   });
 }

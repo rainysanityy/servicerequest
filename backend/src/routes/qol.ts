@@ -2,14 +2,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { getAccessLock, saveAccessLock } from '../accessLock.js';
-import { mustUser, requireRole, type AuthUser } from '../auth.js';
+import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { ACTIVE_DELEGATION, todayBerlin } from '../delegation.js';
 import { fillPlaceholders } from '../placeholders.js';
-import { addEvent, lockTicketForSupport, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
-import { assertAssignable, scopeOf, seesSite, siteIds, assertManages, contentSql } from '../siteAccess.js';
-import { assertSite } from '../sites.js';
+import { addEvent, lockTicketForUser, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, priority, text, uuid } from '../util.js';
 import { isVerifiedApprover, isVerifiedApproverEmail } from './approvers.js';
 import { allowedTargets, loadTransitions, slaFor, statusTimestampsSql } from '../workflow.js';
@@ -38,7 +36,7 @@ const Bulk = z.object({
   until: z.string().datetime({ offset: true }).nullable().optional(),
   note: text(0, 300).default(''),
 }).strict();
-const Template = z.object({ title: line(1, 120), body: text(1, 5000), active: z.boolean().default(true), sortOrder: z.number().int().min(0).max(10_000).default(0), siteId: uuid.nullable().default(null) }).strict();
+const Template = z.object({ title: line(1, 120), body: text(1, 5000), active: z.boolean().default(true), sortOrder: z.number().int().min(0).max(10_000).default(0) }).strict();
 const Maintenance = z.object({
   startsAt: z.string().datetime({ offset: true }),
   endsAt: z.string().datetime({ offset: true }),
@@ -51,7 +49,6 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const support = requireRole(pool, 'first-level', 'admin');
   const admin = requireRole(pool, 'admin');
-  const siteAdmin = requireRole(pool, 'admin', 'site-admin');
 
   /* ======================================================== Zufriedenheit */
   app.post('/api/tickets/:id/feedback', { preHandler: anyRole, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -77,9 +74,9 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
   app.get('/api/tickets/:id/feedback', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const { id } = IdParam.parse(req.params);
-    const t = (await pool.query<{ requester_sub: string; status: string; merged_into: string | null; site_id: string | null }>(
-      'SELECT requester_sub, status, merged_into, site_id FROM tickets WHERE id = $1', [id])).rows[0];
-    if (!t || (t.requester_sub !== user.sub && !seesSite(await scopeOf(pool, user), t.site_id))) throw notFound();
+    const t = (await pool.query<{ requester_sub: string; status: string; merged_into: string | null }>(
+      'SELECT requester_sub, status, merged_into FROM tickets WHERE id = $1', [id])).rows[0];
+    if (!t || (t.requester_sub !== user.sub && !hasRole(user, 'first-level', 'admin'))) throw notFound();
     const f = (await pool.query<{ rating: number; comment: string | null; created_at: Date }>(
       'SELECT rating, comment, created_at FROM ticket_feedback WHERE ticket_id = $1', [id])).rows[0] ?? null;
     return {
@@ -162,7 +159,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     const { id } = IdParam.parse(req.params);
     const b = Snooze.parse(req.body);
     return withTx(pool, async (c) => {
-      const t = await lockTicketForSupport(c, id, user);
+      const t = await lockTicketForUser(c, id, user);
       if (t.version !== b.version) throw conflict();
       return { version: await snooze(c, req, user, t, b.until, b.note) };
     });
@@ -176,8 +173,12 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     if (b.action === 'priority' && !b.priority) throw new HttpError(400, 'priority fehlt', 'bad_request');
     if (b.action === 'solution' && !b.solutionId) throw new HttpError(400, 'solutionId fehlt', 'bad_request');
     if (b.action === 'snooze' && b.until === undefined) throw new HttpError(400, 'until fehlt', 'bad_request');
+    if (b.action === 'assign' && b.assigneeSub) {
+      const agent = await pool.query(`SELECT 1 FROM user_profiles WHERE sub = $1 AND roles && ARRAY['first-level','admin']::text[]`, [b.assigneeSub]);
+      if (!agent.rowCount) throw new HttpError(422, 'Zuweisung nur an Support-Mitarbeitende möglich', 'invalid_assignee');
+    }
     const sol = b.solutionId
-      ? (await pool.query<Solution>('SELECT title, body, site_id FROM standard_solutions WHERE id = $1 AND active', [b.solutionId])).rows[0]
+      ? (await pool.query<{ title: string; body: string }>('SELECT title, body FROM standard_solutions WHERE id = $1 AND active', [b.solutionId])).rows[0]
       : undefined;
     if (b.action === 'solution' && !sol) throw notFound();
 
@@ -185,11 +186,10 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     for (const id of [...new Set(b.ids)]) {
       try {
         const number = await withTx(pool, async (c) => {
-          const t = await lockTicketForSupport(c, id, user);
+          const t = await lockTicketForUser(c, id, user);
           const st = (await c.query<{ is_final: boolean }>('SELECT is_final FROM ticket_statuses WHERE code = $1', [t.status])).rows[0];
           if (st?.is_final) throw new HttpError(422, 'abgeschlossen', 'ticket_final');
           if (b.action === 'assign') {
-            if (b.assigneeSub) await assertAssignable(c, b.assigneeSub, t.site_id);
             const autoStart = t.status === 'new' && b.assigneeSub !== null;
             await c.query(
               `UPDATE tickets SET assignee_sub = $2, status = CASE WHEN $3::boolean THEN 'in_progress' ELSE status END,
@@ -199,7 +199,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
             await writeAudit(c, req, { action: 'ticket.assign', entityType: 'ticket', entityId: t.number, details: { from: t.assignee_sub, to: b.assigneeSub ?? null, bulk: true } });
           } else if (b.action === 'priority') {
             const created = (await c.query<{ created_at: Date }>('SELECT created_at FROM tickets WHERE id = $1', [id])).rows[0]!.created_at;
-            const sla = await slaFor(c, b.priority!, created, t.site_id);
+            const sla = await slaFor(c, b.priority!, created);
             await c.query(`UPDATE tickets SET priority = $2, response_due_at = $3, due_at = $4, version = version + 1, updated_at = now() WHERE id = $1`,
               [id, b.priority, sla.responseDueAt, sla.dueAt]);
             if (t.priority !== b.priority) await addEvent(c, id, user.sub, 'priority', t.priority, b.priority!);
@@ -220,44 +220,32 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
   });
 
   /* ======================================================== Antwortvorlagen */
-  app.get('/api/support/reply-templates', { preHandler: support }, async (req) =>
-    ({ items: (await pool.query(`SELECT t.id, t.title, t.body, t.site_id FROM reply_templates t WHERE t.active AND ${contentSql(1)} ORDER BY t.sort_order, t.title`,
-      [siteIds(await scopeOf(pool, mustUser(req)))])).rows }));
-  const templateSite = async (id: string) => {
-    const r = (await pool.query<{ site_id: string | null }>('SELECT site_id FROM reply_templates WHERE id = $1', [id])).rows[0];
-    if (!r) throw notFound();
-    return r.site_id;
-  };
-  app.get('/api/admin/reply-templates', { preHandler: siteAdmin }, async (req) =>
-    ({ items: (await pool.query(`SELECT t.id, t.title, t.body, t.active, t.sort_order, t.site_id, t.updated_at FROM reply_templates t WHERE ${contentSql(1)} ORDER BY t.sort_order, t.title`,
-      [siteIds(await scopeOf(pool, mustUser(req)))])).rows }));
-  app.post('/api/admin/reply-templates', { preHandler: siteAdmin }, async (req, reply) => {
+  app.get('/api/support/reply-templates', { preHandler: support }, async () =>
+    ({ items: (await pool.query('SELECT id, title, body FROM reply_templates WHERE active ORDER BY sort_order, title')).rows }));
+  app.get('/api/admin/reply-templates', { preHandler: admin }, async () =>
+    ({ items: (await pool.query('SELECT id, title, body, active, sort_order, updated_at FROM reply_templates ORDER BY sort_order, title')).rows }));
+  app.post('/api/admin/reply-templates', { preHandler: admin }, async (req, reply) => {
     const b = Template.parse(req.body);
-    await assertManages(pool, req, b.siteId);
     const id = await withTx(pool, async (c) => {
-      await assertSite(c, b.siteId);
-      const r = await c.query<{ id: string }>('INSERT INTO reply_templates (title, body, active, sort_order, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id', [b.title, b.body, b.active, b.sortOrder, b.siteId]);
+      const r = await c.query<{ id: string }>('INSERT INTO reply_templates (title, body, active, sort_order) VALUES ($1,$2,$3,$4) RETURNING id', [b.title, b.body, b.active, b.sortOrder]);
       await writeAudit(c, req, { action: 'admin.reply_template.create', entityType: 'reply_template', entityId: r.rows[0]!.id, details: { title: b.title } });
       return r.rows[0]!.id;
     });
     reply.code(201);
     return { id };
   });
-  app.put('/api/admin/reply-templates/:id', { preHandler: siteAdmin }, async (req) => {
+  app.put('/api/admin/reply-templates/:id', { preHandler: admin }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const b = Template.parse(req.body);
-    await assertManages(pool, req, b.siteId, await templateSite(id));
     return withTx(pool, async (c) => {
-      await assertSite(c, b.siteId);
-      const r = await c.query('UPDATE reply_templates SET title=$2, body=$3, active=$4, sort_order=$5, site_id=$6, updated_at=now() WHERE id=$1', [id, b.title, b.body, b.active, b.sortOrder, b.siteId]);
+      const r = await c.query('UPDATE reply_templates SET title=$2, body=$3, active=$4, sort_order=$5, updated_at=now() WHERE id=$1', [id, b.title, b.body, b.active, b.sortOrder]);
       if (!r.rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.reply_template.update', entityType: 'reply_template', entityId: id, details: { title: b.title, active: b.active } });
       return { ok: true };
     });
   });
-  app.post('/api/admin/reply-templates/:id/delete', { preHandler: siteAdmin }, async (req) => {
+  app.post('/api/admin/reply-templates/:id/delete', { preHandler: admin }, async (req) => {
     const { id } = IdParam.parse(req.params);
-    await assertManages(pool, req, await templateSite(id));
     return withTx(pool, async (c) => {
       const r = await c.query<{ title: string }>('DELETE FROM reply_templates WHERE id = $1 RETURNING title', [id]);
       if (!r.rowCount) throw notFound();
@@ -328,15 +316,12 @@ async function snooze(c: pg.PoolClient, req: FastifyRequest, user: AuthUser, t: 
   return r.rows[0]!.version;
 }
 
-export interface Solution { title: string; body: string; /** null = für alle Dienststellen */ site_id: string | null }
-
 /** Standardlösung anwenden (mit Platzhaltern) und auf „Gelöst“ setzen – auch für Sammelaktionen. */
 export async function applySolution(
   c: pg.PoolClient, req: FastifyRequest, user: AuthUser,
   t: TicketRow,
-  sol: Solution, solutionId: string,
+  sol: { title: string; body: string }, solutionId: string,
 ): Promise<number> {
-  if (sol.site_id && sol.site_id !== t.site_id) throw new HttpError(422, 'Diese Lösung gehört zu einer anderen Dienststelle', 'solution_other_site');
   const targets = allowedTargets(await loadTransitions(c), t.status, user, false);
   if (!targets.includes('resolved')) throw new HttpError(422, 'Aus dem aktuellen Status kann nicht auf „Gelöst“ gewechselt werden', 'invalid_transition');
   const ctx = (await c.query<{ requester_name: string | null; title: string; due_at: Date | null; item_name: string | null }>(

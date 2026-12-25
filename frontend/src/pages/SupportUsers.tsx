@@ -9,10 +9,9 @@ import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilte
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, useApi } from '../components/ui';
 import { useAuth } from '../auth/AuthProvider';
 import { ROLE_LABEL } from '../util/format';
-import { may } from '../util/rights';
 
 type PortalRole = 'user' | 'first-level' | 'admin';
-interface Row { id: string; username: string; name: string; email: string | null; enabled: boolean; role: PortalRole; homeSite: string | null }
+interface Row { id: string; username: string; name: string; email: string | null; enabled: boolean; role: PortalRole }
 
 const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
 
@@ -20,14 +19,13 @@ const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-lev
 export default function SupportUsers() {
   const { me, hasRole } = useAuth();
   const isAdmin = hasRole('admin');
-  const canList = may(me, 'accounts'), canReset = may(me, 'accounts', 'write'), canApprovers = may(me, 'approvers');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
   const [access, setAccess] = useState<Row | null>(null);
   const [del, setDel] = useState<Row | null>(null);
-  const list = useApi(() => (canList ? api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }) : Promise.resolve(null)), [applied, page, filter]);
+  const list = useApi(() => api.get<Paged<Row>>('/api/support/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }), [applied, page, filter]);
 
   useEffect(() => {
     const t = window.setTimeout(() => { setPage(1); setApplied(q.trim()); }, 350);
@@ -35,7 +33,6 @@ export default function SupportUsers() {
   }, [q]);
 
   const blocked = (u: Row): string | null => {
-    if (!canReset) return 'Die UHD-Rolle Ihrer Dienststelle darf Konten nur ansehen';
     if (u.id === me.sub) return 'Eigenes Passwort über Ihr Konto ändern';
     if (!isAdmin && u.role !== 'user') return 'Konten von UHD und Administration setzt nur die Administration zurück';
     return null;
@@ -51,14 +48,13 @@ export default function SupportUsers() {
         <button className="btn tonal" onClick={list.reload}><Icon name="refresh" /> Aktualisieren</button>
       </div>
 
-      {canApprovers ? <ApproverVerifications /> : null}
+      <ApproverVerifications />
 
-      {canList ? <>
-      <h2 className="title-l row mt-24"><Icon name="key" /> {canReset ? 'Zugang zurücksetzen' : 'Konten ansehen'}</h2>
+      <h2 className="title-l row mt-24"><Icon name="key" /> Zugang zurücksetzen</h2>
 
-      {canReset ? <div className="banner tone-neutral" role="note"><Icon name="info" />
+      <div className="banner tone-neutral" role="note"><Icon name="info" />
         Vor jedem Zurücksetzen die Identität prüfen – z. B. Rückruf über die Nummer aus dem Telefonverzeichnis. Jeder Vorgang steht mit Begründung im Audit-Log.
-      </div> : null}
+      </div>
 
       <div className="toolbar">
         <div className="search">
@@ -78,7 +74,7 @@ export default function SupportUsers() {
               return (
                 <tr key={u.id}>
                   <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
-                    <span className="body-s muted">{u.email ?? '–'}{(me.seesAllSites || me.viewSites.length > 1) && u.homeSite ? ` · ${u.homeSite}` : ''}</span></td>
+                    <span className="body-s muted">{u.email ?? '–'}</span></td>
                   <td className="mono">{u.username}</td>
                   <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
                   <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
@@ -101,8 +97,6 @@ export default function SupportUsers() {
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} />
         </>
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
-      </> : null}
-      {!canList && !canApprovers ? <EmptyState icon="lock" title="Kein Zugriff"><p>Die UHD-Rolle Ihrer Dienststelle hat dieses Recht nicht. Die Administration kann es ändern.</p></EmptyState> : null}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
       {del ? <DeleteAccountDialog user={del} onClose={() => setDel(null)} onDeleted={() => { setDel(null); list.reload(); }} /> : null}

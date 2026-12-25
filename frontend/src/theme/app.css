@@ -975,7 +975,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .viz-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .viz-stats > * { flex: 1 1 178px; min-width: 0; }
 .viz-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.viz-grid.top { align-items: start; }
 .viz-grid + .viz-grid { margin-top: 16px; }
 .viz-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .viz-col > .viz { flex: 1; }
@@ -1237,54 +1236,6 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
   .stock-pick { grid-template-columns: minmax(0, 1fr) 40px; }
   .stock-pick-name { grid-column: 1 / -1; }
 }
-
-/* ---------------- Administration: Dienststellen ---------------- */
-.site-tabs { margin-bottom: 0; }
-.site-tabs .tab { padding: 12px 16px; }
-.site-head .select { width: auto; min-width: 200px; }
-.site-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
-.site-card h3 { margin: 0; }
-.site-card h3 a { color: inherit; text-decoration: none; }
-.site-card h3 a:hover { text-decoration: underline; }
-.site-card-foot { margin-top: auto; }
-.site-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.site-number { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; color: inherit; text-decoration: none; }
-.site-number .body-s { letter-spacing: 0; }
-.site-number strong { font-size: 24px; line-height: 30px; font-variant-numeric: tabular-nums; }
-.site-number:hover { border-color: var(--md-sys-color-primary); }
-@media (max-width: 600px) { .site-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.site-steps { list-style: none; margin: 0; padding: 0; }
-.site-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--md-sys-color-outline-variant); }
-.site-steps li:first-child { border-top: 0; }
-.site-steps li > span > .body-s, .site-switch .body-s { display: block; }
-.site-steps .ok { color: var(--md-ext-color-success); }
-.site-steps .todo { color: var(--md-ext-color-warning); }
-.site-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--md-sys-color-outline-variant); cursor: pointer; }
-.site-switch .switch { flex: none; }
-@media (max-width: 600px) { .site-steps li { grid-template-columns: 24px minmax(0, 1fr); } .site-steps li > :last-child { grid-column: 2; justify-self: start; } }
-.site-actions { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
-.site-actions .icon-btn { width: 36px; height: 36px; flex: none; }
-.plain-fieldset { border: 0; margin: 0; padding: 0; }
-.plain-fieldset .checkbox { min-height: 40px; }
-.plain-fieldset .view-sites { padding-left: 32px; }
-/* Benutzer & Rollen: Dienststelle unter der Rolle */
-.access-cell { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; max-width: 300px; margin-top: 6px; min-height: 32px; }
-.access-cell .btn { flex: none; }
-/* Auswahl der eigenen Dienststelle (Anmeldung, Benutzermenü) */
-.site-choice { display: grid; gap: 8px; max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; }
-.site-choice label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; cursor: pointer; }
-.site-choice label:has(:checked) { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.site-choice label:focus-within { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
-.site-choice input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--md-sys-color-primary); }
-.site-pick .select { width: auto; min-width: 220px; }
-table.data.rights-table { width: auto; min-width: 100%; }
-/* Der Bereich bleibt beim seitlichen Schieben stehen, wenn es viele Dienststellen gibt */
-.rights-table th:first-child { position: sticky; left: 0; z-index: 1; width: 320px; min-width: 180px; }
-.rights-table tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; }
-.rights-table tbody th > span { display: block; font-weight: 400; }
-.rights-table .select { width: 180px; }
-.rights-table .select.off { color: var(--md-sys-color-on-surface-variant); background: transparent; }
-@media (max-width: 600px) { .rights-table tbody th > span { display: none; } .rights-table th:first-child { min-width: 130px; width: 130px; } }
 
 /* Hinweis bei Störung der Anmeldung (components/SessionBanner): über allem, ohne den Inhalt zu verschieben */
 .session-banner-host { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(720px, calc(100vw - 24px)); pointer-events: none; }
