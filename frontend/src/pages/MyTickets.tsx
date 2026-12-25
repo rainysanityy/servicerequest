@@ -60,7 +60,7 @@ export default function MyTickets() {
       <ErrorBanner error={error} />
       {loading ? <ListSkeleton rows={5} /> : data && data.items.length > 0 ? (
         <div className="stack">
-          <div className="list">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
+          <div className="list compact">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : (

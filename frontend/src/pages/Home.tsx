@@ -32,7 +32,7 @@ export default function Home() {
     summary: string; note: string; openNow: boolean; closedToday?: string | null; upcoming?: { date: string; label: string }[];
   }>('/api/service-hours'), []);
   const soon = (hours.data?.upcoming ?? []).filter((c) => new Date(`${c.date}T00:00:00`).getTime() - Date.now() < 14 * 86_400_000);
-  const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 5 }), []);
+  const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 8 }), []);
 
   const firstName = me.name.split(' ')[0];
   const approvals = Number(summary.data?.approvals_pending ?? 0);

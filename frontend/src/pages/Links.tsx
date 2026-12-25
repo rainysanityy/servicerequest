@@ -339,6 +339,7 @@ export default function Links() {
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Ersten Link anlegen</button> : null}
         </EmptyState>
       ) : null}
+      <div className="link-sections">
       {data ? tree(cats).map(({ cat, subs }) => {
         const own = byCat.get(cat.id) ?? [];
         const subItems = subs.map((s) => ({ s, items: byCat.get(s.id) ?? [] }));
@@ -362,13 +363,14 @@ export default function Links() {
           </section>
         );
       }) : null}
-      {term && byCat.size === 0 ? <EmptyState icon="search" title="Keine Links gefunden" /> : null}
       {loose.length ? (
         <section aria-label="Ohne Kategorie" className="link-section">
           <h2 className={`link-group ${colorProps('', '').className}`}><span className="link-group-dot" aria-hidden="true" />Ohne Kategorie<span className="link-count">{loose.length}</span></h2>
           {grid(loose, colorProps('', ''))}
         </section>
       ) : null}
+      </div>
+      {term && byCat.size === 0 ? <EmptyState icon="search" title="Keine Links gefunden" /> : null}
       {canEdit ? <>
         {/* Fenster liegen übereinander: das Kategorie-Fenster öffnet sich über dem Link-Fenster bzw. der Kategorienliste */}
         <LinkDialog open={edit !== null} link={edit?.link ?? null} preset={edit?.preset ?? null} picked={picked} cats={cats}
