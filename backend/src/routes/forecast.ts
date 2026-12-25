@@ -108,7 +108,7 @@ export async function forecastRoutes(app: FastifyInstance, { pool }: { pool: pg.
         WHERE t.created_at >= now() - interval '200 days' AND ${siteSql(1)} ORDER BY t.created_at`, [sites]);
     const first = (await pool.query<{ first: Date | null }>(`SELECT min(t.created_at) AS first FROM tickets t WHERE ${siteSql(1)}`, [sites])).rows[0]?.first ?? null;
     const historyDays = first ? Math.floor((now.getTime() - first.getTime()) / 86_400_000) : 0;
-    const cal = await loadServiceCalendar(pool);
+    const cal = await loadServiceCalendar(pool, sites?.length === 1 ? sites[0]! : null);
     const closed = new Set(cal.closed.keys());
 
     const counts = new Map<string, number>();

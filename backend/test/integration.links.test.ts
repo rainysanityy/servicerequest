@@ -58,13 +58,18 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
     await pool?.end();
   });
 
-  it('Standard: Mitarbeitende sehen, UHD und Administration pflegen', async () => {
+  it('Standard: Mitarbeitende sehen, UHD pflegt die eigene Dienststelle, Administration alles', async () => {
     expect((await call('user', 'GET', '/api/me')).body['links']).toBe('read');
     expect((await call('first-level', 'GET', '/api/me')).body['links']).toBe('write');
-    const made = await call('first-level', 'POST', '/api/links', link());
+    // gemeinsame Links gehören der Administration
+    expect((await call('first-level', 'POST', '/api/links', link())).body['error']).toBe('other_site');
+    const made = await call('first-level', 'POST', '/api/links', link({ site_id: site }));
     expect(made.status).toBe(201);
     const id = made.body['id'] as string;
 
+    // Mitarbeitende sehen Gemeinsames und die eigene Dienststelle
+    expect((await call('user', 'GET', '/api/links')).body['links'].some((l: { id: string }) => l.id === id)).toBe(false);
+    await call('user', 'PUT', '/api/me/site', { siteId: site });
     const seen = await call('user', 'GET', '/api/links');
     expect(seen.body['canEdit']).toBe(false);
     expect(seen.body['links'].some((l: { id: string }) => l.id === id)).toBe(true);
@@ -74,7 +79,10 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
       ['PUT', `/api/links/categories/${id}`, { name: 'X' }], ['POST', `/api/links/categories/${id}/delete`, {}],
     ] as const) expect((await call('user', method, url, body)).status, `${method} ${url}`).toBe(403);
 
-    expect((await call('admin', 'PUT', `/api/links/${id}`, link({ title: 'Neu' }))).status).toBe(200);
+    expect((await call('admin', 'PUT', `/api/links/${id}`, link({ title: 'Neu' }))).status).toBe(200);   // jetzt gemeinsam
+    for (const [method, url, body] of [['PUT', `/api/links/${id}`, link({ site_id: site })], ['POST', `/api/links/${id}/delete`, {}]] as const) {
+      expect((await call('first-level', method, url, body)).body['error']).toBe('other_site');
+    }
     expect((await find(id)).title).toBe('Neu');
     expect((await call('admin', 'POST', `/api/links/${id}/delete`, {})).status).toBe(200);
     expect(await find(id)).toBeUndefined();
@@ -108,21 +116,23 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
 
   it('Kategorien: zwei Ebenen, eindeutige Namen, Reihenfolge; Löschen behält die Links', async () => {
     const cat = async (body: object) => call('first-level', 'POST', '/api/links/categories', body);
+    // ändern wirkt auf alle Dienststellen, deshalb nur die Administration
     const top = (await cat({ name: `Personal ${run}`, color: 'success' })).body['id'] as string;
     const other = (await cat({ name: `IT ${run}` })).body['id'] as string;
     const sub = (await cat({ name: 'Reisen', parent_id: top })).body['id'] as string;
     expect((await cat({ name: 'zu tief', parent_id: sub })).status).toBe(400);
     expect((await cat({ name: `personal ${run}` })).status).toBe(409);
-    expect((await call('first-level', 'PUT', `/api/links/categories/${top}`, { name: 'x', parent_id: other })).status).toBe(400);
+    expect((await call('first-level', 'PUT', `/api/links/categories/${top}`, { name: 'x' })).status).toBe(403);
+    expect((await call('admin', 'PUT', `/api/links/categories/${top}`, { name: 'x', parent_id: other })).status).toBe(400);
 
-    expect((await call('first-level', 'PUT', '/api/links/categories/order', { ids: [other, top] })).status).toBe(200);
+    expect((await call('admin', 'PUT', '/api/links/categories/order', { ids: [other, top] })).status).toBe(200);
     const ids = (await call('user', 'GET', '/api/links')).body['categories'].map((c: { id: string }) => c.id) as string[];
     expect(ids.indexOf(other)).toBeLessThan(ids.indexOf(top));
 
-    const id = (await call('first-level', 'POST', '/api/links', link({ category_id: sub }))).body['id'] as string;
-    await call('first-level', 'POST', `/api/links/categories/${sub}/delete`, {});
+    const id = (await call('first-level', 'POST', '/api/links', link({ category_id: sub, site_id: site }))).body['id'] as string;
+    await call('admin', 'POST', `/api/links/categories/${sub}/delete`, {});
     expect((await find(id)).category_id).toBe(top);
-    await call('first-level', 'POST', `/api/links/categories/${top}/delete`, {});
+    await call('admin', 'POST', `/api/links/categories/${top}/delete`, {});
     expect((await find(id)).category_id).toBeNull();
     expect((await call('admin', 'POST', '/api/links', link({ category_id: top }))).status).toBe(400);
     await call('admin', 'POST', `/api/links/${id}/delete`, {});

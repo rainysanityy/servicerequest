@@ -4,8 +4,21 @@ import { z } from 'zod';
 import { APP_VERSION } from '../config.js';
 import { mustUser, requireRole } from '../auth.js';
 import { linkLevel } from '../linkAccess.js';
-import { rightsOf, scopeOf } from '../siteAccess.js';
-import { notFound, uuid } from '../util.js';
+import { homeSite, rightsOf, scopeOf, siteIds, type Scope } from '../siteAccess.js';
+import { HttpError, notFound, uuid } from '../util.js';
+import { writeAudit } from '../audit.js';
+import { withTx, type DbClient } from '../db.js';
+
+/**
+ * Dienststellen, die jemand als eigene wählen kann. UHD- und Admin-Konten einer abgeschotteten Dienststelle nur deren,
+ * sonst bekämen sie über die Auswahl Hinweise und Anleitungen einer anderen.
+ */
+async function homeChoices(db: DbClient, scope: Scope): Promise<{ id: string; name: string }[]> {
+  const only = scope.support ? siteIds(scope) : null;
+  return (await db.query<{ id: string; name: string }>(
+    'SELECT id, name FROM sites WHERE active AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[])) ORDER BY sort_order, lower(name)',
+    [only?.length ? only : null])).rows;
+}
 
 export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
@@ -13,11 +26,36 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
   app.get('/api/me', { preHandler: anyRole }, async (req) => {
     const u = mustUser(req);
     const scope = await scopeOf(pool, u);
+    const choices = await homeChoices(pool, scope);
+    let home = await homeSite(pool, u.sub);
+    // Nur eine Möglichkeit: gleich eintragen statt fragen
+    if (!choices.some((x) => x.id === home?.id) && choices.length === 1) {
+      await pool.query('UPDATE user_profiles SET home_site_id = $2 WHERE sub = $1', [u.sub, choices[0]!.id]);
+      home = { ...choices[0]!, active: true };
+    }
     return {
       sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u),
       // UHD: eigene Standorte und Rechte (Administration: alle Standorte, daher leer)
       sites: scope.sites.map(({ id, name }) => ({ id, name })), rights: rightsOf(scope),
+      // feste Dienststelle der Person; chooseSite: vor der Nutzung auswählen
+      homeSite: home && { id: home.id, name: home.name }, chooseSite: choices.length > 1 && !choices.some((x) => x.id === home?.id),
+      homeChoices: choices, seesAllSites: siteIds(scope) === null && scope.support,
     };
+  });
+
+  app.put('/api/me/site', { preHandler: anyRole, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const u = mustUser(req);
+    const { siteId } = z.object({ siteId: uuid }).strict().parse(req.body);
+    return withTx(pool, async (c) => {
+      const site = (await homeChoices(c, await scopeOf(c, u))).find((x) => x.id === siteId);
+      if (!site) throw new HttpError(422, 'Diese Dienststelle steht nicht mehr zur Auswahl. Bitte neu laden.', 'invalid_site');
+      const before = await homeSite(c, u.sub);
+      if (before?.id !== site.id) {
+        await c.query('UPDATE user_profiles SET home_site_id = $2 WHERE sub = $1', [u.sub, site.id]);
+        await writeAudit(c, req, { action: 'user.site', entityType: 'user', entityId: u.username, details: { from: before?.name ?? null, to: site.name } });
+      }
+      return { homeSite: site };
+    });
   });
 
   /** Standorte zur Auswahl beim Antrag und bei der Weitergabe. */

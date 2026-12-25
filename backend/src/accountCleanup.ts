@@ -21,6 +21,6 @@ export async function cleanupDeletedAccount(db: Db, sub: string, username?: stri
   await db.query('DELETE FROM user_sites WHERE sub = $1', [sub]);
   // zuletzt: das Ende einer Vertretung erzeugt noch eine Meldung an die gelöschte Person
   const notifications = (await db.query('DELETE FROM notifications WHERE recipient_sub = $1', [sub])).rowCount ?? 0;
-  await db.query(`UPDATE user_profiles SET roles = '{}' WHERE sub = $1`, [sub]);
+  await db.query(`UPDATE user_profiles SET roles = '{}', home_site_id = NULL WHERE sub = $1`, [sub]);
   return { approver, delegations, pilot, notifications };
 }

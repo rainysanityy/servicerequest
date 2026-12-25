@@ -19,7 +19,7 @@ const ORIGIN = 'https://portal.test';
 const run = randomUUID().slice(0, 8);
 interface U { sub: string; name: string; email: string; roles: string[] }
 const mk = (n: string, roles = ['user']): U => ({ sub: randomUUID(), name: `${n}-${run}`, email: `${n}.${run}@firma.de`, roles });
-const anna = mk('anna'), hugo = mk('hugo', ['first-level']), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']);
+const anna = mk('anna'), nina = mk('nina'), hugo = mk('hugo', ['first-level']), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']);
 const FULL: UhdRights = { accounts: 'write', approvers: 'write', stats: 'write', stock: 'write', onbehalf: 'write', transfer: 'write', links: 'write' };
 
 describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
@@ -72,16 +72,20 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
-    for (const u of [anna, hugo, nele, otto, ada]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
+    for (const u of [anna, nina, hugo, nele, otto, ada]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
     // eigene Standorte je Testlauf, angelegt wie in der Oberfläche
     haupt = (await call(ada, 'POST', '/api/admin/sites', { name: `Haupt ${run}` })).body['id'];
     neben = (await call(ada, 'POST', '/api/admin/sites', { name: `Neben ${run}` })).body['id'];
     expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${hugo.sub}`, { siteIds: [haupt] })).status).toBe(200);
     expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${nele.sub}`, { siteIds: [neben] })).status).toBe(200);
+    expect((await call(anna, 'PUT', '/api/me/site', { siteId: haupt })).status).toBe(200);
+    expect((await call(nina, 'PUT', '/api/me/site', { siteId: neben })).status).toBe(200);
     item = (await pool.query<{ id: string }>(
       `INSERT INTO catalog_items (category_id, name, form_schema) VALUES ('general', 'Standorttest ${run}', '{"fields":[]}') RETURNING id`)).rows[0]!.id;
   });
   afterAll(async () => {
+    // andere Testdateien arbeiten mit Admin-Konten ohne Dienststelle weiter (siehe effectiveRoles)
+    await pool?.query('DELETE FROM user_sites');
     await pool?.query('UPDATE sites SET active = FALSE WHERE id = ANY($1)', [[haupt, neben]]);
     await app?.close();
     await pool?.end();
@@ -145,7 +149,9 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(hugo, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: ada.sub, version: 1 })).status).toBe(200);
     const agents = (await call(hugo, 'GET', '/api/support/agents')).body as unknown as { sub: string; site_ids: string[] | null }[];
     expect(agents.find((a) => a.sub === hugo.sub)?.site_ids).toEqual([haupt]);
-    expect(agents.find((a) => a.sub === ada.sub)?.site_ids).toBeNull();
+    // Admins, die alles sehen, gehören nicht zur eigenen Dienststelle
+    expect(agents.some((a) => a.sub === ada.sub)).toBe(false);
+    expect(((await call(ada, 'GET', '/api/support/agents')).body as unknown as { sub: string; site_ids: string[] | null }[]).find((a) => a.sub === ada.sub)?.site_ids).toBeNull();
     expect(agents.some((a) => a.sub === nele.sub)).toBe(false);
   });
 
@@ -167,7 +173,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
       `INSERT INTO catalog_items (category_id, name, form_schema, default_priority) VALUES ('general', 'Dringend ${run}', '{"fields":[]}', 'high') RETURNING id`)).rows[0]!.id;
     const t = await create(haupt, 'Dringend', { catalogItemId: urgent });
     expect(await kindsFor(hugo, t.id)).toEqual(['new_urgent']);
-    expect(await kindsFor(ada, t.id)).toEqual(['new_urgent']);
+    expect(await kindsFor(ada, t.id)).toEqual([]);   // sieht es, ist aber nicht zuständig
     expect(await kindsFor(nele, t.id)).toEqual([]);
 
     // überfällige Freigabe
@@ -198,14 +204,14 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/site`, { siteId: haupt, version: await version(t.id) })).body['visible']).toBe(true);
   });
 
-  it('Tickets ohne Standort sieht jeder UHD und kann sie zuordnen', async () => {
+  it('Tickets ohne Dienststelle sieht nur, wer alle sieht', async () => {
     const id = (await pool.query<{ id: string }>(
       `INSERT INTO tickets (requester_sub, category_id, title) VALUES ($1, 'general', 'Alt ${run}') RETURNING id`, [anna.sub])).rows[0]!.id;
-    for (const u of [hugo, nele, otto]) expect((await call(u, 'GET', `/api/tickets/${id}`)).status).toBe(200);
+    for (const u of [hugo, nele, otto]) expect((await call(u, 'GET', `/api/tickets/${id}`)).status).toBe(404);
+    expect((await call(nele, 'GET', `/api/support/tickets?view=all&q=${encodeURIComponent(`Alt ${run}`)}`)).body['total']).toBe(0);
     expect((await call(ada, 'GET', '/api/admin/sites')).body['openWithoutSite']).toBeGreaterThan(0);
-    expect((await call(otto, 'POST', `/api/support/tickets/${id}/site`, { siteId: haupt, version: 1 })).status).toBe(403); // ohne Standort keine Rechte
-    expect((await call(nele, 'POST', `/api/support/tickets/${id}/site`, { siteId: haupt, version: 1 })).status).toBe(200);
-    expect((await call(nele, 'GET', `/api/tickets/${id}`)).status).toBe(404);
+    expect((await call(ada, 'POST', `/api/support/tickets/${id}/site`, { siteId: haupt, version: 1 })).status).toBe(200);
+    expect((await call(hugo, 'GET', `/api/tickets/${id}`)).status).toBe(200);
   });
 
   it('Rechte gelten je Standort-Rolle und sofort', async () => {
@@ -218,14 +224,14 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     const reset = { reason: 'Rückruf' };
     const checks: [string, 'GET' | 'POST', string, unknown, number, number][] = [
       ['Konten ansehen', 'GET', '/api/support/users', undefined, 200, 200],
-      ['Passwort zurücksetzen', 'POST', `/api/support/users/${randomUUID()}/otp-reset`, reset, 403, 500],
+      ['Passwort zurücksetzen', 'POST', `/api/support/users/${nina.sub}/otp-reset`, reset, 403, 500],
       ['Abteilungsleitungen', 'GET', '/api/support/approvers', undefined, 403, 200],
       ['Prognose', 'GET', '/api/forecast', undefined, 403, 200],
       ['XML-Export', 'GET', '/api/stats/export.xml?days=30', undefined, 403, 200],
       ['Lager ansehen', 'GET', '/api/support/stock', undefined, 200, 200],
       ['Personensuche', 'GET', '/api/support/people?q=anna', undefined, 403, 200],
-      ['Im Auftrag', 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: neben, onBehalfOf: anna.sub }, 403, 201],
-      ['Link anlegen', 'POST', '/api/links', { title: `Standorttest ${run}`, url: 'https://x.example' }, 403, 201],
+      ['Im Auftrag', 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: neben, onBehalfOf: nina.sub }, 403, 201],
+      ['Link anlegen', 'POST', '/api/links', { title: `Standorttest ${run}`, url: 'https://x.example', site_id: neben }, 403, 201],
     ];
     for (const [name, method, url, body, hugoStatus, neleStatus] of checks) {
       expect((await call(hugo, method, url, body)).status, `${name} (eingeschränkt)`).toBe(hugoStatus);
@@ -252,9 +258,19 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     await rights(haupt, { approvers: 'read' });
     const chef = mk('chef');
     await call(chef, 'GET', '/api/me');
+    await call(chef, 'PUT', '/api/me/site', { siteId: neben });
     await call(chef, 'POST', '/api/approvers/request', { department: `Abt ${run}` });
     const got = async (u: U) => (await call(u, 'GET', '/api/notifications?limit=100')).body['items'].some((n: { message: string }) => n.message.includes(`Abt ${run}`));
     expect([await got(hugo), await got(nele), await got(ada)]).toEqual([false, true, true]);
+    await rights(haupt);
+    const listed = async (u: U) => (await call(u, 'GET', '/api/support/approvers')).body['items'].some((x: { sub: string }) => x.sub === chef.sub);
+    expect([await listed(hugo), await listed(nele), await listed(ada)]).toEqual([false, true, true]);
+    expect((await call(hugo, 'POST', `/api/support/approvers/${chef.sub}/decision`, { decision: 'approve' })).status).toBe(404);
+    expect((await call(hugo, 'POST', `/api/support/approvers/${chef.sub}/delete`, {})).status).toBe(404);
+    expect((await call(nele, 'POST', `/api/support/approvers/${chef.sub}/decision`, { decision: 'approve' })).status).toBe(200);
+    // Vorschläge im Antrag
+    const offered = async (u: U) => (await call(u, 'GET', '/api/approvers')).body['items'].some((x: { email: string }) => x.email === chef.email);
+    expect([await offered(anna), await offered(nina)]).toEqual([false, true]);
   });
 
   it('Statistik und Export zählen nur eigene Standorte', async () => {
@@ -294,7 +310,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(otto, 'GET', `/api/support/tickets?site=${id}`)).body['total']).toBe(1);
     expect((await call(hugo, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
 
-    expect((await call(ada, 'PUT', `/api/admin/sites/${id}`, { name: `Umbenannt ${run}`, active: false })).status).toBe(200);
+    expect((await call(ada, 'PUT', `/api/admin/sites/${id}`, { name: `Umbenannt ${run}`, active: false, seesAll: false })).status).toBe(200);
     expect((await call(otto, 'GET', `/api/tickets/${t.id}`)).body['ticket'].site_name).toBe(`Umbenannt ${run}`);
     expect((await call(anna, 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: id })).body['error']).toBe('invalid_site');
     expect((await call(ada, 'POST', `/api/admin/sites/${id}/delete`, {})).body['error']).toBe('site_in_use');
@@ -325,5 +341,138 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     await role({ role: 'first-level' });
     expect(await siteIds()).toEqual([]);
     await role({ role: 'user' });
+  });
+
+  describe('Nebenstandort sieht nichts vom Hauptstandort, umgekehrt schon', () => {
+    const lena = mk('lena', ['admin']), hana = mk('hana', ['first-level']), xaver = mk('xaver', ['admin']);
+    let top: string;
+    beforeAll(async () => {
+      top = (await pool.query<{ id: string }>('SELECT id FROM sites WHERE sees_all')).rows[0]!.id;
+      for (const u of [lena, hana, xaver]) await call(u, 'GET', '/api/me');
+      // zuerst sich selbst: sonst verlöre ada mit der ersten Zuordnung den Zugriff
+      expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${ada.sub}`, { siteIds: [top] })).status).toBe(200);
+      expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${lena.sub}`, { siteIds: [neben] })).status).toBe(200);
+      expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${hana.sub}`, { siteIds: [top] })).status).toBe(200);
+    });
+
+    it('Tickets, Suche und Bearbeiten', async () => {
+      const t = await create(top, `Oben ${run}`), u = await create(neben, `Unten ${run}`);
+      expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+      expect((await call(lena, 'GET', `/api/tickets/${u.id}`)).status).toBe(200);
+      for (const who of [hana, ada]) for (const x of [t, u]) expect((await call(who, 'GET', `/api/tickets/${x.id}`)).status).toBe(200);
+      const list = (await call(lena, 'GET', `/api/support/tickets?view=all&pageSize=100&q=${encodeURIComponent(run)}`)).body['items'].map((x: { id: string }) => x.id);
+      expect(list).toContain(u.id);
+      expect(list).not.toContain(t.id);
+      expect((await call(hana, 'POST', `/api/support/tickets/${u.id}/assign`, { assigneeSub: hana.sub, version: 1 })).status).toBe(200);
+      expect((await call(lena, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: lena.sub, version: 1 })).status).toBe(404);
+      const agents = (await call(lena, 'GET', '/api/support/agents')).body as unknown as { sub: string }[];
+      expect(agents.some((a) => a.sub === hana.sub || a.sub === ada.sub)).toBe(false);
+    });
+
+    it('Personen und Freischaltungen', async () => {
+      const find = async (u: U, n: string) => (await call(u, 'GET', `/api/support/people?q=${n}-${run}`)).body['items'].length;
+      expect([await find(lena, 'anna'), await find(lena, 'nina'), await find(hana, 'anna'), await find(hana, 'nina')]).toEqual([0, 1, 1, 1]);
+      expect((await call(lena, 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: neben, onBehalfOf: anna.sub })).body['error']).toBe('person_unknown');
+      // Kennwort einer Person einer anderen Dienststelle
+      for (const path of ['password-reset', 'otp-reset']) {
+        expect((await call(lena, 'POST', `/api/support/users/${anna.sub}/${path}`, { reason: 'Rückruf' })).body['error'], path).toBe('other_site');
+      }
+      expect((await call(lena, 'GET', `/api/support/users/${anna.sub}/credentials`)).body['error']).toBe('other_site');
+      expect((await call(lena, 'GET', `/api/support/users/${nina.sub}/credentials`)).status).toBe(200);
+      // eigene Dienststelle nicht auf eine fremde stellen, um deren Hinweise zu lesen
+      expect((await call(lena, 'PUT', '/api/me/site', { siteId: top })).status).toBe(422);
+      expect((await call(nele, 'PUT', '/api/me/site', { siteId: top })).status).toBe(422);
+    });
+
+    it('portalweite Verwaltung bleibt der Administration des ganzen Portals', async () => {
+      const me = (await call(lena, 'GET', '/api/me')).body;
+      expect(me['roles']).toEqual(['site-admin', 'first-level', 'user']);
+      expect(me['seesAllSites']).toBe(false);
+      for (const url of ['/api/admin/sites', '/api/admin/users', '/api/admin/audit', '/api/admin/roles', '/api/admin/categories', '/api/admin/workflow',
+        '/api/admin/maintenance', '/api/admin/pilot', '/api/admin/portal-feedback', '/api/admin/system', '/api/admin/security-audit', '/api/admin/tls', '/api/admin/golive', '/api/admin/links-access']) {
+        expect([403, 404], url).toContain((await call(lena, 'GET', url)).status);
+      }
+      expect((await call(lena, 'PUT', `/api/admin/uhd-sites/${lena.sub}`, { siteIds: [top] })).status).toBe(403);
+      expect((await call(lena, 'PUT', `/api/admin/sites/${neben}`, { name: 'X', active: true, seesAll: true })).status).toBe(403);
+      expect((await call(lena, 'PUT', `/api/admin/users/${lena.sub}/role`, { role: 'admin', siteIds: [top] })).status).toBe(403);
+      expect((await call(lena, 'POST', `/api/admin/users/${anna.sub}/data-export`, { reason: 'Auskunft' })).status).toBe(403);
+    });
+
+    it('eigene Einstellungen ja, fremde und gemeinsame nein', async () => {
+      const days = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, ranges: weekday === 1 ? [{ open: '10:00', close: '11:00' }] : [] }));
+      const hours = (siteId: string) => ({ siteId, days, phone: '030 1234', note: '', holidays: false, closures: [] });
+      const sla = (siteId: string) => ({ siteId, name: 'Normal', responseMinutes: 30, resolutionMinutes: 60, businessHoursOnly: true });
+      const ann = (siteId: string | null) => ({ siteId, text: `Hinweis ${run}`, level: 'info' });
+      const sol = (siteId: string | null) => ({ siteId, categoryId: null, title: `Lösung ${run}`, body: 'Text', selfService: true, keywords: `zz${run}` });
+      const tpl = (siteId: string | null) => ({ siteId, title: `Vorlage ${run}`, body: 'Text' });
+      for (const siteId of [top, null]) {
+        if (siteId) {
+          expect((await call(lena, 'GET', `/api/admin/service-hours?siteId=${siteId}`)).status).toBe(403);
+          expect((await call(lena, 'PUT', '/api/admin/service-hours', hours(siteId))).status).toBe(403);
+          expect((await call(lena, 'GET', `/api/admin/sla?siteId=${siteId}`)).status).toBe(403);
+          expect((await call(lena, 'PUT', '/api/admin/sla/medium', sla(siteId))).status).toBe(403);
+          expect((await call(lena, 'GET', `/api/admin/announcement?siteId=${siteId}`)).status).toBe(403);
+        }
+        expect((await call(lena, 'PUT', '/api/admin/announcement', ann(siteId))).status).toBe(403);
+        expect((await call(lena, 'POST', '/api/admin/solutions', sol(siteId))).status).toBe(403);
+        expect((await call(lena, 'POST', '/api/admin/reply-templates', tpl(siteId))).status).toBe(403);
+      }
+      expect((await call(nele, 'PUT', '/api/admin/service-hours', hours(neben))).status).toBe(403);   // UHD ist keine Administration
+
+      expect((await call(lena, 'PUT', '/api/admin/service-hours', hours(neben))).status).toBe(200);
+      expect((await call(lena, 'PUT', '/api/admin/sla/medium', sla(neben))).status).toBe(200);
+      expect((await call(lena, 'PUT', '/api/admin/announcement', ann(neben))).status).toBe(200);
+      const solId = (await call(lena, 'POST', '/api/admin/solutions', sol(neben))).body['id'];
+      const tplId = (await call(lena, 'POST', '/api/admin/reply-templates', tpl(neben))).body['id'];
+
+      // Mitarbeitende: Zeiten, Hinweis und Anleitung der eigenen Dienststelle
+      expect((await call(nina, 'GET', '/api/service-hours')).body).toMatchObject({ summary: 'Mo 10:00–11:00', phone: '030 1234', site: { id: neben } });
+      expect((await call(anna, 'GET', '/api/service-hours')).body['summary']).not.toBe('Mo 10:00–11:00');
+      const banner = async (u: U) => (await call(u, 'GET', '/api/announcement')).body['siteAnnouncements'].map((x: { site: string }) => x.site);
+      expect([await banner(nina), await banner(anna), await banner(hana)]).toEqual([[`Neben ${run}`], [], []]);
+      const article = async (u: U) => (await call(u, 'GET', '/api/assistant/articles')).body['items'].some((x: { id: string }) => x.id === solId);
+      expect([await article(nina), await article(anna)]).toEqual([true, false]);
+      const has = async (u: U, url: string, id: string) => { const b = (await call(u, 'GET', url)).body as any; return (b.items ?? b).some((x: { id: string }) => x.id === id); };
+      expect([await has(nele, '/api/support/solutions', solId), await has(hugo, '/api/support/solutions', solId)]).toEqual([true, false]);
+      expect([await has(nele, '/api/support/reply-templates', tplId), await has(hugo, '/api/support/reply-templates', tplId)]).toEqual([true, false]);
+
+      // Fristen nach den Regeln der Dienststelle, auch nach der Weitergabe
+      const due = async (id: string) => new Date((await call(ada, 'GET', `/api/tickets/${id}`)).body['ticket'].due_at);
+      const t = await create(neben, 'Frist');
+      const d = await due(t.id);
+      expect([d.getDay(), d.getHours()]).toEqual([1, 11]);
+      const moved = await create(haupt, 'Frist');
+      const before = await due(moved.id);
+      await call(ada, 'POST', `/api/support/tickets/${moved.id}/site`, { siteId: neben, version: 1 });
+      expect((await due(moved.id)).getHours()).toBe(11);
+      expect(before.getTime()).not.toBe((await due(moved.id)).getTime());
+      // Lösung einer anderen Dienststelle passt nicht zum Ticket
+      const other = await create(haupt, 'Fremde Lösung');
+      expect((await call(ada, 'POST', `/api/support/tickets/${other.id}/apply-solution`, { solutionId: solId, version: 1 })).body['error']).toBe('solution_other_site');
+
+      // gemeinsame und fremde Einträge weder ändern noch übernehmen
+      const common = (await call(ada, 'POST', '/api/admin/reply-templates', tpl(null))).body['id'];
+      expect((await call(lena, 'PUT', `/api/admin/reply-templates/${common}`, tpl(neben))).status).toBe(403);
+      expect((await call(lena, 'POST', `/api/admin/reply-templates/${common}/delete`, {})).status).toBe(403);
+      const commonSol = (await call(ada, 'POST', '/api/admin/solutions', { ...sol(null), active: false })).body['id'];
+      expect((await call(lena, 'PUT', `/api/admin/solutions/${commonSol}`, sol(neben))).status).toBe(403);
+      await call(ada, 'POST', `/api/admin/reply-templates/${common}/delete`, {});
+      await pool.query('UPDATE standard_solutions SET active = FALSE WHERE id = ANY($1)', [[solId, commonSol]]);
+    });
+
+    it('niemand sperrt sich aus; Admin-Konten ohne Dienststelle haben keinen Zugriff', async () => {
+      expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${ada.sub}`, { siteIds: [neben] })).body['error']).toBe('self_lockout');
+      expect((await call(ada, 'PUT', `/api/admin/sites/${top}`, { name: 'Hauptstandort', active: true, seesAll: false })).body['error']).toBe('self_lockout');
+      expect((await call(ada, 'GET', '/api/admin/sites')).status).toBe(200);
+      expect((await call(xaver, 'GET', '/api/me')).body['roles']).toEqual(['first-level', 'user']);
+      expect((await call(xaver, 'GET', '/api/admin/sites')).status).toBe(403);
+      // Freigabe der Sicht wirkt sofort in beide Richtungen
+      const t = await create(haupt, 'Sicht');
+      expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+      await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: true });
+      expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(200);
+      await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: false });
+      expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+    });
   });
 });
