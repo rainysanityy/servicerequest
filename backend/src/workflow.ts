@@ -12,7 +12,7 @@ export interface Transition {
 /**
  * Ermittelt die für den Benutzer zulässigen Zielstatus.
  * - Rolle "user" gilt nur für eigene Tickets (Requester).
- * - Rollen "first-level"/"admin" gelten für alle Tickets.
+ * - Rollen "first-level"/"admin" gelten für Tickets, die die Person als Support sieht (siehe siteAccess.ts).
  */
 export function allowedTargets(
   transitions: Transition[],

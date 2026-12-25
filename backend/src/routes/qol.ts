@@ -2,12 +2,13 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { getAccessLock, saveAccessLock } from '../accessLock.js';
-import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
+import { mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { ACTIVE_DELEGATION, todayBerlin } from '../delegation.js';
 import { fillPlaceholders } from '../placeholders.js';
-import { addEvent, lockTicketForUser, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
+import { addEvent, lockTicketForSupport, markFirstResponse, primaryRole, type TicketRow } from '../ticketService.js';
+import { assertAssignable, scopeOf, seesSite } from '../siteAccess.js';
 import { conflict, HttpError, line, notFound, priority, text, uuid } from '../util.js';
 import { isVerifiedApprover, isVerifiedApproverEmail } from './approvers.js';
 import { allowedTargets, loadTransitions, slaFor, statusTimestampsSql } from '../workflow.js';
@@ -74,9 +75,9 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
   app.get('/api/tickets/:id/feedback', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const { id } = IdParam.parse(req.params);
-    const t = (await pool.query<{ requester_sub: string; status: string; merged_into: string | null }>(
-      'SELECT requester_sub, status, merged_into FROM tickets WHERE id = $1', [id])).rows[0];
-    if (!t || (t.requester_sub !== user.sub && !hasRole(user, 'first-level', 'admin'))) throw notFound();
+    const t = (await pool.query<{ requester_sub: string; status: string; merged_into: string | null; site_id: string | null }>(
+      'SELECT requester_sub, status, merged_into, site_id FROM tickets WHERE id = $1', [id])).rows[0];
+    if (!t || (t.requester_sub !== user.sub && !seesSite(await scopeOf(pool, user), t.site_id))) throw notFound();
     const f = (await pool.query<{ rating: number; comment: string | null; created_at: Date }>(
       'SELECT rating, comment, created_at FROM ticket_feedback WHERE ticket_id = $1', [id])).rows[0] ?? null;
     return {
@@ -159,7 +160,7 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     const { id } = IdParam.parse(req.params);
     const b = Snooze.parse(req.body);
     return withTx(pool, async (c) => {
-      const t = await lockTicketForUser(c, id, user);
+      const t = await lockTicketForSupport(c, id, user);
       if (t.version !== b.version) throw conflict();
       return { version: await snooze(c, req, user, t, b.until, b.note) };
     });
@@ -173,10 +174,6 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     if (b.action === 'priority' && !b.priority) throw new HttpError(400, 'priority fehlt', 'bad_request');
     if (b.action === 'solution' && !b.solutionId) throw new HttpError(400, 'solutionId fehlt', 'bad_request');
     if (b.action === 'snooze' && b.until === undefined) throw new HttpError(400, 'until fehlt', 'bad_request');
-    if (b.action === 'assign' && b.assigneeSub) {
-      const agent = await pool.query(`SELECT 1 FROM user_profiles WHERE sub = $1 AND roles && ARRAY['first-level','admin']::text[]`, [b.assigneeSub]);
-      if (!agent.rowCount) throw new HttpError(422, 'Zuweisung nur an Support-Mitarbeitende möglich', 'invalid_assignee');
-    }
     const sol = b.solutionId
       ? (await pool.query<{ title: string; body: string }>('SELECT title, body FROM standard_solutions WHERE id = $1 AND active', [b.solutionId])).rows[0]
       : undefined;
@@ -186,10 +183,11 @@ export async function qolRoutes(app: FastifyInstance, { pool, allowedEmailDomain
     for (const id of [...new Set(b.ids)]) {
       try {
         const number = await withTx(pool, async (c) => {
-          const t = await lockTicketForUser(c, id, user);
+          const t = await lockTicketForSupport(c, id, user);
           const st = (await c.query<{ is_final: boolean }>('SELECT is_final FROM ticket_statuses WHERE code = $1', [t.status])).rows[0];
           if (st?.is_final) throw new HttpError(422, 'abgeschlossen', 'ticket_final');
           if (b.action === 'assign') {
+            if (b.assigneeSub) await assertAssignable(c, b.assigneeSub, t.site_id);
             const autoStart = t.status === 'new' && b.assigneeSub !== null;
             await c.query(
               `UPDATE tickets SET assignee_sub = $2, status = CASE WHEN $3::boolean THEN 'in_progress' ELSE status END,

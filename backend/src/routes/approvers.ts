@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
+import { requireRight } from '../siteAccess.js';
 import { conflict, HttpError, line, notFound, text } from '../util.js';
 
 type Db = pg.Pool | pg.PoolClient;
@@ -40,7 +41,8 @@ const ListQuery = z.object({ state: z.enum(['requested', 'approved', 'rejected',
 
 export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
-  const support = requireRole(pool, 'first-level', 'admin');
+  const read = requireRight(pool, 'approvers', 'read');
+  const write = requireRight(pool, 'approvers', 'write');
 
   /** Freigeschaltete Abteilungsleitungen – Vorschläge im Antragsformular. */
   app.get('/api/approvers', { preHandler: anyRole }, async () => {
@@ -79,7 +81,7 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /* ------------------------------------------------------------ UHD / Administration */
-  app.get('/api/support/approvers', { preHandler: support }, async (req) => {
+  app.get('/api/support/approvers', { preHandler: read }, async (req) => {
     const q = ListQuery.parse(req.query);
     const { rows } = await pool.query(
       `SELECT v.sub, u.display_name AS name, u.username, lower(u.email) AS email, u.roles, v.state, v.department, v.note,
@@ -97,7 +99,7 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
     return { items: rows, counts };
   });
 
-  app.post('/api/support/approvers/:sub/decision', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/approvers/:sub/decision', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const user = mustUser(req);
     const { sub } = SubParam.parse(req.params);
     const b = Decision.parse(req.body);
@@ -132,7 +134,7 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /** Eintrag ganz löschen (z. B. alte abgelehnte/entzogene Einträge oder versehentlich Freigeschaltete). */
-  app.post('/api/support/approvers/:sub/delete', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/approvers/:sub/delete', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const user = mustUser(req);
     const { sub } = SubParam.parse(req.params);
     if (sub === user.sub && !user.roles.includes('admin')) {

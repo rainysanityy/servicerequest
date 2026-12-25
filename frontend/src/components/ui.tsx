@@ -192,7 +192,7 @@ export function TicketSteps({ status }: { status: string }) {
   );
 }
 
-export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; to: string; showRequester?: boolean; risk?: SlaRisk }) {
+export function TicketRow({ t, to, showRequester, showSite, risk }: { t: TicketListItem; to: string; showRequester?: boolean; showSite?: boolean; risk?: SlaRisk }) {
   return (
     <Link className="list-item" to={to}>
       <span className={`avatar ${t.overdue ? 'tone-error' : 'tone-secondary'}`} aria-hidden="true">
@@ -204,6 +204,7 @@ export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; t
           <span className="mono">{t.number}</span>
           <span>{t.item_name ?? t.category_name}</span>
           {showRequester ? <span>von {t.requester_name}</span> : null}
+          {showSite ? <span className="row gap-sm"><Icon name="building" size={16} />{t.site_name ?? 'ohne Standort'}</span> : null}
           <span>aktualisiert {fmtRelative(t.updated_at)}</span>
           {showRequester ? <span>{t.assignee_name ? `→ ${t.assignee_name}` : 'nicht zugewiesen'}</span> : null}
           {t.beneficiary_mode === 'department' ? <span className="row gap-sm"><Icon name="group" size={16} />Abteilung</span>

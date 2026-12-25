@@ -1,46 +1,36 @@
 /**
- * Rechte auf die Seite „Links“ je Rolle (Administration → Rechte: Links).
- * Administration darf immer alles; UHD und Mitarbeitende nur, was eingestellt ist.
+ * Rechte auf die Seite „Links“ (Administration → Standorte & UHD-Rechte).
+ * Administration darf immer alles; der UHD, was in den Rollen seiner Standorte steht; Mitarbeitende sehen die Liste oder nicht.
  */
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthUser } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { Db, DbClient } from './db.js';
+import { allows, levelOf, scopeOf, type Level } from './siteAccess.js';
 import { forbidden, HttpError } from './util.js';
 
-export type LinkLevel = 'none' | 'read' | 'write';
-
 /** Mitarbeitende können die Liste nur sehen, nie ändern. */
-export const LinkAccessBody = z.object({
-  user: z.enum(['none', 'read']),
-  'first-level': z.enum(['none', 'read', 'write']),
-}).strict();
+export const LinkAccessBody = z.object({ user: z.enum(['none', 'read']) }).strict();
 export type LinkAccess = z.infer<typeof LinkAccessBody>;
 
-const DEFAULTS: LinkAccess = { user: 'read', 'first-level': 'write' };
-
 export async function getLinkAccess(db: DbClient): Promise<LinkAccess> {
-  const { rows } = await db.query<{ key: string; value: string }>(
-    `SELECT key, value FROM portal_settings WHERE key IN ('links.access.user', 'links.access.first-level')`);
-  const stored = Object.fromEntries(rows.map((r) => [r.key.slice('links.access.'.length), r.value]));
-  const parsed = LinkAccessBody.safeParse({ ...DEFAULTS, ...stored });
-  // Unlesbare Einstellung: niemand außer der Administration
-  return parsed.success ? parsed.data : { user: 'none', 'first-level': 'none' };
+  const { rows } = await db.query<{ value: string }>(`SELECT value FROM portal_settings WHERE key = 'links.access.user'`);
+  // Unlesbare Einstellung: für Mitarbeitende ausgeblendet
+  return { user: LinkAccessBody.shape.user.catch('none').parse(rows[0]?.value ?? 'read') };
 }
 
-export async function linkLevel(db: DbClient, user: AuthUser): Promise<LinkLevel> {
-  if (user.roles.includes('admin')) return 'write';
-  const access = await getLinkAccess(db);
-  return user.roles.includes('first-level') ? access['first-level'] : access.user;
+export async function linkLevel(db: DbClient, user: AuthUser): Promise<Level> {
+  const scope = await scopeOf(db, user);
+  // UHD-Konten ohne Standort haben keine UHD-Rolle und sehen dasselbe wie Mitarbeitende
+  return scope.admin || scope.sites.length ? levelOf(scope, 'links') : (await getLinkAccess(db)).user;
 }
 
 /** preHandler: verlangt mindestens Lesen bzw. Bearbeiten; protokolliert Ablehnungen wie requireRole. */
 export function requireLinks(pool: Db, need: 'read' | 'write') {
   return async (req: FastifyRequest) => {
     if (!req.user) throw new HttpError(401, 'Anmeldung erforderlich', 'unauthenticated');
-    const level = await linkLevel(pool, req.user);
-    if (level === 'write' || level === need) return;
+    if (allows(await linkLevel(pool, req.user), need)) return;
     await writeAudit(pool, req, {
       action: 'authz.denied', entityType: 'route', entityId: `${req.method} ${req.routeOptions.url ?? ''}`,
       outcome: 'denied', details: { required: `links:${need}` },

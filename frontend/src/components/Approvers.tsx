@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { fmtDateTime } from '../util/format';
+import { may } from '../util/rights';
 import { Icon } from './Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from './ui';
 
@@ -117,6 +118,7 @@ type Action = 'approve' | 'reject' | 'revoke' | 'delete';
 export function ApproverVerifications() {
   const { me, hasRole } = useAuth();
   const isAdmin = hasRole('admin');
+  const canEdit = may(me, 'approvers', 'write');
   const [filter, setFilter] = useState<Filter | null>(null);
   const [q, setQ] = useState('');
   const list = useApi(() => api.get<{ items: Row[]; counts: { requested: number; approved: number; closed: number } }>(
@@ -195,7 +197,7 @@ export function ApproverVerifications() {
                 <td>{r.pending_approvals > 0 ? <span className="chip tone-warning">{r.pending_approvals}</span> : '–'}</td>
                 <td>
                   <span className="row">
-                    {r.state === 'requested' ? (
+                    {!canEdit ? null : r.state === 'requested' ? (
                       <>
                         <button className="btn small filled" disabled={self} title={selfTitle} onClick={() => open(r, 'approve')}><Icon name="check" size={16} />Freischalten</button>
                         <button className="btn small outlined" disabled={self} title={selfTitle} onClick={() => open(r, 'reject')}>Ablehnen</button>

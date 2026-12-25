@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
-import type { CatalogItemDetail } from '../api/types';
+import type { CatalogItemDetail, SiteRef } from '../api/types';
 import { useApprovers } from '../components/Approvers';
 import { DynamicForm, toPayload, validateAll, type FormValues } from '../components/DynamicForm';
 import { RequestDurationHint } from '../components/Forecast';
@@ -10,6 +10,7 @@ import { emptyGroup, GroupRecipients, groupPayload, validateGroup, type GroupSta
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
+import { may } from '../util/rights';
 
 export default function RequestForm() {
   const { itemId = '' } = useParams();
@@ -61,9 +62,14 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const { me, hasRole } = useAuth();
+  const { me } = useAuth();
+  // Standort: bestimmt, welcher UHD das Ticket bekommt. Gibt es nur einen, ist nichts zu wählen.
+  const sites = useApi(() => api.get<{ items: SiteRef[] }>('/api/sites'), []);
+  const siteList = sites.data?.items ?? [];
+  const [siteId, setSiteId] = useState('');
+  const siteName = siteList.find((x) => x.id === siteId)?.name;
   // UHD/Administration: Ticket im Auftrag einer anderen Person (z. B. nach einem Anruf)
-  const canOnBehalf = !preview && hasRole('first-level', 'admin');
+  const canOnBehalf = !preview && may(me, 'onbehalf', 'write');
   const [person, setPerson] = useState<Person | null>(null);
   const subject = person ?? { sub: me.sub, name: me.name, email: me.email, username: me.username };
 
@@ -87,12 +93,13 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
     if (item.requires_approval && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(approver.trim())) {
       errs['__approver'] = 'Bitte die E-Mail-Adresse Ihrer/Ihres Vorgesetzten angeben';
     }
+    if (siteList.length > 1 && !siteId) errs['__site'] = 'Bitte den Standort wählen';
     if (item.allow_group) Object.assign(errs, validateGroup(group));
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
-      const first = Object.keys(errs)[0]!;
+      const first = errs['__site'] ? '__site' : Object.keys(errs)[0]!;
       const groupTarget = first.startsWith('__p') ? `g-name-${first.slice(3)}` : first === '__dept' ? 'g-dept' : first === '__deptCount' ? 'g-count' : first === '__group' ? 'g-name-0' : null;
-      const target = groupTarget ?? (first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`);
+      const target = groupTarget ?? (first === '__site' ? 'f-site' : first === '__approver' ? 'f-approver' : first === '__oneOf' ? `f-${item.form_schema.requireOneOf?.[0] ?? ''}` : `f-${first}`);
       document.getElementById(target)?.focus();
       return;
     }
@@ -105,16 +112,20 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
     setBusy(true);
     setSubmitError(null);
     try {
-      const res = await api.post<{ id: string; number: string }>('/api/tickets', {
+      const res = await api.post<{ id: string; number: string; visible?: boolean }>('/api/tickets', {
         catalogItemId: item.id,
         description: description.trim(),
         formData: toPayload(item.form_schema, values),
+        ...(siteId ? { siteId } : {}),
         ...(item.requires_approval ? { approverEmail: approver.trim() } : {}),
         ...(item.allow_group && group.mode !== 'self' ? { beneficiaries: groupPayload(group) } : {}),
         ...(person ? { onBehalfOf: person.sub } : {}),
       });
-      snack(person ? `Anfrage ${res.number} für ${person.name} erstellt` : `Anfrage ${res.number} wurde erstellt`);
-      navigate(person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
+      // Im Auftrag für einen anderen Standort: Das Ticket sieht nur noch der UHD dort
+      const away = !!person && res.visible === false;
+      snack(!person ? `Anfrage ${res.number} wurde erstellt`
+        : away ? `Anfrage ${res.number} für ${person.name} erstellt. Sie liegt jetzt beim UHD ${siteName ?? 'des Standorts'}.` : `Anfrage ${res.number} für ${person.name} erstellt`);
+      navigate(away ? '/support' : person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
     } catch (err) {
       setSubmitError(err);
       if (err instanceof ApiError) {
@@ -127,6 +138,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
                 : i.path === 'approverEmail' ? '__approver' : i.path.replace(/^formData\./, '') || '__oneOf';
           fieldErrs[key] = i.message;
         }
+        if (err.code === 'site_required' || err.code === 'invalid_site') { fieldErrs['__site'] = err.message; setSiteId(''); sites.reload(); }
         if (err.code?.startsWith('approver_')) fieldErrs['__approver'] = err.message;
         if (err.code?.startsWith('beneficiary_') || err.code === 'group_not_allowed') fieldErrs['__group'] = err.message;
         setErrors(fieldErrs);
@@ -156,6 +168,12 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
           {canOnBehalf ? <OnBehalfPicker person={person} onChange={setPerson} /> : null}
           {!preview && !person ? <OwnSimilarHint itemId={item.id} text={description} /> : null}
           <ErrorBanner error={submitError} />
+
+          <ErrorBanner error={sites.error} />
+          {siteList.length > 1 ? (
+            <SiteField sites={siteList} value={siteId} error={errors['__site']}
+              onChange={(v) => { setSiteId(v); setErrors((s) => { const c = { ...s }; delete c['__site']; return c; }); }} />
+          ) : null}
 
           {errors['__oneOf'] ? (
             <div className="banner tone-error" role="alert"><Icon name="warning" />{errors['__oneOf']}</div>
@@ -209,6 +227,21 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         </aside>
       </div>
     </>
+  );
+}
+
+/** Standort des Anliegens: Nur der UHD dieses Standorts bekommt das Ticket. */
+function SiteField({ sites, value, error, onChange }: { sites: SiteRef[]; value: string; error?: string | undefined; onChange: (v: string) => void }) {
+  return (
+    <div className={`field ${error ? 'invalid' : ''}`}>
+      <label htmlFor="f-site">Standort<span className="req" aria-hidden="true"> *</span></label>
+      <select id="f-site" className="select" required aria-required value={value} aria-invalid={error ? true : undefined} aria-describedby="f-site-desc"
+        onChange={(e) => onChange(e.target.value)}>
+        <option value="">Bitte wählen …</option>
+        {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select>
+      <span id="f-site-desc" className="supporting">{error ?? 'Um welchen Standort geht es? Der Service Desk dort bearbeitet Ihre Anfrage.'}</span>
+    </div>
   );
 }
 
