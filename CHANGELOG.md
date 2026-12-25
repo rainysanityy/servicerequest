@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Darstellung am Handy:** Kopfzeilen in Karten brechen wieder um (Servicezeiten-Hinweis unter *Admin → SLA & Servicezeiten* lief aus der Karte, die Auswahl *Aktuell/Anträge/Abgelehnt* unter *Konten → Abteilungsleitungen* war abgeschnitten); in Ticketlisten stehen Priorität und Status untereinander, damit Titel und Angaben mehr Platz haben; unter *Mögliche Duplikate* ist der Knopf *Hierhin zusammenführen* wieder ganz lesbar (auch am Desktop).
+
 ### Geändert
 - **AlmaLinux 10 und rootless Podman statt Fedora und rootless Docker** (wie admin-werkbank). `harden.sh` erkennt AlmaLinux 10 (EPEL/CRB für `age`) und richtet für `srp` rootless Podman ein (Journal-Protokolle, kein Proxy in Containern, pasta); auf Bestandsservern mit Docker-Daten bleibt die Laufzeit unverändert. Die Container laufen als **systemd-Dienste (Quadlet)**: `scripts/quadlet.py` erzeugt aus `docker-compose.yml` die Units, `scripts/quadlet-ctl` baut und startet nur Geändertes neu. Der Proxy übernimmt 8443/8080 per systemd-Socket (echte Client-IP), intern zusätzlich 9443 (Healthcheck, Zertifikatsprüfung des Backends, `PROXY_TLS_ADDR=proxy:9443`); der nginx-Resolver kommt aus `/etc/resolv.conf`. Alle Betriebsskripte nutzen `scripts/dc.sh` und laufen mit Podman und – unverändert – mit Docker. Neu: `sudo srp-ctl status|logs|restart|<skript>` statt `sudo -u srp` + exports; Umzug auf die neue VM mit `scripts/umzug-export.sh` (alter Server) und `scripts/umzug-import.sh` (neuer Server). `verify.sh` prüft Podman/Quadlet. CI prüft die Units mit dem Quadlet-Generator von AlmaLinux 10. Installationsanleitung 1.5 (Umzug), BK 1.6, ISK 1.6.
 
