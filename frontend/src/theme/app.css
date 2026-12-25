@@ -886,32 +886,14 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .todo-card > .btn { flex: 1 1 100%; }
 }
 
-/* ---------------- Katalog kompakt: Kategorien als Karten mit Antragszeilen ---------------- */
+/* ---------------- Kompakter Seitenkopf, Katalogsuche, kleine Symbolkachel ---------------- */
 .page-head.compact { margin: 8px 0 16px; }
 .page-head.compact h1 { margin: 0 0 4px; }
 .page-head.compact p { margin: 0; }
 .cat-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; }
 .cat-toolbar .search { flex: 1 1 360px; max-width: 560px; }
 .cat-toolbar .search .input { min-height: 44px; }
-.cat-legend { display: inline-flex; align-items: center; gap: 6px; }
-.cat-legend svg, .cat-appr { color: var(--md-ext-color-warning, var(--md-sys-color-tertiary)); }
-.cat-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 16px; scrollbar-width: thin; }
-.cat-chips .chip { flex: none; }
-.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
-.cat-card { padding: 14px 8px 8px; }
-.cat-card-head { display: flex; align-items: center; gap: 10px; margin: 0 8px 6px; font-size: inherit; }
-.cat-card-head .title-m { flex: 1; }
 .tile-icon.small { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
-.cat-items { list-style: none; margin: 0; padding: 0; }
-.cat-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: var(--md-sys-color-on-surface); text-decoration: none; }
-.cat-item:hover, .cat-item:focus-visible { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
-.cat-item > svg:last-child { flex: none; color: var(--md-sys-color-on-surface-variant); }
-.cat-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.cat-item-name { font-weight: 600; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
-.cat-item-desc { font-size: 12.5px; color: var(--md-sys-color-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-pop { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-.cat-appr { flex: none; display: inline-flex; }
-@media (max-width: 600px) { .cat-grid { grid-template-columns: minmax(0, 1fr); } .cat-item-desc { white-space: normal; } }
 
 /* ---------------- Startseite kompakt ---------------- */
 .home-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 8px 0 20px; }
@@ -1118,32 +1100,17 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
   .content { padding-bottom: 176px; }
 }
 
-/* ---------------- Katalog: Abschnitte je Kategorie mit großen, gut lesbaren Kacheln ---------------- */
-.cat-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 28px 24px; align-items: start; }
-.cat-sections .cat-tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.cat-sections.single { grid-template-columns: minmax(0, 1fr); }
-.cat-sections.single .cat-tiles { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.cat-section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.cat-section-head .tile-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; }
-.cat-section-title h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
-.cat-section-title p { margin: 2px 0 0; }
-.cat-count { font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
-.cat-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.cat-tiles > li { display: flex; }
-.cat-tile {
-  position: relative; flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 16px 48px 16px 20px;
-  color: var(--md-sys-color-on-surface); text-decoration: none; transition: border-color .15s, background-color .15s, transform .15s;
-}
-.cat-tile:hover, .cat-tile:focus-visible { border-color: var(--md-sys-color-primary); transform: translateY(-1px); }
-.cat-tile > svg:last-child { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--md-sys-color-on-surface-variant); }
-.cat-tile:hover > svg:last-child { color: var(--md-sys-color-primary); }
-.cat-tile-name { font-size: 16.5px; font-weight: 650; line-height: 1.3; }
-.cat-tile-desc { font-size: 14px; line-height: 1.45; color: var(--md-sys-color-on-surface-variant); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cat-tile-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
-.cat-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
-.cat-tag.pop { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-.cat-tag.appr { background: color-mix(in srgb, var(--md-ext-color-warning, #b45309) 16%, transparent); color: var(--md-ext-color-warning, #b45309); }
-@media (max-width: 600px) { .cat-sections { grid-template-columns: minmax(0, 1fr); } .cat-tiles, .cat-sections.single .cat-tiles { grid-template-columns: minmax(0, 1fr); } }
+/* ---------------- Katalog: je Antrag eine Kachel, Symbol und Farbe aus der Kategorie ---------------- */
+.cat-all { margin: -4px 0 -8px -12px; }
+.cat-tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.cat-tiles > li { display: flex; min-width: 0; }
+.cat-tile { flex: 1; min-width: 0; display: flex; gap: 14px; padding: 16px; color: var(--md-sys-color-on-surface); text-decoration: none; transition: border-color .15s, background-color .15s; }
+.cat-tile:hover, .cat-tile:focus-visible { border-color: var(--md-sys-color-primary); }
+.cat-tile .tile-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
+.cat-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cat-tile-name { font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.cat-tile-desc { font-size: 13.5px; line-height: 1.45; color: var(--md-sys-color-on-surface-variant); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cat-tile-appr { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 4px; font-size: 12.5px; color: var(--md-sys-color-on-surface-variant); }
 
 /* Easteregg (Konami-Code): Logo dreht eine Runde */
 @keyframes egg-roll { from { transform: rotate(0); } to { transform: rotate(360deg); } }
