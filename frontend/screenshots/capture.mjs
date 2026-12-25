@@ -178,6 +178,8 @@ function statsFixture(persona) {
   const resolvedW = wave(12, 62, 14, 1), created = wave(30, 13, 5, 0), resolvedD = wave(30, 12, 4, 2);
   const st = (code, value) => ({ code, label: STATUS[code][0], value });
   const out = { scope: persona.roles.includes('admin') ? 'admin' : persona.roles.includes('first-level') ? 'support' : 'user', days: 30,
+    ...(persona.seesAllSites ? { site: 'all', siteName: 'Alle Dienststellen', sites: [{ id: 'all', name: 'Alle Dienststellen' }, ...SITES] }
+      : { site: SITES[0].id, siteName: SITES[0].name, sites: [SITES[0]] }), hidden: false,
     general: { openNow: 87, resolved: 274, slaPct: 92.4, avgResolutionHours: 19.6, medianFirstResponseHours: 1.3,
       resolvedWeekly: weeks.map((label, i) => ({ label, value: resolvedW[i] })),
       resolutionByCategory: [['Hardware', 41.2, 88], ['Software', 9.8, 61], ['Telefonie', 22.5, 14], ['Berechtigungen & VPN', 6.1, 57], ['Onboarding', 30.4, 12], ['Server & VMs', 52.0, 9], ['Zertifikate', 14.7, 11], ['Allgemeine IT-Anfrage', 3.2, 22]]
