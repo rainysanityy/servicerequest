@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.9"
+version: "1.10"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -89,14 +89,14 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, bei Dienststellen mit Einsicht in alle (ausgeliefert: *Hauptstandort*) alle Tickets; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
+| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, bei Dienststellen mit Einsicht in alle (ausgeliefert: *Hauptstandort*) alle Tickets, je Konto auf einzelne Dienststellen beschränkbar; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
 | Administration einer Dienststelle | wie der UHD der eigenen Dienststelle mit allen Rechten; kein Audit-Log, keine Rollenverwaltung |
 | Portal-Administration (`admin` mit Einsicht in alle Dienststellen) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend; nur Konten mit Sicht auf alle Dienststellen) | nur anonymisierte Sichten: je Ticket Dienststelle (kleine zusammengefasst), Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
-| Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
+| Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Dazu Keycloak-ID und sichtbare Dienststellen der UHD- und Admin-Konten, deren Einsicht beschränkt ist. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
 
@@ -274,3 +274,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.7 | Dezember 2026 | Admin-Werkbank und zentraler Log-Server als interne Empfänger, Lagerausgabe und Vertretungen als Datenkategorien, Datenübertragbarkeit über die Auskunftsdatei (JSON), Befristung von Berechtigungen richtiggestellt, Anzeigezustände im Browser | DSB (ausstehend) |
 | 1.8 | Dezember 2026 | Trennung von UHD und Administration nach Dienststellen: Dienststelle als Merkmal von Ticket und Person (einmal selbst gewählt), Zuordnung der UHD- und Admin-Konten, engerer Empfängerkreis | DSB (ausstehend) |
 | 1.9 | Dezember 2026 | Statistik je Dienststelle mit Schutz kleiner Dienststellen (mindestens drei beteiligte Personen); Grafana nur mit Sicht auf alle Dienststellen | DSB (ausstehend) |
+| 1.10 | Dezember 2026 | Einsicht in andere Dienststellen je UHD- und Admin-Konto beschränkbar (engerer Empfängerkreis); Übermittlung dieser Beschränkung an die Admin-Werkbank | DSB (ausstehend) |

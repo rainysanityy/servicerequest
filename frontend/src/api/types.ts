@@ -13,6 +13,8 @@ export interface Me {
   links: Level;
   /** Dienststellen, denen das UHD- bzw. Admin-Konto zugeordnet ist */
   sites: SiteRef[];
+  /** alle Dienststellen, die das Konto einsieht (eigene und freigegebene); leer bei seesAllSites */
+  viewSites: SiteRef[];
   /** UHD oder Administration mit Einsicht in alle Dienststellen */
   seesAllSites: boolean;
   /** eigene Dienststelle der Person, einmal gewählt; chooseSite = muss vor der Nutzung gewählt werden */

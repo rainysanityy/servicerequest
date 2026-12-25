@@ -8,8 +8,9 @@ import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
 import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
-import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
+import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, setUserViews, syncAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
+import { viewLimits } from '../werkbank.js';
 import { invalidateSchedule } from '../workflow.js';
 import { isActive, type Announcement } from './announcement.js';
 import { invalidateAssistant } from './assistant.js';
@@ -21,6 +22,8 @@ const CreateBody = z.object({ name: line(1, 60) }).strict();
 const UpdateBody = z.object({ name: line(1, 60), active: z.boolean(), seesAll: z.boolean() }).strict();
 const OrderBody = z.object({ ids: z.array(uuid).min(1).max(MAX_SITES) }).strict();
 const ConfirmBody = z.object({ part: z.enum(['hours', 'sla']) }).strict();
+/** null = alle Dienststellen, auch künftige */
+const UserViewsBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES).nullable() }).strict();
 const UserSitesBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES) }).strict();
 
 interface SiteFacts {
@@ -28,7 +31,8 @@ interface SiteFacts {
   tickets: number; open_tickets: number; unassigned: number; overdue: number; people: number; approvals: number;
   solutions: number; templates: number; links: number;
 }
-interface StaffAccount { sub: string; name: string; username: string; admin: boolean; siteIds: string[] }
+/** views: null = nicht beschränkt, sonst weitere sichtbare Dienststellen; wirkt nur bei Dienststellen mit sees_all */
+interface StaffAccount { sub: string; name: string; username: string; admin: boolean; siteIds: string[]; views: string[] | null }
 
 /** UHD- und Admin-Konten, auch solche, die sich noch nie im Portal angemeldet haben (nur mit Benutzerverwaltung). */
 async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<StaffAccount[]> {
@@ -51,7 +55,8 @@ async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<S
   for (const r of (await pool.query<{ sub: string; site_id: string }>('SELECT sub, site_id FROM user_sites WHERE sub = ANY($1)', [known.map((k) => k.sub)])).rows) {
     bySub.set(r.sub, [...(bySub.get(r.sub) ?? []), r.site_id]);
   }
-  return known.map((k) => ({ ...k, siteIds: bySub.get(k.sub) ?? [] })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const views = new Map((await viewLimits(pool)).map((v) => [v.sub, v.sites]));
+  return known.map((k) => ({ ...k, siteIds: bySub.get(k.sub) ?? [], views: views.get(k.sub) ?? null })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
 interface Options { pool: pg.Pool; kc: KeycloakAdmin | null; werkbankUrl: string | null; sendSites: () => Promise<void> }
@@ -210,5 +215,21 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
       await writeAudit(c, req, { action: 'admin.user.sites', entityType: 'user', entityId: account.username, details: r });
       return r;
     });
+  });
+
+  /** Welche Dienststellen sieht ein Konto des Hauptstandorts? Sich selbst kann niemand beschränken (assertStillAdmin). */
+  app.put('/api/admin/site-views/:sub', write, async (req) => {
+    const { sub } = SubParam.parse(req.params);
+    const { siteIds } = UserViewsBody.parse(req.body);
+    const account = (await staffAccounts(pool, kc)).find((a) => a.sub === sub);
+    if (!account) throw new HttpError(404, 'Dieses Konto gehört nicht (mehr) zu UHD oder Administration', 'not_found');
+    const r = await withTx(pool, async (c) => {
+      const done = await setUserViews(c, req, sub, siteIds);
+      await assertStillAdmin(c, mustUser(req).sub);
+      await writeAudit(c, req, { action: 'admin.user.views', entityType: 'user', entityId: account.username, details: { ...done, views: done.views ?? 'alle' } });
+      return done;
+    });
+    void sendSites();
+    return r;
   });
 }

@@ -46,12 +46,14 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
 
   /** Freigeschaltete Abteilungsleitungen – Vorschläge im Antragsformular: die der eigenen Dienststelle bzw. alle, wenn sie alle einsieht. */
   app.get('/api/approvers', { preHandler: anyRole }, async (req) => {
+    const user = mustUser(req);
+    const scope = await scopeOf(pool, user);
     const { rows } = await pool.query(
       `SELECT u.display_name AS name, lower(u.email) AS email, v.department
          FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
           JOIN user_profiles me ON me.sub = $1 JOIN sites s ON s.id = me.home_site_id AND (s.sees_all OR s.id = u.home_site_id)
-        WHERE v.state = 'approved' AND u.email IS NOT NULL
-        ORDER BY u.display_name LIMIT 2000`, [mustUser(req).sub]);
+        WHERE v.state = 'approved' AND u.email IS NOT NULL AND ${personSql(2)}
+        ORDER BY u.display_name LIMIT 2000`, [user.sub, scope.support && scope.sites.length ? siteIds(scope) : null]);
     return { items: rows };
   });
 

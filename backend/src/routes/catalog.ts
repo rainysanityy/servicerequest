@@ -33,13 +33,17 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
       await pool.query('UPDATE user_profiles SET home_site_id = $2 WHERE sub = $1', [u.sub, choices[0]!.id]);
       home = { ...choices[0]!, active: true };
     }
+    const visible = siteIds(scope);
+    const viewSites = visible ? (await pool.query('SELECT id, name FROM sites WHERE id = ANY($1) ORDER BY sort_order, lower(name)', [visible])).rows : [];
     return {
       sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u),
       // UHD: eigene Dienststellen und Rechte (Administration: alle Dienststellen, daher leer)
       sites: scope.sites.map(({ id, name }) => ({ id, name })), rights: rightsOf(scope),
+      // alle sichtbaren Dienststellen, eigene und freigegebene; leer, wenn seesAllSites
+      viewSites,
       // feste Dienststelle der Person; chooseSite: vor der Nutzung auswählen
       homeSite: home && { id: home.id, name: home.name }, chooseSite: choices.length > 1 && !choices.some((x) => x.id === home?.id),
-      homeChoices: choices, seesAllSites: siteIds(scope) === null && scope.support,
+      homeChoices: choices, seesAllSites: visible === null && scope.support,
     };
   });
 

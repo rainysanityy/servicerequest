@@ -79,7 +79,7 @@ export async function unassignHidden(c: pg.PoolClient, req: FastifyRequest, of: 
  */
 export async function assertStillAdmin(c: DbClient, sub: string): Promise<void> {
   if (!(await effectiveRoles(c, sub, ['admin', 'first-level', 'user'])).includes('admin')) {
-    throw new HttpError(422, 'Damit würden Sie sich selbst den Zugriff auf das ganze Portal nehmen. Ordnen Sie sich zuerst einer Dienststelle zu, die alle anderen einsieht.', 'self_lockout');
+    throw new HttpError(422, 'Damit würden Sie sich selbst den Zugriff auf das ganze Portal nehmen. Mindestens ein Admin muss alle Dienststellen einsehen, und das sind hier Sie.', 'self_lockout');
   }
 }
 
@@ -99,4 +99,23 @@ export async function setUserSites(c: pg.PoolClient, req: FastifyRequest, sub: s
   await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, ids]);
   await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, ids]);
   return { sites: rows.map((r) => r.name), unassigned: await syncAccess(c, req, sub) };
+}
+
+/**
+ * Einsicht eines Kontos, dessen Dienststelle alle anderen einsieht: null = alle, auch künftige; sonst nur die eigenen und
+ * die angegebenen. Bleibt gespeichert, wenn das Konto die Dienststelle wechselt, und gilt nach einer Rückkehr wieder.
+ */
+export async function setUserViews(c: pg.PoolClient, req: FastifyRequest, sub: string, ids: string[] | null): Promise<{ views: string[] | null; unassigned: number }> {
+  // Nacheinander: Zwei Admins könnten sich sonst gleichzeitig gegenseitig beschränken, und niemand verwaltete mehr das Portal
+  await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
+  await c.query('DELETE FROM user_view_limits WHERE sub = $1', [sub]);
+  let views: string[] | null = null;
+  if (ids) {
+    const { rows } = await c.query<{ name: string }>('SELECT name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
+    if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
+    await c.query('INSERT INTO user_view_limits (sub) VALUES ($1)', [sub]);
+    await c.query('INSERT INTO user_site_views (sub, site_id) SELECT DISTINCT $1, unnest($2::uuid[])', [sub, ids]);
+    views = rows.map((r) => r.name);
+  }
+  return { views, unassigned: await syncAccess(c, req, sub) };
 }

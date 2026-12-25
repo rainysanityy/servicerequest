@@ -47,15 +47,15 @@ export default function SupportQueue() {
 
   // Dienststelle anzeigen und filtern, sobald mehr als eine sichtbar ist (Administration: alle, auch nicht mehr wählbare)
   const isAdmin = hasRole('admin'), seesAll = me.seesAllSites;
-  // UHD mit Einsicht in alle Dienststellen: zuerst die eigene Warteschlange
-  const homeQueue = !isAdmin && seesAll && me.sites.length === 1 ? me.sites[0]!.id : '';
+  // UHD mit Einsicht in weitere Dienststellen: zuerst die eigene Warteschlange
+  const homeQueue = !isAdmin && (seesAll || me.viewSites.length > 1) && me.sites.length === 1 ? me.sites[0]!.id : '';
   const site = get('site') || homeQueue;
   const siteParam = site === 'all' ? undefined : site || undefined;
   // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt), für die gewählte Dienststelle oder alle
   const stock = useStock(may(me, 'stock'), siteParam);
   const stats = useApi(() => api.get<Stats>('/api/support/stats', { site: siteParam }), [params.toString()]);
   const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
-    : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.sites })), [isAdmin, seesAll]);
+    : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.viewSites })), [isAdmin, seesAll]);
   const sites = allSites.data?.items ?? [];
   const showSite = sites.length > 1;
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);

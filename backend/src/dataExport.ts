@@ -91,6 +91,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   const profile = (await db.query<Row>(
     `SELECT sub, username, display_name, email, roles, first_seen, last_seen, privacy_version, privacy_accepted_at,
             ARRAY(SELECT s.name FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = user_profiles.sub ORDER BY s.sort_order) AS sites,
+            CASE WHEN EXISTS (SELECT 1 FROM user_view_limits l WHERE l.sub = user_profiles.sub)
+                 THEN ARRAY(SELECT s.name FROM user_site_views v JOIN sites s ON s.id = v.site_id WHERE v.sub = user_profiles.sub ORDER BY s.sort_order) END AS also_sees,
             (SELECT s.name FROM sites s WHERE s.id = user_profiles.home_site_id) AS home_site
        FROM user_profiles WHERE sub = $1`, [sub])).rows[0] ?? null;
   const username = String(profile?.['username'] ?? o.kcUser?.username ?? '');
@@ -280,7 +282,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     } : null,
     profil: profile ? {
       benutzername: profile['username'], anzeigename: profile['display_name'], e_mail: profile['email'] ?? null,
-      rollen: profile['roles'], dienststelle: profile['home_site'], zustaendig_fuer_dienststellen: profile['sites'], erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
+      rollen: profile['roles'], dienststelle: profile['home_site'], zustaendig_fuer_dienststellen: profile['sites'],
+      ...(profile['also_sees'] ? { einsicht_beschraenkt_auf_weitere: profile['also_sees'] } : {}), erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
       datenschutzerklaerung_bestaetigt: profile['privacy_accepted_at'] ? { version: profile['privacy_version'], am: iso(profile['privacy_accepted_at']) } : null,
     } : null,
     kontostatus: lc ? { beobachtet_seit: iso(lc['tracked_since']), wegen_inaktivitaet_gesperrt_am: iso(lc['locked_at']), entsperrt_am: iso(lc['unlocked_at']) } : null,

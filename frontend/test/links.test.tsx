@@ -52,7 +52,7 @@ describe('Links', () => {
   });
 
   it('Bearbeitung nur für die eigene Dienststelle: gemeinsame Links und Kategorien bleiben gesperrt', async () => {
-    auth.me = { ...testUser, sites: [{ id: 's2', name: 'Nebenstandort' }] };
+    auth.me = { ...testUser, viewSites: [{ id: 's2', name: 'Nebenstandort' }] };
     const own = { ...links[1]!, id: 'l3', title: 'Kantine Nord', site_id: 's2', site_name: 'Nebenstandort' };
     const { calls } = mockApi({
       'GET /api/links': { canEdit: true, editSites: ['s2'], links: [...links.map((l) => ({ ...l, can_edit: false })), own], categories }, 'POST /api/links': { id: 'n1' },
