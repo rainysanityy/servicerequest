@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Me, Role } from '../src/api/types';
+import type { Level, Me, RightArea, Role } from '../src/api/types';
 
 /** Keycloak ersetzen: fester Token, kein Redirect. */
 export const keycloakMock = {
@@ -7,8 +7,12 @@ export const keycloakMock = {
   keycloak: vi.fn(() => ({ login: vi.fn(async () => undefined) })),
 };
 
+/** Rechte mit überall gleicher Stufe, einzelne Bereiche abweichend. */
+export const rights = (level: Level, over: Partial<Record<RightArea, Level>> = {}): Record<RightArea, Level> =>
+  ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
+
 export const testUser: Me = {
-  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read',
+  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read', sites: [], rights: rights('none'),
 };
 
 /** Angemeldete Person für useAuth (Rollen je Test änderbar). */

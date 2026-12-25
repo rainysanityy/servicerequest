@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SupportUsers from '../src/pages/SupportUsers';
 import { mockApi, renderRoute } from './helpers';
-import { auth, testUser } from './mocks';
+import { auth, rights, testUser } from './mocks';
 
 vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMock);
 vi.mock('../src/auth/AuthProvider', async () => (await import('./mocks')).authMock);
@@ -55,7 +55,7 @@ describe('Konten löschen', () => {
   });
 
   it('UHD sieht keinen Löschen-Knopf', async () => {
-    auth.me = { ...testUser, roles: ['user', 'first-level'] };
+    auth.me = { ...testUser, roles: ['user', 'first-level'], rights: rights('write') };
     mockApi(routes());
     renderPage();
     expect(await screen.findByText('Bert Nutzer')).toBeInTheDocument();

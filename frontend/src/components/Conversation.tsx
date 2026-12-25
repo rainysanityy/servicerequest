@@ -22,11 +22,12 @@ const EVENT_TEXT: Record<string, (e: TicketEvent, label: (c: string | null) => s
   approval: (e) => (e.to_value === 'requested' ? 'Freigabe angefordert' : e.to_value === 'approved' ? 'Freigabe erteilt' : 'Freigabe abgelehnt'),
   beneficiary: (e) => `Gruppenantrag: ${e.to_value ?? ''} umgesetzt`,
   merged: (e) => (e.from_value ? `Duplikat ${e.from_value} zusammengeführt` : `Zusammengeführt mit ${e.to_value ?? ''}`),
+  site: (e) => (e.from_value ? `Weitergegeben: ${e.from_value} → ${e.to_value ?? ''}` : `Standort: ${e.to_value ?? ''}`),
   snoozed: (e) => (e.to_value ? `Wiedervorlage bis ${fmtSnooze(e.to_value)}` : e.from_value === 'due' ? 'Wiedervorlage fällig' : 'Wiedervorlage aufgehoben'),
 };
 const EVENT_ICON: Record<string, string> = {
   created: 'add', status: 'refresh', priority: 'bolt', assigned: 'person', withdrawn: 'undo', solution: 'lightbulb',
-  approval: 'verified', beneficiary: 'group', merged: 'copy', snoozed: 'schedule',
+  approval: 'verified', beneficiary: 'group', merged: 'copy', site: 'building', snoozed: 'schedule',
 };
 const AUTHOR_LABEL: Record<string, string> = { user: '', 'first-level': 'Service Desk', admin: 'Service Desk', system: 'System' };
 

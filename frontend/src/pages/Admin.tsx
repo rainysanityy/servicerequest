@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
-import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
+import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, SiteRef, Solution } from '../api/types';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
@@ -9,7 +9,7 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
-import { LinksAccessAdmin } from './AdminLinks';
+import { SitesAdmin } from './AdminSites';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
@@ -1106,6 +1106,8 @@ interface KcUserRow {
   } | null;
   /** wegen Inaktivität vom täglichen Job gesperrt (sonst null) */
   lockedInactiveAt?: string | null;
+  /** Standorte eines UHD-Kontos */
+  sites?: string[];
   /** letzte Anmeldung/Aktivität im Portal; null = noch nie angemeldet */
   lastLoginAt?: string | null;
 }
@@ -1241,6 +1243,9 @@ function UsersAdmin() {
   );
   const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
   const [reason, setReason] = useState('');
+  // Standorte beim Wechsel zum UHD: ohne Zuordnung sähe das Konto keine Tickets
+  const sites = useApi(() => api.get<{ items: SiteRef[] }>('/api/admin/sites'), []);
+  const [siteIds, setSiteIds] = useState<string[]>([]);
   const [access, setAccess] = useState<KcUserRow | null>(null);
   const [del, setDel] = useState<KcUserRow | null>(null);
   const [exp, setExp] = useState<KcUserRow | null>(null);
@@ -1256,7 +1261,7 @@ function UsersAdmin() {
     const p = pending;
     void s.save(
       () => (p.role
-        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason })
+        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason, ...(p.role === 'first-level' ? { siteIds } : {}) })
         : api.put(`/api/admin/users/${p.user.id}/enabled`, { enabled: !!p.enable, reason })),
       p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
       () => { setPending(null); setReason(''); list.reload(); info.reload(); },
@@ -1361,11 +1366,12 @@ function UsersAdmin() {
                       <div className="segmented segmented-sm" role="group" aria-label={`Rolle für ${u.name}`}>
                         {ROLE_OPTIONS.map((r) => (
                           <button key={r.value} type="button" aria-pressed={u.role === r.value} disabled={s.busy}
-                            onClick={() => { if (u.role !== r.value) { setReason(''); setPending({ user: u, role: r.value }); } }}>
+                            onClick={() => { if (u.role !== r.value) { setReason(''); setSiteIds(sites.data?.items.length === 1 ? [sites.data.items[0]!.id] : []); setPending({ user: u, role: r.value }); } }}>
                             {u.role === r.value ? <Icon name="check" size={16} /> : null}{r.label}
                           </button>
                         ))}
                       </div>
+                      {u.role === 'first-level' ? <div className="body-s muted">{u.sites?.length ? u.sites.join(', ') : 'kein Standort'} · <Link to="/admin/standorte">ändern</Link></div> : null}
                     </td>
                     <td>
                       <div className="row-actions">
@@ -1433,6 +1439,16 @@ function UsersAdmin() {
               : pending.role === 'admin' || pending.role === 'first-level'
                 ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
                 : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
+            {pending.role === 'first-level' ? (
+              <fieldset className="stack gap-xs plain-fieldset">
+                <legend className="label-l">UHD an welchem Standort?</legend>
+                {(sites.data?.items ?? []).map((x) => (
+                  <label key={x.id} className="checkbox"><input type="checkbox" checked={siteIds.includes(x.id)}
+                    onChange={(e) => setSiteIds((c) => (e.target.checked ? [...c, x.id] : c.filter((y) => y !== x.id)))} />{x.name}</label>
+                ))}
+                {sites.data && !siteIds.length ? <span className="body-s muted">Ohne Standort sieht die Person nur Tickets, die noch keinem Standort zugeordnet sind.</span> : null}
+              </fieldset>
+            ) : null}
             {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" />Administratoren haben Zugriff auf Audit-Log, Katalog, Workflow und Benutzerverwaltung. Zwei-Faktor-Authentisierung ist Pflicht.</div> : null}
             <div className="field">
               <label htmlFor="r-reason">Begründung / Ticketnummer (wird im Audit-Log gespeichert)</label>
@@ -1526,7 +1542,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
-    { to: '/admin/links', label: 'Rechte: Links', icon: 'bookmark', desc: 'Wer die Seite „Links“ sehen und bearbeiten darf.' },
+    { to: '/admin/standorte', label: 'Standorte & UHD-Rechte', icon: 'building', desc: 'Standorte anlegen, UHD-Konten zuordnen und die Rechte je Standort festlegen.' },
     { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
     { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
     { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
@@ -1573,7 +1589,8 @@ export default function Admin() {
           <Route path="pilot" element={<div className="admin-cols wide-first"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />
-          <Route path="links" element={<LinksAccessAdmin />} />
+          <Route path="standorte" element={<SitesAdmin />} />
+          <Route path="links" element={<Navigate to="/admin/standorte" replace />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />
           <Route path="sicherheit" element={<SecurityAdmin />} />
           <Route path="audit" element={<AuditAdmin />} />
