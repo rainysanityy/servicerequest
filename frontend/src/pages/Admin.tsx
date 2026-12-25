@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSe
 import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority } from '../api/types';
 import { Icon } from '../components/Icon';
-import { AccessCell, AccessDialog as StaffAccessDialog, AccessFields, seesAll, type Access, type StaffAccount, type StaffSite } from '../components/StaffAccess';
+import { AccessCell, AccessDialog as StaffAccessDialog, AccessFields, seesAll, SiteCell, type Access, type StaffAccount, type StaffSite } from '../components/StaffAccess';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
@@ -1033,13 +1033,13 @@ function UsersAdmin() {
                       <div className="segmented segmented-sm" role="group" aria-label={`Rolle für ${u.name}`}>
                         {ROLE_OPTIONS.map((r) => (
                           <button key={r.value} type="button" aria-pressed={u.role === r.value} disabled={s.busy}
-                            onClick={() => { if (u.role !== r.value) { setReason(''); const a = staff(u.id); setGrant({ siteIds: siteList.length === 1 ? [siteList[0]!.id] : a?.siteIds ?? [], views: a?.views ?? null }); setPending({ user: u, role: r.value }); } }}>
+                            onClick={() => { if (u.role !== r.value) { setReason(''); const a = staff(u.id); const own = siteList.length === 1 ? siteList : siteList.filter((x) => (a?.siteIds.length ? a.siteIds.includes(x.id) : x.name === u.homeSite)); setGrant({ siteIds: own.map((x) => x.id), views: a?.views ?? null }); setPending({ user: u, role: r.value }); } }}>
                             {u.role === r.value ? <Icon name="check" size={16} /> : null}{r.label}
                           </button>
                         ))}
                       </div>
                       {u.role === 'user' ? <div className="access-cell body-s">{u.homeSite ?? <span className="muted">Noch keine Dienststelle gewählt</span>}</div>
-                        : staff(u.id) ? <AccessCell a={staff(u.id)!} items={siteList} onEdit={() => setEditSites(staff(u.id)!)} /> : null}
+                        : staff(u.id) ? <AccessCell a={staff(u.id)!} items={siteList} onEdit={() => setEditSites(staff(u.id)!)} /> : <SiteCell name={u.name} />}
                     </td>
                     <td>
                       <div className="row-actions">
@@ -1093,7 +1093,7 @@ function UsersAdmin() {
       <Dialog open={!!pending} title={pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
         actions={<>
           <button className="btn text" onClick={() => setPending(null)}>Abbrechen</button>
-          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy || (pending?.role === 'admin' && !grant.siteIds.length)} onClick={confirm}>Bestätigen</button>
+          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy || (!!pending?.role && pending.role !== 'user' && !grant.siteIds.length)} onClick={confirm}>Bestätigen</button>
         </>}>
         {pending ? (
           <>
@@ -1103,14 +1103,14 @@ function UsersAdmin() {
                 ? <><strong>{pending.user.name}</strong>: {ROLE_LABEL[pending.user.role]} → <strong>{ROLE_LABEL[pending.role]}</strong></>
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
+            {pending.role === 'first-level' || pending.role === 'admin' ? (
+              <AccessFields value={grant} onChange={setGrant} items={siteList} admin={pending.role === 'admin'} required />
+            ) : null}
             {(pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
               : pending.role === 'admin' || pending.role === 'first-level'
                 ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
                 : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
-            {pending.role === 'first-level' || pending.role === 'admin' ? (
-              <AccessFields value={grant} onChange={setGrant} items={siteList} admin={pending.role === 'admin'} />
-            ) : null}
             {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" /><div>{seesAll(grant, siteList)
               ? 'Verwaltet das ganze Portal: alle Dienststellen, Audit-Log, Katalog, Workflow und Benutzerverwaltung.'
               : 'Verwaltet nur die Dienststellen, zu denen das Konto gehört: Tickets, Konten, Zeiten, Fristen, Hinweis, Lösungen, Vorlagen und Links.'} Zwei-Faktor-Authentisierung ist Pflicht.</div></div> : null}

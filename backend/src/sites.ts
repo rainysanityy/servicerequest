@@ -106,23 +106,25 @@ export interface StaffAccess {
 }
 export interface StaffAccessResult { sites?: string[]; views?: string[] | null; unassigned: number }
 
+/** Prüft, dass es alle gibt, und liefert ihre Namen. */
+export async function assertSites(db: DbClient, ids: string[]): Promise<string[]> {
+  const { rows } = await db.query<{ name: string }>('SELECT name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
+  if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
+  return rows.map((r) => r.name);
+}
+
 /** Ersetzt Dienststellen und Einsicht eines UHD- oder Admin-Kontos; was fehlt, bleibt unverändert. */
 export async function setStaffAccess(c: pg.PoolClient, req: FastifyRequest, sub: string, { siteIds, views }: StaffAccess): Promise<StaffAccessResult> {
   // Nacheinander: Zwei Admins könnten sich sonst gleichzeitig gegenseitig beschränken, und niemand verwaltete mehr das Portal
   await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
-  const names = async (ids: string[]) => {
-    const { rows } = await c.query<{ name: string }>('SELECT name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
-    if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
-    return rows.map((r) => r.name);
-  };
   const done: Omit<StaffAccessResult, 'unassigned'> = {};
   if (siteIds) {
-    done.sites = await names(siteIds);
+    done.sites = await assertSites(c, siteIds);
     await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, siteIds]);
     await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, siteIds]);
   }
   if (views !== undefined) {
-    done.views = views && await names(views);
+    done.views = views && await assertSites(c, views);
     await c.query('DELETE FROM user_view_limits WHERE sub = $1', [sub]);
     if (views) {
       await c.query('INSERT INTO user_view_limits (sub) VALUES ($1)', [sub]);

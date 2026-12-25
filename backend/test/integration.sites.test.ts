@@ -384,17 +384,19 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     expect((await role({ role: 'first-level', siteIds: [neben] })).status).toBe(200);
     const siteIds = async () => (await call(ada, 'GET', '/api/admin/sites')).body['accounts'].find((a: { sub: string }) => a.sub === neu)?.siteIds;
     expect(await siteIds()).toEqual([neben]);
+    // UHD und Admin nie ohne Dienststelle; bei einem Fehler bleibt die alte Rolle
     await role({ role: 'user' });
-    await role({ role: 'first-level' });
-    expect(await siteIds()).toEqual([]);
+    expect((await role({ role: 'first-level' })).body['error']).toBe('site_required');
+    expect((await role({ role: 'admin', siteIds: [randomUUID()] })).body['error']).toBe('invalid_site');
+    expect(await siteIds()).toBeUndefined();
     // Rolle, Dienststelle und Einsicht in einem Schritt; ohne UHD-Rolle bleibt nichts davon
     const views = async () => (await call(ada, 'GET', '/api/admin/sites')).body['accounts'].find((a: { sub: string }) => a.sub === neu)?.views;
     await role({ role: 'user' });
     expect((await role({ role: 'first-level', siteIds: [haupt], views: [neben] })).status).toBe(200);
     expect([await siteIds(), await views()]).toEqual([[haupt], [neben]]);
     await role({ role: 'user' });
-    await role({ role: 'first-level' });
-    expect([await siteIds(), await views()]).toEqual([[], null]);
+    await role({ role: 'first-level', siteIds: [haupt] });
+    expect([await siteIds(), await views()]).toEqual([[haupt], null]);
     await role({ role: 'user' });
   });
 

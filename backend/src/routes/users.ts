@@ -6,7 +6,7 @@ import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { withTx } from '../db.js';
 import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
-import { MAX_SITES, setStaffAccess, unassignHidden, UserViews } from '../sites.js';
+import { assertSites, MAX_SITES, setStaffAccess, unassignHidden, UserViews } from '../sites.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
@@ -186,6 +186,11 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, sendSites, li
       throw new HttpError(422, 'Der letzte Administrator kann nicht herabgestuft werden', 'last_admin');
     }
     if (current === body.role) return { role: current, changed: false };
+    // UHD und Admins gehören immer zu einer Dienststelle. Vorher prüfen, damit die Rolle nicht ohne Zuordnung gesetzt wird
+    if (body.role !== 'user') {
+      if (!body.siteIds?.length) throw new HttpError(422, 'Bitte mindestens eine Dienststelle wählen', 'site_required');
+      await assertSites(pool, [...body.siteIds, ...(body.views ?? [])]);
+    }
 
     // Gruppen setzen: genau eine Portal-Rollengruppe (+ Mitarbeitende als Basis)
     await k.addToGroup(id, PORTAL_GROUPS.user);

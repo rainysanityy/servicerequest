@@ -157,7 +157,7 @@ describe('Administration → Benutzer & Rollen: Dienststellen', () => {
     renderRoute(`/admin/rollen${path}`, '/admin/*', <Admin />);
     return { ...api, asked };
   };
-  const edit = async (name: string) => { await userEvent.click(await screen.findByRole('button', { name: `Dienststellen von ${name} ändern` })); return within(screen.getByRole('dialog')); };
+  const edit = async (name: string) => { await userEvent.click(await screen.findByRole('button', { name: `Dienststelle von ${name} ändern` })); return within(screen.getByRole('dialog')); };
 
   it('ordnet zu und beschränkt die Einsicht in einem Schritt', async () => {
     const { calls } = open();
@@ -170,6 +170,8 @@ describe('Administration → Benutzer & Rollen: Dienststellen', () => {
   });
   it('andere Dienststellen haben keine einstellbare Einsicht, das eigene Konto keine änderbare', async () => {
     open();
+    // „Ändern“ steht nur bei UHD und Administration
+    expect(await screen.findAllByRole('button', { name: /^Dienststelle von .* ändern$/ })).toHaveLength(3);
     const d = await edit('Petra Lang');
     expect(d.queryByRole('radio')).toBeNull();
     await userEvent.click(d.getByRole('checkbox', { name: 'Nebenstandort' }));
@@ -181,6 +183,10 @@ describe('Administration → Benutzer & Rollen: Dienststellen', () => {
     const { calls } = open();
     await userEvent.click(within(await screen.findByRole('group', { name: 'Rolle für Nina Kurz' })).getByRole('button', { name: 'UHD' }));
     const d = within(screen.getByRole('dialog'));
+    // bisherige Dienststelle ist vorausgewählt, ohne geht es nicht weiter
+    expect(d.getByRole('checkbox', { name: 'Nebenstandort' })).toBeChecked();
+    await userEvent.click(d.getByRole('checkbox', { name: 'Nebenstandort' }));
+    expect(d.getByRole('button', { name: 'Bestätigen' })).toBeDisabled();
     await userEvent.click(d.getByRole('checkbox', { name: 'Hauptstandort' }));
     await userEvent.click(d.getByRole('radio', { name: 'Nur ausgewählte' }));
     await userEvent.type(d.getByRole('textbox'), 'SR-1234');
