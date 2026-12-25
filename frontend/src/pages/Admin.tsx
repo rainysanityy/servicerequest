@@ -1524,7 +1524,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
     { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
     { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
-    { to: '/admin/bereiche', label: 'Fahrzeug- & Raumbuchung', icon: 'car', desc: 'Fahrzeugbuchung und Raumbuchung ein- oder ausschalten und Zuständige festlegen.' },
+    { to: '/admin/bereiche', label: 'Buchungen', icon: 'car', desc: 'Fahrzeugbuchung und Raumbuchung ein- oder ausschalten und Zuständige festlegen.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },

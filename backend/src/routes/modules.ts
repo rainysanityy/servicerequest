@@ -1,4 +1,4 @@
-/** Schalter und Zuständige für Fahrzeugbuchung und Raumbuchung (Admin → Fahrzeug- & Raumbuchung). Bleibt erreichbar, wenn ein Bereich aus ist. */
+/** Schalter und Zuständige für Fahrzeugbuchung und Raumbuchung (Admin → Buchungen). Bleibt erreichbar, wenn ein Bereich aus ist. */
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';

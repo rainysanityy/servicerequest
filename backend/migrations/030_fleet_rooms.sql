@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 030_fleet_rooms.sql – Fahraufträge (Fuhrpark) und Raumbuchung, je mit eigenem Schalter.
---  * portal_settings 'module.fleet' / 'module.rooms' = on | off (Admin → Fahrzeuge & Räume). Ausgeschaltet antwortet die API
+--  * portal_settings 'module.fleet' / 'module.rooms' = on | off (Admin → Buchungen). Ausgeschaltet antwortet die API
 --    allen mit 404, auch der Administration; die Daten bleiben liegen.
 --  * module_managers: wer den Fuhrpark bzw. die Räume verwaltet (KFZ-Stelle, Raumverwaltung). Administration darf es immer.
 --  * Überschneidungen verhindert die API unter einer Sperre je Bereich (backend/src/routes/fleet.ts, rooms.ts).
