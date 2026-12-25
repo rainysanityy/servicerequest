@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.9"
+version: "1.10"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -291,12 +291,12 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 ### Grafana (Kennzahlen-Dashboards)
 
 * **Adresse:** `https://<PORTAL_HOSTNAME>/grafana/`, in der Portal-Statistik über **In Grafana öffnen**.
-* **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Zugang nur für UHD und Administration, doppelt abgesichert: (1) Der Client `grafana` nutzt den eigenen Anmelde-Flow `grafana-zugang` – Konten ohne Realm-Rolle `first-level` weist Keycloak ab, auch bei bestehender Portal-Sitzung; (2) Grafana ordnet Rollen aus dem Claim `portal_roles` zu (`admin` → *Editor*, `first-level` → *Viewer*) und lehnt alle anderen ab (`role_attribute_strict`). Client und Flow legt `scripts/keycloak-setup.sh` an bzw. gleicht sie ab (Secret `secrets/grafana_oidc_secret`). Die CI prüft beides mit echten Anmeldungen.
-* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 015), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
+* **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Zugang nur für UHD und Administration mit Sicht auf alle Dienststellen, doppelt abgesichert: (1) Der Client `grafana` nutzt den eigenen Anmelde-Flow `grafana-zugang` – Konten ohne Realm-Rolle `first-level` weist Keycloak ab, auch bei bestehender Portal-Sitzung; (2) Grafana fragt bei jeder Anmeldung das Backend (`/api/grafana/userinfo`, internes Netz). Es liefert eine Rolle nur für Konten, die alle Dienststellen sehen dürfen (Administration → *Editor*, UHD → *Viewer*); ohne Rolle lehnt Grafana ab (`role_attribute_strict`). Sitzungen enden nach 8 Stunden, eine geänderte Zuordnung wirkt also spätestens dann. Ist das Backend nicht erreichbar, kommt niemand neu hinein. Client und Flow legt `scripts/keycloak-setup.sh` an bzw. gleicht sie ab (Secret `secrets/grafana_oidc_secret`). Die CI prüft beides mit echten Anmeldungen.
+* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 025, mit Spalte *Dienststelle*), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
 * **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt, *Servicerequest – Auswertung* ist die Startseite (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
 * **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
-* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
+* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Dienststellen & UHD-Rechte*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
@@ -513,3 +513,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Honeypot-Datei, Geheimnisse mit TPM |
 | 1.8 | Dezember 2026 | Zentraler Log-Server, Netz und Pfad der Werkbank-Kopplung, weitere `.env`-Variablen (`BACKUP_MODE`, `WERKBANK_*` u. a.), hochgeladenes Zertifikat im Backup; Reste von Docker (slirp4netns, Logdateien, Compose-Befehle) ersetzt |
 | 1.9 | Dezember 2026 | Admin-Zugriff nach Dienststellen: Fehlerbild und Wiederherstellung |
+| 1.10 | Dezember 2026 | Grafana: Zugang nur mit Sicht auf alle Dienststellen, vom Portal geprüft; Sitzungen 8 Stunden; Sichten je Dienststelle (Migration 025) |

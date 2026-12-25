@@ -178,13 +178,15 @@ function statsFixture(persona) {
   const resolvedW = wave(12, 62, 14, 1), created = wave(30, 13, 5, 0), resolvedD = wave(30, 12, 4, 2);
   const st = (code, value) => ({ code, label: STATUS[code][0], value });
   const out = { scope: persona.roles.includes('admin') ? 'admin' : persona.roles.includes('first-level') ? 'support' : 'user', days: 30,
+    ...(persona.seesAllSites ? { site: 'all', siteName: 'Alle Dienststellen', sites: [{ id: 'all', name: 'Alle Dienststellen' }, ...SITES] }
+      : { site: SITES[0].id, siteName: SITES[0].name, sites: [SITES[0]] }), hidden: false,
     general: { openNow: 87, resolved: 274, slaPct: 92.4, avgResolutionHours: 19.6, medianFirstResponseHours: 1.3,
       resolvedWeekly: weeks.map((label, i) => ({ label, value: resolvedW[i] })),
       resolutionByCategory: [['Hardware', 41.2, 88], ['Software', 9.8, 61], ['Telefonie', 22.5, 14], ['Berechtigungen & VPN', 6.1, 57], ['Onboarding', 30.4, 12], ['Server & VMs', 52.0, 9], ['Zertifikate', 14.7, 11], ['Allgemeine IT-Anfrage', 3.2, 22]]
         .map(([label, value, n]) => ({ label, value, n })),
       mine: [st('new', 1), st('in_progress', 1), st('waiting_for_user', 1), st('waiting_for_approval', 1), st('resolved', 1), st('closed', 7), st('rejected', 0), st('withdrawn', 1)] } };
   if (out.scope !== 'user') out.support = {
-    openByStatus: [st('new', 18), st('in_progress', 41), st('waiting_for_user', 12), st('waiting_for_approval', 9), st('resolved', 7)],
+    openByStatus: [st('new', 18), st('in_progress', 48), st('waiting_for_user', 12), st('waiting_for_approval', 9)],
     openByPriority: [['low', 21], ['medium', 44], ['high', 17], ['critical', 5]].map(([code, value]) => ({ code, value })),
     flow: days30.map((label, i) => ({ label, created: created[i], resolved: resolvedD[i] })),
     aging: [['< 1 Tag', 26], ['1–3 Tage', 29], ['3–7 Tage', 18], ['7–14 Tage', 9], ['> 14 Tage', 5]].map(([label, value]) => ({ label, value })),
@@ -210,7 +212,7 @@ function forecastFixture() {
     const d = new Date(Date.now() + i * day), wd = (d.getDay() + 6) % 7, e = wave(wd) + 1;
     return { date: iso(d), expected: e, lo: Math.max(0, e - 4), hi: e + 4, closed: wd >= 5 };
   });
-  const cells = Array.from({ length: 7 }, (_, wd) => Array.from({ length: 24 }, (_, h) => (wd < 5 && h >= 7 && h <= 17 ? Math.round((h === 9 || h === 13 ? 3.2 : 1.4) * 10) / 10 : 0)));
+  const cells = Array.from({ length: 7 }, (_, wd) => Array.from({ length: 25 }, (_, h) => (wd < 5 && h >= 7 && h <= 17 ? Math.round((h === 9 || h === 13 ? 3.2 : 1.4) * 10) / 10 : 0)));
   return {
     generatedAt: new Date().toISOString(), historyDays: 180, enough: true, todaySoFar: 6, history, daily,
     backtest: { days: 28, mae: 2.1, meanActual: 12.4 }, week: 78,
@@ -292,18 +294,22 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/stats') return statsFixture(persona);
   if (p === '/api/support/sla-risk') return { items: {} };
   if (p === '/api/admin/documents') {
-    const d = (id, file, title, subtitle, version, classification, audience, mb) => ({ id, file, title, subtitle, version, date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
+    // Version aus der Dokumentquelle, damit das Bild nicht veraltet
+    const src = { benutzerhandbuch: '01-Benutzerhandbuch', 'support-admin': '02-Support-und-Admin-Handbuch', infosicherheit: '03-Infosicherheitskonzept',
+      datenschutz: '04-Datenschutzkonzept', betrieb: '05-Betriebskonzept', installation: '06-Installationsanleitung' };
+    const versionOf = (id) => readFileSync(new URL(`../../docs/src/${src[id]}.md`, import.meta.url), 'utf8').match(/^version: "(.+)"/m)[1];
+    const d = (id, file, title, subtitle, classification, audience, mb) => ({ id, file, title, subtitle, version: versionOf(id), date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
     return { items: [
-      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.6', 'Intern', 'Alle Mitarbeitenden', 2.1),
-      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.6', 'Intern', 'UHD, Administration', 3.4),
-      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.10', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
-      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.8', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
-      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.8', 'Intern', 'Betrieb, IT-Leitung', 1.1),
-      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', '1.7', 'Intern', 'Betrieb', 1.0),
+      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', 'Intern', 'Alle Mitarbeitenden', 2.1),
+      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', 'Intern', 'UHD, Administration', 3.4),
+      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
+      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
+      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', 'Intern', 'Betrieb, IT-Leitung', 1.1),
+      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', 'Intern', 'Betrieb', 1.0),
     ] };
   }
   if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
-    migrations: Array.from({ length: 24 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
+    migrations: Array.from({ length: 25 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
     counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 90 } };
   if (p === '/api/links') {
     const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note, site_id: null, site_name: null, can_edit: persona !== P.anna });
@@ -412,6 +418,7 @@ async function shot(context, path, name, prepare) {
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     }
   }
+  await page.evaluate(() => { if (document.activeElement?.id === 'main') document.activeElement.blur(); }); // Fokusrahmen der ganzen Seite nicht mit aufnehmen
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}.png` });

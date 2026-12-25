@@ -204,7 +204,7 @@ jobs:
           PGPASSWORD: apppw
         run: |
           npm ci --ignore-scripts
-          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts test/integration.sites.test.ts
+          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts test/integration.sites.test.ts test/integration.stats.test.ts
 
 
   keycloak:
@@ -556,7 +556,7 @@ jobs:
           # Datenbank: nur die Sichten stats_*, keine Tabellen, nur lesend
           GPW=$(cat secrets/grafana_db_password)
           g() { docker compose exec -T -e PGPASSWORD="$GPW" db psql -h 127.0.0.1 -U portal_grafana -d portal -v ON_ERROR_STOP=1 -qtA "$@"; }
-          test "$(g -c 'SELECT count(*) FROM stats_backlog_daily')" = 401
+          test "$(g -c 'SELECT count(DISTINCT day) FROM stats_backlog_daily')" = 401
           if g -c 'SELECT count(*) FROM tickets' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
           if g -c 'SELECT count(*) FROM user_profiles' 2>/dev/null; then echo 'portal_grafana darf Tabellen lesen'; exit 1; fi
           test "$(g -c 'SHOW transaction_read_only')" = on

@@ -35,7 +35,7 @@ describe('Verteilungen', () => {
 
 describe('Vergleichsgruppe', () => {
   const mk = (itemId: string | null, categoryId: string, h: number): DoneTicket => ({
-    itemId, categoryId, priority: 'medium', createdAt: new Date(0), firstResponseAt: new Date(h * 1800_000), resolvedAt: new Date(h * 3600_000),
+    siteId: null, itemId, categoryId, priority: 'medium', createdAt: new Date(0), firstResponseAt: new Date(h * 1800_000), resolvedAt: new Date(h * 3600_000),
   });
   it('nimmt die engste Gruppe mit genug Daten', () => {
     const done = [...Array.from({ length: 8 }, (_, i) => mk('a', 'hw', i + 1)), ...Array.from({ length: 5 }, () => mk('b', 'hw', 50))];
@@ -102,9 +102,9 @@ describe('XML-Export', () => {
     expect(toXml('a', { 'b c': 1, list: [1, null], s: '<x & "y">' }, '')).toBe(
       '<a>\n  <v_b_c>1</v_b_c>\n  <list>\n    <item>1</item>\n    <item nil="true"/>\n  </list>\n  <s>&lt;x &amp; &quot;y&quot;&gt;</s>\n</a>\n');
     const xml = buildExportXml({
-      days: 30, generatedAt: new Date('2026-12-08T10:00:00Z'), stats: { general: { openNow: 3 } },
+      days: 30, site: 'Hauptstandort', generatedAt: new Date('2026-12-08T10:00:00Z'), stats: { general: { openNow: 3 } },
       tickets: [{
-        category: 'hardware', categoryName: 'Hardware & Zubehör', item: 'Monitor', priority: 'medium', status: 'closed', final: true,
+        site: 'Hauptstandort', category: 'hardware', categoryName: 'Hardware & Zubehör', item: 'Monitor', priority: 'medium', status: 'closed', final: true,
         createdHour: '2026-12-01T08:00:00.000Z', weekday: 2, hour: 9, firstResponseMin: 30, resolutionMin: 600,
         responseSlaMet: true, resolutionSlaMet: false, approval: null, approvalWaitH: null, groupMode: 'self', groupSize: 0,
         reopened: 0, publicMessages: 2, internalNotes: 1, merged: false, snoozed: false, rating: 4,
@@ -112,7 +112,7 @@ describe('XML-Export', () => {
     });
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(xml).toContain('<category id="hardware" name="Hardware &amp; Zubehör"/>');
-    expect(xml).toContain('<ticket seq="1" category="hardware"');
+    expect(xml).toContain('<ticket seq="1" site="Hauptstandort" category="hardware"');
     expect(xml).toContain('rating="4"');
     expect(xml).toContain('item="1"');
     expect(xml).not.toContain('approval=');      // null-Werte entfallen
