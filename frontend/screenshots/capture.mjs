@@ -20,7 +20,7 @@ const inH = (h) => new Date(now + h * 3600_000).toISOString();
 // ------------------------------------------------------------------ Personen
 const SITES = [{ id: 's1', name: 'Hauptstandort' }, { id: 's2', name: 'Nebenstandort' }];
 const RIGHTS = (level, over = {}) => ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
-const HOME = { homeSite: SITES[0], homeChoices: SITES, chooseSite: false, seesAllSites: false };
+const HOME = { homeSite: SITES[0], homeChoices: SITES, chooseSite: false, viewSites: [], seesAllSites: false };
 const PERSONAS = {
   anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read', sites: [], rights: RIGHTS('none'), ...HOME },
   uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write'), ...HOME, seesAllSites: true },
@@ -233,9 +233,9 @@ function apiResponse(path, persona, method = "GET") {
       { ...SITES[0], active: true, sees_all: true, people: 268, tickets: 1012, open_tickets: 61, unassigned: 7, overdue: 2, approvals: 1, phone: '4711', hours: 'Mo–Fr 07:30–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, rights: RIGHTS('write') },
       { ...SITES[1], active: true, sees_all: false, people: 131, tickets: 272, open_tickets: 26, unassigned: 3, overdue: 0, approvals: 0, phone: '5822', hours: 'Mo–Do 08:00–15:00 · Fr 08:00–12:00', hours_checked: true, sla_checked: false, announcement: true, solutions: 1, templates: 0, links: 1, rights: RIGHTS('write', { accounts: 'read', stats: 'none', links: 'read' }) }],
     accounts: [
-      { sub: 'u-alex', name: 'Alex Admin', username: 'alex.admin', admin: true, siteIds: ['s1'] },
-      { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1', 's2'] }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s2'] },
-      { sub: 'u-uwe', name: 'Uwe Helpdesk', username: 'uwe.helpdesk', siteIds: ['s1'] }],
+      { sub: 'u-alex', name: 'Alex Admin', username: 'alex.admin', admin: true, siteIds: ['s1'], views: null },
+      { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1', 's2'], views: null }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s2'], views: null },
+      { sub: 'u-uwe', name: 'Uwe Helpdesk', username: 'uwe.helpdesk', siteIds: ['s1'], views: null }],
     linksForUsers: 'read', openWithoutSite: 0, werkbankUrl: 'https://werkbank.example/einstellungen/standorte' };
   if (p === '/api/catalog') return catalog;
   if (p.startsWith('/api/catalog/items/')) {

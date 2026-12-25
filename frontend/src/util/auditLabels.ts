@@ -20,6 +20,7 @@ const LABEL: Record<string, string> = {
   'user.site': 'Eigene Dienststelle gewählt',
   'ticket.site': 'Ticket an andere Dienststelle gegeben',
   'admin.user.sites': 'Konto einer Dienststelle zugeordnet',
+  'admin.user.views': 'Einsicht in andere Dienststellen geändert',
   'admin.site.create': 'Dienststelle angelegt',
   'admin.site.push': 'Dienststelle von der Werkbank abgelehnt',
   'admin.site.update': 'Dienststelle geändert',

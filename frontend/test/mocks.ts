@@ -16,7 +16,7 @@ export const rights = (level: Level, over: Partial<Record<RightArea, Level>> = {
 
 export const testUser: Me = {
   sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read', sites: [], rights: rights('none'),
-  seesAllSites: false, homeSite: null, homeChoices: [], chooseSite: false,
+  viewSites: [], seesAllSites: false, homeSite: null, homeChoices: [], chooseSite: false,
 };
 
 /** Angemeldete Person für useAuth (Rollen je Test änderbar). */

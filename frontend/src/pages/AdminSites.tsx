@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Level, RightArea } from '../api/types';
+import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Segmented, useApi, useSaver, useSnackbar } from '../components/ui';
@@ -19,7 +20,8 @@ interface SiteRow {
   phone: string; hours: string | null; hours_checked: boolean; sla_checked: boolean;
   announcement: boolean; solutions: number; templates: number; links: number;
 }
-interface Account { sub: string; name: string; username: string; admin: boolean; siteIds: string[] }
+/** views: null = nicht beschränkt, sonst die weiteren Dienststellen, die das Konto einsieht */
+interface Account { sub: string; name: string; username: string; admin: boolean; siteIds: string[]; views: string[] | null }
 interface SitesInfo { items: SiteRow[]; accounts: Account[]; linksForUsers: 'none' | 'read'; openWithoutSite: number; werkbankUrl: string | null }
 
 const BASE = '/admin/dienststellen';
@@ -234,7 +236,7 @@ function SiteDetail({ d, loading, reload }: { d: SitesInfo; loading: boolean; re
       ]} />
       <Routes>
         <Route index element={<SiteSummary x={x} team={team.length} reload={reload} activeCount={d.items.filter((i) => i.active).length} werkbankUrl={d.werkbankUrl} />} />
-        <Route path="team" element={<SiteTeam key={x.id} x={x} accounts={d.accounts} reload={reload} />} />
+        <Route path="team" element={<div className={d.items.some((i) => i.sees_all && i.id !== x.id) ? 'admin-cols' : 'stack'} key={x.id}><SiteTeam x={x} accounts={d.accounts} reload={reload} /><SiteViewers x={x} d={d} reload={reload} /></div>} />
         <Route path="rechte" element={<SiteRights items={[x]} reload={reload} />} />
         <Route path="zeiten" element={<SlaAdmin key={x.id} site={x} />} />
         <Route path="hinweis" element={<AnnouncementAdmin key={x.id} site={x} />} />
@@ -314,7 +316,7 @@ function SiteBasics({ x, lastActive, reload }: { x: SiteRow; lastActive: boolean
           onChange={(e) => put({ active: e.target.checked }, e.target.checked ? `${x.name} ist wieder wählbar` : `${x.name} ist nicht mehr wählbar`)} />
       </label>
       <label className="site-switch">
-        <span><strong>Sieht alle anderen Dienststellen</strong><span className="body-s muted">UHD und Admins sehen und verwalten dann auch die übrigen. Aus: nur sich selbst.</span></span>
+        <span><strong>Sieht alle anderen Dienststellen</strong><span className="body-s muted">UHD und Admins sehen und verwalten dann auch die übrigen. Einzelne Konten beschränken Sie unter Konten zuordnen. Aus: nur sich selbst.</span></span>
         <input type="checkbox" className="switch" role="switch" aria-label="Sieht alle anderen Dienststellen" checked={x.sees_all} disabled={s.busy}
           onChange={(e) => { s.setError(null); if (e.target.checked) setAsk('seesAll'); else put({ seesAll: false }, `${x.name} sieht nur noch sich selbst`); }} />
       </label>
@@ -342,15 +344,100 @@ function SiteBasics({ x, lastActive, reload }: { x: SiteRow; lastActive: boolean
   );
 }
 
-/** Dienststellen eines Kontos speichern und melden, wenn dadurch Tickets frei werden. */
+/** Dienststellen (assign) oder Einsicht (setViews) eines Kontos speichern und melden, wenn dadurch Tickets frei werden. */
 function useAssign(reload: () => void) {
   const s = useSaver();
   const snack = useSnackbar();
-  const assign = (a: Account, siteIds: string[], msg: string) => s.save(async () => {
-    const r = await api.put<{ unassigned: number }>(`/api/admin/uhd-sites/${encodeURIComponent(a.sub)}`, { siteIds });
+  const put = (path: string, a: Account, siteIds: string[] | null, msg: string) => s.save(async () => {
+    const r = await api.put<{ unassigned: number }>(`/api/admin/${path}/${encodeURIComponent(a.sub)}`, { siteIds });
     if (r.unassigned) snack(r.unassigned === 1 ? '1 offenes Ticket ist jetzt nicht mehr zugewiesen' : `${r.unassigned} offene Tickets sind jetzt nicht mehr zugewiesen`);
   }, msg, reload);
-  return { ...s, assign };
+  return {
+    ...s,
+    assign: (a: Account, siteIds: string[], msg: string) => put('uhd-sites', a, siteIds, msg),
+    setViews: (a: Account, siteIds: string[] | null, msg: string) => put('site-views', a, siteIds, msg),
+  };
+}
+
+/* ---------------------------------------------------------------- Einsicht je Person */
+const SELF = 'Ihre eigene Einsicht kann nur ein anderer Admin ändern.';
+/** Nur Konten einer Dienststelle, die alle einsieht, lassen sich beschränken; die übrigen sehen ohnehin nur ihre eigenen. */
+const canLimit = (a: Account, items: SiteRow[]) => items.some((x) => x.sees_all && a.siteIds.includes(x.id));
+const seesAll = (a: Account, items: SiteRow[]) => canLimit(a, items) && !a.views;
+const seen = (a: Account, items: SiteRow[]) => items.filter((x) => a.siteIds.includes(x.id) || seesAll(a, items) || (canLimit(a, items) && a.views?.includes(x.id)));
+const viewLabel = (a: Account, items: SiteRow[]) => (seesAll(a, items) ? 'Alle' : seen(a, items).map((x) => x.name).join(', ') || 'nichts');
+
+/** Wer sieht diese Dienststelle, ohne dazuzugehören? Ein Schalter je Konto. */
+function SiteViewers({ x, d, reload }: { x: SiteRow; d: SitesInfo; reload: () => void }) {
+  const s = useAssign(reload);
+  const { me } = useAuth();
+  const [ask, setAsk] = useState<Account | null>(null);
+  const from = d.items.filter((i) => i.sees_all && i.id !== x.id);
+  const list = d.accounts.filter((a) => !a.siteIds.includes(x.id) && canLimit(a, d.items));
+  if (!from.length) return null;
+  const others = (a: Account) => d.items.filter((i) => !a.siteIds.includes(i.id)).map((i) => i.id);
+  const set = (a: Account, on: boolean) => {
+    const next = on ? [...(a.views ?? []), x.id] : (a.views ?? others(a)).filter((id) => id !== x.id);
+    // Wieder alle freigegeben: Beschränkung ganz aufheben, sonst fehlten künftige Dienststellen und Admin-Rechte
+    void s.setViews(a, others(a).every((id) => next.includes(id)) ? null : next, on ? `${a.name} sieht ${x.name}` : `${a.name} sieht ${x.name} nicht mehr`).then((ok) => { if (ok) setAsk(null); });
+  };
+  return (
+    <section className="card stack" aria-labelledby="viewers-title">
+      <h4 id="viewers-title" className="title-l row gap-sm"><Icon name="visibility" /> Wer sieht {x.name} noch?</h4>
+      <p className="body-m muted">Konten von {from.map((i) => i.name).join(', ')}. Eingeschaltet: sieht und bearbeitet Tickets, Konten, Statistik und Lager von {x.name}.</p>
+      {ask ? null : <ErrorBanner error={s.error} />}
+      {list.length ? <div>{list.map((a) => {
+        const on = seen(a, d.items).includes(x);
+        return (
+          <label key={a.sub} className="site-switch">
+            <span><strong>{a.name}</strong><span className="body-s muted">{a.admin ? 'Admin' : 'UHD'}{a.sub === me.sub ? ` · ${SELF}` : ''}</span></span>
+            <input type="checkbox" className="switch" role="switch" aria-label={`${a.name} sieht ${x.name}`} checked={on} disabled={s.busy || a.sub === me.sub}
+              onChange={() => { s.setError(null); if (on && a.admin && !a.views) setAsk(a); else set(a, !on); }} />
+          </label>
+        );
+      })}</div> : <p className="body-m">Niemand, der nicht schon zum Team gehört.</p>}
+      <p className="body-s muted">Wer hier ausgeschaltet ist, sieht auch künftige Dienststellen erst nach Freigabe.</p>
+      <Dialog open={!!ask} title={`${ask?.name}: Einsicht beschränken?`} onClose={() => setAsk(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setAsk(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy} onClick={() => ask && set(ask, false)}>Beschränken</button>
+        </>}>
+        <ErrorBanner error={s.error} />
+        <p>{ADMIN_LIMIT}</p>
+      </Dialog>
+    </section>
+  );
+}
+
+const ADMIN_LIMIT = 'Ein beschränkter Admin verwaltet nur noch die eigene Dienststelle. Benutzer und Rollen, Katalog, Zertifikat, Audit-Log und die Übersicht der Dienststellen sieht er nicht mehr, denn dort steht auch, was andere Dienststellen betrifft.';
+
+function ViewDialog({ a, items, onClose, reload }: { a: Account; items: SiteRow[]; onClose: () => void; reload: () => void }) {
+  const s = useAssign(() => { reload(); onClose(); });
+  const [limited, setLimited] = useState(!!a.views);
+  const others = items.filter((x) => !a.siteIds.includes(x.id));
+  const [ids, setIds] = useState(others.filter((x) => a.views?.includes(x.id)).map((x) => x.id));
+  return (
+    <Dialog open title={`Was sieht ${a.name}?`} onClose={onClose}
+      actions={<>
+        <button className="btn text" onClick={onClose}>Abbrechen</button>
+        <button className="btn filled" disabled={s.busy} onClick={() => void s.setViews(a, limited ? ids : null, `Einsicht von ${a.name} gespeichert`)}>Speichern</button>
+      </>}>
+      <ErrorBanner error={s.error} />
+      <fieldset className="plain-fieldset">
+        <legend className="sr-only">Einsicht</legend>
+        <label className="checkbox"><input type="radio" name="views" checked={!limited} onChange={() => setLimited(false)} />Alle Dienststellen, auch neue</label>
+        <label className="checkbox"><input type="radio" name="views" checked={limited} onChange={() => setLimited(true)} />Nur ausgewählte</label>
+      </fieldset>
+      {limited ? <>
+        <fieldset className="plain-fieldset view-sites">
+          <legend className="sr-only">Sichtbare Dienststellen</legend>
+          {items.filter((x) => a.siteIds.includes(x.id)).map((x) => <label key={x.id} className="checkbox"><input type="checkbox" checked disabled />{x.name} (eigene)</label>)}
+          {others.map((x) => <label key={x.id} className="checkbox"><input type="checkbox" checked={ids.includes(x.id)} onChange={(e) => setIds((c) => (e.target.checked ? [...c, x.id] : c.filter((id) => id !== x.id)))} />{x.name}</label>)}
+        </fieldset>
+        <p className="body-s muted">Neue Dienststellen und Tickets ohne Dienststelle bleiben verborgen. {a.admin ? ADMIN_LIMIT : ''}</p>
+      </> : null}
+    </Dialog>
+  );
 }
 
 function SiteTeam({ x, accounts, reload }: { x: SiteRow; accounts: Account[]; reload: () => void }) {
@@ -426,15 +513,17 @@ function SiteRights({ items, reload }: { items: SiteRow[]; reload: () => void })
 
 function SiteAccounts({ items, accounts, reload }: { items: SiteRow[]; accounts: Account[]; reload: () => void }) {
   const s = useAssign(reload);
+  const { me } = useAuth();
+  const [edit, setEdit] = useState<Account | null>(null);
   const toggle = (a: Account, id: string) => void s.assign(a, a.siteIds.includes(id) ? a.siteIds.filter((x) => x !== id) : [...a.siteIds, id], `Dienststellen von ${a.name} gespeichert`);
   return (
     <section className="card stack" aria-labelledby="acc-title">
       <h3 id="acc-title" className="title-l row gap-sm"><Icon name="users_group" /> Welches Konto gehört wohin?</h3>
-      <p className="body-m muted">Gilt für UHD und Administration. Ein Klick ordnet zu oder nimmt heraus. Wer herausgenommen wird, verliert die Zuweisung an offenen Tickets dieser Dienststelle. Rollen vergeben Sie unter <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>.</p>
+      <p className="body-m muted">Gilt für UHD und Administration. Ein Klick ordnet zu oder nimmt heraus. Wer herausgenommen wird, verliert die Zuweisung an offenen Tickets dieser Dienststelle. Rollen vergeben Sie unter <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>.{items.length > 1 ? ' „Sieht“ zeigt, welche Dienststellen das Konto insgesamt einsieht.' : ''}</p>
       <ErrorBanner error={s.error} />
       {accounts.length ? (
         <div className="table-wrap"><table className="data">
-          <thead><tr><th>Person</th><th>Dienststellen</th></tr></thead>
+          <thead><tr><th>Person</th><th>Dienststellen</th>{items.length > 1 ? <th>Sieht</th> : null}</tr></thead>
           <tbody>{accounts.map((a) => (
             <tr key={a.sub}>
               <td><strong>{a.name}</strong>{a.admin ? <span className="chip chip-inline tone-primary">Admin</span> : null}<br /><span className="mono body-s muted">{a.username}</span></td>
@@ -442,10 +531,13 @@ function SiteAccounts({ items, accounts, reload }: { items: SiteRow[]; accounts:
                 {items.map((x) => <button key={x.id} type="button" className="chip filter" aria-pressed={a.siteIds.includes(x.id)} disabled={s.busy} onClick={() => toggle(a, x.id)}>
                   {a.siteIds.includes(x.id) ? <Icon name="check" size={16} /> : null}{x.name}</button>)}
               </div></td>
+              {items.length > 1 ? <td><span className="row gap-sm"><span className="body-m">{viewLabel(a, items)}</span>
+                {canLimit(a, items) ? <button className="btn text small" aria-label={`Einsicht von ${a.name} ändern`} disabled={a.sub === me.sub} title={a.sub === me.sub ? SELF : undefined} onClick={() => setEdit(a)}>Ändern</button> : null}</span></td> : null}
             </tr>
           ))}</tbody>
         </table></div>
       ) : <p className="body-m">Es gibt noch kein Konto mit der Rolle UHD oder Admin.</p>}
+      {edit ? <ViewDialog a={edit} items={items} onClose={() => setEdit(null)} reload={reload} /> : null}
     </section>
   );
 }

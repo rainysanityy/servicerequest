@@ -19,9 +19,9 @@ vi.mock('../src/components/Notifications', () => ({ useNotifications: () => ({ u
 
 const haupt = { id: 's1', name: 'Hauptstandort' }, neben = { id: 's2', name: 'Nebenstandort' };
 const both = { items: [haupt, neben] };
-const uhd: Me = { ...testUser, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], rights: rights('write') };
+const uhd: Me = { ...testUser, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], viewSites: [haupt], rights: rights('write') };
 const admin: Me = { ...uhd, roles: ['user', 'first-level', 'admin'], sites: [], seesAllSites: true };
-const siteAdmin: Me = { ...uhd, roles: ['user', 'first-level', 'site-admin'], sites: [neben] };
+const siteAdmin: Me = { ...uhd, roles: ['user', 'first-level', 'site-admin'], sites: [neben], viewSites: [neben] };
 const row = (s: typeof haupt, over = {}) => ({
   ...s, active: true, sees_all: s.id === 's1', people: 0, tickets: 0, open_tickets: 0, unassigned: 0, overdue: 0, approvals: 0, rights: rights('write'),
   phone: '4711', hours: 'Mo–Fr 08:00–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, ...over,
@@ -30,7 +30,7 @@ const row = (s: typeof haupt, over = {}) => ({
 beforeEach(() => { auth.me = testUser; });
 
 describe('Administration → Dienststellen', () => {
-  const uwe = { sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'] };
+  const uwe = { sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'], views: null as string[] | null };
   const info = {
     items: [row(haupt, { tickets: 4, open_tickets: 3, overdue: 1 }), row(neben, { phone: '', hours_checked: false, sla_checked: false })],
     accounts: [uwe], linksForUsers: 'read', openWithoutSite: 0, werkbankUrl: null as string | null,
@@ -50,6 +50,47 @@ describe('Administration → Dienststellen', () => {
     expect(within(h).getByText('Vollständig eingerichtet')).toBeInTheDocument();
     expect(within(n).getAllByRole('link', { name: /für Nebenstandort einrichten/ }).map((a) => a.textContent)).toEqual(['Team', 'Telefonnummer', 'Servicezeiten', 'SLA-Fristen']);
     expect(screen.getByRole('link', { name: 'in der Werkbank verwalten' })).toHaveAttribute('href', 'https://werkbank.test/einstellungen/standorte');
+  });
+
+  describe('Einsicht je Person', () => {
+    const nord = row({ id: 's3', name: 'Lager Nord' });
+    const alex = { sub: 'u-2', name: 'Alex Berger', username: '61', admin: true, siteIds: ['s1'], views: null as string[] | null };
+    const self = { ...alex, sub: 'u-9', name: 'Ich Selbst' };
+    const body = (calls: { method: string; path: string; body?: unknown }[]) => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
+    const put = { 'PUT /api/admin/site-views/u-9': { views: [], unassigned: 0 }, 'PUT /api/admin/site-views/u-2': { views: [], unassigned: 0 } };
+    const other = { ...uwe, sub: 'u-2' };
+
+    it('Schalter an der Dienststelle: aus lässt die übrigen, an hebt die Beschränkung auf', async () => {
+      const { calls } = open('/s2/team', put, { ...info, items: [...info.items, nord], accounts: [other] });
+      await userEvent.click(await screen.findByRole('switch', { name: 'Uwe Hansen sieht Nebenstandort' }));
+      expect(body(calls)).toEqual([{ siteIds: ['s3'] }]);
+    });
+    it('letzte fehlende freigeben: wieder alle, auch künftige', async () => {
+      const { calls } = open('/s2/team', put, { ...info, items: [...info.items, nord], accounts: [{ ...other, views: ['s3'] }] });
+      const sw = await screen.findByRole('switch', { name: 'Uwe Hansen sieht Nebenstandort' });
+      expect(sw).not.toBeChecked();
+      await userEvent.click(sw);
+      expect(body(calls)).toEqual([{ siteIds: null }]);
+    });
+    it('Admin: erst nach Rückfrage; die eigene Einsicht ist gesperrt', async () => {
+      const { calls } = open('/s2/team', put, { ...info, accounts: [alex, self] });
+      expect(await screen.findByRole('switch', { name: 'Ich Selbst sieht Nebenstandort' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('switch', { name: 'Alex Berger sieht Nebenstandort' }));
+      expect(body(calls)).toEqual([]);
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Beschränken' }));
+      expect(body(calls)).toEqual([{ siteIds: [] }]);
+    });
+    it('Dialog bei „Konten zuordnen“: nur ausgewählte', async () => {
+      const petra = { ...uwe, sub: 'u-3', name: 'Petra Lang', siteIds: ['s2'] };
+      const { calls } = open('/konten', put, { ...info, items: [...info.items, nord], accounts: [other, petra] });
+      await userEvent.click(await screen.findByRole('button', { name: 'Einsicht von Uwe Hansen ändern' }));
+      expect(screen.queryByRole('button', { name: 'Einsicht von Petra Lang ändern' })).toBeNull();
+      await userEvent.click(screen.getByRole('radio', { name: 'Nur ausgewählte' }));
+      expect(screen.getByRole('checkbox', { name: 'Hauptstandort (eigene)' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Lager Nord' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(body(calls)).toEqual([{ siteIds: ['s3'] }]);
+    });
   });
 
   it('öffnet nach dem Anlegen die Seite der neuen Dienststelle', async () => {

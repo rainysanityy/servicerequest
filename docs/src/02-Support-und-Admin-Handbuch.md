@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.8"
+version: "1.9"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -41,9 +41,9 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 
 \* Standard. Die Administration kann diese Rechte je Dienststelle einschränken (*Admin → Dienststellen*, siehe Teil B).
 
-\*\* Wer zu einer Dienststelle gehört, die alle anderen einsieht (ausgeliefert: der *Hauptstandort*), sieht alle.
+\*\* Wer zu einer Dienststelle gehört, die alle anderen einsieht (ausgeliefert: der *Hauptstandort*), sieht alle, außer das Konto ist beschränkt (siehe *Einsicht je Person*).
 
-*Ganzes Portal:* nur Admins einer Dienststelle, die alle anderen einsieht. Übrige Admins verwalten nur ihre eigene Dienststelle.
+*Ganzes Portal:* nur Admins einer Dienststelle, die alle anderen einsieht, ohne Beschränkung. Übrige Admins verwalten nur ihre eigene Dienststelle.
 
 Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
 
@@ -59,7 +59,7 @@ Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/
 
 Den Arbeitsbereich öffnen Sie über **Support** in der Navigation.
 
-**Nur eigene Dienststellen:** Sie sehen die Tickets der Dienststellen, denen Ihr Konto zugeordnet ist; sie stehen unter der Überschrift. Das gilt überall: Liste, Suche, Kennzahlen, Benachrichtigungen, Duplikate, Hilfe-Assistent und Support-Statistik. Gehören Sie zu mehreren Dienststellen, zeigt jede Zeile die Dienststelle, und Sie können danach filtern. Sieht Ihre Dienststelle alle anderen ein, öffnet sich die Queue mit Ihrer eigenen; unter *Dienststelle* wählen Sie eine andere oder alle. Benachrichtigungen bekommen Sie nur zu Ihrer eigenen. Tickets **ohne Dienststelle** (aus der Zeit vor der Trennung) sieht nur, wer alle Dienststellen einsieht, bis sie zugeordnet sind. Eigene Anfragen an einer anderen Dienststelle sehen Sie wie alle anderen unter *Meine Tickets*, ohne Bearbeitung und interne Notizen.
+**Nur eigene Dienststellen:** Sie sehen die Tickets der Dienststellen, denen Ihr Konto zugeordnet ist; sie stehen unter der Überschrift. Das gilt überall: Liste, Suche, Kennzahlen, Benachrichtigungen, Duplikate, Hilfe-Assistent und Support-Statistik. Gehören Sie zu mehreren Dienststellen, zeigt jede Zeile die Dienststelle, und Sie können danach filtern. Sehen Sie auch andere Dienststellen ein, öffnet sich die Queue mit Ihrer eigenen; unter *Dienststelle* wählen Sie eine andere oder alle, die Sie sehen dürfen. Benachrichtigungen bekommen Sie nur zu Ihrer eigenen. Tickets **ohne Dienststelle** (aus der Zeit vor der Trennung) sieht nur, wer alle Dienststellen einsieht, bis sie zugeordnet sind. Eigene Anfragen an einer anderen Dienststelle sehen Sie wie alle anderen unter *Meine Tickets*, ohne Bearbeitung und interne Notizen.
 
 **Kennzahlen = Schnellfilter (oben):** Jede Kachel zeigt eine Zahl und filtert per Klick die Liste darunter; ein zweiter Klick hebt den Filter auf. Kacheln mit 0 sind grau.
 
@@ -654,6 +654,20 @@ Das Lager und Dienststellen, die nur die Werkbank nutzen, verwalten Sie in der W
 
 Konten gehören zu der Dienststelle, die die Person bei der Anmeldung gewählt hat. Personen ohne Auswahl und Tickets ohne Dienststelle sieht nur, wer alle Dienststellen einsieht. Gemeinsam bleiben Katalog, Status und Workflow, Link-Kategorien, Zugangssperre, Wartung und Datenschutzerklärung. Mindestens ein Admin-Konto muss das ganze Portal verwalten; das Portal verhindert, dass Sie sich diesen Zugriff selbst nehmen.
 
+**Einsicht je Person:** Sie legen fest, wer vom *Hauptstandort* welche andere Dienststelle sieht. Ohne Einstellung sehen alle Konten dort alles, auch neue Dienststellen.
+
+- **An der Dienststelle:** *Admin → Dienststellen → Nebenstandort → Team*. Unter **Wer sieht Nebenstandort noch?** hat jedes Konto des *Hauptstandorts* einen Schalter.
+- **An der Person:** im Reiter *Konten zuordnen* in der Spalte *Sieht* auf **Ändern**: *Alle Dienststellen, auch neue* oder *Nur ausgewählte*.
+
+Wer beschränkt ist,
+
+- sieht die eigene und die freigegebenen Dienststellen, überall: Tickets, Suche, Kennzahlen, Statistik und Export, Konten, Abteilungsleitungen, Lager, Links und Hilfe-Assistent;
+- sieht **neue Dienststellen** erst, wenn Sie sie freigeben, und **Tickets und Personen ohne Dienststelle** gar nicht;
+- verliert sofort die Zuweisung an offenen Tickets, die nicht mehr sichtbar sind;
+- kommt nicht mehr in Grafana, denn dort lassen sich Daten nicht je Person begrenzen. Eine offene Grafana-Sitzung endet spätestens nach 8 Stunden.
+
+Ein **beschränkter Admin** verwaltet nur noch die eigene Dienststelle, auch wenn er weitere sieht. Benutzer und Rollen, Katalog, Zertifikat, Audit-Log und die Übersicht der Dienststellen entfallen. Ändern kann die Einsicht nur ein Admin ohne Beschränkung und nie die eigene; so bleibt immer mindestens einer übrig, der alles verwaltet. Die Admin-Werkbank übernimmt die Einstellung bei eingeschalteter Kopplung.
+
 **Rechte je UHD-Rolle:** Der Reiter *UHD-Rechte* der Übersicht vergleicht alle Dienststellen, je eine Spalte:
 
 | Bereich | Stufen |
@@ -721,7 +735,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Recht der Mitarbeitenden auf die Seite *Links* |
-| `admin.site.create`, `.update`, `.confirm`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site`, `user.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben, eigene Dienststelle gewählt |
+| `admin.site.create`, `.update`, `.confirm`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `admin.user.views`, `ticket.site`, `user.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Einsicht je Person geändert, Ticket weitergegeben, eigene Dienststelle gewählt |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

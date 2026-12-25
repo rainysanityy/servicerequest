@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.11"
+version: "1.12"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -412,7 +412,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 | Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager seiner Dienststelle leer oder unter Mindestbestand sind. Das Portal fragt je Dienststelle ab und zeigt erst etwas an, wenn die Werkbank die Liste der Dienststellen angenommen hat; bei Updates deshalb zuerst die Werkbank aktualisieren. |
 | Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: Artikel, Gerät (Seriennummer) bzw. Menge und Person wählen. Die Werkbank bucht mit Ticketnummer aus; im Ticket steht eine interne Notiz. Wiederholte Anfragen werden nicht doppelt gebucht. Geht das Gerät an die antragstellende Person, übergibt das Portal deren Keycloak-ID (sub) und Anmeldenamen, damit die Werkbank es der Person zuordnet. |
 | Lager im Ticket | Karte *Lager*: Ausgaben und Rückgaben zu diesem Ticket und die Geräte/Transponder, die die antragstellende Person gerade hat (Abruf `GET /api/integration/stock/issued` mit Ticketnummer und sub, nur lesend). |
-| Dienststellen | Das Portal schickt Namen, Aktivstatus und Reihenfolge seiner Dienststellen an die Werkbank (`POST /api/integration/sites`), keine Personen: nach jeder Änderung, beim Start und alle 15 Minuten. Fehler stehen nur im Log (`werkbank sites failed`). Dienststellen, die nur die Werkbank nutzen, legt man dort an; sie bleiben unverändert. |
+| Dienststellen | Das Portal schickt Namen, Aktivstatus und Reihenfolge seiner Dienststellen an die Werkbank (`POST /api/integration/sites`), dazu Keycloak-ID und sichtbare Dienststellen der Konten mit beschränkter Einsicht: nach jeder Änderung, beim Start und alle 15 Minuten. Fehler stehen nur im Log (`werkbank sites failed`). Dienststellen, die nur die Werkbank nutzen, legt man dort an; sie bleiben unverändert. |
 | TLS-Zertifikat (empfohlen) | Die **Werkbank rollt das Zertifikat selbst aus**: Liegt in ihrem Tresor ein neues Zertifikat für den Portal-Hostnamen, schickt sie es an `POST /api/integration/werkbank/tls`. Das Portal prüft es wie beim manuellen Upload (Schlüssel, Hostname, Laufzeit, Schlüsselstärke, EKU) und legt es ab; der Proxy übernimmt es nach `nginx -t`. Die Werkbank prüft danach per TLS-Handshake und rollt bei Fehlern zurück. Bei Fehlern bleibt das alte Zertifikat aktiv. Alter Weg (Abholung alle 15 Minuten über `WERKBANK_CERT_TARGET`) funktioniert weiter. |
 
 **Sicherheit:** Für Lager ruft nur das Portal die Werkbank auf (Pull). In der Gegenrichtung schickt die Werkbank Zertifikate (Push) und Dienststellen, die dort mit eigenem Ticketsystem angelegt, umbenannt, deaktiviert oder (nur ohne Tickets) gelöscht werden. Konten, Rechte und Einsicht ändert sie nie. Beides wird nur angenommen mit einem Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`, gleicher Realm, Signatur, Issuer und `azp` geprüft) und nur von `WERKBANK_PUSH_ALLOW_CIDR` (IP der Werkbank); ohne Einstellung antwortet der Pfad mit 404. Das Portal braucht dafür kein ausgehendes Netz. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
@@ -462,6 +462,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
+| Admin-Konto sieht nur noch einen kleinen Teil des Admin-Bereichs | Einsicht beschränkt oder Dienststelle sieht nicht alle ein | *Admin → Dienststellen → Konten zuordnen*, Spalte *Sieht*: Ein anderer Admin wählt *Alle Dienststellen, auch neue* |
 | Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Dienststellen → Konten zuordnen* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
@@ -473,9 +474,13 @@ INSERT INTO portal.user_sites (sub, site_id)
 SELECT p.sub, s.id FROM portal.user_profiles p, portal.sites s
  WHERE p.username = '<Personalnummer>' AND s.sees_all
 ON CONFLICT DO NOTHING;
+
+-- Beschränkung der Einsicht aufheben
+DELETE FROM portal.user_view_limits
+ WHERE sub = (SELECT sub FROM portal.user_profiles WHERE username = '<Personalnummer>');
 ```
 
-Liefert das `INSERT 0 0`, sieht keine Dienststelle mehr alle anderen: vorher `UPDATE portal.sites SET sees_all = true WHERE name = 'Hauptstandort';`. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
+Liefert die erste Anweisung `INSERT 0 0` und war das Konto noch nicht zugeordnet, sieht keine Dienststelle mehr alle anderen: vorher `UPDATE portal.sites SET sees_all = true WHERE name = 'Hauptstandort';`. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
 
 # Anhang
 
@@ -516,3 +521,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.9 | Dezember 2026 | Admin-Zugriff nach Dienststellen: Fehlerbild und Wiederherstellung |
 | 1.10 | Dezember 2026 | Grafana: Zugang nur mit Sicht auf alle Dienststellen, vom Portal geprüft; Sitzungen 8 Stunden; Sichten je Dienststelle (Migration 025) |
 | 1.11 | Dezember 2026 | Dienststellen und Lager je Dienststelle bei der Kopplung mit der Admin-Werkbank (Werkbank zuerst aktualisieren), neue Pfade unter *Admin → Dienststellen* |
+| 1.12 | Dezember 2026 | Einsicht je Person: Fehlerbild, Wiederherstellung und Übermittlung an die Admin-Werkbank |

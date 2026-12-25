@@ -330,7 +330,7 @@ function SiteTransfer({ ticketId, version, siteId, siteName, onDone }: {
   const targets = (sites.data?.items ?? []).filter((x) => x.id !== siteId);
   if (!targets.length) return null;
   const target = targets.find((x) => x.id === to);
-  const keeps = me.seesAllSites || me.sites.some((x) => x.id === to);
+  const keeps = me.seesAllSites || me.viewSites.some((x) => x.id === to);
   const submit = () => {
     if (!target) return;
     let visible = true;

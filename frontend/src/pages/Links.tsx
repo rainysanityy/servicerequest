@@ -289,7 +289,7 @@ export default function Links() {
   // Gemeinsame Links und Kategorien pflegt nur, wer das Recht für alle Dienststellen hat
   const editAll = canEdit && data?.editSites === null;
   const allSites = useApi(() => (editAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: [] as SiteRef[] })), [editAll]);
-  const editSites = editAll ? allSites.data?.items ?? [] : me.sites.filter((s) => data?.editSites?.includes(s.id));
+  const editSites = editAll ? allSites.data?.items ?? [] : me.viewSites.filter((s) => data?.editSites?.includes(s.id));
   const links = useMemo(() => data?.links ?? [], [data]);
   const cats = useMemo(() => data?.categories ?? [], [data]);
   const [q, setQ] = useState('');

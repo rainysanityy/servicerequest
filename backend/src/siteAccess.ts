@@ -2,8 +2,9 @@
  * Dienststellen (im Code: sites) und UHD-Rollen (Administration → Dienststellen & Rechte).
  *
  * Zugriffsregel: UHD- und Admin-Konten gehören zu Dienststellen (user_sites) und sehen nur deren Tickets, Personen und
- * Einstellungen. Gehört ein Konto zu einer Dienststelle mit sees_all (anfangs die erste), sieht es alle. Tickets und
- * Personen ohne Dienststelle sieht nur, wer alle sieht. Gegenstück in der Datenbank: support_sees_site() in Migration 024.
+ * Einstellungen. Gehört ein Konto zu einer Dienststelle mit sees_all (anfangs die erste), sieht es alle, außer es ist auf
+ * einzelne beschränkt (user_view_limits). Tickets und Personen ohne Dienststelle sieht nur, wer alle sieht. Beides
+ * verrechnet die Sicht staff_sites; Gegenstück in der Datenbank: support_sees_site(), beide in Migration 027.
  * Welche Admins das ganze Portal verwalten und welche nur ihre Dienststellen, entscheidet effectiveRoles() in auth.ts.
  *
  * Rechte: Jede Dienststelle hat eine eigene UHD-Rolle mit einer Stufe je Bereich. Gehört ein Konto zu mehreren, gilt die
@@ -51,7 +52,8 @@ export function readRights(raw: unknown): Record<Area, Level> {
   return out;
 }
 
-export interface SiteRole { id: string; name: string; seesAll: boolean; rights: Record<Area, Level> }
+/** seesAll: ohne Beschränkung; also: weitere Dienststellen, die ein beschränktes Konto über diese einsieht */
+export interface SiteRole { id: string; name: string; seesAll: boolean; also: string[]; rights: Record<Area, Level> }
 export interface Scope {
   /** UHD oder Administration */
   support: boolean;
@@ -71,26 +73,27 @@ export function scopeOf(db: DbClient, user: AuthUser): Promise<Scope> {
 
 async function loadScope(db: DbClient, user: AuthUser): Promise<Scope> {
   if (!hasRole(user, 'first-level', 'admin')) return { support: false, admin: false, sites: [] };
-  const { rows } = await db.query<{ id: string; name: string; sees_all: boolean; uhd_rights: unknown }>(
-    `SELECT s.id, s.name, s.sees_all, s.uhd_rights FROM user_sites us JOIN sites s ON s.id = us.site_id
-      WHERE us.sub = $1 ORDER BY s.sort_order, lower(s.name)`, [user.sub]);
+  const { rows } = await db.query<{ id: string; name: string; sees_all: boolean; also: string[]; uhd_rights: unknown }>(
+    `SELECT site_id AS id, name, sees_all, also, uhd_rights FROM staff_sites WHERE sub = $1 ORDER BY sort_order, lower(name)`, [user.sub]);
   const isAdmin = hasRole(user, 'admin', 'site-admin');
   return {
     support: true, admin: hasRole(user, 'admin'),
-    sites: rows.map((r) => ({ id: r.id, name: r.name, seesAll: r.sees_all, rights: isAdmin ? all('write') : readRights(r.uhd_rights) })),
+    sites: rows.map((r) => ({ id: r.id, name: r.name, seesAll: r.sees_all, also: r.also, rights: isAdmin ? all('write') : readRights(r.uhd_rights) })),
   };
 }
+
+const covers = (s: SiteRole, siteId: string | null) => s.seesAll || s.id === siteId || (siteId !== null && s.also.includes(siteId));
 
 /** Darf die Person dieses Ticket als Support bearbeiten? */
 export function seesSite(scope: Scope, siteId: string | null): boolean {
   if (!scope.support) return false;
-  return scope.admin || scope.sites.some((s) => s.seesAll || s.id === siteId);
+  return scope.admin || scope.sites.some((s) => covers(s, siteId));
 }
 
 /** Stufe in einem Bereich; mit Dienststelle (Ticket) die der dort zuständigen Rollen, sonst die höchste. */
 export function levelOf(scope: Scope, area: Area, siteId: string | null = null): Level {
   if (scope.admin) return 'write';
-  return scope.sites.filter((s) => siteId === null || s.seesAll || s.id === siteId)
+  return scope.sites.filter((s) => siteId === null || covers(s, siteId))
     .reduce<Level>((max, s) => (RANK[s.rights[area]] > RANK[max] ? s.rights[area] : max), 'none');
 }
 
@@ -107,7 +110,7 @@ export function rightsOf(scope: Scope): Record<Area, Level> {
 export function siteIds(scope: Scope, area?: Area, need: 'read' | 'write' = 'read'): string[] | null {
   if (scope.admin) return null;
   const sites = scope.sites.filter((s) => !area || allows(s.rights[area], need));
-  return sites.some((s) => s.seesAll) ? null : sites.map((s) => s.id);
+  return sites.some((s) => s.seesAll) ? null : [...new Set(sites.flatMap((s) => [s.id, ...s.also]))];
 }
 
 /** SQL-Bedingung zu siteIds() für Tickets: param ist die Platzhalternummer, alias das Kürzel der Tabelle. */
@@ -127,7 +130,7 @@ export async function homeSite(db: DbClient, sub: string): Promise<{ id: string;
 export async function contentSites(db: DbClient, user: AuthUser): Promise<string[]> {
   const scope = await scopeOf(db, user);
   const own = scope.sites.map((s) => s.id);
-  // Konto einer abgeschotteten Dienststelle: nur deren Inhalte, auch wenn die Person früher eine andere gewählt hatte
+  // Konto ohne Einsicht in alles: nur die Inhalte seiner Dienststellen, auch wenn die Person früher eine andere gewählt hatte
   if (own.length && siteIds(scope)) return own;
   const home = await homeSite(db, user.sub);
   return [...new Set([...(home ? [home.id] : []), ...own])];

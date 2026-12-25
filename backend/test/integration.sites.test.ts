@@ -3,7 +3,7 @@
  * Jeder UHD sieht nur die Tickets seiner Dienststellen, auf allen Wegen; Rechte je UHD-Rolle; Pflege durch die Administration.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
@@ -30,6 +30,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   /** Anfrage der Admin-Werkbank mit dem Token ihres Dienstkontos */
   let push: (url: string, body: object, azp?: string) => Promise<{ status: number; body: Record<string, any> }>;
   let haupt: string, neben: string, item: string;
+  let sentViews: unknown;
   let unknownSite = '';
   const issuedFrom: string[] = [];
   let callNo = 0;
@@ -76,7 +77,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       effectiveAdminIds: async () => new Set([ada.sub, 'x']),
     } as unknown as KeycloakAdmin;
     const werkbank = {
-      o: {}, sendSites: async () => ({ changed: 0 }),
+      o: {}, sendSites: async (_s: unknown, views: unknown) => { sentViews = views; return { changed: 0 }; },
       stock: async (site: string) => { if (site === unknownSite) throw new HttpError(404, 'x', 'site_unknown'); return [{ id: 'a', name: `Artikel ${site}` }]; },
       devices: async (site: string) => [{ id: site }],
       issued: async (site: string) => ({ ticket: [], person: [{ article_name: site }] }),
@@ -564,6 +565,69 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(200);
       await call(ada, 'PUT', `/api/admin/sites/${neben}`, { name: `Neben ${run}`, active: true, seesAll: false });
       expect((await call(lena, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
+    });
+
+    it('Einsicht je Person: beschränkte Konten sehen nur Eigenes und Freigegebenes', async () => {
+      const view = (by: U, u: U, siteIds: string[] | null) => call(by, 'PUT', `/api/admin/site-views/${u.sub}`, { siteIds });
+      const sees = async (u: U, id: string) => (await call(u, 'GET', `/api/tickets/${id}`)).status === 200;
+      const own = await create(top, `Eigenes ${run}`), low = await create(neben, `Neben ${run}`), old = await create(top, `Ohne ${run}`);
+      await pool.query('UPDATE tickets SET site_id = NULL WHERE id = $1', [old.id]);
+      // ohne Eintrag wie bisher: alles
+      expect([await sees(hana, own.id), await sees(hana, low.id), await sees(hana, old.id)]).toEqual([true, true, true]);
+
+      const mine = (await call(ada, 'GET', `/api/tickets/${low.id}`)).body['ticket'];
+      expect((await call(ada, 'POST', `/api/support/tickets/${low.id}/assign`, { assigneeSub: hana.sub, version: mine.version })).status).toBe(200);
+      const r = await view(ada, hana, []);
+      expect(r.body).toEqual({ views: [], unassigned: expect.any(Number) });
+      expect(r.body['unassigned']).toBeGreaterThan(0);
+      expect((await call(ada, 'GET', `/api/tickets/${low.id}`)).body['ticket'].assignee_sub).toBeNull();
+      expect([await sees(hana, own.id), await sees(hana, low.id), await sees(hana, old.id)]).toEqual([true, false, false]);
+      expect((await call(hana, 'GET', '/api/me')).body).toMatchObject({ seesAllSites: false, viewSites: [{ id: top }] });
+      const list = (await call(hana, 'GET', `/api/support/tickets?view=all&pageSize=100&q=${encodeURIComponent(run)}`)).body['items'] as { id: string }[];
+      expect(list.some((t) => t.id === own.id)).toBe(true);
+      expect(list.some((t) => t.id === low.id || t.id === old.id)).toBe(false);
+      expect((await call(hana, 'GET', `/api/support/people?q=nina-${run}`)).body['items']).toEqual([]);
+      expect((await call(hana, 'GET', `/api/support/users/${nina.sub}/credentials`)).body['error']).toBe('other_site');
+      expect((await call(hana, 'GET', '/api/support/stock')).body['sites'].map((x: { id: string }) => x.id)).toEqual([top]);
+      expect((await call(hana, 'GET', '/api/stats')).body['sites'].map((x: { id: string }) => x.id)).toEqual([top]);
+      expect((await call(hana, 'GET', `/api/stats?site=${neben}`)).status).toBe(403);
+      // nicht zuweisbar, wo sie nichts sieht
+      const now = (await call(ada, 'GET', `/api/tickets/${low.id}`)).body['ticket'];
+      expect((await call(ada, 'POST', `/api/support/tickets/${low.id}/assign`, { assigneeSub: hana.sub, version: now.version })).body['error']).toBe('assignee_other_site');
+
+      // einzeln freigegeben: diese ja, neue und Tickets ohne Dienststelle nicht
+      expect((await view(ada, hana, [neben])).status).toBe(200);
+      const fresh = (await call(ada, 'POST', '/api/admin/sites', { name: `Dritte ${run}` })).body['id'] as string;
+      const third = await create(fresh, `Dritte ${run}`);
+      expect([await sees(hana, own.id), await sees(hana, low.id), await sees(hana, third.id), await sees(hana, old.id)]).toEqual([true, true, false, false]);
+      const agent = ((await call(ada, 'GET', '/api/support/agents')).body as unknown as { sub: string; site_ids: string[] }[]).find((a) => a.sub === hana.sub)!;
+      expect(new Set(agent.site_ids)).toEqual(new Set([top, neben]));
+      expect(((await call(ada, 'GET', '/api/admin/sites')).body['accounts'] as { sub: string; views: string[] | null }[]).find((a) => a.sub === hana.sub)!.views).toEqual([neben]);
+      await vi.waitFor(() => expect(sentViews).toContainEqual({ sub: hana.sub, sites: [neben] }));
+      // umgekehrt bleibt es gesperrt
+      expect(await sees(lena, own.id)).toBe(false);
+      await view(ada, hana, null);
+      expect(await sees(hana, third.id)).toBe(true);
+    });
+
+    it('Einsicht je Person: beschränkte Admins verwalten nur die eigene Dienststelle und heben es nicht selbst auf', async () => {
+      const view = (by: U, u: U, siteIds: string[] | null) => call(by, 'PUT', `/api/admin/site-views/${u.sub}`, { siteIds });
+      expect((await view(ada, ada, [])).body['error']).toBe('self_lockout');
+      await call(ada, 'PUT', `/api/admin/uhd-sites/${xaver.sub}`, { siteIds: [top] });
+      expect((await call(xaver, 'GET', '/api/admin/sites')).status).toBe(200);
+      expect((await view(ada, xaver, [neben])).status).toBe(200);
+      expect((await call(xaver, 'GET', '/api/me')).body['roles']).toEqual(['site-admin', 'first-level', 'user']);
+      for (const url of ['/api/admin/sites', '/api/admin/audit', '/api/admin/users', '/api/admin/system']) expect((await call(xaver, 'GET', url)).status, url).toBe(403);
+      expect((await view(xaver, xaver, null)).status).toBe(403);
+      expect((await call(xaver, 'PUT', `/api/admin/uhd-sites/${xaver.sub}`, { siteIds: [top, neben] })).status).toBe(403);
+      expect((await call(xaver, 'GET', `/api/admin/sla?siteId=${top}`)).status).toBe(200);
+      expect((await call(xaver, 'GET', `/api/admin/sla?siteId=${neben}`)).status).toBe(403);
+      for (const u of [hana, nele]) expect((await view(u, hana, null)).status).toBe(403);
+      // zwei Admins beschränken sich gleichzeitig gegenseitig: Einer bleibt übrig
+      await view(ada, xaver, null);
+      const both = await Promise.all([view(ada, xaver, []), view(xaver, ada, [])]);
+      expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+      await pool.query('DELETE FROM user_view_limits');
     });
   });
 });
