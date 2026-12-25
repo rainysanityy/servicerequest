@@ -21,6 +21,7 @@ const run = randomUUID().slice(0, 8);
 interface U { sub: string; name: string; email: string; roles: string[] }
 const mk = (n: string, roles = ['user']): U => ({ sub: randomUUID(), name: `${n}-${run}`, email: `${n}.${run}@firma.de`, roles });
 const anna = mk('anna'), nina = mk('nina'), hugo = mk('hugo', ['first-level']), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']);
+const oneItem = (articleId: string = randomUUID()) => ({ items: [{ positionId: randomUUID(), articleId }], person: 'X' });
 const FULL: UhdRights = { accounts: 'write', approvers: 'write', stats: 'write', stock: 'write', onbehalf: 'write', transfer: 'write', links: 'write' };
 
 describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
@@ -35,6 +36,9 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   const registered = new Map<string, string>();
   let unknownSite = '';
   const issuedFrom: string[] = [];
+  /** Buchungen der nachgestellten Werkbank (Schlüssel = ref) und je Artikel ein Fehler */
+  const bookings = new Map<string, number>();
+  const issueFails = new Map<string, 'gone' | 'lost'>();
   let callNo = 0;
   const groups = new Map<string, Set<string>>(Object.values(PORTAL_GROUPS).map((g) => [g, new Set<string>()]));
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
@@ -83,7 +87,14 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       stock: async (site: string) => { if (site === unknownSite) throw new HttpError(404, 'x', 'site_unknown'); return [{ id: 'a', name: `Artikel ${site}` }]; },
       devices: async (site: string) => [{ id: site }],
       issued: async (site: string) => ({ ticket: [], person: [{ article_name: site }] }),
-      issue: async (b: { siteId: string }) => { issuedFrom.push(b.siteId); return { duplicate: false, movement: { serial_no: 'SN1', quantity: -1 } }; },
+      issue: async (b: { siteId: string; ref: string; articleId: string; quantity: number }) => {
+        issuedFrom.push(b.siteId);
+        const fail = issueFails.get(b.articleId), duplicate = bookings.has(b.ref);
+        if (fail === 'gone' && !duplicate) throw new HttpError(409, 'Das Gerät ist nicht mehr auf Lager', 'stock_status');
+        if (!duplicate) bookings.set(b.ref, b.quantity);
+        if (fail === 'lost') throw new HttpError(502, 'Werkbank nicht erreichbar', 'werkbank_unavailable'); // gebucht, aber Antwort verloren
+        return { duplicate, movement: { serial_no: '', quantity: -bookings.get(b.ref)! } };
+      },
     } as unknown as WerkbankClient;
     app = await buildApp({
       pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, kc, werkbank, werkbankPush: { clientId: 'werkbank-admin-api', allowCidr: '' },
@@ -184,7 +195,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     for (const [path, body] of [
       ['assign', { assigneeSub: nele.sub, version: v }], ['priority', { priority: 'low', version: v }], ['beneficiaries', { all: true, done: true }],
       ['apply-solution', { solutionId: randomUUID(), version: v }], ['snooze', { until: null, version: v }], ['site', { siteId: neben, version: v }],
-      ['merge', { targetId: twin.id, version: v }], ['stock-issue', { articleId: randomUUID(), person: 'X' }],
+      ['merge', { targetId: twin.id, version: v }], ['stock-issue', oneItem()],
     ] as const) expect((await call(nele, 'POST', `/api/support/tickets/${t.id}/${path}`, body)).status, path).toBe(404);
     expect((await call(nele, 'POST', `/api/tickets/${t.id}/comments`, { body: 'Hallo' })).status).toBe(404);
     expect((await call(nele, 'POST', `/api/tickets/${t.id}/transition`, { to: 'in_progress', version: v })).status).toBe(404);
@@ -267,6 +278,49 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     expect((await call(hugo, 'GET', `/api/tickets/${id}`)).status).toBe(200);
   });
 
+  it('Lager: mehrere Artikel auf einmal, jede Position genau einmal', async () => {
+    const t = await create(haupt, 'Ausstattung');
+    const [laptop, headset, dock, maus] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const item = (articleId: string, quantity = 1) => ({ positionId: randomUUID(), articleId, quantity });
+    const send = async (items: object[]) => call(hugo, 'POST', `/api/support/tickets/${t.id}/stock-issue`, { items, person: 'Anna', note: 'Neu' });
+    const states = async (items: object[]) => (await send(items)).body['results'].map((r: { state: string }) => r.state) as string[];
+    const notes = async () => (await pool.query<{ body: string }>('SELECT body FROM ticket_comments WHERE ticket_id = $1 AND internal ORDER BY created_at', [t.id])).rows.map((r) => r.body);
+
+    // Ein vergriffener Artikel hält den Rest nicht auf; die Notiz nennt nur Gebuchtes
+    const all = [item(laptop), item(headset, 2), item(dock)];
+    issueFails.set(headset, 'gone');
+    const first = await send(all);
+    expect(first.body['results']).toMatchObject([{ state: 'booked' }, { state: 'failed', message: 'Das Gerät ist nicht mehr auf Lager' }, { state: 'booked' }]);
+    expect(await notes()).toEqual(['Aus dem Lager ausgebucht an Anna (Neu): 1 × Artikel, 1 × Artikel.']);
+
+    // Alles noch einmal, auch gleichzeitig: nur das Fehlende kommt dazu
+    issueFails.clear();
+    const before = bookings.size;
+    expect(await Promise.all([states(all), states(all)])).toEqual([Array(3).fill('booked'), Array(3).fill('booked')]);
+    expect(bookings.size).toBe(before + 1);
+    expect((await notes()).slice(1)).toEqual(['Aus dem Lager ausgebucht an Anna (Neu): 2 × Artikel.']);
+
+    // Antwort verloren: Ergebnis offen, der Rest wird nicht mehr versucht; der neue Versuch holt den Vermerk nach
+    const late = [item(maus), item(dock)];
+    issueFails.set(maus, 'lost');
+    expect(await states(late)).toEqual(['unclear', 'skipped']);
+    expect(await notes()).toHaveLength(2);
+    issueFails.clear();
+    expect(await states(late)).toEqual(['booked', 'booked']);
+    expect(bookings.size).toBe(before + 3);
+    expect((await notes())[2]).toBe('Aus dem Lager ausgebucht an Anna (Neu): 1 × Artikel, 1 × Artikel.');
+    expect((await pool.query(`SELECT 1 FROM audit_log WHERE action = 'ticket.stock_issue' AND entity_id = $1`, [t.number])).rowCount).toBe(5);
+
+    // Lager nicht abrufbar: gar nichts gebucht. Doppelt gewähltes Gerät: abgelehnt.
+    unknownSite = haupt;
+    expect((await send([item(maus)])).body['error']).toBe('stock_unavailable');
+    unknownSite = '';
+    const deviceId = randomUUID();
+    expect((await send([{ ...item(laptop), deviceId }, { ...item(laptop), deviceId }])).status).toBe(400);
+    expect(bookings.size).toBe(before + 3);
+    issuedFrom.length = 0;
+  });
+
   it('Lager: jede Dienststelle nur ihres, im Ticket das der Dienststelle', async () => {
     const names = async (u: U, q = '') => (await call(u, 'GET', `/api/support/stock${q}`)).body['sites'].map((s: { name: string }) => s.name) as string[];
     expect(await names(nele)).toEqual([`Neben ${run}`]);
@@ -279,11 +333,11 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
 
     const t = await create(neben, 'Lager');
     expect((await call(ada, 'GET', `/api/support/tickets/${t.id}/stock`)).body['person'][0].article_name).toBe(neben);
-    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, { articleId: article, person: 'X' })).status).toBe(201);
+    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, oneItem(article))).body['results'][0].state).toBe('booked');
     expect(issuedFrom).toEqual([neben]);
     // ohne Dienststelle ist kein Lager zuständig
     await pool.query('UPDATE tickets SET site_id = NULL WHERE id = $1', [t.id]);
-    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, { articleId: article, person: 'X' })).body['error']).toBe('site_required');
+    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, oneItem(article))).body['error']).toBe('site_required');
     expect((await call(ada, 'GET', `/api/support/tickets/${t.id}/stock`)).body['enabled']).toBe(false);
     unknownSite = neben;
     expect((await call(nele, 'GET', '/api/support/stock')).body['sites'][0]).toMatchObject({ articles: [], error: expect.stringContaining('noch nicht') });
@@ -315,7 +369,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       if (neleStatus !== 500) expect(n, `${name} (erlaubt)`).toBe(neleStatus); else expect(n).not.toBe(403);
     }
     expect((await call(hugo, 'POST', '/api/links', { title: 'x', url: 'https://x.example' })).status).toBe(403);
-    expect((await call(hugo, 'POST', `/api/support/tickets/${mine.id}/stock-issue`, { articleId: randomUUID(), person: 'X' })).status).toBe(403);
+    expect((await call(hugo, 'POST', `/api/support/tickets/${mine.id}/stock-issue`, oneItem())).status).toBe(403);
     expect((await call(hugo, 'POST', `/api/support/tickets/${mine.id}/site`, { siteId: neben, version: 1 })).status).toBe(403);
     expect((await call(hugo, 'GET', '/api/stats?days=30')).body).toMatchObject({ scope: 'user' });
     expect((await call(hugo, 'GET', '/api/stats?days=30')).body['support']).toBeUndefined();
