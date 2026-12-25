@@ -193,9 +193,8 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   });
   await app.register(werkbankPushRoutes, {
     pool: opts.pool, clientId: opts.werkbankPush?.clientId ?? '', allowCidr: opts.werkbankPush?.allowCidr ?? '',
-    issuer: opts.auth.issuer, jwks: opts.auth.jwks, dir: opts.tls?.dir ?? '/tls', hostname: tlsHost,
+    issuer: opts.auth.issuer, jwks: opts.auth.jwks, dir: opts.tls?.dir ?? '/tls', hostname: tlsHost, sendSites,
   });
-
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: 'not_found', message: 'Nicht gefunden' });
