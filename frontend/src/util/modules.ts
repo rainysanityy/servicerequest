@@ -27,4 +27,4 @@ export const AREAS: Area[] = [
 ];
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
-export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'event' };
+export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'calendar_stats' };
