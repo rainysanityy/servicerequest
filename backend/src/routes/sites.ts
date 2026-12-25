@@ -10,7 +10,6 @@ import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
 import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
-import type { WerkbankClient } from '../werkbank.js';
 import { invalidateSchedule } from '../workflow.js';
 import { isActive, type Announcement } from './announcement.js';
 import { invalidateAssistant } from './assistant.js';
@@ -55,7 +54,9 @@ async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<S
   return known.map((k) => ({ ...k, siteIds: bySub.get(k.sub) ?? [] })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-export async function siteRoutes(app: FastifyInstance, { pool, kc, wb }: { pool: pg.Pool; kc: KeycloakAdmin | null; wb: WerkbankClient | null }) {
+interface Options { pool: pg.Pool; kc: KeycloakAdmin | null; werkbankUrl: string | null; sendSites: () => Promise<void> }
+
+export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, sendSites }: Options) {
   const read = { preHandler: requireRole(pool, 'admin') };
   const write = { ...read, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
@@ -100,13 +101,14 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, wb }: { pool:
       }),
       accounts, linksForUsers: links.user, openWithoutSite: open.rows[0]!.n,
       // Lager und Dienststellen ohne Ticketsystem verwaltet die Werkbank
-      werkbankUrl: wb?.o.baseUrl ? new URL('/einstellungen/standorte', wb.o.baseUrl).href : null,
+      werkbankUrl: werkbankUrl && new URL('/einstellungen/standorte', werkbankUrl).href,
     };
   });
 
   app.post('/api/admin/sites', write, async (req, reply) => {
     const b = CreateBody.parse(req.body);
     const id = await withTx(pool, (c) => createSite(c, req, b.name));
+    void sendSites();
     reply.code(201);
     return { id };
   });
@@ -118,6 +120,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, wb }: { pool:
         `UPDATE sites s SET sort_order = o.pos, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, pos) WHERE s.id = o.id`, [ids]);
       await writeAudit(c, req, { action: 'admin.site.order', entityType: 'site', details: { count: ids.length } });
     });
+    void sendSites();
     return { ok: true };
   });
 
@@ -146,6 +149,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, wb }: { pool:
       if (before.sees_all !== b.seesAll) await scopeChanged(c, req, id);
       await writeAudit(c, req, { action: 'admin.site.update', entityType: 'site', entityId: id, details: { before, after: b } });
     });
+    void sendSites();
     return { ok: true };
   });
 
@@ -191,6 +195,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, wb }: { pool:
     });
     invalidateAssistant();
     invalidateSchedule();
+    void sendSites();
     return { ok: true };
   });
 
