@@ -279,17 +279,30 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/admin/documents') {
     const d = (id, file, title, subtitle, version, classification, audience, mb) => ({ id, file, title, subtitle, version, date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
     return { items: [
-      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.4', 'Intern', 'Alle Mitarbeitenden', 2.1),
-      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.4', 'Intern', 'UHD, Administration', 3.4),
-      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.4', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
-      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.5', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
-      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.4', 'Intern', 'Betrieb, IT-Leitung', 1.1),
-      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf Fedora Server', '1.4', 'Intern', 'Betrieb', 1.0),
+      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.5', 'Intern', 'Alle Mitarbeitenden', 2.1),
+      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.5', 'Intern', 'UHD, Administration', 3.4),
+      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.9', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
+      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.7', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
+      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.8', 'Intern', 'Betrieb, IT-Leitung', 1.1),
+      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', '1.7', 'Intern', 'Betrieb', 1.0),
     ] };
   }
-  if (p === '/api/admin/system') return { version: '1.4.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
-    migrations: Array.from({ length: 21 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
-    counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 30 } };
+  if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
+    migrations: Array.from({ length: 22 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
+    counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 90 } };
+  if (p === '/api/links') {
+    const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note });
+    return { canEdit: persona !== P.anna,
+      categories: [
+        { id: 'c1', parent_id: null, name: 'Alltag', color: 'primary' }, { id: 'c2', parent_id: null, name: 'Personal', color: 'success' },
+        { id: 'c3', parent_id: null, name: 'IT & Hilfe', color: 'warning' }],
+      links: [
+        l('l1', 'c1', 'Intranet', 'https://intranet.example.com', 'world', 'Neuigkeiten und Formulare'), l('l2', 'c1', 'Webmail', 'https://mail.example.com', 'mail'),
+        l('l3', 'c1', 'Raumbuchung', 'https://raum.example.com', 'calendar'), l('l4', 'c1', 'Telefonbuch', 'https://telefon.example.com', 'phone'),
+        l('l5', 'c2', 'Zeiterfassung', 'https://zeit.example.com', 'briefcase', 'Kommen, Gehen, Urlaub'), l('l6', 'c2', 'Reisekosten', 'https://reise.example.com', 'plane'),
+        l('l7', 'c2', 'Lernplattform', 'https://lernen.example.com', 'school'),
+        l('l8', 'c3', 'IT-Wiki', 'https://wiki.example.com', 'book', 'Anleitungen'), l('l9', 'c3', 'Cloud-Ablage', 'https://cloud.example.com', 'cloud')] };
+  }
   if (p === '/api/approvers') return { items: [] };
   if (p === '/api/support/reply-templates') return { items: [{ id: 'r1', title: 'Abholung bereit', body: 'Ihr Gerät liegt zur Abholung bereit.' }] };
   if (p === '/api/approvers/me') return { verification: null };
@@ -445,6 +458,7 @@ try {
     await page.locator('button[aria-label^="Benachrichtigungen"]').first().click();
     await page.locator('.notif-pop').waitFor({ timeout: 5000 });
   });
+  await shot(anna, '/links', '33-links');
   await shot(anna, '/statistik', '25-statistik-mitarbeitende', async (page) => {
     const bar = await page.$('.viz-plot svg rect[fill=transparent]:nth-of-type(1)');
     const box = await page.locator('.viz-plot').first().boundingBox();

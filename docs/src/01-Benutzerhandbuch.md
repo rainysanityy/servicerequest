@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.4"
+version: "1.5"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"

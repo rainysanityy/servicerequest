@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.4"
+version: "1.5"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -507,7 +507,7 @@ Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen
 
 **SLA-Fristen** je Priorität: Bezeichnung, Reaktionszeit, Lösungszeit (Minuten) und *Nur Geschäftszeiten*. Die Lösungszeit muss mindestens der Reaktionszeit entsprechen. Änderungen gelten für neue bzw. neu priorisierte Tickets. Abstimmung mit dem Service-Level-Management ist vor Änderungen erforderlich.
 
-## Lösungen & Selbsthilfe
+## Lösungen & Vorlagen
 
 Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
 
@@ -572,7 +572,7 @@ Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nu
   * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
   * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
   * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
-* **Neuigkeiten pflegen:** Die Texte hinter dem Knopf „Neuigkeiten“ (unten in der Seitenleiste) stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt optional nur für Support oder Administration) und kommen mit jedem Update. Wie lange Einträge sichtbar bleiben, stellen Sie unter *Übersicht → Neuigkeiten* ein. Technische Details bleiben in `CHANGELOG.md`.
+* **Neuigkeiten pflegen:** Die Texte hinter dem Knopf „Neuigkeiten“ (unten in der Seitenleiste) stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt optional nur für Support oder Administration) und kommen mit jedem Update. Wie lange Einträge sichtbar bleiben, stellen Sie unter *Mitteilungen → Neuigkeiten* ein. Technische Details bleiben in `CHANGELOG.md`.
 * **Sicherheits-Audit:** *Administration → Sicherheit* prüft auf Knopfdruck (nur lesend):
   * **Portal live:** Zertifikat (Laufzeit, Aussteller, Schlüssellänge), TLS 1.3 / keine Altprotokolle, Security-Header (HSTS, CSP, …), Keycloak (Brute-Force-Schutz, Passwortrichtlinie, HTTPS, Token-Laufzeit, Ereignisprotokoll, Domain-Prüfung der Registrierung, Fehlanmeldungen 24 h), Konten (2FA für UHD/Admin, Anzahl Admins, Inaktivitätsregel), Datenbank (Hash-Kette des Audit-Logs inkl. Inhaltsprüfung, Rechte der Anwendung, täglicher Löschlauf, abgewiesene Zugriffe) und Konfiguration.
   * **Server:** SELinux, Firewall, SSH, Kernel-Parameter, Dateisysteme, auditd, Updates/Neustart, AIDE, Uhrzeit, Plattenplatz, SSH-Fehlversuche, Container. Diese Werte liefert ein **stündlicher root-Timer** (`srp-security-report.timer`, Einrichtung `sudo fedora-hardening/scripts/install-security-report.sh`, bei neuen Installationen durch `harden.sh`); das Portal hat bewusst keinen Zugriff auf den Server. Sofort aktualisieren: `sudo systemctl start srp-security-report`.
@@ -619,16 +619,20 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | Aktion | Auslöser |
 |---|---|
 | `ticket.create`, `ticket.status`, `ticket.assign`, `ticket.priority`, `ticket.comment`, `ticket.solution` | Ticketbearbeitung |
-| `admin.catalog.*`, `admin.category.upsert`, `admin.workflow.update`, `admin.status.update`, `admin.sla.update`, `admin.solution.*` | Administration |
+| `ticket.approval`, `approval.delegation.set`, `approval.delegation.clear` | Freigabe entschieden, Vertretung eingetragen bzw. beendet |
+| `ticket.beneficiary`, `ticket.feedback` | Person eines Gruppenantrags abgehakt, Bewertung nach der Lösung |
+| `ticket.stock_issue` | Gerät oder Zubehör aus dem Lager der Werkbank ausgegeben |
+| `admin.catalog.*`, `admin.category.*`, `admin.workflow.update`, `admin.status.update`, `admin.sla.update`, `admin.solution.*`, `admin.reply_template.*`, `admin.service_hours.update` | Administration |
 | `admin.user.role`, `admin.user.enable`, `admin.user.disable` | Rollenvergabe, Sperren/Entsperren |
-| `admin.tls.install`, `admin.tls.remove` | TLS-Zertifikat hochgeladen/aktiviert (auch fehlgeschlagene Versuche), wiederhergestellt |
+| `admin.tls.install`, `admin.tls.remove`, `admin.tls.push` | TLS-Zertifikat hochgeladen/aktiviert (auch fehlgeschlagene Versuche), wiederhergestellt, von der Werkbank empfangen (auch abgelehnte Versuche) |
 | `approver.request`, `.approve`, `.reject`, `.revoke`, `.delete` | Freischaltung als Abteilungsleitung |
-| `ticket.merge`, `ticket.snooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
-| `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live |
+| `ticket.merge`, `ticket.snooze`, `ticket.unsnooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
+| `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
+| `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
-| `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht |
+| `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |
 | `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
 | `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle, nicht erlaubte E-Mail-Domain |
 | `admin.audit.verify`, `system.retention` | Integritätsprüfung, Löschlauf |
