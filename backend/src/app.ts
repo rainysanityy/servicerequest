@@ -184,7 +184,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(securityRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit });
     await app.register(goLiveRoutes, { pool: opts.pool, kc: opts.kc ?? null, options: opts.securityAudit, pnPattern: opts.personnelNoPattern ?? '^[169][0-9]{7}$' });
   }
-  await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
+  await app.register(userRoutes, { pool: opts.pool, kc: opts.kc ?? null, sendSites, lifecycle: opts.lifecycle ?? { lockDays: 0, deleteDays: 0 } });
   await app.register(werkbankRoutes, { pool: opts.pool, wb: opts.werkbank ?? null });
   let tlsHost: string | null = null;
   try { tlsHost = opts.publicOrigin ? new URL(opts.publicOrigin).hostname : null; } catch { tlsHost = null; }

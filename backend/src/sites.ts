@@ -1,13 +1,16 @@
 /** Dienststellen: Anlegen, Zuordnung der Konten und was daran hängt. Zugriffsregel und Rechte: siteAccess.ts. */
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
+import { z } from 'zod';
 import { effectiveRoles, type Role } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
 import { addEvent } from './ticketService.js';
-import { conflict, HttpError } from './util.js';
+import { conflict, HttpError, uuid } from './util.js';
 
 export const MAX_SITES = 50;
+/** Einsicht in weitere Dienststellen; null = alle, auch künftige */
+export const UserViews = z.array(uuid).max(MAX_SITES).nullable();
 
 export const nameTaken = (err: unknown): never => {
   if ((err as { code?: string }).code === '23505') throw conflict('Eine Dienststelle mit diesem Namen gibt es schon.');
@@ -92,30 +95,40 @@ export async function syncAccess(c: pg.PoolClient, req: FastifyRequest, sub: str
   return unassignHidden(c, req, { sub });
 }
 
-/** Ersetzt die Dienststellen eines Kontos. */
-export async function setUserSites(c: pg.PoolClient, req: FastifyRequest, sub: string, ids: string[]): Promise<{ sites: string[]; unassigned: number }> {
-  const { rows } = await c.query<{ id: string; name: string }>('SELECT id, name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
-  if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
-  await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, ids]);
-  await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, ids]);
-  return { sites: rows.map((r) => r.name), unassigned: await syncAccess(c, req, sub) };
+export interface StaffAccess {
+  /** Dienststellen, zu denen das Konto gehört */
+  siteIds?: string[] | undefined;
+  /**
+   * Einsicht, falls eine davon alle anderen einsieht: null = alle, auch künftige; sonst nur die eigenen und diese. Bleibt
+   * gespeichert, wenn das Konto die Dienststelle wechselt, und gilt nach einer Rückkehr wieder.
+   */
+  views?: string[] | null | undefined;
 }
+export interface StaffAccessResult { sites?: string[]; views?: string[] | null; unassigned: number }
 
-/**
- * Einsicht eines Kontos, dessen Dienststelle alle anderen einsieht: null = alle, auch künftige; sonst nur die eigenen und
- * die angegebenen. Bleibt gespeichert, wenn das Konto die Dienststelle wechselt, und gilt nach einer Rückkehr wieder.
- */
-export async function setUserViews(c: pg.PoolClient, req: FastifyRequest, sub: string, ids: string[] | null): Promise<{ views: string[] | null; unassigned: number }> {
+/** Ersetzt Dienststellen und Einsicht eines UHD- oder Admin-Kontos; was fehlt, bleibt unverändert. */
+export async function setStaffAccess(c: pg.PoolClient, req: FastifyRequest, sub: string, { siteIds, views }: StaffAccess): Promise<StaffAccessResult> {
   // Nacheinander: Zwei Admins könnten sich sonst gleichzeitig gegenseitig beschränken, und niemand verwaltete mehr das Portal
   await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
-  await c.query('DELETE FROM user_view_limits WHERE sub = $1', [sub]);
-  let views: string[] | null = null;
-  if (ids) {
+  const names = async (ids: string[]) => {
     const { rows } = await c.query<{ name: string }>('SELECT name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
     if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
-    await c.query('INSERT INTO user_view_limits (sub) VALUES ($1)', [sub]);
-    await c.query('INSERT INTO user_site_views (sub, site_id) SELECT DISTINCT $1, unnest($2::uuid[])', [sub, ids]);
-    views = rows.map((r) => r.name);
+    return rows.map((r) => r.name);
+  };
+  const done: Omit<StaffAccessResult, 'unassigned'> = {};
+  if (siteIds) {
+    done.sites = await names(siteIds);
+    await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, siteIds]);
+    await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, siteIds]);
   }
-  return { views, unassigned: await syncAccess(c, req, sub) };
+  if (views !== undefined) {
+    done.views = views && await names(views);
+    await c.query('DELETE FROM user_view_limits WHERE sub = $1', [sub]);
+    if (views) {
+      await c.query('INSERT INTO user_view_limits (sub) VALUES ($1)', [sub]);
+      await c.query('INSERT INTO user_site_views (sub, site_id) SELECT DISTINCT $1, unnest($2::uuid[])', [sub, views]);
+    }
+  }
+  // Erst wenn beides steht: sonst verlöre das Konto Zuweisungen, die es am Ende doch sieht
+  return { ...done, unassigned: await syncAccess(c, req, sub) };
 }

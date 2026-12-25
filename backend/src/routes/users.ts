@@ -6,7 +6,7 @@ import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { withTx } from '../db.js';
 import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
-import { MAX_SITES, setUserSites, unassignHidden } from '../sites.js';
+import { MAX_SITES, setStaffAccess, unassignHidden, UserViews } from '../sites.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
@@ -19,16 +19,18 @@ const ListQuery = z.object({
   // Filter der Konten-Übersicht
   role: z.enum(['all', 'user', 'first-level', 'admin']).default('all'),
   status: z.enum(['all', 'active', 'locked', 'inactive']).default('all'),
+  // UHD und Administration nach Zuordnung, Mitarbeitende nach gewählter Dienststelle; none = ohne
+  site: z.union([z.literal('all'), z.literal('none'), uuid]).default('all'),
 }).strict();
 type ListQ = z.infer<typeof ListQuery>;
 
 /**
- * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Rollen-/Statusfilter werden die
+ * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Filter werden die
  * Treffer der Suche (max. 5000) geladen, gefiltert und hier seitenweise ausgegeben.
  */
 async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, visible: Set<string> | null = null) {
   const search = (q.q ?? '').trim();
-  if (q.role === 'all' && q.status === 'all' && !visible) return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
+  if (q.role === 'all' && q.status === 'all' && q.site === 'all' && !visible) return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
   const all: KcUser[] = [];
   for (let first = 0; first < 5000; first += 200) {
     const { users } = await k.searchUsers(search, first, 200);
@@ -39,7 +41,17 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
   if (q.status === 'inactive') {
     inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
   }
+  const sitesOf = new Map<string, string[]>();
+  if (q.site !== 'all') {
+    for (const r of (await pool.query<{ sub: string; staff: string[]; home: string | null }>(
+      `SELECT x.sub, ARRAY(SELECT us.site_id FROM user_sites us WHERE us.sub = x.sub) AS staff, p.home_site_id AS home
+         FROM unnest($1::text[]) AS x(sub) LEFT JOIN user_profiles p ON p.sub = x.sub`, [all.map((u) => u.id)])).rows) {
+      sitesOf.set(r.sub, roleFromGroups(r.sub, admins, uhd) === 'user' ? (r.home ? [r.home] : []) : r.staff);
+    }
+  }
+  const at = (id: string) => sitesOf.get(id) ?? [];
   const hit = all.filter((u) => (!visible || visible.has(u.id))
+    && (q.site === 'all' || (q.site === 'none' ? !at(u.id).length : at(u.id).includes(q.site)))
     && (q.role === 'all' || roleFromGroups(u.id, admins, uhd) === q.role)
     && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
@@ -49,6 +61,8 @@ const RoleBody = z.object({
   role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default(''),
   // UHD und Administration: Dienststellen, zu denen das Konto gehört
   siteIds: z.array(uuid).max(MAX_SITES).optional(),
+  // und welche anderen es sieht
+  views: UserViews.optional(),
 }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
@@ -96,7 +110,7 @@ async function otpStatus(k: KeycloakAdmin, admins: Set<string>, uhd: Set<string>
  * Benutzer- und Rollenverwaltung für Administratoren.
  * Rollen werden ausschließlich über die drei Portal-Gruppen in Keycloak abgebildet.
  */
-export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = { lockDays: 0, deleteDays: 0 } }: { pool: pg.Pool; kc: KeycloakAdmin | null; lifecycle?: { lockDays: number; deleteDays: number } }) {
+export async function userRoutes(app: FastifyInstance, { pool, kc, sendSites, lifecycle = { lockDays: 0, deleteDays: 0 } }: { pool: pg.Pool; kc: KeycloakAdmin | null; sendSites: () => Promise<void>; lifecycle?: { lockDays: number; deleteDays: number } }) {
   const admin = requireRole(pool, 'admin');
   const need = () => {
     if (!kc) throw new HttpError(503, 'Benutzerverwaltung ist nicht konfiguriert (KEYCLOAK_ADMIN_CLIENT_SECRET fehlt)', 'not_configured');
@@ -128,9 +142,6 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     // Letzte Anmeldung = letzte Aktivität im Portal (user_profiles.last_seen, höchstens alle 5 min aktualisiert)
     const lastSeen = new Map((await pool.query<{ sub: string; last_seen: Date }>(
       'SELECT sub, last_seen FROM user_profiles WHERE sub = ANY($1)', [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.last_seen.toISOString()]));
-    const siteNames = new Map((await pool.query<{ sub: string; names: string[] }>(
-      `SELECT us.sub, array_agg(s.name ORDER BY s.sort_order) AS names FROM user_sites us JOIN sites s ON s.id = us.site_id
-        WHERE us.sub = ANY($1) GROUP BY us.sub`, [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.names]));
     const homes = await homeNames(users);
     return {
       missingOtp,
@@ -145,7 +156,6 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
         homeSite: homes.get(u.id) ?? null,
-        sites: roleFromGroups(u.id, admins, uhd) !== 'user' ? siteNames.get(u.id) ?? [] : [],
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -199,18 +209,19 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     if (sessionsRevoked) await k.logout(id);
     // Rollen im Profil sofort nachziehen (Zuweisungsliste im Support), nicht erst bei der nächsten Anmeldung
     // Ohne UHD- oder Admin-Rolle keine Dienststellen, damit eine spätere Hochstufung nicht alte Zugriffe zurückbringt
-    const ids = body.role === 'user' ? [] : body.siteIds;
-    const sites = await withTx(pool, async (c) => {
-      const names = ids ? (await setUserSites(c, req, id, ids)).sites : undefined;
+    const access = body.role === 'user' ? { siteIds: [], views: null } : { siteIds: body.siteIds, views: body.views };
+    const done = await withTx(pool, async (c) => {
+      const { sites, views } = await setStaffAccess(c, req, id, access);
       const roles: Role[] = body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user'];
       await c.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1', [id, await effectiveRoles(c, id, roles)]);
       await unassignHidden(c, req, { sub: id });
-      return names;
+      return { ...(sites ? { sites } : {}), ...(views ? { views } : {}) };
     });
+    if (access.views !== undefined) void sendSites();
 
     await writeAudit(pool, req, {
       action: 'admin.user.role', entityType: 'user', entityId: target.username,
-      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired, ...(sites ? { sites } : {}) },
+      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired, ...done },
     });
     return { role: body.role, changed: true, otpSetupRequired: otpRequired };
   });
