@@ -20,6 +20,8 @@ import { linkRoutes } from './routes/links.js';
 import { moduleRoutes } from './routes/modules.js';
 import { fleetRoutes } from './routes/fleet.js';
 import { roomRoutes } from './routes/rooms.js';
+import { appointmentRoutes } from './routes/appointments.js';
+import { AbsenceSource } from './absences.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
 import { assistantRoutes } from './routes/assistant.js';
@@ -33,7 +35,7 @@ import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
 import { werkbankRoutes } from './routes/werkbank.js';
 import { werkbankPushRoutes } from './routes/werkbankPush.js';
-import type { WerkbankClient } from './werkbank.js';
+import { errorDetail, type WerkbankClient } from './werkbank.js';
 import { notificationRoutes } from './routes/notifications.js';
 
 export interface BuildOptions {
@@ -172,6 +174,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(moduleRoutes, { pool: opts.pool });
   await app.register(fleetRoutes, { pool: opts.pool });
   await app.register(roomRoutes, { pool: opts.pool });
+  await app.register(appointmentRoutes, {
+    pool: opts.pool, absences: new AbsenceSource(opts.werkbank ?? null, (e) => app.log.warn({ err: errorDetail(e) }, 'werkbank absences failed')),
+  });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });

@@ -1380,3 +1380,17 @@ button.w-slot { cursor: pointer; }
 .chip-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 10px 2px 7px; border: 1px dashed var(--md-sys-color-outline); border-radius: 999px; background: none; color: var(--md-sys-color-on-surface-variant); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
 .chip-toggle:hover:not(:disabled) { border-color: var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
 .chip-toggle[aria-pressed='true'] { border: 1px solid transparent; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+/* Terminbuchung: eine Spalte je Tag, am Handy untereinander */
+.slot-week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: start; }
+.slot-day { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.slot-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; margin: 0; }
+.slot-head.today { color: var(--md-sys-color-primary); }
+.slot-week { min-width: 178px; text-align: center; }
+.slot-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.slot { min-height: 40px; padding: 6px 4px; border: 1.5px solid var(--md-sys-color-primary); border-radius: 10px; background: none; color: var(--md-sys-color-primary); font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.slot:hover:not(:disabled) { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.slot:disabled { border-color: transparent; background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); font-weight: 400; cursor: default; }
+.slot.own { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.cal-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 8px 10px; font-size: 13px; line-height: 18px; }
+@media (max-width: 600px) { .slot-week-grid { grid-template-columns: 1fr; } }
+@media (forced-colors: active) { .slot:disabled { color: GrayText; } }

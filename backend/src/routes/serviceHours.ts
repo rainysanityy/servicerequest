@@ -58,7 +58,7 @@ export function summarize(days: Day[]): string {
   return parts.length ? parts.join(' · ') : 'derzeit keine Servicezeiten';
 }
 
-async function load(db: pg.Pool | pg.PoolClient, now = new Date()) {
+export async function loadServiceHours(db: pg.Pool | pg.PoolClient, now = new Date()) {
   const { rows } = await db.query<{ weekday: number; open: string; close: string }>(
     `SELECT weekday, to_char(open_time, 'HH24:MI') AS open, to_char(close_time, 'HH24:MI') AS close
        FROM service_hour_ranges ORDER BY weekday, open_time`);
@@ -105,7 +105,7 @@ export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool:
   const admin = requireRole(pool, 'admin');
 
   app.get('/api/service-hours', { preHandler: anyRole }, async () => {
-    const r = await load(pool);
+    const r = await loadServiceHours(pool);
     return { ...r, openNow: !r.closedToday && openNow(r.days) };
   });
 
@@ -126,7 +126,7 @@ export async function serviceHoursRoutes(app: FastifyInstance, { pool }: { pool:
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [body.holidays ? 'on' : 'off']);
       await c.query('DELETE FROM service_closures');
       for (const cl of body.closures) await c.query('INSERT INTO service_closures (day, label) VALUES ($1, $2)', [cl.date, cl.label]);
-      const r = await load(c);
+      const r = await loadServiceHours(c);
       await writeAudit(c, req, {
         action: 'admin.service_hours.update', entityType: 'settings', entityId: 'service_hours',
         details: { summary: r.summary, note: body.note, holidays: body.holidays, closures: body.closures.length },
