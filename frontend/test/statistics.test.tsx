@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { countTicks } from '../src/components/charts';
@@ -23,7 +23,7 @@ const support = {
   slaByPriority: [{ code: 'low', resolved: 0, sla_pct: null, median_first_response_h: 3 }, { code: 'high', resolved: 6, sla_pct: 33.3, median_first_response_h: null }],
   unassigned: 8, overdue: 1, waitingForUser: 1, feedback: { n: 1, avg: null, dist: null, responseRate: null },
 };
-const show = (stats: object) => { mockApi({ 'GET /api/stats': { days: 30, ...stats } }); renderRoute('/statistik', '/statistik', <Statistics />); };
+const show = (stats: object) => { mockApi({ 'GET /api/stats': { days: 30, site: 'a', siteName: 'Nebenstandort', sites: [{ id: 'a', name: 'Nebenstandort' }], hidden: false, ...stats } }); renderRoute('/statistik', '/statistik', <Statistics />); };
 
 describe('Statistik', () => {
   it('nennt das SLA-Ziel und sortiert Kategorien nach Dauer', async () => {
@@ -47,6 +47,35 @@ describe('Statistik', () => {
     const card = screen.getByRole('region', { name: 'SLA-Erfüllung nach Priorität' });
     await userEvent.click(within(card).getByRole('button', { name: 'Tabelle' }));
     expect(within(card).getByRole('table')).toHaveTextContent('Erste Antwort (Median)');
+  });
+
+  it('Dienststelle: Auswahl nur bei mehreren, lädt die Statistik neu', async () => {
+    show({ scope: 'support', general, support });
+    expect(await screen.findByText('Nebenstandort')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Dienststelle' })).not.toBeInTheDocument();
+    cleanup();
+    show({ scope: 'support', general, support, site: 'all', siteName: 'Alle Dienststellen', sites: [{ id: 'all', name: 'Alle Dienststellen' }, { id: 'a', name: 'Nebenstandort' }] });
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Dienststelle' }), 'a');
+    const urls = vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('/api/stats?') && u.includes('site=a'))).toBe(true);
+    expect(urls.some((u) => u.includes('/api/forecast?site='))).toBe(true);
+  });
+
+  it('kleine Dienststelle: Leistungswerte sind ausgeblendet statt 0', async () => {
+    show({ scope: 'support', hidden: true, general: { ...general, resolved: null, slaPct: null, resolvedWeekly: [], resolutionByCategory: [] },
+      support: { ...support, flow: support.flow.map((f) => ({ ...f, resolved: null })) } });
+    expect(await screen.findByText(/sind hier ausgeblendet/)).toBeInTheDocument();
+    expect(screen.queryByText('SLA-Erfüllung')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'SLA-Erfüllung nach Priorität' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Eingang' })).not.toHaveTextContent('Gelöst');
+    expect(screen.getByText('Offene Tickets')).toBeInTheDocument();
+  });
+
+  it('ohne gewählte Dienststelle: Hinweis und eigene Anfragen', async () => {
+    show({ scope: 'user', general, siteName: null, sites: [] });
+    expect(await screen.findByText(/sobald Sie Ihre Dienststelle gewählt haben/)).toBeInTheDocument();
+    expect(screen.queryByText('Offene Tickets')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Meine Anfragen nach Status' })).toBeInTheDocument();
   });
 
   it('lange Zeiträume werden von heute rückwärts summiert, kurze Reste entfallen', () => {
