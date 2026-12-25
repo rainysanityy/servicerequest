@@ -25,12 +25,14 @@ const RoomBody = z.object({
 const BookingBody = z.object({
   room_id: uuid, title: line(1, 120), persons: z.number().int().min(1).max(2000).nullable().default(null), note: text(0, 500).default(''),
   starts_at: time, ends_at: time,
+  /** Buchung für eine andere Person; nur in Räumen, die man verwaltet */
+  person: line(1, 120).nullable().default(null),
 }).strict();
 const IdParams = z.object({ id: uuid }).strict();
 const Reason = z.object({ reason: line(0, 300).default('') }).strict();
 
 interface Room { id: string; name: string; seats: number; needs_approval: boolean; active: boolean }
-interface Booking { id: string; room_id: string; booked_by_sub: string; starts_at: Date; ends_at: Date; status: string; room_name: string }
+interface Booking { id: string; room_id: string; booked_by_sub: string | null; booked_by_name: string; starts_at: Date; ends_at: Date; status: string; room_name: string }
 
 const nameTaken = (err: unknown): never => {
   if ((err as { code?: string }).code === '23505') throw conflict('Einen Raum mit diesem Namen gibt es schon.');
@@ -58,7 +60,7 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
 
   const load = async (c: pg.PoolClient, id: string): Promise<Booking> => {
     const b = (await c.query<Booking>(
-      `SELECT b.id, b.room_id, b.booked_by_sub, b.starts_at, b.ends_at, b.status, r.name AS room_name
+      `SELECT b.id, b.room_id, b.booked_by_sub, b.booked_by_name, b.starts_at, b.ends_at, b.status, r.name AS room_name
          FROM room_bookings b JOIN rooms r ON r.id = b.room_id WHERE b.id = $1`, [id])).rows[0];
     if (!b) throw notFound();
     return b;
@@ -89,7 +91,8 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       pool.query(`SELECT id, name, location, seats, equipment, note, needs_approval, active, ($1 OR id = ANY($2::uuid[])) AS manage
                     FROM rooms WHERE active OR $1 OR id = ANY($2::uuid[]) ORDER BY active DESC, lower(name)`, [scope.all, scope.ids]),
       pool.query(
-        `SELECT b.id, b.room_id, b.starts_at, b.ends_at, b.status, b.booked_by_sub = $3 AS mine,
+        `SELECT b.id, b.room_id, b.starts_at, b.ends_at, b.status, b.booked_by_sub IS NOT DISTINCT FROM $3 AS mine,
+                CASE WHEN x.manage THEN b.booked_by_sub IS NOT NULL END AS by_user,
                 CASE WHEN x.open THEN b.title END AS title,
                 CASE WHEN x.open THEN b.booked_by_name END AS person,
                 CASE WHEN x.open THEN b.persons END AS persons,
@@ -131,12 +134,14 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     const res = await change(async (c) => {
       const room = await check(c, b, null);
       if (b.starts_at.getTime() < Date.now() - HOUR) throw new HttpError(400, 'Der Beginn liegt in der Vergangenheit.', 'bad_range');
-      const status = room.needs_approval && !manages(await scopeOf(c, user), room.id) ? 'requested' : 'confirmed';
+      const manager = manages(await scopeOf(c, user), room.id);
+      if (b.person && !manager) throw forbidden();
+      const status = room.needs_approval && !manager ? 'requested' : 'confirmed';
       const id = (await c.query<{ id: string }>(
         `INSERT INTO room_bookings (room_id, booked_by_sub, booked_by_name, title, persons, note, starts_at, ends_at, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-        [room.id, user.sub, user.name, b.title, b.persons, b.note, b.starts_at, b.ends_at, status])).rows[0]!.id;
-      await writeAudit(c, req, { action: 'rooms.booking.create', entityType: 'room_booking', entityId: id, details: { room: room.name, status } });
+        [room.id, b.person ? null : user.sub, b.person ?? user.name, b.title, b.persons, b.note, b.starts_at, b.ends_at, status])).rows[0]!.id;
+      await writeAudit(c, req, { action: 'rooms.booking.create', entityType: 'room_booking', entityId: id, details: { room: room.name, status, ...(b.person ? { for_other: true } : {}) } });
       if (status === 'requested') {
         await notifyModule(c, 'rooms', { to: await managerSubs(c, { room: room.id }), actor: user.sub, kind: 'rooms_request', link: '/raeume/anfragen',
           message: `${user.name} möchte „${room.name}“ buchen: ${rangeText(b.starts_at, b.ends_at)}` });
@@ -164,8 +169,9 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       // Eine neue Zeit oder ein anderer Raum braucht eine neue Freigabe
       const status = manager ? old.status : moved ? (room.needs_approval ? 'requested' : 'confirmed') : old.status;
       await c.query(
-        `UPDATE room_bookings SET room_id = $2, title = $3, persons = $4, note = $5, starts_at = $6, ends_at = $7, status = $8, updated_at = now() WHERE id = $1`,
-        [id, b.room_id, b.title, b.persons, b.note, b.starts_at, b.ends_at, status]);
+        `UPDATE room_bookings SET room_id = $2, title = $3, persons = $4, note = $5, starts_at = $6, ends_at = $7, status = $8, booked_by_name = $9, updated_at = now() WHERE id = $1`,
+        // Den Namen ändert nur, wer für andere eingetragen hat; bei einer eigenen Buchung bleibt es beim Konto
+        [id, b.room_id, b.title, b.persons, b.note, b.starts_at, b.ends_at, status, old.booked_by_sub === null && b.person ? b.person : old.booked_by_name]);
       await writeAudit(c, req, { action: 'rooms.booking.update', entityType: 'room_booking', entityId: id, details: { room: room.name, status, moved } });
       if (!mine && moved) {
         await notifyModule(c, 'rooms', { to: [old.booked_by_sub], actor: user.sub, kind: 'rooms_changed', link: '/raeume/meine',

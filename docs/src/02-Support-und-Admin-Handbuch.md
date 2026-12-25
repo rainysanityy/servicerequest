@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -251,6 +251,7 @@ Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fes
 
 - **Anfragen:** Buchungen der eigenen Räume bestätigen oder mit Grund ablehnen. Eine Meldung bekommen nur die Personen, die den Raum verwalten; ist niemand zugewiesen, die Administration.
 - **Belegung:** In den eigenen Räumen Anlass und Person sehen, Buchungen ändern oder stornieren; die Person bekommt eine Meldung. In anderen Räumen steht wie bei allen nur *Belegt*. Fremde Buchungen lassen sich nur in Räume verschieben, die man selbst verwaltet.
+- **Für andere buchen:** Beim Buchen eines eigenen Raums den Namen unter *Für wen?* eintragen. Die Buchung gilt sofort. Sie ist mit keinem Konto verknüpft: Die Person sieht sie nicht unter *Meine Buchungen* und bekommt keine Meldungen, sagen Sie ihr also selbst Bescheid.
 - **Räume verwalten:** Ort, Plätze, Ausstattung und Hinweis der eigenen Räume pflegen. *Buchungen müssen bestätigt werden* legt fest, ob ein Raum sofort gebucht oder erst angefragt wird; ohne *Buchbar* nimmt er keine neuen Buchungen an.
 - **Sperrzeiten:** Den Raum für die Zeit selbst buchen, zum Beispiel mit dem Anlass *Reinigung*. Eigene Räume sind sofort gebucht.
 - **Nur Administration:** Räume anlegen und löschen, Personen im Feld *Verwaltet von* zuweisen. Zuweisungen wirken sofort und stehen im Audit-Log (`rooms.room.managers`).
@@ -264,6 +265,7 @@ Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dü
 
 - **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
 - **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung für alle oder für den UHD ausgeschaltet ist.
+- **Für andere eintragen:** Über *Termin eintragen* eine freie Zeit wählen und den Namen unter *Für wen?* angeben, zum Beispiel nach einem Anruf. Die Grenze für offene Termine je Person gilt dafür nicht. Der Termin ist mit keinem Konto verknüpft: Die Person sieht ihn nicht im Portal und bekommt keine Meldungen.
 - **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sehen nur UHD, Terminverwalter und Administration. Schon gebuchte Termine bleiben bestehen.
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
@@ -397,7 +399,7 @@ Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, da
 - **Für alle:** Schaltet den Bereich insgesamt aus, auch für Verwalter. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
 - **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
 - **Verwalter:** Gilt für Personen mit der Rolle *Fahrzeugverwalter*, *Raumverwalter* oder *Terminverwalter* in ihrem Bereich, auch wenn er für ihre Rolle im Portal aus ist. Ausgeschaltet zählt für sie nur noch die Rolle im Portal, und Anfragen gehen an die Administration; die Vergabe bleibt gespeichert.
-- **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen.
+- **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen. Sie können dann für andere Personen buchen.
 - **Menüpunkt für alle** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Verwalter sehen den Menüpunkt ihres Bereichs immer. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
 

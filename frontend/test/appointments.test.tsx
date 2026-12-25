@@ -34,6 +34,25 @@ describe('Terminbuchung beim UHD', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/appointments', body: { starts_at: at(9), topic: 'Notebook abholen' } }));
   });
 
+  it('Terminverwalter tragen auch für andere ein, selbst mit eigenem offenen Termin', async () => {
+    const mine = { id: 'm1', topic: 'Eigener', note: '', starts_at: at(14), ends_at: at(15), status: 'booked', cancelled_by_uhd: false, message: '' };
+    signIn('use', true);
+    mockApi({ 'GET /api/appointments': offer({ mine: [mine] }) });
+    const user = open('/termine');
+    expect(await screen.findByRole('button', { name: '09:00, frei' })).toBeDisabled();
+    user.unmount();
+    signIn('manage', true);
+    const { calls } = mockApi({ 'GET /api/appointments': offer({ mine: [mine] }), 'POST /api/appointments': { id: 'a1' } });
+    open('/termine');
+    await userEvent.click(await screen.findByRole('button', { name: '09:00, frei' }));
+    const dialog = screen.getByRole('dialog', { name: 'Termin buchen' });
+    expect(within(dialog).getByLabelText(/Für wen/)).toBeRequired();
+    await userEvent.type(within(dialog).getByLabelText(/Für wen/), 'Eva Extern');
+    await userEvent.type(within(dialog).getByLabelText(/Worum geht es/), 'Notebook');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Buchen' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ starts_at: at(9), person: 'Eva Extern' }));
+  });
+
   it('ohne freie Zeit nur ein neutraler Hinweis', async () => {
     signIn('use', true);
     mockApi({ 'GET /api/appointments': offer({ days: [{ date, slots: [{ start: at(9), free: false }] }] }) });

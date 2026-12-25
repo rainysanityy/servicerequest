@@ -82,12 +82,14 @@ function BookPage() {
   const live = (data?.mine ?? []).filter(isLive);
   const mineAt = (s: Slot) => live.find((a) => ms(a.starts_at) <= ms(s.start) && ms(a.ends_at) > ms(s.start));
   const full = !!data && live.length >= data.maxOpen;
+  // Verwalter tragen Termine auch für andere ein; dafür gilt die Grenze je Person nicht
+  const manager = useModules().level('appointments') === 'manage';
   return (
     <>
       <Head title="Termin beim UHD" text={data ? [`Vor Ort${data.place ? `: ${data.place}` : ''}`, `Dauer ${data.minutes} Minuten`].join(' · ') : 'Vor Ort beim User-Help-Desk'} />
       <ErrorBanner error={error} />
       {data?.hint ? <p className="banner tone-info"><Icon name="info" size={20} /><span>{data.hint}</span></p> : null}
-      {full ? <p className="banner tone-info" role="status"><Icon name="info" size={20} /><span>Sie haben {live.length === 1 ? 'schon einen offenen Termin' : `schon ${live.length} offene Termine`}. Um einen anderen zu buchen, stornieren Sie zuerst {live.length === 1 ? 'diesen' : 'einen davon'} unter <Link to="/termine/meine">Meine Termine</Link>.</span></p> : null}
+      {full ? <p className="banner tone-info" role="status"><Icon name="info" size={20} /><span>Sie haben {live.length === 1 ? 'schon einen offenen Termin' : `schon ${live.length} offene Termine`}. Um einen anderen zu buchen, stornieren Sie zuerst {live.length === 1 ? 'diesen' : 'einen davon'} unter <Link to="/termine/meine">Meine Termine</Link>.{manager ? ' Für andere Personen können Sie weiter buchen.' : ''}</span></p> : null}
       {!data ? (error ? null : <ListSkeleton rows={4} />) : !cur || !firstFree ? (
         <EmptyState icon="calendar" title="Zurzeit ist kein Termin frei"><p className="body-m muted">Bitte schauen Sie später noch einmal vorbei oder stellen Sie eine Anfrage.</p><Link className="btn filled" to="/katalog">Zum Katalog</Link></EmptyState>
       ) : <>
@@ -98,26 +100,27 @@ function BookPage() {
             <div className="slot-times">{d.slots.map((s) => {
               const own = mineAt(s);
               return own ? <button key={s.start} type="button" className="slot own" onClick={() => setOpen(own)} aria-label={`${time(s.start)}, Ihr Termin`}>{time(s.start)}</button>
-                : <button key={s.start} type="button" className="slot" disabled={!s.free || full} onClick={() => setPick(s.start)} aria-label={`${time(s.start)}, ${s.free ? 'frei' : 'nicht buchbar'}`}>{time(s.start)}</button>;
+                : <button key={s.start} type="button" className="slot" disabled={!s.free || (full && !manager)} onClick={() => setPick(s.start)} aria-label={`${time(s.start)}, ${s.free ? 'frei' : 'nicht buchbar'}`}>{time(s.start)}</button>;
             })}</div>
           </section>))}</div>
         <Legend items={[['requested', 'Frei'], ['done', 'Nicht buchbar'], ['out', 'Ihr Termin']]} />
       </>}
-      {pick && data ? <BookDialog start={pick} offer={data} onClose={() => setPick(null)} onDone={() => { setPick(null); reload(); }} reload={reload} /> : null}
+      {pick && data ? <BookDialog start={pick} offer={data} others={manager ? (full ? 'only' : 'also') : 'no'} onClose={() => setPick(null)} onDone={() => { setPick(null); reload(); }} reload={reload} /> : null}
       {open ? <MineDialog a={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload(); }} /> : null}
     </>
   );
 }
-function BookDialog({ start, offer, onClose, onDone, reload }: { start: string; offer: Offer; onClose: () => void; onDone: () => void; reload: () => void }) {
+function BookDialog({ start, offer, others, onClose, onDone, reload }: { start: string; offer: Offer; /** Buchen für andere Personen */ others: 'no' | 'also' | 'only'; onClose: () => void; onDone: () => void; reload: () => void }) {
   const snack = useSnackbar();
   const end = ms(start) + offer.minutes * MIN;
   return (
     <FormDialog title="Termin buchen" submit="Buchen" onClose={onClose} onSubmit={async (f) => {
-      try { await api.post('/api/appointments', { starts_at: start, topic: f['topic'], note: f['note'] }); } catch (e) { reload(); throw e; }
-      snack(`Termin gebucht: ${fRange(start, end)}`);
+      try { await api.post('/api/appointments', { starts_at: start, topic: f['topic'], note: f['note'], ...(f['person'] ? { person: f['person'] } : {}) }); } catch (e) { reload(); throw e; }
+      snack(`Termin${f['person'] ? ` für ${f['person']}` : ''} gebucht: ${fRange(start, end)}`);
       onDone();
     }}>
       <Kv rows={[['Zeit', fRange(start, end)], ['Ort', offer.place]]} />
+      {others !== 'no' ? <Field name="person" label="Für wen?" required={others === 'only'} maxLength={120} hint={others === 'only' ? 'Name der Person' : 'Name der Person. Leer lassen, wenn der Termin für Sie selbst ist.'} /> : null}
       <Field name="topic" label="Worum geht es?" required maxLength={120} hint="z. B. Notebook abholen, Smartphone einrichten" />
       <Field name="note" label="Bemerkung" area maxLength={500} hint="Bitte keine Kennwörter eintragen." />
     </FormDialog>
@@ -183,7 +186,8 @@ function CalendarPage() {
   return (
     <>
       <Head title="Kalender des UHD" text="Gebuchte Termine und gesperrte Zeiten. Gründe und Fehlzeiten sehen Mitarbeitende nicht.">
-        <button type="button" className="btn filled" onClick={() => setBlock('new')}><Icon name="lock" size={20} /> Zeit sperren</button></Head>
+        <button type="button" className="btn outlined" onClick={() => setBlock('new')}><Icon name="lock" size={20} /> Zeit sperren</button>
+        <Link className="btn filled" to="/termine"><Icon name="add" size={20} /> Termin eintragen</Link></Head>
       <ErrorBanner error={error} />
       {data ? <AbsenceBanner state={data.absences} /> : null}
       {data && !data.staff ? <p className="banner tone-warning" role="status"><Icon name="warning" size={20} /><span>Es gibt noch kein UHD-Konto, das Termine übernehmen kann. Deshalb ist nichts buchbar.</span></p> : null}

@@ -12,7 +12,7 @@ import { writeAudit } from '../audit.js';
 import { mustUser, requireRole } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
 import { isManager, moduleGate, namedSubs, notifyModule, rangeText, requireManager } from '../modules.js';
-import { conflict, HttpError, line, notFound, text, uuid } from '../util.js';
+import { conflict, forbidden, HttpError, line, notFound, text, uuid } from '../util.js';
 import { loadServiceHours } from './serviceHours.js';
 
 const DAY = 86_400_000;
@@ -30,13 +30,13 @@ type Settings = z.infer<typeof Settings>;
 const DEFAULTS: Settings = { slot: 30, parallel: 1, leadHours: 2, horizonDays: 28, maxOpen: 2, place: '', hint: '', useAbsences: true };
 const SettingsBody = Settings.extend({ staff: z.array(z.string().min(1).max(255)).max(200) });
 const KEY = 'appointments.config';
-const Booking = z.object({ starts_at: time, topic: line(1, 120), note: text(0, 500).default('') }).strict();
+const Booking = z.object({ starts_at: time, topic: line(1, 120), note: text(0, 500).default(''), /** für eine andere Person; nur Verwaltung */ person: line(1, 120).nullable().default(null) }).strict();
 const IdParams = z.object({ id: uuid }).strict();
 
 /** Ein Text für jeden Grund, damit die Meldung nichts verrät */
 const notFree = () => new HttpError(409, 'Dieser Termin ist nicht mehr frei. Bitte wählen Sie eine andere Zeit.', 'slot_not_free');
 
-interface Appointment { id: string; booked_by_sub: string; booked_by_name: string; starts_at: Date; ends_at: Date; status: string }
+interface Appointment { id: string; booked_by_sub: string | null; booked_by_name: string; starts_at: Date; ends_at: Date; status: string }
 
 export async function appointmentRoutes(app: FastifyInstance, { pool, absences }: { pool: pg.Pool; absences: AbsenceSource }) {
   app.addHook('onRequest', moduleGate(pool, 'appointments'));
@@ -100,12 +100,13 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
   app.post('/api/appointments', limit, async (req, reply) => {
     const user = mustUser(req);
     const b = Booking.parse(req.body);
+    if (b.person && !(await isManager(pool, 'appointments', user))) throw forbidden();
     const away = await absences.get();
     const res = await change(async (c) => {
       const s = await loadSettings(c);
       const now = new Date();
       // Eigene Termine zuerst prüfen: Das betrifft nur die Person selbst und verrät nichts über den UHD
-      const own = (await c.query<{ starts_at: Date; ends_at: Date }>(
+      const own = b.person ? [] : (await c.query<{ starts_at: Date; ends_at: Date }>(
         `SELECT starts_at, ends_at FROM appointments WHERE booked_by_sub = $1 AND status = 'booked' AND ends_at > now()`, [user.sub])).rows;
       if (own.length >= s.maxOpen) {
         throw conflict(s.maxOpen === 1 ? 'Sie haben schon einen offenen Termin. Stornieren Sie ihn zuerst, um einen anderen zu buchen.'
@@ -119,10 +120,10 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
       if (own.some((o) => o.starts_at < slot.end && o.ends_at > slot.start)) throw conflict('Sie haben zu dieser Zeit schon einen Termin.');
       const id = (await c.query<{ id: string }>(
         `INSERT INTO appointments (booked_by_sub, booked_by_name, topic, note, starts_at, ends_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [user.sub, user.name, b.topic, b.note, slot.start, slot.end])).rows[0]!.id;
-      await writeAudit(c, req, { action: 'appointments.create', entityType: 'appointment', entityId: id, details: { starts_at: slot.start.toISOString() } });
+        [b.person ? null : user.sub, b.person ?? user.name, b.topic, b.note, slot.start, slot.end])).rows[0]!.id;
+      await writeAudit(c, req, { action: 'appointments.create', entityType: 'appointment', entityId: id, details: { starts_at: slot.start.toISOString(), ...(b.person ? { for_other: true } : {}) } });
       await notifyModule(c, 'appointments', { to: await office(c, sit.staff), actor: user.sub, kind: 'appointment_booked', link: '/termine/kalender',
-        message: `Neuer Termin: ${user.name}, ${rangeText(slot.start, slot.end)} (${b.topic})` });
+        message: `Neuer Termin: ${b.person ?? user.name}, ${rangeText(slot.start, slot.end)} (${b.topic})` });
       return { id };
     });
     reply.code(201);
@@ -159,7 +160,7 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
     const away = await absences.get();
     const { sit, blocks } = await situation(pool, s, away, from, to);
     const items = (await pool.query<Appointment & { topic: string; note: string }>(
-      `SELECT id, booked_by_name AS person, topic, note, starts_at, ends_at FROM appointments
+      `SELECT id, booked_by_name AS person, booked_by_sub IS NOT NULL AS by_user, topic, note, starts_at, ends_at FROM appointments
         WHERE status = 'booked' AND starts_at < $2 AND ends_at > $1 ORDER BY starts_at, booked_by_name`, [from, to])).rows;
     const today = dates(new Date(), 1)[0]!, last = dates(new Date(), MAX_HORIZON_DAYS + 1).at(-1)!;
     return {

@@ -461,6 +461,29 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await call('uhd', 'GET', '/api/modules')).body['rooms']).toMatchObject({ manager: false });
   });
 
+  it('Raumverwalter buchen in ihren Räumen auch für andere', async () => {
+    const mk = async (who: Who) => (await call('admin', 'POST', '/api/rooms/list', { name: `Raum ${randomUUID().slice(0, 8)}`, seats: 6, needs_approval: true, managers: [sub(who)] })).body['id'] as string;
+    const [own, foreign] = [await mk('ben'), await mk('kim')];
+    const body = (room_id: string, from: number, over: object = {}) => ({ room_id, title: 'Lagebesprechung', starts_at: at(from), ends_at: at(from + 1), person: 'Eva Extern', ...over });
+    for (const [who, room] of [['ben', foreign], ['uhd', own]] as const) expect((await call(who, 'POST', '/api/rooms/bookings', body(room, 100))).status).toBe(403);
+    const made = await call('ben', 'POST', '/api/rooms/bookings', body(own, 100));
+    expect(made.body['status']).toBe('confirmed');
+    const id = made.body['id'] as string;
+    const seen = async (who: Who) => (await call(who, 'GET', `/api/rooms?from=${at(99)}&to=${at(105)}`)).body['bookings'].find((x: { id: string }) => x.id === id);
+    expect(await seen('ben')).toMatchObject({ mine: false, by_user: false, person: 'Eva Extern', title: 'Lagebesprechung' });
+    expect(await seen('uhd')).toMatchObject({ mine: false, by_user: null, person: null, title: null });
+    expect((await call('ben', 'GET', '/api/rooms/mine')).body['items'].some((x: { id: string }) => x.id === id)).toBe(false);
+    // Ändern samt Name, für Unbeteiligte unsichtbar
+    expect((await call('uhd', 'PUT', `/api/rooms/bookings/${id}`, body(own, 102))).status).toBe(404);
+    expect((await call('ben', 'PUT', `/api/rooms/bookings/${id}`, body(own, 102, { person: 'Eva Neu' }))).status).toBe(200);
+    expect(await seen('ben')).toMatchObject({ person: 'Eva Neu', starts_at: at(102) });
+    // Der Name an der eigenen Buchung einer Person lässt sich nicht ändern
+    const mine = (await call('uhd', 'POST', '/api/rooms/bookings', { ...body(own, 104), person: null })).body['id'] as string;
+    expect((await call('ben', 'PUT', `/api/rooms/bookings/${mine}`, body(own, 104))).status).toBe(200);
+    expect((await pool.query('SELECT booked_by_sub, booked_by_name FROM room_bookings WHERE id = $1', [mine])).rows[0]).toEqual({ booked_by_sub: sub('uhd'), booked_by_name: `uhd ${run}` });
+    expect((await call('ben', 'POST', `/api/rooms/bookings/${id}/cancel`, {})).status).toBe(200);
+  });
+
   it('Terminverwalter bekommt neue Termine gemeldet und darf absagen', async () => {
     const booking = (await pool.query<{ id: string }>(`INSERT INTO appointments (booked_by_sub, booked_by_name, topic, starts_at, ends_at) VALUES ($1, 'Ben', $2, $3, $4) RETURNING id`,
       [sub('ben'), `Thema ${run}`, at(80), at(81)])).rows[0]!.id;
