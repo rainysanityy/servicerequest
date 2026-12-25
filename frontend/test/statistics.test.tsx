@@ -23,7 +23,7 @@ const support = {
   slaByPriority: [{ code: 'low', resolved: 0, sla_pct: null, median_first_response_h: 3 }, { code: 'high', resolved: 6, sla_pct: 33.3, median_first_response_h: null }],
   unassigned: 8, overdue: 1, waitingForUser: 1, feedback: { n: 1, avg: null, dist: null, responseRate: null },
 };
-const show = (stats: object, at = '/statistik') => { mockApi({ 'GET /api/stats': { days: 30, site: 'a', siteName: 'Nebenstandort', sites: [{ id: 'a', name: 'Nebenstandort' }], hidden: false, ...stats } }); renderRoute('/statistik', at, <Statistics />); };
+const show = (stats: object, at = '/statistik') => { mockApi({ 'GET /api/stats': { days: 30, site: 'a', siteName: 'Nebenstandort', sites: [{ id: 'a', name: 'Nebenstandort' }], hidden: false, ...stats } }); renderRoute(at, '/statistik', <Statistics />); };
 
 describe('Statistik', () => {
   it('nennt das SLA-Ziel und sortiert Kategorien nach Dauer', async () => {
