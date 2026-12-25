@@ -40,7 +40,7 @@ SET LOCAL search_path = portal, public;
 TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
          account_lifecycle, approval_delegations, approver_verifications, maintenance_windows,
          pilot_users, portal_feedback, user_profiles, admins_on_hold, user_sites, user_view_limits, user_site_views;
-TRUNCATE module_managers, room_bookings, appointments, appointment_blocks, appointment_staff;
+TRUNCATE module_managers, room_managers, room_bookings, appointments, appointment_blocks, appointment_staff;
 DELETE FROM fleet_blocks;
 DELETE FROM fleet_damages;
 DELETE FROM fleet_trips;   -- samt PDFs; Fahrzeuge mit Bildern und Räume bleiben

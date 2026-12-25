@@ -20,7 +20,7 @@ const open = (path: string) => renderRoute(path, '*', <ThemeProvider><ModulesPro
 
 describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   it.each([['/fahrzeuge/buchen'], ['/raeume']])('ausgeschaltet: %s gibt es auch für die Administration nicht', async (path) => {
-    signIn({ fleet: 'off', rooms: 'off' }, 'first-level', 'admin');
+    signIn({ fleet: 'off', rooms: 'off', appointments: 'off' }, 'first-level', 'admin');
     const { calls } = mockApi({});
     open(path);
     expect(await screen.findByText('Seite nicht gefunden')).toBeInTheDocument();
@@ -29,7 +29,7 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   });
 
   it('jeder Bereich hat seinen eigenen Menüpunkt', async () => {
-    signIn({ fleet: 'off', rooms: 'use' });
+    signIn({ fleet: 'off', rooms: 'use', appointments: 'off' });
     mockApi({});
     open('/gibt-es-nicht');
     expect((await screen.findAllByRole('link', { name: 'Raumbuchung' })).length).toBeGreaterThan(0);
@@ -37,8 +37,8 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   });
 
   it('aus der Seitenleiste ausgeblendet bleibt ein Bereich im Katalog, ausgeschaltet nicht', async () => {
-    signIn({ fleet: 'use', rooms: 'off' });
-    auth.me = { ...auth.me, modules: states({ fleet: 'use', rooms: 'off' }, ['fleet']) };
+    signIn({ fleet: 'use', rooms: 'off', appointments: 'off' });
+    auth.me = { ...auth.me, modules: states({ fleet: 'use', rooms: 'off', appointments: 'off' }, ['fleet']) };
     const items = [{ id: 'maus', category_id: 'hardware', name: 'Maus', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '' }];
     mockApi({ 'GET /api/catalog': { categories: [{ id: 'hardware', name: 'Hardware', description: '', icon: 'devices', items }] } });
     open('/katalog');
@@ -52,10 +52,10 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   });
 
   it('Ausschalten erst nach Rückfrage', async () => {
-    signIn({ fleet: 'manage', rooms: 'manage' }, 'admin');
-    const state = (fleet: boolean) => ({ fleet: { enabled: fleet, sidebar: true, managers: [] }, rooms: { enabled: true, sidebar: true, managers: [] } });
+    signIn({ fleet: 'manage', rooms: 'manage', appointments: 'manage' }, 'admin');
+    const state = (fleet: boolean) => ({ fleet: { enabled: fleet, sidebar: true, managers: [] }, rooms: { enabled: true, sidebar: true }, appointments: { enabled: true, sidebar: true } });
     const { calls } = mockApi({
-      'GET /api/admin/modules': state(true), 'PUT /api/admin/modules/fleet': state(false), 'GET /api/modules': states({ fleet: 'off', rooms: 'manage' }),
+      'GET /api/admin/modules': state(true), 'PUT /api/admin/modules/fleet': state(false), 'GET /api/modules': states({ fleet: 'off', rooms: 'manage', appointments: 'manage' }),
     });
     renderRoute('/admin/bereiche', '*', <ModulesProvider><ModulesAdmin /></ModulesProvider>);
     await userEvent.click(await screen.findByRole('switch', { name: 'Fahrzeugbuchung einschalten' }));

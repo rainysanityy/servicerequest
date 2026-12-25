@@ -1396,3 +1396,11 @@ button.w-slot { cursor: pointer; }
 .cal-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 8px 10px; font-size: 13px; line-height: 18px; }
 @media (max-width: 600px) { .slot-week-grid { grid-template-columns: 1fr; } }
 @media (forced-colors: active) { .slot:disabled { color: GrayText; } }
+
+/* Personen auswählen */
+.people-chosen, .people-hits { list-style: none; margin: 0; padding: 0; }
+.people-chosen .chip { gap: 4px; padding-right: 4px; }
+.people-chosen button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.people-chosen button:hover, .people-hits button:hover { background: var(--md-sys-color-surface-container-high); }
+.people-hits { border: 1px solid var(--md-sys-color-outline-variant); border-radius: 10px; overflow: hidden; }
+.people-hits button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }

@@ -2,7 +2,8 @@
 -- 030_fleet_rooms.sql – Fahraufträge (Fuhrpark) und Raumbuchung, je mit eigenem Schalter.
 --  * portal_settings 'module.fleet' / 'module.rooms' = on | off (Admin → Buchungen). Ausgeschaltet antwortet die API
 --    allen mit 404, auch der Administration; die Daten bleiben liegen.
---  * module_managers: wer den Fuhrpark bzw. die Räume verwaltet (KFZ-Stelle, Raumverwaltung). Administration darf es immer.
+--  * module_managers: wer den Fuhrpark verwaltet (Rolle Fahrzeugverwaltung); room_managers: wer welchen Raum verwaltet.
+--    Die Administration darf beides immer.
 --  * Überschneidungen verhindert die API unter einer Sperre je Bereich (backend/src/routes/fleet.ts, rooms.ts).
 --  * Personen stehen als Kennung und Name in den Vorgängen, ohne Fremdschlüssel auf user_profiles: Konten lassen sich löschen,
 --    ohne dass Vorgänge verschwinden. Das Aufräumen nach Ablauf der Frist steht in backend/src/modules.ts.
@@ -10,7 +11,7 @@
 SET search_path = portal;
 
 CREATE TABLE module_managers (
-  module      TEXT NOT NULL CHECK (module IN ('fleet', 'rooms')),
+  module      TEXT NOT NULL CHECK (module IN ('fleet')),
   sub         TEXT NOT NULL,
   -- Name bei der Vergabe, falls sich die Person noch nie angemeldet hat
   name        TEXT NOT NULL DEFAULT '',
@@ -143,13 +144,23 @@ CREATE TABLE rooms (
   seats           INTEGER NOT NULL DEFAULT 8 CHECK (seats BETWEEN 1 AND 2000),
   equipment       TEXT[] NOT NULL DEFAULT '{}',
   note            TEXT NOT NULL DEFAULT '',
-  -- TRUE = Buchungen gibt die Raumverwaltung frei
+  -- TRUE = Buchungen gibt frei, wer den Raum verwaltet
   needs_approval  BOOLEAN NOT NULL DEFAULT FALSE,
   active          BOOLEAN NOT NULL DEFAULT TRUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX rooms_name_uq ON rooms (lower(name));
+
+CREATE TABLE room_managers (
+  room_id     UUID NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  sub         TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  username    TEXT NOT NULL DEFAULT '',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (room_id, sub)
+);
+CREATE INDEX room_managers_sub_idx ON room_managers (sub);
 
 CREATE TABLE room_bookings (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -171,8 +182,8 @@ CREATE INDEX room_bookings_room_idx ON room_bookings (room_id, starts_at);
 CREATE INDEX room_bookings_person_idx ON room_bookings (booked_by_sub, starts_at);
 
 -- ---------------------------------------------------------------- Rechte
-REVOKE ALL ON module_managers, fleet_vehicles, fleet_trips, fleet_damages, fleet_blocks, fleet_files, rooms, room_bookings FROM PUBLIC;
-GRANT SELECT, INSERT, DELETE ON module_managers TO portal_app;
+REVOKE ALL ON module_managers, room_managers, fleet_vehicles, fleet_trips, fleet_damages, fleet_blocks, fleet_files, rooms, room_bookings FROM PUBLIC;
+GRANT SELECT, INSERT, DELETE ON module_managers, room_managers TO portal_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON fleet_vehicles, fleet_files, rooms, room_bookings TO portal_app;
 GRANT SELECT, INSERT, UPDATE ON fleet_trips, fleet_damages, fleet_blocks TO portal_app;
 GRANT USAGE ON SEQUENCE fleet_trip_seq, fleet_damage_seq, fleet_block_seq TO portal_app;

@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { writeAudit } from '../audit.js';
 import { mustUser, requireRole } from '../auth.js';
-import { enabledModules, moduleStates, MODULES, perModule, sidebarModules } from '../modules.js';
+import { enabledModules, isRoleModule, moduleStates, MODULES, perModule, sidebarModules } from '../modules.js';
 
 const Body = z.object({ enabled: z.boolean() }).strict().or(z.object({ sidebar: z.boolean() }).strict());
 const Params = z.object({ module: z.enum(MODULES) }).strict();
@@ -22,7 +22,8 @@ export async function moduleRoutes(app: FastifyInstance, { pool }: { pool: pg.Po
       `SELECT m.module, m.sub, coalesce(p.display_name, m.name) AS name, coalesce(p.username, m.username) AS username
          FROM module_managers m LEFT JOIN user_profiles p ON p.sub = m.sub ORDER BY lower(coalesce(p.display_name, m.name))`);
     return perModule((id) => ({
-      enabled: on[id], sidebar: sidebar[id], managers: rows.filter((r) => r.module === id).map(({ sub, name, username }) => ({ sub, name, username })),
+      enabled: on[id], sidebar: sidebar[id], 
+      ...(isRoleModule(id) ? { managers: rows.filter((r) => r.module === id).map(({ sub, name, username }) => ({ sub, name, username })) } : {}),
     }));
   };
   app.get('/api/admin/modules', { preHandler: admin }, overview);

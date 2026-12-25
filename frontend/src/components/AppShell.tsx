@@ -141,7 +141,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
-                {me.roles.includes('admin') ? null : areas.filter((a) => level(a.id) === 'manage').map((a) => <span key={a.id} className="chip tone-secondary">{a.role}</span>)}
+                {me.roles.includes('admin') ? null : areas.map((a) => (a.role && level(a.id) === 'manage' ? <span key={a.id} className="chip tone-secondary">{a.role.name}</span> : null))}
               </div>
             </div>
           </div>

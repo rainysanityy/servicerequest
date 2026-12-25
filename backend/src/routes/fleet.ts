@@ -167,7 +167,7 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'requested') RETURNING id, number`,
         [v.id, user.sub, user.name, b.dest, b.purpose, b.persons, b.note, b.starts_at, b.ends_at])).rows[0]!;
       await writeAudit(c, req, { action: 'fleet.trip.request', entityType: 'fleet_trip', entityId: t.number, details: { vehicle: v.plate } });
-      await notifyModule(c, 'fleet', { to: await managerSubs(c, 'fleet'), actor: user.sub, kind: 'fleet_request', link: `/fahrzeuge/auftraege/${t.id}`,
+      await notifyModule(c, 'fleet', { to: await managerSubs(c, { module: 'fleet' }), actor: user.sub, kind: 'fleet_request', link: `/fahrzeuge/auftraege/${t.id}`,
         message: `Buchungsanfrage ${t.number} von ${user.name}: ${v.name}, ${rangeText(b.starts_at, b.ends_at)}` });
       return t;
     });
@@ -184,7 +184,7 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
       if (!['requested', 'planned'].includes(t.status)) throw conflict('Diese Buchung lässt sich nicht mehr stornieren.');
       await c.query(`UPDATE fleet_trips SET status = 'cancelled', updated_at = now() WHERE id = $1`, [id]);
       await writeAudit(c, req, { action: 'fleet.trip.withdraw', entityType: 'fleet_trip', entityId: t.number });
-      await notifyModule(c, 'fleet', { to: await managerSubs(c, 'fleet'), actor: user.sub, kind: 'fleet_withdrawn', link: `/fahrzeuge/auftraege/${id}`,
+      await notifyModule(c, 'fleet', { to: await managerSubs(c, { module: 'fleet' }), actor: user.sub, kind: 'fleet_withdrawn', link: `/fahrzeuge/auftraege/${id}`,
         message: `${user.name} hat ${t.number} storniert (${rangeText(t.starts_at, t.ends_at)})` });
     });
     return { ok: true };

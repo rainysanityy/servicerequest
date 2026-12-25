@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
+import { useAuth } from '../auth/AuthProvider';
 import { Check, Confirm, Field, FormDialog, must } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
+import { PeoplePicker, type Person } from '../components/PeoplePicker';
 import { Legend, Plan } from '../components/Plan';
 import { SubTabs } from '../components/SubTabs';
 import { EmptyState, ErrorBanner, ListSkeleton, Segmented, useApi, useSnackbar } from '../components/ui';
@@ -11,11 +13,11 @@ import { addDays, dayKey, dayStart, fDay, fDayShort, fRange, fromInput, HOUR, MI
 import { Chip, Head, Kv, Section, useRun } from './fleet/shared';
 import type { Tone } from './fleet/model';
 
-interface Room { id: string; name: string; location: string; seats: number; equipment: string[]; note: string; needs_approval: boolean; active: boolean }
+interface Room { id: string; name: string; location: string; seats: number; equipment: string[]; note: string; needs_approval: boolean; active: boolean; manage: boolean; managers?: Person[] }
 type Status = 'requested' | 'confirmed' | 'rejected' | 'cancelled';
 interface Slot { id: string; room_id: string; starts_at: string; ends_at: string; status: Status; mine: boolean; title: string | null; person: string | null; persons: number | null; note: string | null }
 interface Mine { id: string; room_id: string; room_name: string; location: string; title: string; persons: number | null; note: string; starts_at: string; ends_at: string; status: Status; decision_note: string; person?: string }
-interface RoomsData { manager: boolean; rooms: Room[]; bookings: Slot[]; requests?: number }
+interface RoomsData { rooms: Room[]; bookings: Slot[] }
 const STATUS: Record<Status, Tone> = { requested: ['Wartet auf Freigabe', 'warning'], confirmed: ['Bestätigt', 'success'], rejected: ['Abgelehnt', 'error'], cancelled: ['Storniert', 'neutral'] };
 const isOver = (b: { ends_at: string }) => ms(b.ends_at) <= Date.now();
 const isLive = (b: { status: Status; ends_at: string }) => (b.status === 'requested' || b.status === 'confirmed') && !isOver(b);
@@ -48,6 +50,7 @@ export default function Rooms() {
 /* ---------------------------------------------------------------- Belegung */
 interface Draft { room?: string; from: number; to: number }
 function PlanPage({ changed }: { changed: () => void }) {
+  const isAdmin = useAuth().hasRole('admin');
   const today = dayKey(Date.now());
   const [view, setView] = useState<'day' | 'week'>('day');
   const [day, setDay] = useState(today);
@@ -90,7 +93,7 @@ function PlanPage({ changed }: { changed: () => void }) {
       </div>
       <ErrorBanner error={error} />
       {!data ? (error ? null : <ListSkeleton rows={4} />) : !rooms.length ? (
-        <EmptyState icon="door" title={all.length ? 'Kein Raum passt zu diesen Filtern' : 'Noch keine Räume angelegt'}>{!all.length && data.manager ? <Link className="btn filled" to="/raeume/verwalten">Räume anlegen</Link> : null}</EmptyState>
+        <EmptyState icon="door" title={all.length ? 'Kein Raum passt zu diesen Filtern' : 'Noch keine Räume angelegt'}>{!all.length && isAdmin ? <Link className="btn filled" to="/raeume/verwalten">Räume anlegen</Link> : null}</EmptyState>
       ) : view === 'day' ? <>
         <Plan label={`Belegung der Räume am ${fDay(day)}, seitlich scrollbar`} corner="Raum" from={hour(h0)} to={hour(h1)}
           ticks={Array.from({ length: h1 - h0 }, (_, i) => ({ key: String(h0 + i), label: `${h0 + i}` }))}
@@ -156,8 +159,8 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
             <option value="">Bitte wählen</option>
             {[...rooms].sort((a, b) => Number(taken.has(a.id)) - Number(taken.has(b.id))).map((x) => <option key={x.id} value={x.id} disabled={taken.has(x.id)}>{x.name} ({roomSpec(x)}){taken.has(x.id) ? ' – belegt' : ''}</option>)}
           </select>
-          {r ? <span className="supporting">{[taken.has(r.id) ? 'In dieser Zeit schon belegt.' : '', r.equipment.join(', '), r.note, r.needs_approval ? 'Die Raumverwaltung bestätigt die Buchung.' : ''].filter(Boolean).join(' · ')}</span> : null}</div>
-        <Field name="title" label="Anlass" required defaultValue={edit?.title} hint="Sehen nur Sie und die Raumverwaltung." />
+          {r ? <span className="supporting">{[taken.has(r.id) ? 'In dieser Zeit schon belegt.' : '', r.equipment.join(', '), r.note, r.needs_approval ? 'Die Buchung muss bestätigt werden.' : ''].filter(Boolean).join(' · ')}</span> : null}</div>
+        <Field name="title" label="Anlass" required defaultValue={edit?.title} hint="Sehen nur Sie und wer den Raum verwaltet." />
         <Field name="persons" label="Personen" type="number" min={1} max={r?.seats ?? 2000} defaultValue={edit?.persons ?? ''} />
         <Field all name="note" label="Bemerkung" maxLength={500} defaultValue={edit?.note} />
       </div>
@@ -165,15 +168,15 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
   );
 }
 
-/** Eigene Buchung oder – für die Raumverwaltung – jede Buchung: ansehen, ändern, entscheiden, stornieren. */
+/** Eigene Buchung oder eine in einem Raum, den man verwaltet: ansehen, ändern, entscheiden, stornieren. */
 function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
-  const manager = useModules().level('rooms') === 'manage';
   const [step, setStep] = useState<'info' | 'edit' | 'cancel' | 'reject'>('info');
   const run = useRun(onDone);
   const list = useApi(() => (rooms ? Promise.resolve(rooms) : loadRooms(ms(b.starts_at), ms(b.ends_at)).then((d) => d.rooms)), []);
   const all = list.data ?? [];
+  const manager = !!all.find((r) => r.id === b.room_id)?.manage;
   const name = b.room_name ?? all.find((r) => r.id === b.room_id)?.name ?? '';
-  if (step === 'edit') return <BookingDialog rooms={all.filter((r) => r.active || r.id === b.room_id)} edit={b} draft={{ room: b.room_id, from: ms(b.starts_at), to: ms(b.ends_at) }} onClose={onClose} onDone={onDone} />;
+  if (step === 'edit') return <BookingDialog rooms={all.filter((r) => r.id === b.room_id || (r.active && (mine || r.manage)))} edit={b} draft={{ room: b.room_id, from: ms(b.starts_at), to: ms(b.ends_at) }} onClose={onClose} onDone={onDone} />;
   if (step === 'cancel' && mine) return <Confirm title="Buchung stornieren?" label="Stornieren" text={`${name}, ${fRange(b.starts_at, b.ends_at)}, wird wieder frei.`} onClose={onClose} onYes={() => run(() => api.post(`/api/rooms/bookings/${b.id}/cancel`), 'Buchung storniert')} />;
   if (step !== 'info') {
     return (
@@ -191,7 +194,7 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
       {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt')}>Bestätigen</button> : null}
     </> : null}>
       <div className="row"><Chip tone={isOver(b) && b.status === 'confirmed' ? ['Vorbei', 'neutral'] : STATUS[b.status]} /></div>
-      <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], ['Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis der Raumverwaltung', b.decision_note]]} />
+      <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], ['Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />
     </FormDialog>
   );
 }
@@ -240,16 +243,19 @@ function ManagePage() {
   const [now] = useState(() => Date.now());
   const { data, error, reload } = useApi(() => loadRooms(now, now + HOUR), []);
   const [edit, setEdit] = useState<Room | 'new' | null>(null);
+  const isAdmin = useAuth().hasRole('admin');
+  const rooms = data?.rooms.filter((r) => r.manage) ?? [];
   return (
     <>
-      <Head title="Räume verwalten" text="Welche Räume es gibt, was sie bieten und ob Buchungen bestätigt werden müssen."><button type="button" className="btn filled" onClick={() => setEdit('new')}><Icon name="add" size={20} /> Raum anlegen</button></Head>
+      <Head title="Räume verwalten" text={isAdmin ? 'Welche Räume es gibt, wer sie verwaltet und ob Buchungen bestätigt werden müssen.' : 'Räume, die Ihnen zugewiesen sind.'}>{isAdmin ? <button type="button" className="btn filled" onClick={() => setEdit('new')}><Icon name="add" size={20} /> Raum anlegen</button> : null}</Head>
       <ErrorBanner error={error} />
-      {!data ? (error ? null : <ListSkeleton rows={3} />) : data.rooms.length ? (
-        <ul className="v-cards">{data.rooms.map((r) => (
+      {!data ? (error ? null : <ListSkeleton rows={3} />) : rooms.length ? (
+        <ul className="v-cards">{rooms.map((r) => (
           <li key={r.id}><button type="button" className="card room-card" onClick={() => setEdit(r)} aria-label={`${r.name} bearbeiten`}>
             <span className="row between"><strong className="title-m">{r.name}</strong><Icon name="edit" size={18} /></span><span className="body-m muted">{roomSpec(r)}</span>
             {r.equipment.length ? <span className="row gap-sm">{r.equipment.map((x) => <span key={x} className="chip tone-neutral">{x}</span>)}</span> : null}
-            <span className="row gap-sm">{r.active ? null : <Chip tone={['Nicht buchbar', 'error']} />}<Chip tone={r.needs_approval ? ['Mit Freigabe', 'warning'] : ['Sofort gebucht', 'success']} /></span></button></li>))}</ul>
+            <span className="row gap-sm">{r.active ? null : <Chip tone={['Nicht buchbar', 'error']} />}<Chip tone={r.needs_approval ? ['Mit Freigabe', 'warning'] : ['Sofort gebucht', 'success']} /></span>
+            {r.managers ? <span className="body-s muted">Verwaltung: {r.managers.map((p) => p.name).join(', ') || 'Administration'}</span> : null}</button></li>))}</ul>
       ) : <EmptyState icon="door" title="Noch keine Räume" />}
       {edit ? <RoomDialog room={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} /> : null}
     </>
@@ -257,13 +263,15 @@ function ManagePage() {
 }
 function RoomDialog({ room, onClose, onDone }: { room?: Room; onClose: () => void; onDone: () => void }) {
   const snack = useSnackbar();
+  const isAdmin = useAuth().hasRole('admin');
   const [drop, setDrop] = useState(false);
+  const [managers, setManagers] = useState(room?.managers ?? []);
   if (drop && room) return <Confirm title="Raum löschen?" label="Löschen" text={`„${room.name}“ wird endgültig gelöscht. Das geht nur, solange es keine Buchungen gibt.`} onClose={onClose} onYes={async () => { await api.post(`/api/rooms/list/${room.id}/delete`); snack(`${room.name} gelöscht`); onDone(); }} />;
   return (
     <FormDialog wide title={room ? 'Raum bearbeiten' : 'Raum anlegen'} submit="Speichern" onClose={onClose}
-      extra={room ? <button type="button" className="btn text danger" onClick={() => setDrop(true)}>Löschen</button> : null}
+      extra={room && isAdmin ? <button type="button" className="btn text danger-text" onClick={() => setDrop(true)}>Löschen</button> : null}
       onSubmit={async (f) => {
-        const body = { name: f['name'], location: f['location'], seats: Number(f['seats']), equipment: [...new Set(f['equipment']!.split(',').map((x) => x.trim()).filter(Boolean))], note: f['note'], needs_approval: f['approval'] === '1', active: f['active'] === '1' };
+        const body = { name: f['name'], location: f['location'], seats: Number(f['seats']), equipment: [...new Set(f['equipment']!.split(',').map((x) => x.trim()).filter(Boolean))], note: f['note'], needs_approval: f['approval'] === '1', active: f['active'] === '1', ...(isAdmin ? { managers: managers.map((p) => p.sub) } : {}) };
         await (room ? api.put(`/api/rooms/list/${room.id}`, body) : api.post('/api/rooms/list', body));
         snack(`${body.name} gespeichert`); onDone();
       }}>
@@ -274,9 +282,11 @@ function RoomDialog({ room, onClose, onDone }: { room?: Room; onClose: () => voi
         <Field name="equipment" label="Ausstattung" maxLength={400} defaultValue={room?.equipment.join(', ')} hint="Mit Komma trennen, z. B. Beamer, Whiteboard" />
         <Field all name="note" label="Hinweis für alle, die buchen" maxLength={500} defaultValue={room?.note} />
         <div className="span-all stack gap-sm">
-          <Check name="approval" label="Buchungen müssen von der Raumverwaltung bestätigt werden" defaultChecked={room?.needs_approval} />
+          <Check name="approval" label="Buchungen müssen bestätigt werden" defaultChecked={room?.needs_approval} />
           <Check name="active" label="Buchbar" defaultChecked={room?.active ?? true} />
         </div>
+        {isAdmin ? <PeoplePicker label="Verwaltet von" value={managers} onChange={setManagers}
+          hint="Diese Personen bestätigen, ändern und stornieren Buchungen dieses Raums und pflegen seine Angaben. Ohne Auswahl macht das die Administration." /> : null}
       </div>
     </FormDialog>
   );

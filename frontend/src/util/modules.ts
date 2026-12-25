@@ -4,8 +4,10 @@ interface Area {
   id: ModuleId; title: string; icon: string; to: string; tone: string;
   /** Kachel im Katalog; keywords nur für die Suche */
   desc: string; keywords: string;
-  /** Zusatzrolle unter Benutzer & Rollen */
-  role: string; roleText: string;
+  /** Zusatzrolle unter Benutzer & Rollen, falls der Bereich eine hat */
+  role?: { name: string; text: string };
+  /** Sonst: wer verwaltet und wo das festgelegt wird (Admin → Buchungen) */
+  managed?: { text: string; to: string; label: string };
 }
 
 /** Buchungsbereiche: Seitenleiste, Katalog, Admin → Buchungen und Benutzer & Rollen lesen alle diese Liste. */
@@ -14,20 +16,19 @@ export const AREAS: Area[] = [
     id: 'fleet', title: 'Fahrzeugbuchung', icon: 'car', to: '/fahrzeuge', tone: 'tone-primary',
     desc: 'Dienstfahrzeug für eine Fahrt anfragen und den Fahrauftrag hochladen.',
     keywords: 'kfz auto wagen dienstwagen dienstfahrzeug fuhrpark fahrauftrag fahrt dienstreise fahrzeug buchen reservieren',
-    role: 'Fahrzeugverwaltung',
-    roleText: 'Verwaltet die Fahrzeugbuchung: Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren.',
+    role: { name: 'Fahrzeugverwaltung', text: 'Verwaltet die Fahrzeugbuchung: Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren.' },
   },
   {
     id: 'rooms', title: 'Raumbuchung', icon: 'door', to: '/raeume', tone: 'tone-tertiary',
     desc: 'Belegung ansehen und einen Raum für eine Besprechung buchen.',
     keywords: 'raum räume besprechungsraum besprechung meeting konferenz sitzung schulung buchen reservieren',
-    role: 'Raumverwaltung',
-    roleText: 'Verwaltet die Raumbuchung: Räume anlegen, Anfragen bestätigen, alle Buchungen sehen und ändern.',
+    managed: { text: 'Wer einen Raum verwaltet, legen Sie bei jedem Raum einzeln fest.', to: '/raeume/verwalten', label: 'Räume verwalten' },
   },
   {
     id: 'appointments', title: 'Terminbuchung', icon: 'calendar', to: '/termine', tone: 'tone-secondary',
     desc: 'Einen Termin vor Ort beim User-Help-Desk buchen.',
     keywords: 'termin uhd help desk helpdesk support vor ort sprechstunde abholen abgeben vorbeikommen buchen reservieren',
+    managed: { text: 'UHD und Administration sehen alle Termine und sperren Zeiten. Dauer, Vorlauf und Personen stellen Sie in der Terminbuchung ein.', to: '/termine/einstellungen', label: 'Termine einstellen' },
   },
 ];
 

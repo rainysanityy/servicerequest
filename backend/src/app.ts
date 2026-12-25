@@ -173,7 +173,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(linkRoutes, { pool: opts.pool });
   await app.register(moduleRoutes, { pool: opts.pool });
   await app.register(fleetRoutes, { pool: opts.pool });
-  await app.register(roomRoutes, { pool: opts.pool });
+  await app.register(roomRoutes, { pool: opts.pool, kc: opts.kc ?? null });
   await app.register(appointmentRoutes, {
     pool: opts.pool, absences: new AbsenceSource(opts.werkbank ?? null, (e) => app.log.warn({ err: errorDetail(e) }, 'werkbank absences failed')),
   });

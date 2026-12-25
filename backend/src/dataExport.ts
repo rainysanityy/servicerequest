@@ -236,7 +236,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     q<Row>(db,
       `SELECT r.name AS room, b.title, b.persons, b.note, b.starts_at, b.ends_at, b.status, b.decision_note, b.created_at
          FROM room_bookings b JOIN rooms r ON r.id = b.room_id WHERE b.booked_by_sub = $1 ORDER BY b.created_at`, [sub]),
-    db.query<Row>('SELECT module, created_at FROM module_managers WHERE sub = $1 ORDER BY module', [sub]),
+    db.query<Row>(`SELECT module, NULL AS room, created_at FROM module_managers WHERE sub = $1
+       UNION ALL SELECT 'rooms', r.name, m.created_at FROM room_managers m JOIN rooms r ON r.id = m.room_id WHERE m.sub = $1 ORDER BY module, room`, [sub]),
   ]);
   const appointments = await q<Row>(db,
     `SELECT topic, note, starts_at, ends_at, status, cancelled_by_uhd, message, created_at FROM appointments WHERE booked_by_sub = $1 ORDER BY created_at`, [sub]);
@@ -343,7 +344,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       raum: b['room'], titel: b['title'], personen: b['persons'] ?? null, bemerkung: b['note'] || null, von: iso(b['starts_at']), bis: iso(b['ends_at']),
       status: tr(BOOKING, b['status']), begruendung: b['decision_note'] || null, erstellt_am: iso(b['created_at']),
     })),
-    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', seit: iso(m['created_at']) })),
+    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', ...(m['room'] ? { raum: m['room'] } : {}), seit: iso(m['created_at']) })),
     termine_beim_uhd: appointments.rows.map((a) => ({
       anliegen: a['topic'], bemerkung: a['note'] || null, von: iso(a['starts_at']), bis: iso(a['ends_at']),
       status: a['status'] === 'booked' ? 'gebucht' : a['cancelled_by_uhd'] ? 'vom UHD abgesagt' : 'storniert', nachricht_des_uhd: a['message'] || null, erstellt_am: iso(a['created_at']),
