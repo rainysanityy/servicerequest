@@ -5,12 +5,30 @@ import { z } from 'zod';
 import { effectiveRoles, type Role } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
+import { mainSite } from './siteAccess.js';
+import { sitesOn } from './siteSwitch.js';
 import { addEvent } from './ticketService.js';
 import { conflict, HttpError, notFound, uuid } from './util.js';
 
 export const MAX_SITES = 50;
 /** Einsicht in weitere Dienststellen; null = alle, auch künftige */
 export const UserViews = z.array(uuid).max(MAX_SITES).nullable();
+
+export const SITES_OFF = 'Mehrere Dienststellen sind im Portal ausgeschaltet (SITES_ENABLED).';
+
+/** Ausgeschaltet: was noch an anderen Dienststellen hängt und deshalb nicht alle erreicht. Gelöscht wird davon nichts. */
+export interface SiteLeftovers { tickets: number; content: number; accounts: string[] }
+export async function siteLeftovers(db: DbClient): Promise<SiteLeftovers> {
+  const main = (await mainSite(db)).id;
+  const { rows } = await db.query<SiteLeftovers>(
+    `SELECT (SELECT count(*)::int FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.site_id <> $1 AND NOT s.is_final) AS tickets,
+            (SELECT count(*)::int FROM (SELECT site_id FROM standard_solutions WHERE active UNION ALL SELECT site_id FROM reply_templates WHERE active
+                                        UNION ALL SELECT site_id FROM links) x WHERE site_id <> $1) AS content,
+            ARRAY(SELECT p.display_name FROM user_profiles p WHERE p.roles && ARRAY['first-level','site-admin','admin']
+                    AND EXISTS (SELECT 1 FROM user_sites us WHERE us.sub = p.sub)
+                    AND NOT EXISTS (SELECT 1 FROM staff_sites x WHERE x.sub = p.sub AND x.sees_all) ORDER BY 1 LIMIT 50) AS accounts`, [main]);
+  return rows[0]!;
+}
 
 export const nameTaken = (err: unknown): never => {
   if ((err as { code?: string }).code === '23505') throw conflict('Eine Dienststelle mit diesem Namen gibt es schon.');
@@ -76,6 +94,7 @@ export async function assertSite(c: DbClient, id: string | null): Promise<void> 
 
 /** Dienststelle eines neuen Tickets prüfen. Bei genau einer wählbaren Dienststelle ist keine Angabe nötig. */
 export async function siteForNewTicket(c: DbClient, siteId: string | undefined): Promise<string | null> {
+  if (!sitesOn()) return (await mainSite(c)).id;
   const { rows } = await c.query<{ id: string }>('SELECT id FROM sites WHERE active');
   if (!siteId) {
     if (rows.length > 1) throw new HttpError(422, 'Bitte wählen Sie die Dienststelle', 'site_required');

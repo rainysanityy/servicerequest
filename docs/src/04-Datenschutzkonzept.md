@@ -1,13 +1,17 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
 ---
 
 # Einleitung
+
+::: info
+**Mehrere Dienststellen sind standardmäßig ausgeschaltet** (`SITES_ENABLED=0`, siehe Betriebskonzept). Aussagen zu Dienststellen, Einsicht je Person und zur Rolle `site-admin` gelten nur bei eingeschalteter Funktion. Ausgeschaltet sehen UHD und Administration alle Tickets und Konten; schon eingerichtete Beschränkungen einzelner Konten bleiben wirksam.
+:::
 
 ## Zweck des Dokuments
 
@@ -277,3 +281,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.10 | Dezember 2026 | Einsicht in andere Dienststellen je UHD- und Admin-Konto beschränkbar (engerer Empfängerkreis); Übermittlung dieser Beschränkung an die Admin-Werkbank | DSB (ausstehend) |
 | 1.11 | Dezember 2026 | Einsicht in andere Dienststellen nur noch am *Hauptstandort* möglich (engerer Empfängerkreis) | DSB (ausstehend) |
 | 1.12 | Dezember 2026 | Dienststelle wird schon bei der Registrierung angegeben (Speicherung in Keycloak und im Portal) | DSB (ausstehend) |
+| 1.13 | Dezember 2026 | Mehrere Dienststellen standardmäßig ausgeschaltet; vorhandene Beschränkungen bleiben wirksam | DSB (ausstehend) |

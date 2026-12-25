@@ -48,8 +48,8 @@ export default function SupportQueue() {
   // Dienststelle anzeigen und filtern, sobald mehr als eine sichtbar ist (Administration: alle, auch nicht mehr wählbare)
   const isAdmin = hasRole('admin'), seesAll = me.seesAllSites;
   // UHD mit Einsicht in weitere Dienststellen: zuerst die eigene Warteschlange
-  const homeQueue = !isAdmin && (seesAll || me.viewSites.length > 1) && me.sites.length === 1 ? me.sites[0]!.id : '';
-  const site = get('site') || homeQueue;
+  const homeQueue = me.multiSite && !isAdmin && (seesAll || me.viewSites.length > 1) && me.sites.length === 1 ? me.sites[0]!.id : '';
+  const site = me.multiSite ? get('site') || homeQueue : '';
   const siteParam = site === 'all' ? undefined : site || undefined;
   // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt), für die gewählte Dienststelle oder alle
   const stock = useStock(may(me, 'stock'), siteParam);
@@ -57,7 +57,7 @@ export default function SupportQueue() {
   const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
     : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.viewSites })), [isAdmin, seesAll]);
   const sites = allSites.data?.items ?? [];
-  const showSite = sites.length > 1;
+  const showSite = me.multiSite && sites.length > 1;
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);
   // Prognose „Frist gefährdet“ – optional, Fehler blenden nur den Hinweis aus
   const risks = useApi(() => api.get<{ items: Record<string, SlaRisk> }>('/api/support/sla-risk').catch(() => ({ items: {} as Record<string, SlaRisk> })), [params.toString()]);
@@ -105,7 +105,7 @@ export default function SupportQueue() {
         <div>
           <h1 className="headline-l">Support</h1>
           <p className="muted body-m">{stats.data ? `${stats.data.resolved_7d} Tickets in den letzten 7 Tagen gelöst.` : 'Tickets sichten, zuweisen und lösen.'}
-            {!isAdmin && me.sites.length ? ` Dienststelle: ${me.sites.map((x) => x.name).join(', ')}.` : ''}</p>
+            {me.multiSite && !isAdmin && me.sites.length ? ` Dienststelle: ${me.sites.map((x) => x.name).join(', ')}.` : ''}</p>
         </div>
         <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" size={20} /> Aktualisieren</button>
       </div>

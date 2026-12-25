@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { APP_VERSION } from '../config.js';
 import { mustUser, requireRole } from '../auth.js';
 import { linkLevel } from '../linkAccess.js';
-import { homeSite, rightsOf, scopeOf, siteIds, type Scope } from '../siteAccess.js';
+import { homeSite, mainSite, rightsOf, scopeOf, siteIds, type Scope } from '../siteAccess.js';
+import { sitesOn } from '../siteSwitch.js';
 import { HttpError, notFound, uuid } from '../util.js';
 import { writeAudit } from '../audit.js';
 import { withTx, type DbClient } from '../db.js';
@@ -18,7 +19,11 @@ async function homeChoices(db: DbClient, scope: Scope): Promise<{ id: string; na
   return activeSites(db, scope.support ? siteIds(scope) : null);
 }
 
-async function activeSites(db: DbClient, only: string[] | null = null) {
+async function activeSites(db: DbClient, only: string[] | null = null): Promise<{ id: string; name: string }[]> {
+  if (!sitesOn()) {
+    const { id, name } = await mainSite(db);
+    return [{ id, name }];
+  }
   return (await db.query<{ id: string; name: string }>(
     'SELECT id, name FROM sites WHERE active AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[])) ORDER BY sort_order, lower(name)',
     [only?.length ? only : null])).rows;
@@ -49,7 +54,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool, kc }: { pool: 
     const choices = await homeChoices(pool, scope);
     let home = await homeSite(pool, u.sub);
     // Nur eine Möglichkeit oder schon bei der Registrierung gewählt: gleich eintragen statt fragen
-    if (!choices.some((x) => x.id === home?.id)) {
+    if (sitesOn() && !choices.some((x) => x.id === home?.id)) {
       const registered = choices.length > 1 ? await registeredSite(pool, kc, req, u.sub) : null;
       const site = choices.length === 1 ? choices[0] : choices.find((x) => x.id === registered);
       if (site) {
@@ -61,6 +66,8 @@ export async function catalogRoutes(app: FastifyInstance, { pool, kc }: { pool: 
     const visible = siteIds(scope);
     const viewSites = visible ? (await pool.query('SELECT id, name FROM sites WHERE id = ANY($1) ORDER BY sort_order, lower(name)', [visible])).rows : [];
     return {
+      // false: Das Portal zeigt nirgends Dienststellen
+      multiSite: sitesOn(),
       sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u),
       // UHD: eigene Dienststellen und Rechte (Administration: alle Dienststellen, daher leer)
       sites: scope.sites.map(({ id, name }) => ({ id, name })), rights: rightsOf(scope),
@@ -73,6 +80,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool, kc }: { pool: 
   });
 
   app.put('/api/me/site', { preHandler: anyRole, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    if (!sitesOn()) throw notFound();
     const u = mustUser(req);
     const { siteId } = z.object({ siteId: uuid }).strict().parse(req.body);
     return withTx(pool, async (c) => {

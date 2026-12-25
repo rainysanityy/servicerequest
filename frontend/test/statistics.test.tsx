@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { countTicks } from '../src/components/charts';
 import Statistics, { flowBuckets } from '../src/pages/Statistics';
 import { mockApi, renderRoute } from './helpers';
+import { auth, testUser } from './mocks';
 
 vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMock);
 vi.mock('../src/auth/AuthProvider', async () => (await import('./mocks')).authMock);
-beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }); });
+beforeEach(() => { auth.me = { ...testUser, multiSite: true }; vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }); });
 
 const general = {
   openNow: 20, resolved: 32, slaPct: 81.3, avgResolutionHours: 27.3, medianFirstResponseHours: 1.5,

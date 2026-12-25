@@ -15,7 +15,7 @@ export const rights = (level: Level, over: Partial<Record<RightArea, Level>> = {
   ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
 
 export const testUser: Me = {
-  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read', sites: [], rights: rights('none'),
+  sub: 'u-1', username: '61234567', name: 'Anna Müller', email: 'anna.mueller@firma.de', roles: ['user'], links: 'read', multiSite: false, sites: [], rights: rights('none'),
   viewSites: [], seesAllSites: false, homeSite: null, homeChoices: [], chooseSite: false,
 };
 

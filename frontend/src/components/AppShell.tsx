@@ -137,7 +137,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
-                {me.sites.map((x) => <span key={x.id} className="chip tone-neutral" title="Zuständig für diese Dienststelle"><Icon name="building" size={14} />{x.name}</span>)}
+                {(me.multiSite ? me.sites : []).map((x) => <span key={x.id} className="chip tone-neutral" title="Zuständig für diese Dienststelle"><Icon name="building" size={14} />{x.name}</span>)}
               </div>
             </div>
           </div>

@@ -12,6 +12,7 @@
 import type pg from 'pg';
 import type { AuthUser } from './auth.js';
 import { allows, homeSite, levelOf, scopeOf, siteIds } from './siteAccess.js';
+import { sitesOn } from './siteSwitch.js';
 import { forbidden } from './util.js';
 
 /** Schlüssel für Tickets ohne Dienststelle, siehe stats_site_key() in Migration 025 */
@@ -32,7 +33,12 @@ export interface StatsSel {
 export async function statsSelection(pool: pg.Pool, user: AuthUser, want: string, need: 'read' | 'write' = 'read'): Promise<StatsSel> {
   const access = await scopeOf(pool, user);
   const support = access.support && allows(levelOf(access, 'stats'), need);
-  const allowed = support ? siteIds(access, 'stats', need) : access.support ? siteIds(access) : [(await homeSite(pool, user.sub))?.id].filter((id) => id !== undefined);
+  // Ohne Dienststellen: alles zusammen, wie bei einer einzigen; beschränkte UHD-Konten sehen weiter nur ihre Tickets
+  const allowed = !sitesOn() && !access.support ? null : support ? siteIds(access, 'stats', need) : access.support ? siteIds(access) : [(await homeSite(pool, user.sub))?.id].filter((id) => id !== undefined);
+  if (!sitesOn()) {
+    if (want !== 'all') throw forbidden();
+    return { site: 'all', name: 'Alle Tickets', options: [], support, ids: allowed };
+  }
   const own = (await pool.query<{ id: string; name: string }>(
     'SELECT id, name FROM sites WHERE $1::uuid[] IS NULL OR id = ANY($1) ORDER BY sort_order, lower(name)', [allowed])).rows;
   const legacy = !allowed && !!(await pool.query('SELECT 1 FROM tickets WHERE site_id IS NULL LIMIT 1')).rowCount;

@@ -4,6 +4,7 @@
  * - StockIssueCard: mehrere Geräte und Artikel in einem Schritt aus dem Ticket ausbuchen.
  * - TicketStockCard: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon aus dem Lager hat.
  */
+import { useAuth } from '../auth/AuthProvider';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import { Icon } from './Icon';
@@ -195,6 +196,7 @@ const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('
 
 /** Lagerbezug im Ticket (nur UHD/Admin, nur mit Kopplung). version: nach einer Ausgabe hochzählen, damit neu geladen wird. */
 export function TicketStockCard({ ticketId, ticketNumber, requesterName, version }: { ticketId: string; ticketNumber: string; requesterName: string; version: number }) {
+  const { me } = useAuth();
   const { data } = useApi(() => api.get<IssuedState>(`/api/support/tickets/${ticketId}/stock`), [ticketId, version]);
   if (!data?.enabled) return null;
   if (data.error) return null;
@@ -224,7 +226,7 @@ export function TicketStockCard({ ticketId, ticketNumber, requesterName, version
           ))}
         </div>
       ) : null}
-      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur das Lager dieser Dienststelle und Geräte, die mit dem Konto der Person verknüpft sind.</p>
+      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur {me.multiSite ? 'das Lager dieser Dienststelle und ' : ''}Geräte, die mit dem Konto der Person verknüpft sind.</p>
     </section>
   );
 }

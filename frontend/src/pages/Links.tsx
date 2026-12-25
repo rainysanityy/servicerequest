@@ -289,7 +289,7 @@ export default function Links() {
   // Gemeinsame Links und Kategorien pflegt nur, wer das Recht für alle Dienststellen hat
   const editAll = canEdit && data?.editSites === null;
   const allSites = useApi(() => (editAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: [] as SiteRef[] })), [editAll]);
-  const editSites = editAll ? allSites.data?.items ?? [] : me.viewSites.filter((s) => data?.editSites?.includes(s.id));
+  const editSites = editAll && !me.multiSite ? [] : editAll ? allSites.data?.items ?? [] : me.viewSites.filter((s) => data?.editSites?.includes(s.id));
   const links = useMemo(() => data?.links ?? [], [data]);
   const cats = useMemo(() => data?.categories ?? [], [data]);
   const [q, setQ] = useState('');
@@ -336,7 +336,7 @@ export default function Links() {
           <p className="body-m muted">Wichtige Seiten und Anwendungen für die tägliche Arbeit</p>
         </div>
         <div className="row">
-          {hasRole('admin') ? <Link className="btn text" to="/admin/dienststellen/rechte"><Icon name="lock" size={20} /> Rechte</Link> : null}
+          {hasRole('admin') ? <Link className="btn text" to="/admin/links"><Icon name="lock" size={20} /> Rechte</Link> : null}
           {editAll ? <button className="btn tonal" onClick={() => setManage(true)}><Icon name="category" size={20} /> Kategorien</button> : null}
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Link hinzufügen</button> : null}
         </div>

@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
+import { sitesOn } from '../siteSwitch.js';
 import { conflict, HttpError, line, notFound, text } from '../util.js';
 
 type Db = pg.Pool | pg.PoolClient;
@@ -51,9 +52,9 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
     const { rows } = await pool.query(
       `SELECT u.display_name AS name, lower(u.email) AS email, v.department
          FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
-          JOIN user_profiles me ON me.sub = $1 JOIN sites s ON s.id = me.home_site_id AND (s.sees_all OR s.id = u.home_site_id)
-        WHERE v.state = 'approved' AND u.email IS NOT NULL AND ${personSql(2)}
-        ORDER BY u.display_name LIMIT 2000`, [user.sub, scope.support && scope.sites.length ? siteIds(scope) : null]);
+          JOIN user_profiles me ON me.sub = $1 LEFT JOIN sites s ON s.id = me.home_site_id
+        WHERE v.state = 'approved' AND u.email IS NOT NULL AND ${personSql(2)} AND (NOT $3 OR s.sees_all OR s.id = u.home_site_id)
+        ORDER BY u.display_name LIMIT 2000`, [user.sub, scope.support && scope.sites.length ? siteIds(scope) : null, sitesOn()]);
     return { items: rows };
   });
 

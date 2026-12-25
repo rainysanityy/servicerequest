@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -159,6 +159,7 @@ vi .env
 | `DB_SSLMODE` | TLS zur DB (internes Netz: `disable`) | `disable` |
 | `AUTO_CLOSE_DAYS` | Gelöste Tickets automatisch schließen nach n Tagen (0 = aus) | `7` |
 | `APPROVAL_REMIND_HOURS` / `APPROVAL_ESCALATE_HOURS` | Erinnerung an Freigabeperson / Hinweis an den Support bei offener Freigabe (0 = aus) | `48` / `120` |
+| `SITES_ENABLED` | Mehrere Dienststellen (0 = aus, siehe *Mehrere Dienststellen*) | `0` |
 | `ACCOUNT_LOCK_AFTER_DAYS` / `ACCOUNT_DELETE_AFTER_DAYS` | Inaktive Konten sperren / löschen (0 = aus, Admins ausgenommen) | `90` / `180` |
 | `PERSONNEL_NO_PATTERN` | Format der Personalnummer (Anmeldename); `off` = altes Format | 8 Ziffern, beginnt mit 1, 6 oder 9 |
 | `GRAFANA_IMAGE` / `GRAFANA_VERSION` | Bezugsquelle und Version von Grafana | `docker.io/grafana/grafana` / `13.4.0` |
@@ -186,7 +187,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 ## Schritt 6 – Keycloak einrichten
 
 1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
-2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format) und fragt dort die **Dienststelle** ab. Die Liste kommt live aus dem Portal (`/api/public/sites`), Änderungen an den Dienststellen brauchen daher keinen neuen Lauf. Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
+2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format) und fragt dort bei mehreren aktiven Dienststellen (siehe *Mehrere Dienststellen*) die **Dienststelle** ab. Die Liste kommt live aus dem Portal (`/api/public/sites`), Änderungen an den Dienststellen brauchen daher keinen neuen Lauf. Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
 4. **Bootstrap-Konto löschen** und das Passwort leeren: `./scripts/init-secrets.sh --bootstrap-aus`. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
 5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`), `portal-api` (Audience), `portal-admin-api` (Service-Account) und `grafana` (vertraulich, Redirect `https://<host>/grafana/login/generic_oauth`, Anmelde-Flow `grafana-zugang`), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen. Client `grafana` und Flow legt `keycloak-setup.sh` an.
@@ -303,6 +304,21 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 
 * **Pilotbetrieb:** Unter *Administration → Pilot & Feedback* die Personalnummern der Pilotgruppe eintragen, dann unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren mit **Pilotgruppe trotz Sperre zulassen**. Nur Pilotgruppe, UHD und Administration kommen ins Portal; alle anderen sehen den Hinweistext. Rückmeldungen kommen über den Knopf *Feedback* und erscheinen ebenfalls unter *Pilot & Feedback*.
 * **Wartung planen:** *Zugang & Wartung → + Wartungsfenster* kündigt die Wartung per Banner an und sperrt (wenn gewählt) zu Beginn den Zugang für Mitarbeitende – auch die Pilotgruppe – und gibt ihn zum Ende frei; danach gilt wieder der vorherige Pilotmodus. Für Server-Wartung (Updates, Neustart) zusätzlich das Wartungsfenster im Change eintragen.
+
+### Mehrere Dienststellen
+
+Standardmäßig **aus** (`SITES_ENABLED=0`): Das Portal kennt nur einen Standort, nirgends steht eine Auswahl. UHD- und Admin-Konten sehen mit ihrer Rolle alles, Servicezeiten, Fristen und Rechte des UHD gibt es einmal. Alles, was dieses Konzept zu Dienststellen, Einsicht je Person und der Spalte *Rolle und Dienststelle* beschreibt, gilt nur bei `SITES_ENABLED=1`.
+
+Beim Ausschalten wird nichts gelöscht oder umgeschrieben:
+
+* **Tickets** anderer Dienststellen bleiben bei UHD und Administration des *Hauptstandorts* sichtbar und werden normal bearbeitet. Neue Tickets gehören zum *Hauptstandort*.
+* **Beschränkte Konten** (nur einer anderen Dienststelle zugeordnet oder mit eingeschränkter Einsicht) sehen weiterhin nur, was sie vorher sahen. Durch das Ausschalten sieht niemand mehr als vorher.
+* **UHD- und Admin-Konten ohne Zuordnung** kommen beim nächsten Aufruf zum *Hauptstandort*; die Rolle genügt.
+* **Lösungen, Vorlagen und Links** nur für eine andere Dienststelle erscheinen weiter nur dort.
+
+Gibt es beschränkte Konten oder solche Einträge, nennt sie ein Hinweis unter *Admin → Übersicht*. Zum Umstellen kurz einschalten, unter *Admin → Dienststellen* und *Benutzer & Rollen* neu zuordnen und wieder ausschalten.
+
+**Einschalten:** `SITES_ENABLED=1` in `.env`, in der Admin-Werkbank denselben Wert, danach `./scripts/prod-setup.sh`. Im Grafana-Dashboard ist der Filter *Dienststelle* ausgeblendet (`"hide": 2` bei der Variable `site`). Die Bedienung beschreibt das Support- und Admin-Handbuch 1.11 (Commit `f4f72f3`).
 
 ## Kapazität und Performance
 
@@ -525,3 +541,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.12 | Dezember 2026 | Einsicht je Person: Fehlerbild, Wiederherstellung und Übermittlung an die Admin-Werkbank |
 | 1.13 | Dezember 2026 | Zuordnung zu Dienststellen unter *Benutzer & Rollen*; nur der *Hauptstandort* sieht andere Dienststellen |
 | 1.14 | Dezember 2026 | Dienststelle bei der Registrierung (nach dem Update `keycloak-setup.sh` ausführen) |
+| 1.15 | Dezember 2026 | Mehrere Dienststellen standardmäßig ausgeschaltet (`SITES_ENABLED`), Umgang mit vorhandenen Zuordnungen |

@@ -51,7 +51,7 @@ describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => 
     await pool.query('INSERT INTO user_sites (sub, site_id) SELECT $1, id FROM sites WHERE sees_all', [ada.sub]);
     await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $3), ($2, $3)', [nele.sub, nora.sub, klein]);
     app = await buildApp({
-      pool, publicOrigin: 'https://portal.test', logLevel: 'warn', rateLimitMax: 10_000,
+      pool, publicOrigin: 'https://portal.test', logLevel: 'warn', rateLimitMax: 10_000, sites: true,
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();

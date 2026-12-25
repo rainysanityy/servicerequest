@@ -18,9 +18,10 @@ const ago = (h) => new Date(now - h * 3600_000).toISOString();
 const inH = (h) => new Date(now + h * 3600_000).toISOString();
 
 // ------------------------------------------------------------------ Personen
-const SITES = [{ id: 's1', name: 'Hauptstandort' }, { id: 's2', name: 'Nebenstandort' }];
+// Mehrere Dienststellen sind standardmäßig ausgeschaltet (SITES_ENABLED)
+const SITES = [{ id: 's1', name: 'Hauptstandort' }];
 const RIGHTS = (level, over = {}) => ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
-const HOME = { homeSite: SITES[0], homeChoices: SITES, chooseSite: false, viewSites: [], seesAllSites: false };
+const HOME = { multiSite: false, homeSite: SITES[0], homeChoices: SITES, chooseSite: false, viewSites: [], seesAllSites: false };
 const PERSONAS = {
   anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read', sites: [], rights: RIGHTS('none'), ...HOME },
   uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write'), ...HOME, seesAllSites: true },
@@ -178,8 +179,7 @@ function statsFixture(persona) {
   const resolvedW = wave(12, 62, 14, 1), created = wave(30, 13, 5, 0), resolvedD = wave(30, 12, 4, 2);
   const st = (code, value) => ({ code, label: STATUS[code][0], value });
   const out = { scope: persona.roles.includes('admin') ? 'admin' : persona.roles.includes('first-level') ? 'support' : 'user', days: 30,
-    ...(persona.seesAllSites ? { site: 'all', siteName: 'Alle Dienststellen', sites: [{ id: 'all', name: 'Alle Dienststellen' }, ...SITES] }
-      : { site: SITES[0].id, siteName: SITES[0].name, sites: [SITES[0]] }), hidden: false,
+    site: 'all', siteName: 'Alle Tickets', sites: [], hidden: false,
     general: { openNow: 87, resolved: 274, slaPct: 92.4, avgResolutionHours: 19.6, medianFirstResponseHours: 1.3,
       resolvedWeekly: weeks.map((label, i) => ({ label, value: resolvedW[i] })),
       resolutionByCategory: [['Hardware', 41.2, 88], ['Software', 9.8, 61], ['Telefonie', 22.5, 14], ['Berechtigungen & VPN', 6.1, 57], ['Onboarding', 30.4, 12], ['Server & VMs', 52.0, 9], ['Zertifikate', 14.7, 11], ['Allgemeine IT-Anfrage', 3.2, 22]]
@@ -230,11 +230,10 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/sites') return { items: SITES };
   if (p === '/api/admin/sites') return {
     items: [
-      { ...SITES[0], active: true, sees_all: true, people: 268, tickets: 1012, open_tickets: 61, unassigned: 7, overdue: 2, approvals: 1, phone: '4711', hours: 'Mo–Fr 07:30–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, rights: RIGHTS('write') },
-      { ...SITES[1], active: true, sees_all: false, people: 131, tickets: 272, open_tickets: 26, unassigned: 3, overdue: 0, approvals: 0, phone: '5822', hours: 'Mo–Do 08:00–15:00 · Fr 08:00–12:00', hours_checked: true, sla_checked: false, announcement: true, solutions: 1, templates: 0, links: 1, rights: RIGHTS('write', { accounts: 'read', stats: 'none', links: 'read' }) }],
+      { ...SITES[0], active: true, sees_all: true, people: 268, tickets: 1012, open_tickets: 61, unassigned: 7, overdue: 2, approvals: 1, phone: '4711', hours: 'Mo–Fr 07:30–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, rights: RIGHTS('write') }],
     accounts: [
       { sub: 'u-alex', name: 'Alex Admin', username: 'alex.admin', admin: true, siteIds: ['s1'], views: null },
-      { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1', 's2'], views: null }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s2'], views: null },
+      { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1'], views: null }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s1'], views: null },
       { sub: 'u-uwe', name: 'Uwe Helpdesk', username: 'uwe.helpdesk', siteIds: ['s1'], views: null }],
     linksForUsers: 'read', openWithoutSite: 0, werkbankUrl: 'https://werkbank.example/einstellungen/standorte' };
   if (p === '/api/catalog') return catalog;
@@ -348,7 +347,7 @@ function apiResponse(path, persona, method = "GET") {
     ];
     return { items: rows.map(([id, username, name, role, enabled, verified], i) => ({
       id, username, name, email: `${username}@example.com`, emailVerified: verified, enabled, role,
-      sites: id === 'u-uwe' || id === 'u-alex' ? ['Hauptstandort'] : id === 'u-sara' ? ['Hauptstandort', 'Nebenstandort'] : [],
+      sites: id === 'u-uwe' || id === 'u-alex' ? ['Hauptstandort'] : id === 'u-sara' ? ['Hauptstandort'] : [],
       createdAt: ago(24 * (i + 1) * 9) })), total: 222, page: 1, pageSize: 20, counts: { admin: 2, 'first-level': 6 } };
   }
   if (p === '/api/admin/audit') return audit;
@@ -433,7 +432,6 @@ try {
   await shot(anna, '/katalog', '03-katalog');
   await shot(anna, `/anfrage/${ONBOARD.id}`, '04-formular-onboarding', async (page) => {
     if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Onboarding neue Kollegin Vertrieb Süd');
-    await page.selectOption('#f-site', 's1');
     await page.fill('#f-personnelNo', '108214');
     await page.fill('#f-department', 'Vertrieb Süd');
     for (const f of ['hwNotebook', 'hwMonitor', 'hwPhone', 'hwHeadset', 'hwMouseKeyboard']) await page.check(`#f-${f}`);
@@ -512,7 +510,7 @@ try {
   await shot(alex, '/admin', '30-admin-uebersicht');
   await shot(alex, '/admin/audit', '13-admin-audit');
   await shot(alex, '/admin/rollen', '16-admin-benutzer-rollen');
-  await shot(alex, '/admin/dienststellen', '34-admin-standorte');
+  await shot(alex, '/admin/uhd-rechte', '34-admin-uhd-rechte');
   await shot(alex, '/admin/dokumente', '32-admin-dokumente');
   await shot(alex, '/admin/zertifikat', '26-admin-zertifikat', async (page) => {
     await page.setInputFiles('#p12-file', { name: 'servicedesk.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from('MIIDemo-nur-Screenshot') });

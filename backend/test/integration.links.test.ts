@@ -43,7 +43,7 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
       .setIssuedAt().setExpirationTime('5m').sign(privateKey);
     pool = new pg.Pool({ max: 4 });
     app = await buildApp({
-      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
+      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, sites: true,
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();

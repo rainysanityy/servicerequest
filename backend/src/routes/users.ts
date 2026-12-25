@@ -6,6 +6,7 @@ import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { withTx } from '../db.js';
 import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
+import { sitesOn } from '../siteSwitch.js';
 import { assertSites, MAX_SITES, setStaffAccess, unassignHidden, UserViews } from '../sites.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
@@ -118,7 +119,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, sendSites, li
   };
 
   /** Von der Person gewählte Dienststelle je Konto */
-  const homeNames = async (users: { id: string }[]) => new Map((await pool.query<{ sub: string; name: string }>(
+  const homeNames = async (users: { id: string }[]) => new Map(!sitesOn() ? [] : (await pool.query<{ sub: string; name: string }>(
     'SELECT p.sub, s.name FROM user_profiles p JOIN sites s ON s.id = p.home_site_id WHERE p.sub = ANY($1)', [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.name]));
 
   app.get('/api/admin/users/status', { preHandler: admin }, async () => ({ enabled: kc !== null }));
@@ -187,7 +188,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, sendSites, li
     }
     if (current === body.role) return { role: current, changed: false };
     // UHD und Admins gehören immer zu einer Dienststelle. Vorher prüfen, damit die Rolle nicht ohne Zuordnung gesetzt wird
-    if (body.role !== 'user') {
+    if (body.role !== 'user' && sitesOn()) {
       if (!body.siteIds?.length) throw new HttpError(422, 'Bitte mindestens eine Dienststelle wählen', 'site_required');
       await assertSites(pool, [...body.siteIds, ...(body.views ?? [])]);
     }
@@ -214,7 +215,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, sendSites, li
     if (sessionsRevoked) await k.logout(id);
     // Rollen im Profil sofort nachziehen (Zuweisungsliste im Support), nicht erst bei der nächsten Anmeldung
     // Ohne UHD- oder Admin-Rolle keine Dienststellen, damit eine spätere Hochstufung nicht alte Zugriffe zurückbringt
-    const access = body.role === 'user' ? { siteIds: [], views: null } : { siteIds: body.siteIds, views: body.views };
+    // Ohne Dienststellen: vorhandene Zuordnung behalten, sonst Hauptstandort (effectiveRoles)
+    const access = body.role === 'user' ? { siteIds: [], views: null } : sitesOn() ? { siteIds: body.siteIds, views: body.views } : {};
     const done = await withTx(pool, async (c) => {
       const { sites, views } = await setStaffAccess(c, req, id, access);
       const roles: Role[] = body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user'];

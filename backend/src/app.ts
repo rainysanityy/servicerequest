@@ -17,6 +17,7 @@ import { documentRoutes } from './routes/documents.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
 import { siteRoutes } from './routes/sites.js';
+import { setSitesOn } from './siteSwitch.js';
 import { grafanaRoutes } from './routes/grafana.js';
 import { linkRoutes } from './routes/links.js';
 import { announcementRoutes } from './routes/announcement.js';
@@ -48,6 +49,8 @@ export interface BuildOptions {
   /** Empfang des TLS-Zertifikats, das die Werkbank ausrollt (clientId leer = aus) */
   werkbankPush?: { clientId: string; allowCidr: string };
   /** Inaktive Konten: Sperre/Löschung nach n Tagen (0 = aus) – nur zur Anzeige in der Verwaltung */
+  /** Mehrere Dienststellen (SITES_ENABLED); Vorgabe: aus, siehe siteSwitch.ts */
+  sites?: boolean;
   lifecycle?: { lockDays: number; deleteDays: number };
   /** Sicherheits-Audit (Administration → Sicherheit) */
   securityAudit?: AuditOptions;
@@ -59,6 +62,7 @@ export interface BuildOptions {
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
+  setSitesOn(opts.sites === true);
   const app = Fastify({
     logger: {
       level: opts.logLevel ?? 'info',

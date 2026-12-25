@@ -137,7 +137,7 @@ export default function Statistics() {
           <h1 className="headline-l">Statistik</h1>
           <p className="muted body-m">
             {a ? 'Service, Support-Betrieb und Verwaltung' : s ? 'Service und Support-Betrieb' : 'Service-Kennzahlen und Ihre eigenen Anfragen'}
-            {data?.siteName ? <> · <strong>{data.siteName}</strong></> : null}
+            {me.multiSite && data?.siteName ? <> · <strong>{data.siteName}</strong></> : null}
           </p>
         </div>
         <div className="row wrap">

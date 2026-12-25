@@ -5,7 +5,8 @@ import { DEFAULT_LOCK_MESSAGE, getAccessLock, invalidatePilot, saveAccessLock } 
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx, type DbClient } from '../db.js';
-import { assertManages, contentSites } from '../siteAccess.js';
+import { assertManages, contentSites, mainSite } from '../siteAccess.js';
+import { sitesOn } from '../siteSwitch.js';
 import { notFound, text, uuid } from '../util.js';
 
 /** Hinweisbanner: eines für alle (portal_settings 'announcement') und je Dienststelle eines (sites.announcement). */
@@ -34,7 +35,7 @@ async function readSites(db: DbClient, sites: string[]): Promise<(Announcement &
   const { rows } = await db.query<{ name: string; announcement: Announcement }>(
     `SELECT name, announcement FROM sites WHERE announcement IS NOT NULL AND id = ANY($1::uuid[])
       ORDER BY sort_order, lower(name)`, [sites]);
-  return rows.map((r) => ({ ...r.announcement, site: r.name }));
+  return rows.map((r) => ({ ...r.announcement, site: sitesOn() ? r.name : '' }));
 }
 
 /** Neuigkeiten (Knopf „Neuigkeiten“): nur Einträge der letzten N Tage anzeigen, 0 = alle. */
@@ -146,7 +147,11 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
   });
 
   const readFor = async (db: DbClient, siteId: string | null): Promise<Announcement | null> => {
-    if (!siteId) return read(db);
+    // Ohne Dienststellen gibt es ein Hinweisbanner; ein vorher nur für den Hauptstandort gesetztes bleibt so änderbar
+    if (!siteId) {
+      const a = await read(db);
+      return sitesOn() || isActive(a) ? a : readFor(db, (await mainSite(db)).id);
+    }
     const row = (await db.query<{ announcement: Announcement | null }>('SELECT announcement FROM sites WHERE id = $1', [siteId])).rows[0];
     if (!row) throw notFound();
     return row.announcement;
@@ -174,6 +179,7 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
           `INSERT INTO portal_settings (key, value) VALUES ('announcement', $1)
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
           [JSON.stringify(body.text ? body : { text: '', level: 'info', until: null })]);
+        if (!sitesOn()) await c.query('UPDATE sites SET announcement = NULL WHERE id = $1', [(await mainSite(c)).id]);
       }
       await writeAudit(c, req, {
         action: body.text ? 'admin.announcement.update' : 'admin.announcement.clear', entityType: 'settings', entityId: 'announcement',

@@ -35,7 +35,7 @@ export default function SupportUsers() {
   }, [q]);
 
   const blocked = (u: Row): string | null => {
-    if (!canReset) return 'Die UHD-Rolle Ihrer Dienststelle darf Konten nur ansehen';
+    if (!canReset) return `${me.multiSite ? 'Die UHD-Rolle Ihrer Dienststelle' : 'Das UHD'} darf Konten nur ansehen`;
     if (u.id === me.sub) return 'Eigenes Passwort über Ihr Konto ändern';
     if (!isAdmin && u.role !== 'user') return 'Konten von UHD und Administration setzt nur die Administration zurück';
     return null;
@@ -102,7 +102,7 @@ export default function SupportUsers() {
         </>
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
       </> : null}
-      {!canList && !canApprovers ? <EmptyState icon="lock" title="Kein Zugriff"><p>Die UHD-Rolle Ihrer Dienststelle hat dieses Recht nicht. Die Administration kann es ändern.</p></EmptyState> : null}
+      {!canList && !canApprovers ? <EmptyState icon="lock" title="Kein Zugriff"><p>{me.multiSite ? 'Die UHD-Rolle Ihrer Dienststelle' : 'Das UHD'} hat dieses Recht nicht. Die Administration kann es ändern.</p></EmptyState> : null}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
       {del ? <DeleteAccountDialog user={del} onClose={() => setDel(null)} onDeleted={() => { setDel(null); list.reload(); }} /> : null}

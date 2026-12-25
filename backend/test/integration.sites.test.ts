@@ -97,7 +97,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       },
     } as unknown as WerkbankClient;
     app = await buildApp({
-      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, kc, werkbank, werkbankPush: { clientId: 'werkbank-admin-api', allowCidr: '' },
+      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, sites: true, kc, werkbank, werkbankPush: { clientId: 'werkbank-admin-api', allowCidr: '' },
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();

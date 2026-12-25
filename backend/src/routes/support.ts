@@ -8,7 +8,8 @@ import {
   addEvent, lockTicketForSupport, markFirstResponse, TICKET_LIST_COLUMNS, TICKET_LIST_JOINS,
 } from '../ticketService.js';
 import { assertAssignable, assertTicketRight, contentSql, requireRight, scopeOf, seesSite, siteIds, siteSql } from '../siteAccess.js';
-import { unassignHidden } from '../sites.js';
+import { SITES_OFF, unassignHidden } from '../sites.js';
+import { sitesOn } from '../siteSwitch.js';
 import { conflict, HttpError, likeEscape, notFound, pagination, priority, uuid } from '../util.js';
 import { slaFor } from '../workflow.js';
 import { applySolution, type Solution } from './qol.js';
@@ -168,6 +169,7 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
 
   // ---- An eine andere Dienststelle weitergeben ------------------------------
   app.post('/api/support/tickets/:id/site', { preHandler: requireRight(pool, 'transfer', 'write') }, async (req) => {
+    if (!sitesOn()) throw new HttpError(409, SITES_OFF, 'sites_off');
     const user = mustUser(req);
     const { id } = IdParam.parse(req.params);
     const body = SiteBody.parse(req.body);

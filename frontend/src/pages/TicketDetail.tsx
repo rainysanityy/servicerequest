@@ -53,7 +53,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const forSite = (x: { site_id: string | null }) => !x.site_id || x.site_id === detail.data?.ticket.site_id;
   // Lager der Admin-Werkbank (nur wenn gekoppelt; sonst enabled=false und nichts wird angezeigt)
   const siteId = detail.data?.ticket.site_id;
-  const stock = useStock(!!support && support.stock !== 'none' && !!siteId, siteId);
+  const stock = useStock(!!support && support.stock !== 'none' && (!me.multiSite || !!siteId), me.multiSite ? siteId : undefined);
   const [stockVersion, setStockVersion] = useState(0);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
@@ -285,7 +285,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
             <dl className="kv">
               <div className="kv-row"><dt>Status</dt><dd>{t.status_label}</dd></div>
               <div className="kv-row"><dt>Priorität</dt><dd>{PRIORITY_LABEL[t.priority]}</dd></div>
-              {t.site_name || showSupportPanel ? <div className="kv-row"><dt>Dienststelle</dt><dd>{t.site_name ?? 'noch nicht zugeordnet'}</dd></div> : null}
+              {me.multiSite && (t.site_name || showSupportPanel) ? <div className="kv-row"><dt>Dienststelle</dt><dd>{t.site_name ?? 'noch nicht zugeordnet'}</dd></div> : null}
               <div className="kv-row"><dt>Angefragt von</dt><dd>{t.requester_name}{t.requester_email ? <><br /><span className="body-s muted">{t.requester_email}</span></> : null}</dd></div>
               <div className="kv-row"><dt>Bearbeitung</dt><dd>{t.assignee_name ?? 'Noch nicht zugewiesen'}</dd></div>
               {showSupportPanel ? <div className="kv-row"><dt>Reaktion bis</dt><dd>{fmtDateTime(t.response_due_at)}{t.first_response_at ? ' ✓' : ''}</dd></div> : null}
@@ -328,7 +328,7 @@ function SiteTransfer({ ticketId, version, siteId, siteName, onDone }: {
   const sites = useApi(() => api.get<{ items: SiteRef[] }>('/api/sites'), []);
   const s = useSaver();
   const targets = (sites.data?.items ?? []).filter((x) => x.id !== siteId);
-  if (!targets.length) return null;
+  if (!me.multiSite || !targets.length) return null;
   const target = targets.find((x) => x.id === to);
   const keeps = me.seesAllSites || me.viewSites.some((x) => x.id === to);
   const submit = () => {

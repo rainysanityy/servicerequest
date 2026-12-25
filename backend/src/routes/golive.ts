@@ -5,6 +5,7 @@ import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
+import { sitesOn } from '../siteSwitch.js';
 import { runSecurityAudit, type AuditOptions } from '../securityAudit.js';
 
 /**
@@ -83,9 +84,9 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
   }
 
   // ---- Dienststellen: jede wählbare Dienststelle braucht jemanden, der die Tickets sieht
-  const noUhd = await q<{ name: string }>(
+  const noUhd = !sitesOn() ? [] : await q<{ name: string }>(
     `SELECT s.name FROM sites s WHERE s.active AND NOT EXISTS (SELECT 1 FROM user_sites us WHERE us.site_id = s.id) ORDER BY s.sort_order`);
-  add({ id: 'sites', title: 'Jede Dienststelle hat einen UHD', status: noUhd.length ? 'warn' : 'ok', link: '/admin/dienststellen',
+  if (sitesOn()) add({ id: 'sites', title: 'Jede Dienststelle hat einen UHD', status: noUhd.length ? 'warn' : 'ok', link: '/admin/dienststellen',
     detail: noUhd.length ? `ohne UHD-Konto: ${noUhd.map((s) => s.name).join(', ')}` : 'alle wählbaren Dienststellen haben UHD-Konten',
     hint: noUhd.length ? 'UHD-Konten zuordnen; bis dahin sieht nur die Administration die Tickets dieser Dienststellen' : undefined });
 

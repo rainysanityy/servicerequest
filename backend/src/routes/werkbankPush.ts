@@ -23,7 +23,8 @@ import { z } from 'zod';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { withTx } from '../db.js';
-import { createSite, deleteSite, keepOneActive, nameTaken, syncAccess } from '../sites.js';
+import { createSite, deleteSite, keepOneActive, nameTaken, SITES_OFF, syncAccess } from '../sites.js';
+import { sitesOn } from '../siteSwitch.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 import { invalidateSchedule } from '../workflow.js';
 import { invalidateAssistant } from './assistant.js';
@@ -122,7 +123,10 @@ export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOp
   });
 
   const sites = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
-  const siteAuth = (req: FastifyRequest) => authenticate(req, { action: 'admin.site.push', entityType: 'site' });
+  const siteAuth = async (req: FastifyRequest) => {
+    await authenticate(req, { action: 'admin.site.push', entityType: 'site' });
+    if (!sitesOn()) throw new HttpError(409, SITES_OFF, 'sites_off');
+  };
 
   app.post(`${PUSH_PREFIX}sites`, sites, async (req, reply) => {
     await siteAuth(req);

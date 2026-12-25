@@ -30,7 +30,7 @@ const LEVEL: Record<Level, string> = { none: 'Aus', read: 'Ansehen', write: 'Bea
 const AREAS: { key: RightArea; label: string; hint: string; levels: [Level, string][] }[] = [
   { key: 'accounts', label: 'Konten', hint: 'Konten finden; mit „Bearbeiten“ Passwort und Zwei-Faktor zurücksetzen.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', LEVEL.write]] },
   { key: 'approvers', label: 'Abteilungsleitungen', hint: 'Mit „Bearbeiten“ freischalten, ablehnen und entziehen.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', LEVEL.write]] },
-  { key: 'stats', label: 'Support-Statistik', hint: 'Kennzahlen und Prognose der eigenen Dienststelle; dazu der XML-Export.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', 'Ansehen + Export']] },
+  { key: 'stats', label: 'Support-Statistik', hint: 'Kennzahlen und Prognose, dazu der XML-Export.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', 'Ansehen + Export']] },
   { key: 'stock', label: 'Lager der Werkbank', hint: 'Bestände sehen; mit „Ausbuchen“ aus dem Ticket ausgeben.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', 'Ausbuchen']] },
   { key: 'onbehalf', label: 'Ticket für andere anlegen', hint: 'Zum Beispiel nach einem Anruf.', levels: [['none', LEVEL.none], ['write', 'An']] },
   { key: 'transfer', label: 'Ticket weitergeben', hint: 'An eine andere Dienststelle, etwa bei falscher Auswahl.', levels: [['none', LEVEL.none], ['write', 'An']] },
@@ -117,6 +117,14 @@ export function SitesAdmin() {
       <Route path=":siteId/*" element={<SiteDetail d={d} loading={info.loading} reload={info.reload} />} />
     </Routes>
   );
+}
+
+/** Ohne Dienststellen (me.multiSite): Rechte des UHD, gespeichert beim Hauptstandort. */
+export function UhdRightsAdmin() {
+  const info = useApi(() => api.get<SitesInfo>('/api/admin/sites'), []);
+  const d = info.data;
+  if (!d) return info.loading ? <ListSkeleton rows={4} /> : <ErrorBanner error={info.error} />;
+  return <div className="stack"><SiteRights items={d.items} reload={info.reload} /><LinksForUsers value={d.linksForUsers} reload={info.reload} /></div>;
 }
 
 /* =============================================================== Übersicht */
@@ -406,6 +414,8 @@ function SiteTeam({ x, accounts, reload }: { x: SiteRow; accounts: StaffAccount[
 
 /* =============================================================== Rechte und Konten */
 function SiteRights({ items, reload }: { items: SiteRow[]; reload: () => void }) {
+  const { me } = useAuth();
+  const areas = me.multiSite ? AREAS : AREAS.filter((a) => a.key !== 'transfer');
   const s = useSaver();
   const saved = useMemo(() => Object.fromEntries(items.map((x) => [x.id, x.rights])), [items]);
   const [draft, setDraft] = useState<Record<string, Rights>>(saved);
@@ -413,19 +423,20 @@ function SiteRights({ items, reload }: { items: SiteRow[]; reload: () => void })
   const changed = items.filter((x) => AREAS.some((a) => draft[x.id] && draft[x.id]![a.key] !== x.rights[a.key]));
   return (
     <section className="card stack" aria-labelledby="rights-title">
-      <h3 id="rights-title" className="title-l row gap-sm"><Icon name="shield_lock" /> Rechte je UHD-Rolle</h3>
-      <p className="body-m muted">Jede Dienststelle hat eine eigene UHD-Rolle. Rechte gelten sofort, der Menüpunkt ändert sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, im Ticket das der Ticket-Dienststelle. Admins haben an ihren Dienststellen immer alle Rechte.</p>
+      <h3 id="rights-title" className="title-l row gap-sm"><Icon name="shield_lock" /> {me.multiSite ? 'Rechte je UHD-Rolle' : 'Rechte des UHD'}</h3>
+      <p className="body-m muted">{me.multiSite ? 'Jede Dienststelle hat eine eigene UHD-Rolle. ' : ''}Rechte gelten sofort, der Menüpunkt ändert sich bei den Betroffenen nach dem Neuladen.{me.multiSite
+        ? ' Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, im Ticket das der Ticket-Dienststelle. Admins haben an ihren Dienststellen immer alle Rechte.' : ' Admins haben immer alle Rechte.'}</p>
       <ErrorBanner error={s.error} />
       <div className="table-wrap"><table className="data rights-table">
-        <thead><tr><th scope="col">Bereich</th>{items.map((x) => <th key={x.id} scope="col">UHD {x.name}</th>)}</tr></thead>
-        <tbody>{AREAS.map((a) => (
+        <thead><tr><th scope="col">Bereich</th>{items.map((x) => <th key={x.id} scope="col">{me.multiSite ? `UHD ${x.name}` : 'Recht'}</th>)}</tr></thead>
+        <tbody>{areas.map((a) => (
           <tr key={a.key}>
             <th scope="row">{a.label}<span className="body-s muted">{a.hint}</span></th>
             {items.map((x) => {
               const v = (draft[x.id] ?? x.rights)[a.key];
               return (
                 <td key={x.id}>
-                  <select className={`select small${v === 'none' ? ' off' : ''}`} aria-label={`${a.label}: UHD ${x.name}`} value={v} disabled={s.busy}
+                  <select className={`select small${v === 'none' ? ' off' : ''}`} aria-label={me.multiSite ? `${a.label}: UHD ${x.name}` : a.label} value={v} disabled={s.busy}
                     onChange={(e) => setDraft((c) => ({ ...c, [x.id]: { ...(c[x.id] ?? x.rights), [a.key]: e.target.value as Level } }))}>
                     {a.levels.map(([l, label]) => <option key={l} value={l}>{label}</option>)}
                   </select>

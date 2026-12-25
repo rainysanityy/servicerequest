@@ -11,6 +11,8 @@ export interface Me {
   roles: Role[];
   /** Recht auf die Seite „Links“ */
   links: Level;
+  /** false: Mehrere Dienststellen sind ausgeschaltet (SITES_ENABLED), nirgends steht eine */
+  multiSite: boolean;
   /** Dienststellen, denen das UHD- bzw. Admin-Konto zugeordnet ist */
   sites: SiteRef[];
   /** alle Dienststellen, die das Konto einsieht (eigene und freigegebene); leer bei seesAllSites */

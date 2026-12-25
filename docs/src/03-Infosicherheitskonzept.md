@@ -1,13 +1,17 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
 ---
 
 # Einleitung
+
+::: info
+**Mehrere Dienststellen sind standardmäßig ausgeschaltet** (`SITES_ENABLED=0`, siehe Betriebskonzept). Aussagen zu Dienststellen, Einsicht je Person und zur Rolle `site-admin` gelten nur bei eingeschalteter Funktion. Ausgeschaltet sehen UHD und Administration alle Tickets und Konten; schon eingerichtete Beschränkungen einzelner Konten bleiben wirksam.
+:::
 
 ## Zweck
 
@@ -365,3 +369,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.12 | Dezember 2026 | Einsicht in andere Dienststellen je Konto beschränkbar (R30, RBAC, Objektberechtigung) | ISB (ausstehend) |
 | 1.13 | Dezember 2026 | Einsicht in andere Dienststellen nur noch für den *Hauptstandort*, Schalter je Dienststelle entfallen (R30, RBAC, Objektberechtigung) | ISB (ausstehend) |
 | 1.14 | Dezember 2026 | Dienststelle bei der Selbstregistrierung, Namen der Dienststellen ohne Anmeldung abrufbar | ISB (ausstehend) |
+| 1.15 | Dezember 2026 | Mehrere Dienststellen standardmäßig ausgeschaltet; vorhandene Beschränkungen bleiben wirksam | ISB (ausstehend) |

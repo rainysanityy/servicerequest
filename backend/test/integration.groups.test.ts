@@ -83,7 +83,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     // Profile anlegen (erste Anmeldung)
     for (const u of [anna, ben, mia, dave, udo]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
     siteId = (await pool.query<{ id: string }>('SELECT id FROM sites WHERE active ORDER BY sort_order LIMIT 1')).rows[0]!.id;
-    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2)', [udo.sub, siteId]);
+    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [udo.sub, siteId]);
     // mia und dave sind freigeschaltete Abteilungsleitungen (Freischaltung durch UHD)
     await pool.query(
       `INSERT INTO approver_verifications (sub, state, department, decided_by_sub, decided_at)
@@ -92,6 +92,8 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   });
 
   afterAll(async () => {
+    // Ohne Dienststellen kommen UHD und Admins von selbst zum Hauptstandort; andere Testdateien erwarten Konten ohne Zuordnung
+    await pool?.query('DELETE FROM user_sites');
     await app?.close();
     await pool?.end();
   });
@@ -483,9 +485,6 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const granted = (await notes(ben)).find((n) => n.kind === 'approver_approved');
     expect(granted?.ticket_id).toBeNull();
     expect(granted?.link).toBe('/freigaben');
-    // Vorschläge im Antrag: Abteilungsleitungen der eigenen Dienststelle
-    const site = (await call(anna, 'GET', '/api/sites')).body['items'][0].id as string;
-    for (const u of [anna, ben]) expect((await call(u, 'PUT', '/api/me/site', { siteId: site })).status).toBe(200);
     expect(((await call(anna, 'GET', '/api/approvers')).body['items'] as { email: string }[]).map((i) => i.email)).toContain(ben.email);
     // jetzt darf ben entscheiden
     expect((await call(ben, 'GET', '/api/approvals')).body['pending']).toHaveLength(1);

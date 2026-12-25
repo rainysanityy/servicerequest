@@ -51,6 +51,8 @@ const EnvSchema = z.object({
   // Zertifikat von der Werkbank ausrollen lassen (Push): Keycloak-Client der Werkbank (leer = aus), optional nur deren IP
   WERKBANK_PUSH_CLIENT_ID: z.string().regex(/^[A-Za-z0-9._-]{0,64}$/).default(''),
   WERKBANK_PUSH_ALLOW_CIDR: z.string().regex(/^[0-9a-fA-F.:/, ]{0,300}$/).default(''),
+  // Mehrere Dienststellen mit eigenem UHD, eigenen Zeiten und Inhalten (1 = an); aus = ein Standort (siteAccess.ts)
+  SITES_ENABLED: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(1).default(0)),
   // TLS-Zertifikat per Admin-Oberfläche (Volume "tls", vom Proxy gelesen)
   TLS_DIR: z.string().min(1).default('/tls'),
   // Bericht der Server-Prüfung (vom Host stündlich erzeugt, nur lesend eingebunden)

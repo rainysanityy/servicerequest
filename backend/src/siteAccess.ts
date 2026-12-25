@@ -16,7 +16,14 @@ import { z } from 'zod';
 import { hasRole, mustUser, type AuthUser } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
+import { sitesOn } from './siteSwitch.js';
 import { forbidden, HttpError } from './util.js';
+
+/** Hauptstandort; jede Installation hat genau einen (Migration 028) */
+export async function mainSite(db: DbClient): Promise<{ id: string; name: string; active: boolean }> {
+  return (await db.query<{ id: string; name: string; active: boolean }>(
+    'SELECT id, name, active FROM sites ORDER BY sees_all DESC, sort_order, lower(name) LIMIT 1')).rows[0]!;
+}
 
 export type Level = 'none' | 'read' | 'write';
 const RANK: Record<Level, number> = { none: 0, read: 1, write: 2 };
@@ -120,8 +127,9 @@ export const siteSql = (param: number, alias = 't') =>
 /** Wie siteSql, aber für Inhalte (Lösungen, Vorlagen, Links): ohne Dienststelle gelten sie für alle. */
 export const contentSql = (param: number, alias = 't') => `(${alias}.site_id IS NULL OR ${siteSql(param, alias)})`;
 
-/** Feste Dienststelle der Person; null = noch nicht gewählt. */
+/** Feste Dienststelle der Person; null = noch nicht gewählt. Ohne Dienststellen für alle der Hauptstandort. */
 export async function homeSite(db: DbClient, sub: string): Promise<{ id: string; name: string; active: boolean } | null> {
+  if (!sitesOn()) return mainSite(db);
   return (await db.query<{ id: string; name: string; active: boolean }>(
     'SELECT s.id, s.name, s.active FROM user_profiles p JOIN sites s ON s.id = p.home_site_id WHERE p.sub = $1', [sub])).rows[0] ?? null;
 }

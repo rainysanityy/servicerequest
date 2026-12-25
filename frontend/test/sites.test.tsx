@@ -19,7 +19,8 @@ vi.mock('../src/components/Notifications', () => ({ useNotifications: () => ({ u
 
 const haupt = { id: 's1', name: 'Hauptstandort' }, neben = { id: 's2', name: 'Nebenstandort' };
 const both = { items: [haupt, neben] };
-const uhd: Me = { ...testUser, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], viewSites: [haupt], rights: rights('write') };
+const multi: Me = { ...testUser, multiSite: true };
+const uhd: Me = { ...multi, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], viewSites: [haupt], rights: rights('write') };
 const admin: Me = { ...uhd, roles: ['user', 'first-level', 'admin'], sites: [], seesAllSites: true };
 const siteAdmin: Me = { ...uhd, roles: ['user', 'first-level', 'site-admin'], sites: [neben], viewSites: [neben] };
 const row = (s: typeof haupt, over = {}) => ({
@@ -27,7 +28,7 @@ const row = (s: typeof haupt, over = {}) => ({
   phone: '4711', hours: 'Mo–Fr 08:00–16:00', hours_checked: true, sla_checked: true, announcement: false, solutions: 0, templates: 0, links: 0, ...over,
 });
 
-beforeEach(() => { auth.me = testUser; });
+beforeEach(() => { auth.me = multi; });
 
 describe('Administration → Dienststellen', () => {
   const uwe = { sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'], views: null as string[] | null };
@@ -277,7 +278,7 @@ describe('Dienststelle im Antrag', () => {
   });
 
   it('die eigene Dienststelle ist vorausgewählt und änderbar', async () => {
-    auth.me = { ...testUser, homeSite: neben };
+    auth.me = { ...multi, homeSite: neben };
     const { calls } = mockApi({ 'GET /api/catalog/items/maus': item, 'GET /api/sites': both, 'POST /api/tickets': { id: 't1', number: 'SR-1', visible: true } });
     renderForm();
     const site = await screen.findByLabelText(/Dienststelle/);
@@ -321,13 +322,14 @@ describe('Dienststelle im Antrag', () => {
   });
 });
 
+const ticket = {
+  id: 't1', number: 'SR-1', title: 'Maus defekt', status: 'new', status_label: 'Neu', status_color: 'primary', is_final: false, priority: 'medium',
+  category_id: 'hw', category_name: 'Hardware', item_name: 'Maus', catalog_item_id: null, requester_sub: 'u-1', requester_name: 'Anna Müller', assignee_sub: null, assignee_name: null,
+  response_due_at: null, due_at: null, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z', resolved_at: null, closed_at: null, version: 3, overdue: false,
+  beneficiary_mode: 'self', beneficiary_count: 0, description: '', form_data: {}, form_schema: null, first_response_at: null, anonymized: false, site_id: 's1', site_name: 'Hauptstandort',
+};
+
 describe('Ticket im Support', () => {
-  const ticket = {
-    id: 't1', number: 'SR-1', title: 'Maus defekt', status: 'new', status_label: 'Neu', status_color: 'primary', is_final: false, priority: 'medium',
-    category_id: 'hw', category_name: 'Hardware', item_name: 'Maus', catalog_item_id: null, requester_sub: 'u-1', requester_name: 'Anna Müller', assignee_sub: null, assignee_name: null,
-    response_due_at: null, due_at: null, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z', resolved_at: null, closed_at: null, version: 3, overdue: false,
-    beneficiary_mode: 'self', beneficiary_count: 0, description: '', form_data: {}, form_schema: null, first_response_at: null, anonymized: false, site_id: 's1', site_name: 'Hauptstandort',
-  };
   const detail = (support: unknown, over = {}) => ({ ticket: { ...ticket, ...over }, viewer: 'support', beneficiaries: [], comments: [], events: [], allowedTransitions: [], approval: null, canComment: true, canInternalComment: !!support, support });
   const agents = [
     { sub: 'a1', display_name: 'Admin Ada', email: null, site_ids: null },
@@ -402,5 +404,57 @@ describe('Ticket im Support', () => {
     renderRoute('/konten', '/konten', <SupportUsers />);
     expect(await screen.findByRole('button', { name: /Passwort/ })).toBeDisabled();
     expect(calls.some((c) => c.path === '/api/support/approvers')).toBe(false);
+  });
+});
+
+describe('Ohne Dienststellen (multiSite aus)', () => {
+  const single: Me = { ...admin, multiSite: false, homeSite: haupt, homeChoices: [haupt] };
+  const wrong = () => expect(document.body.textContent).not.toMatch(/Dienststelle|standort/i);
+
+  it('Administration: Rechte des UHD statt Dienststellen, Rolle vergeben ohne Zuordnung', async () => {
+    auth.me = single;
+    const { calls } = mockApi({
+      'GET /api/admin/sites': { items: [row(haupt)], accounts: [], linksForUsers: 'read', openWithoutSite: 0, werkbankUrl: null, leftovers: { tickets: 0, content: 0, accounts: [] } },
+      'PUT /api/admin/sites/s1/rights': rights('write'),
+    });
+    renderRoute('/admin/dienststellen', '/admin/*', <Admin />);
+    await userEvent.selectOptions(await screen.findByLabelText('Support-Statistik'), 'none');
+    expect(screen.getAllByRole('link', { name: 'Rechte des UHD' })).not.toHaveLength(0);
+    expect(screen.queryByLabelText('Ticket weitergeben')).toBeNull();
+    wrong();
+    await userEvent.click(screen.getByRole('button', { name: 'Rechte speichern' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.path).toBe('/api/admin/sites/s1/rights'));
+  });
+
+  it('Benutzer & Rollen: Rolle ändern fragt nicht nach einer Dienststelle', async () => {
+    auth.me = single;
+    const user = { id: 'u-5', username: '6', name: 'Bert Blau', email: null, enabled: true, role: 'user', homeSite: null, createdAt: null, lastLoginAt: null, otp: true, otpPending: false };
+    const { calls } = mockApi({
+      'GET /api/admin/users/status': { enabled: true }, 'GET /api/admin/sites': { items: [row(haupt)], accounts: [] },
+      'GET /api/admin/users': { items: [user], total: 1, page: 1, pageSize: 20, counts: {} }, 'PUT /api/admin/users/u-5/role': {},
+    });
+    renderRoute('/admin/rollen', '/admin/*', <Admin />);
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Rolle für Bert Blau' })).getByRole('button', { name: 'UHD' }));
+    wrong();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ role: 'first-level', reason: '' }));
+  });
+
+  it('nennt der Administration, was noch an anderen Dienststellen hängt', async () => {
+    auth.me = single;
+    mockApi({
+      'GET /api/admin/system': { counts: {}, version: '1', node: '22', database: '17', uptimeSeconds: 1, migrations: [], retention: {} },
+      'GET /api/admin/sites': { items: [row(haupt)], accounts: [], leftovers: { tickets: 2, content: 1, accounts: ['Nele Nord'] } },
+    });
+    renderRoute('/admin', '/admin/*', <Admin />);
+    expect(await screen.findByText(/Nele Nord: sieht weiterhin nur/)).toBeInTheDocument();
+  });
+
+  it('Queue ohne Auswahl und ohne Standort am Ticket', async () => {
+    auth.me = { ...single, roles: ['user', 'first-level'] };
+    mockApi({ 'GET /api/support/tickets': { items: [ticket], total: 1, page: 1, pageSize: 20 } });
+    renderRoute('/support?site=s2', '/support', <SupportQueue />);
+    await screen.findByText('Maus defekt');
+    wrong();
   });
 });

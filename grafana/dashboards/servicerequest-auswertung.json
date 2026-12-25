@@ -38,6 +38,7 @@
    {
     "name": "site",
     "label": "Dienststelle",
+    "hide": 2,
     "type": "query",
     "datasource": {
      "type": "grafana-postgresql-datasource",

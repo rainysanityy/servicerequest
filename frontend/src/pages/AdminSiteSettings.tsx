@@ -68,6 +68,7 @@ function SiteScopeField({ id, value, onChange }: { id: string; value: string | n
 
 /** Mit site nur der Hinweis dieser Dienststelle, sonst mit Auswahl. */
 export function AnnouncementAdmin({ site }: { site?: SiteRef }) {
+  const { me } = useAuth();
   const { all, sites } = useManagedSites();
   const [picked, setPicked] = useState<string | null>(null);
   // Portal-Administration: zuerst der Hinweis für alle; sonst nur die eigenen Dienststellen
@@ -92,7 +93,7 @@ export function AnnouncementAdmin({ site }: { site?: SiteRef }) {
         <h2 id="ann-title" className="title-l row"><Icon name="notifications" /> Hinweisbanner</h2>
         {cur.data ? <span className={`chip ${cur.data.active ? 'tone-success' : 'tone-neutral'}`}>{cur.data.active ? 'wird angezeigt' : 'aus'}</span> : null}
       </div>
-      <p className="body-m muted">Banner über jeder Seite, z. B. bei einer Störung. Ein Hinweis einer Dienststelle erscheint nur bei deren Mitarbeitenden, zusätzlich zum Hinweis für alle.</p>
+      <p className="body-m muted">Banner über jeder Seite, z. B. bei einer Störung.{me.multiSite ? ' Ein Hinweis einer Dienststelle erscheint nur bei deren Mitarbeitenden, zusätzlich zum Hinweis für alle.' : ''}</p>
       {sites.length > 1 && !site ? (
         <div className="field"><label htmlFor="ann-site">Für wen?</label>
           <select id="ann-site" className="select" value={siteId} onChange={(e) => setPicked(e.target.value)}>
@@ -130,6 +131,7 @@ export function AnnouncementAdmin({ site }: { site?: SiteRef }) {
 /* =============================================================== SLA */
 interface Sla { priority: Priority; name: string; response_minutes: number; resolution_minutes: number; business_hours_only: boolean }
 export function SlaAdmin({ site }: { site: SiteRef }) {
+  const { me } = useAuth();
   const sla = useApi(() => api.get<Sla[]>('/api/admin/sla', { siteId: site.id }), [site.id]);
   const [rows, setRows] = useState<Sla[]>([]);
   const s = useSaver();
@@ -141,7 +143,7 @@ export function SlaAdmin({ site }: { site: SiteRef }) {
       <ErrorBanner error={sla.error ?? s.error} />
       <ServiceHoursAdmin site={site} />
       <h2 className="headline-s">SLA-Fristen</h2>
-      <p className="body-m muted">Fristen je Priorität in Minuten für Tickets an {site.name}.</p>
+      <p className="body-m muted">Fristen je Priorität in Minuten{me.multiSite ? ` für Tickets an ${site.name}` : ''}.</p>
       <Help>„Nur Geschäftszeiten“ zählt nur die oben eingetragenen Servicezeiten. Änderungen gelten für neu erstellte bzw. neu priorisierte Tickets.</Help>
       <div className="table-wrap"><table className="data">
         <thead><tr><th>Priorität</th><th>Bezeichnung</th><th>Reaktion (min)</th><th>Lösung (min)</th><th>Nur Geschäftszeiten</th><th /></tr></thead>
@@ -189,6 +191,7 @@ function rangeError(ranges: HoursRange[]): string | null {
 }
 
 function ServiceHoursAdmin({ site }: { site: SiteRef }) {
+  const { me } = useAuth();
   const hours = useApi(() => api.get<Hours>('/api/admin/service-hours', { siteId: site.id }), [site.id]);
   const [phone, setPhone] = useState('');
   const [days, setDays] = useState<HoursDay[]>([]);
@@ -223,7 +226,7 @@ function ServiceHoursAdmin({ site }: { site: SiteRef }) {
         <h2 id="hours-title" className="headline-s">Servicezeiten</h2>
         {hours.data ? <span className={`chip ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt geöffnet' : hours.data.closedToday ? `heute geschlossen (${hours.data.closedToday})` : 'jetzt geschlossen'}</span> : null}
       </div>
-      <p className="body-m muted">Wann der Service Desk {site.name} erreichbar ist – je Tag ein oder mehrere Zeitfenster.</p>
+      <p className="body-m muted">Wann der Service Desk{me.multiSite ? ` ${site.name}` : ''} erreichbar ist – je Tag ein oder mehrere Zeitfenster.</p>
       <Help>Z. B. 07:30–12:00 und 13:00–16:00 für eine Mittagspause. Die Zeiten stehen auf der Startseite bei „Dringende Störung?“ und gelten für SLA-Fristen mit „Nur Geschäftszeiten“.</Help>
       <ErrorBanner error={hours.error ?? s.error} />
       {hours.loading ? <ListSkeleton rows={3} /> : (
@@ -298,7 +301,7 @@ function ServiceHoursAdmin({ site }: { site: SiteRef }) {
           <div className="field">
             <label htmlFor="hours-phone">Telefon des Service Desks</label>
             <input id="hours-phone" className="input" maxLength={60} value={phone} placeholder={getRuntimeConfig()?.supportPhone ?? ''} onChange={(e) => setPhone(e.target.value)} />
-            <span className="supporting">Steht auf der Startseite der Mitarbeitenden dieser Dienststelle. Leer: die Nummer aus der Installation.</span>
+            <span className="supporting">Steht auf der Startseite{me.multiSite ? ' der Mitarbeitenden dieser Dienststelle' : ''}. Leer: die Nummer aus der Installation.</span>
           </div>
           <div className="field">
             <label htmlFor="hours-note">Hinweis (optional)</label>
@@ -353,7 +356,7 @@ export function SolutionsAdmin({ site }: { site?: SiteRef }) {
             <span className="row between"><span className="title-m">{x.title}</span>
               {canManage(m, x.site_id) ? <button className="icon-btn" aria-label={`${x.title} bearbeiten`} onClick={() => setEdit({ ...x, active: x.active ?? true, self_service: !!x.self_service, keywords: x.keywords ?? '' })}><Icon name="edit" /></button> : null}</span>
             <span className="row wrap"><span className="chip tone-secondary">{x.category_id ?? 'alle Kategorien'}</span>
-              {m.sites.length > 1 || !m.all ? <span className="chip tone-neutral"><Icon name="building" size={14} />{m.nameOf(x.site_id)}</span> : null}
+              {m.sites.length > 1 || !m.all || (x.site_id && x.site_id !== m.sites[0]?.id) ? <span className="chip tone-neutral"><Icon name="building" size={14} />{m.nameOf(x.site_id)}</span> : null}
               {x.self_service ? <span className="chip tone-tertiary">Selbsthilfe</span> : null}
               {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}</span>
             <p className="body-m muted pre">{x.body}</p>
@@ -419,7 +422,7 @@ export function ReplyTemplatesAdmin({ site }: { site?: SiteRef }) {
                 <button className="icon-btn danger-text" aria-label={`${x.title} löschen`} onClick={() => setDel(x)}><Icon name="delete" /></button>
               </span> : null}</span>
             <span className="row wrap">
-              {m.sites.length > 1 || !m.all ? <span className="chip tone-neutral"><Icon name="building" size={14} />{m.nameOf(x.site_id)}</span> : null}
+              {m.sites.length > 1 || !m.all || (x.site_id && x.site_id !== m.sites[0]?.id) ? <span className="chip tone-neutral"><Icon name="building" size={14} />{m.nameOf(x.site_id)}</span> : null}
               {x.active ? null : <span className="chip tone-neutral">inaktiv</span>}</span>
             <p className="body-m muted pre">{x.body}</p>
           </div>

@@ -5,6 +5,7 @@ import { cleanLine, forbidden, HttpError } from './util.js';
 import { DEFAULT_LOCK_MESSAGE, getAccessLock, isPilotUser } from './accessLock.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
+import { sitesOn } from './siteSwitch.js';
 
 export const ROLES = ['user', 'first-level', 'admin'] as const;
 /**
@@ -118,6 +119,11 @@ async function syncProfile(pool: pg.Pool, user: AuthUser): Promise<void> {
  *    verwaltet (Neuinstallation, Werksreset), bleibt es bei der vollen Administration, sonst käme niemand hinein.
  */
 export async function effectiveRoles(db: DbClient, sub: string, roles: Role[]): Promise<Role[]> {
+  // Ohne Dienststellen genügt die Rolle: Konten, die noch nirgends zugeordnet sind, kommen zum Hauptstandort
+  if (!sitesOn() && roles.some((r) => r === 'first-level' || r === 'admin')) {
+    await db.query(`INSERT INTO user_sites (sub, site_id) SELECT $1, id FROM sites
+                     WHERE sees_all AND NOT EXISTS (SELECT 1 FROM user_sites WHERE sub = $1) ON CONFLICT DO NOTHING`, [sub]);
+  }
   if (!roles.includes('admin')) return roles;
   const { rows } = await db.query<{ sees_all: boolean }>(
     'SELECT sees_all FROM staff_sites WHERE sub = $1', [sub]);

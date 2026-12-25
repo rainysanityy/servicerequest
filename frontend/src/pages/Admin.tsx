@@ -10,7 +10,7 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
-import { SitesAdmin } from './AdminSites';
+import { SitesAdmin, UhdRightsAdmin } from './AdminSites';
 import { AnnouncementAdmin, Help, ReplyTemplatesAdmin, SiteTabs, SlaAdmin, SolutionsAdmin, toLocalInput } from './AdminSiteSettings';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
@@ -35,6 +35,7 @@ function Overview() {
   const c = data.counts;
   return (
     <div className="stack">
+      <SiteLeftovers />
       <div className="kpi-row">
         <div className="stat tone-primary"><span className="label-l">Tickets gesamt</span><span className="value">{c['tickets']}</span></div>
         <div className="stat tone-tertiary"><span className="label-l">Offen</span><span className="value">{c['open_tickets']}</span></div>
@@ -65,6 +66,24 @@ function Overview() {
       </div>
       <GoLiveHint />
     </div>
+  );
+}
+
+/** Dienststellen ausgeschaltet: Was noch an anderen hängt, erreicht nicht alle. Ohne solche Reste erscheint nichts. */
+function SiteLeftovers() {
+  const { me } = useAuth();
+  const info = useApi(() => (me.multiSite ? Promise.resolve(null) : api.get<{ leftovers: { tickets: number; content: number; accounts: string[] } | null }>('/api/admin/sites')), [me.multiSite]);
+  const x = info.data?.leftovers;
+  if (!x || (!x.content && !x.accounts.length)) return null;
+  return (
+    <div className="banner tone-warning" role="status"><Icon name="info" />
+      <div><strong>Mehrere Dienststellen sind ausgeschaltet, einiges gehört aber noch zu einer anderen als dem Hauptstandort.</strong> Es bleibt erhalten:
+        <ul>
+          {x.content ? <li>{x.content} Lösungen, Vorlagen oder Links erscheinen nur bei Tickets und Personen von dort.</li> : null}
+          {x.accounts.length ? <li>{x.accounts.join(', ')}: {x.accounts.length === 1 ? 'sieht' : 'sehen'} weiterhin nur die Tickets, die für dieses Konto freigegeben waren.</li> : null}
+          {x.tickets ? <li>{x.tickets} offene Tickets sehen UHD und Administration des Hauptstandorts weiterhin.</li> : null}
+        </ul>
+        Zum Umstellen SITES_ENABLED=1 setzen, unter „Dienststellen“ neu zuordnen und wieder ausschalten (siehe Betriebskonzept).</div></div>
   );
 }
 
@@ -905,7 +924,7 @@ function UsersAdmin() {
     const p = pending;
     void s.save(
       () => (p.role
-        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason, ...(p.role !== 'user' ? grant : {}) })
+        ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason, ...(p.role !== 'user' && me.multiSite ? grant : {}) })
         : api.put(`/api/admin/users/${p.user.id}/enabled`, { enabled: !!p.enable, reason })),
       p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
       () => { setPending(null); setReason(''); list.reload(); info.reload(); sites.reload(); },
@@ -940,10 +959,10 @@ function UsersAdmin() {
           <h3 id="staff-title" className="title-l row gap-sm"><Icon name="users_group" /> UHD und Administration</h3>
           <ErrorBanner error={sites.error} />
           <div className="table-wrap"><table className="data">
-            <thead><tr><th>Person</th><th>Rolle im Portal</th><th>Dienststelle</th></tr></thead>
+            <thead><tr><th>Person</th><th>Rolle im Portal</th>{me.multiSite ? <th>Dienststelle</th> : null}</tr></thead>
             <tbody>{(sites.data?.accounts ?? []).map((a) => (
               <tr key={a.sub}><td><strong>{a.name}</strong><br /><span className="mono body-s muted">{a.username}</span></td><td>{a.admin ? 'Admin' : 'UHD'}</td>
-                <td><AccessCell a={a} items={siteList} onEdit={() => setEditSites(a)} /></td></tr>
+                {me.multiSite ? <td><AccessCell a={a} items={siteList} onEdit={() => setEditSites(a)} /></td> : null}</tr>
             ))}</tbody>
           </table></div>
         </section>
@@ -1009,7 +1028,7 @@ function UsersAdmin() {
           {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
             <>
               <div className="table-wrap"><table className="data">
-                <thead><tr><th>Person</th><th>Letzte Anmeldung</th><th>Status</th><th>Rolle und Dienststelle</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
+                <thead><tr><th>Person</th><th>Letzte Anmeldung</th><th>Status</th><th>{me.multiSite ? 'Rolle und Dienststelle' : 'Rolle'}</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
                 <tbody>{list.data.items.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
@@ -1038,7 +1057,7 @@ function UsersAdmin() {
                           </button>
                         ))}
                       </div>
-                      {u.role === 'user' ? <div className="access-cell body-s">{u.homeSite ?? <span className="muted">Noch keine Dienststelle gewählt</span>}</div>
+                      {!me.multiSite ? null : u.role === 'user' ? <div className="access-cell body-s">{u.homeSite ?? <span className="muted">Noch keine Dienststelle gewählt</span>}</div>
                         : staff(u.id) ? <AccessCell a={staff(u.id)!} items={siteList} onEdit={() => setEditSites(staff(u.id)!)} /> : <SiteCell name={u.name} />}
                     </td>
                     <td>
@@ -1093,7 +1112,7 @@ function UsersAdmin() {
       <Dialog open={!!pending} title={pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
         actions={<>
           <button className="btn text" onClick={() => setPending(null)}>Abbrechen</button>
-          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy || (!!pending?.role && pending.role !== 'user' && !grant.siteIds.length)} onClick={confirm}>Bestätigen</button>
+          <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy || (!!pending?.role && pending.role !== 'user' && me.multiSite && !grant.siteIds.length)} onClick={confirm}>Bestätigen</button>
         </>}>
         {pending ? (
           <>
@@ -1103,7 +1122,7 @@ function UsersAdmin() {
                 ? <><strong>{pending.user.name}</strong>: {ROLE_LABEL[pending.user.role]} → <strong>{ROLE_LABEL[pending.role]}</strong></>
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
-            {pending.role === 'first-level' || pending.role === 'admin' ? (
+            {me.multiSite && (pending.role === 'first-level' || pending.role === 'admin') ? (
               <AccessFields value={grant} onChange={setGrant} items={siteList} admin={pending.role === 'admin'} required />
             ) : null}
             {(pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
@@ -1111,7 +1130,7 @@ function UsersAdmin() {
               : pending.role === 'admin' || pending.role === 'first-level'
                 ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
                 : <p className="body-m muted">Die neue Rolle wird bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>}
-            {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" /><div>{seesAll(grant, siteList)
+            {pending.role === 'admin' ? <div className="banner tone-warning"><Icon name="warning" /><div>{!me.multiSite ? 'Verwaltet das ganze Portal: Audit-Log, Katalog, Workflow und Benutzerverwaltung.' : seesAll(grant, siteList)
               ? 'Verwaltet das ganze Portal: alle Dienststellen, Audit-Log, Katalog, Workflow und Benutzerverwaltung.'
               : 'Verwaltet nur die Dienststellen, zu denen das Konto gehört: Tickets, Konten, Zeiten, Fristen, Hinweis, Lösungen, Vorlagen und Links.'} Zwei-Faktor-Authentisierung ist Pflicht.</div></div> : null}
             <div className="field">
@@ -1215,12 +1234,17 @@ const GROUPS: { title: string; items: Section[] }[] = [
 ];
 const SITE_GROUPS = GROUPS.map((g) => ({ ...g, items: g.items.flatMap((x) => (x.site ? [{ ...x, desc: x.site }] : [])) })).filter((g) => g.items.length);
 
+/** Ohne Dienststellen (me.multiSite) bleiben von deren Verwaltung nur die Rechte des UHD. */
+const SINGLE_GROUPS = GROUPS.map((g) => ({ ...g, items: g.items.map((x) => (
+  x.to === '/admin/dienststellen' ? { to: '/admin/uhd-rechte', label: 'Rechte des UHD', icon: 'verified', desc: 'Was das UHD sehen und ändern darf und wer die Seite „Links“ sieht.' }
+    : x.to === '/admin/sla' ? { ...x, desc: x.site! } : x)) }));
+
 export default function Admin() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const portal = hasRole('admin');
-  const groups = portal ? GROUPS : SITE_GROUPS;
+  const groups = !portal ? SITE_GROUPS : me.multiSite ? GROUPS : SINGLE_GROUPS;
   const sections = groups.flatMap((g) => g.items);
   const cur = [...sections].sort((a, b) => b.to.length - a.to.length).find((x) => (x.end ? pathname === x.to || pathname === `${x.to}/` : pathname.startsWith(x.to))) ?? sections[0]!;
   return (
@@ -1258,7 +1282,8 @@ export default function Admin() {
           <Route path="pilot" element={<div className="admin-cols wide-first"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="rollen" element={<UsersAdmin />} />
-          <Route path="dienststellen/*" element={<SitesAdmin />} />
+          <Route path="dienststellen/*" element={me.multiSite ? <SitesAdmin /> : <Navigate to="/admin/uhd-rechte" replace />} />
+          <Route path="uhd-rechte" element={me.multiSite ? <Navigate to="/admin/dienststellen/rechte" replace /> : <UhdRightsAdmin />} />
           <Route path="standorte" element={<Navigate to="/admin/dienststellen" replace />} />
           <Route path="links" element={<Navigate to="/admin/dienststellen/rechte" replace />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />

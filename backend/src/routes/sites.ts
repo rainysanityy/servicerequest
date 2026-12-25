@@ -8,7 +8,8 @@ import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
 import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
-import { assertStillAdmin, createSite, deleteSite, keepOneActive, MAX_SITES, nameTaken, setStaffAccess, syncAccess, UserViews, type StaffAccess } from '../sites.js';
+import { assertStillAdmin, createSite, deleteSite, keepOneActive, MAX_SITES, nameTaken, setStaffAccess, siteLeftovers, SITES_OFF, syncAccess, UserViews, type StaffAccess } from '../sites.js';
+import { sitesOn } from '../siteSwitch.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
 import { viewLimits } from '../werkbank.js';
 import { invalidateSchedule } from '../workflow.js';
@@ -62,13 +63,16 @@ interface Options { pool: pg.Pool; kc: KeycloakAdmin | null; werkbankUrl: string
 
 export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, sendSites }: Options) {
   const read = { preHandler: requireRole(pool, 'admin') };
-  const write = { ...read, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
+  /** Ohne Dienststellen ruht ihre Verwaltung; nur die Rechte des UHD lassen sich weiter ändern. */
+  const manage = async () => { if (!sitesOn()) throw new HttpError(409, SITES_OFF, 'sites_off'); };
+  const write = { preHandler: [read.preHandler, manage], config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
   /**
    * Übersicht aller Dienststellen. Tickets: nur offene Arbeit (ohne gelöste, wie in der Statistik), keine Auswertung gelöster Tickets
    * (Leistungswerte kleiner Teams zeigt nur die Statistik, mit Mindestzahl an Personen).
    */
   app.get('/api/admin/sites', read, async () => {
+    const on = sitesOn();
     const [sites, ranges, accounts, links, open] = await Promise.all([
       pool.query<SiteFacts & { uhd_rights: unknown; announcement: Announcement | null }>(
         `SELECT s.id, s.name, s.active, s.sees_all, s.uhd_rights, s.phone, s.hours_checked, s.sla_checked, s.announcement,
@@ -96,13 +100,14 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
         `SELECT count(*)::int AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.site_id IS NULL AND NOT s.is_final`),
     ]);
     return {
-      items: sites.rows.map(({ uhd_rights, announcement, ...s }) => {
+      items: sites.rows.filter((s) => on || s.sees_all).map(({ uhd_rights, announcement, ...s }) => {
         const own = ranges.rows.filter((r) => r.site_id === s.id);
         return {
           ...s, rights: readRights(uhd_rights), announcement: isActive(announcement),
           hours: own.length ? summarize([1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, ranges: own.filter((r) => r.weekday === weekday) }))) : null,
         };
       }),
+      leftovers: on ? null : await siteLeftovers(pool),
       accounts, linksForUsers: links.user, openWithoutSite: open.rows[0]!.n,
       // Lager und Dienststellen ohne Ticketsystem verwaltet die Werkbank
       werkbankUrl: werkbankUrl && new URL('/einstellungen/standorte', werkbankUrl).href,
@@ -142,7 +147,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
     return { ok: true };
   });
 
-  app.put('/api/admin/sites/:id/rights', write, async (req) => {
+  app.put('/api/admin/sites/:id/rights', { ...write, ...read }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const rights = UhdRightsBody.parse(req.body);
     await withTx(pool, async (c) => {

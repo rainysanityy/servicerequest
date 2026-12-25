@@ -5,7 +5,8 @@ import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser } from '../auth.js';
-import { assertTicketRight, requireRight, scopeOf, seesSite, siteIds } from '../siteAccess.js';
+import { assertTicketRight, mainSite, requireRight, scopeOf, seesSite, siteIds, type Scope } from '../siteAccess.js';
+import { sitesOn } from '../siteSwitch.js';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { HttpError, line } from '../util.js';
@@ -51,9 +52,17 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     return 'Lager der Werkbank gerade nicht erreichbar.';
   };
 
+  /** Lager zu einem Ticket: das seiner Dienststelle; ohne Dienststellen das des Hauptstandorts, sofern das Konto ihn einsieht. */
+  const stockSite = async (scope: Scope, ticketSite: string | null): Promise<string | null> => {
+    if (sitesOn()) return ticketSite;
+    const { id } = await mainSite(pool);
+    return seesSite(scope, id) ? id : ticketSite;
+  };
+
   /** Lager je Dienststelle: mit siteId nur dieses, sonst alle, die das Konto ansehen darf. */
   app.get('/api/support/stock', { preHandler: read }, async (req) => {
-    const { siteId } = z.object({ siteId: z.string().uuid().optional() }).strict().parse(req.query);
+    const q = z.object({ siteId: z.string().uuid().optional() }).strict().parse(req.query);
+    const siteId = q.siteId || sitesOn() ? q.siteId : await stockSite(await scopeOf(pool, mustUser(req)), null) ?? undefined;
     if (!wb) return { enabled: false, sites: [] };
     const { rows } = await pool.query<{ id: string; name: string }>(
       `SELECT id, name FROM sites WHERE ($1::uuid[] IS NULL OR id = ANY($1)) AND (id = $2 OR ($2::uuid IS NULL AND active)) ORDER BY sort_order, lower(name)`,
@@ -80,13 +89,15 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     const id = z.string().uuid().parse((req.params as { id: string }).id);
     const { rows } = await pool.query<{ number: string; requester_sub: string; site_id: string | null }>('SELECT number, requester_sub, site_id FROM tickets WHERE id = $1', [id]);
     const t = rows[0];
-    if (!t || !seesSite(await scopeOf(pool, mustUser(req)), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    const scope = await scopeOf(pool, mustUser(req));
+    if (!t || !seesSite(scope, t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     await assertTicketRight(pool, req, 'stock', 'read', t.site_id);
     // Ticket aus der Zeit vor der Trennung: erst zuordnen, dann ist klar, welches Lager gilt
-    if (!t.site_id) return { enabled: false, ticket: [], person: [] };
+    const site = await stockSite(scope, t.site_id);
+    if (!site) return { enabled: false, ticket: [], person: [] };
     try {
       const sub = /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? t.requester_sub : undefined;
-      return { enabled: true, ...(await wb.issued(t.site_id, t.number, sub)) };
+      return { enabled: true, ...(await wb.issued(site, t.number, sub)) };
     } catch (e) {
       return { enabled: true, ticket: [], person: [], error: problem(req, e) };
     }
@@ -101,17 +112,19 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
       `SELECT t.number, s.is_final, t.site_id, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
          LEFT JOIN user_profiles p ON p.sub = t.requester_sub WHERE t.id = $1`, [id]);
     const t = rows[0];
-    if (!t || !seesSite(await scopeOf(pool, user), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
+    const scope = await scopeOf(pool, user);
+    if (!t || !seesSite(scope, t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     await assertTicketRight(pool, req, 'stock', 'write', t.site_id);
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
-    if (!t.site_id) throw new HttpError(409, 'Ordnen Sie das Ticket zuerst einer Dienststelle zu. Ausgegeben wird aus deren Lager.', 'site_required');
+    const site = await stockSite(scope, t.site_id);
+    if (!site) throw new HttpError(409, 'Ordnen Sie das Ticket zuerst einer Dienststelle zu. Ausgegeben wird aus deren Lager.', 'site_required');
     const started = Date.now();
     // Bezeichnungen für Notiz und Meldungen; ist die Werkbank nicht erreichbar, endet es hier, bevor etwas gebucht ist
-    const stock = await wb.stock(t.site_id).catch((e: unknown) => { throw new HttpError(503, `${problem(req, e)} Es wurde nichts gebucht.`, 'stock_unavailable'); });
+    const stock = await wb.stock(site).catch((e: unknown) => { throw new HttpError(503, `${problem(req, e)} Es wurde nichts gebucht.`, 'stock_unavailable'); });
     const names = new Map(stock.map((a) => [a.id, [a.manufacturer, a.name].filter(Boolean).join(' ')]));
     // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
     const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();
-    const common = { siteId: t.site_id, ticket: t.number, person: b.person, actor: user.username, note: b.note,
+    const common = { siteId: site, ticket: t.number, person: b.person, actor: user.username, note: b.note,
       ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}) };
     const issue = (i: IssueItem) => wb.issue({ ...common, ref: `${t.number}:${i.positionId}`, articleId: i.articleId, deviceId: i.deviceId, quantity: i.quantity });
 
