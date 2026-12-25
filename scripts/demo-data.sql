@@ -107,7 +107,7 @@ BEGIN
       t_prio := CASE WHEN r < 0.04 THEN 'critical' WHEN r < 0.20 THEN 'high'
                      WHEN r < 0.70 THEN item_prio[pick] ELSE (ARRAY['low','medium'])[1 + floor(random() * 2)::int] END;
       SELECT response_minutes, resolution_minutes, business_hours_only INTO resp_min, res_min, biz
-        FROM sla_policies WHERE priority = t_prio ORDER BY site_id LIMIT 1;
+        FROM sla_policies WHERE priority = t_prio;
       mult := CASE WHEN biz THEN 3.0 ELSE 1.0 END;   -- grobe Umrechnung Geschäftszeit -> Kalenderzeit
       t_resp_due := t_created + make_interval(mins => (resp_min * mult)::int);
       t_due      := t_created + make_interval(mins => (res_min * mult)::int);

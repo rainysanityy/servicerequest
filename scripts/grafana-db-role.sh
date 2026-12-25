@@ -32,8 +32,5 @@ ALTER ROLE portal_grafana SET statement_timeout = '30s';
 -- nur die Sichten, falls Migration 015 schon gelaufen ist
 SELECT format('GRANT SELECT ON portal.%I TO portal_grafana', viewname)
   FROM pg_views WHERE schemaname = 'portal' AND viewname LIKE 'stats\_%' \gexec
-SELECT 'GRANT EXECUTE ON FUNCTION portal.stats_protected_sites(timestamptz) TO portal_grafana'
- WHERE to_regprocedure('portal.stats_protected_sites(timestamptz)') IS NOT NULL
-\gexec
 SQL
 echo "✓ Datenbankrolle portal_grafana (nur Lesen der Sichten stats_*)"

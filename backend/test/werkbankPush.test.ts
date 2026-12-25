@@ -33,7 +33,7 @@ describe('Zertifikat von der Werkbank (Push)', () => {
       if (e instanceof HttpError) return reply.code(e.statusCode).send({ error: e.code, message: e.message });
       return reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: 'error', message: e.message });
     });
-    await app.register(werkbankPushRoutes, { pool, clientId, allowCidr, issuer: ISS, jwks, dir, hostname: 'portal.firma.de', sendSites: async () => undefined });
+    await app.register(werkbankPushRoutes, { pool, clientId, allowCidr, issuer: ISS, jwks, dir, hostname: 'portal.firma.de' });
     apps.push(app);
     return app;
   };

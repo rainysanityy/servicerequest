@@ -27,11 +27,11 @@ export interface ExportOptions {
 
 type Row = Record<string, unknown>;
 
-const ROLE_NAME: Record<string, string> = { admin: 'Administration', 'first-level': 'IT-Support (UHD)', 'site-admin': 'Administration', user: 'Mitarbeitende', system: 'System' };
+const ROLE_NAME: Record<string, string> = { admin: 'Administration', 'first-level': 'IT-Support (UHD)', user: 'Mitarbeitende', system: 'System' };
 function actorLabel(sub: string | null, self: string, roles: string[] | null | undefined): string {
   if (!sub) return 'System';
   if (sub === self) return 'Sie selbst';
-  if (roles?.some((r) => r === 'admin' || r === 'site-admin')) return ROLE_NAME['admin']!;
+  if (roles?.includes('admin')) return ROLE_NAME['admin']!;
   if (roles?.includes('first-level')) return ROLE_NAME['first-level']!;
   return 'Andere Person';
 }
@@ -90,10 +90,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   const now = o.now ?? new Date();
   const profile = (await db.query<Row>(
     `SELECT sub, username, display_name, email, roles, first_seen, last_seen, privacy_version, privacy_accepted_at,
-            ARRAY(SELECT s.name FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = user_profiles.sub ORDER BY s.sort_order) AS sites,
-            CASE WHEN EXISTS (SELECT 1 FROM user_view_limits l WHERE l.sub = user_profiles.sub)
-                 THEN ARRAY(SELECT s.name FROM user_site_views v JOIN sites s ON s.id = v.site_id WHERE v.sub = user_profiles.sub ORDER BY s.sort_order) END AS also_sees,
-            (SELECT s.name FROM sites s WHERE s.id = user_profiles.home_site_id) AS home_site
+            (SELECT s.name FROM sites s WHERE s.id = user_profiles.home_site_id) AS home_site,
+            ARRAY(SELECT s.name FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = user_profiles.sub ORDER BY s.sort_order) AS sites
        FROM user_profiles WHERE sub = $1`, [sub])).rows[0] ?? null;
   const username = String(profile?.['username'] ?? o.kcUser?.username ?? '');
   const email = String(profile?.['email'] ?? o.kcUser?.email ?? '').toLowerCase();
@@ -105,7 +103,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
   // ---------------------------------------------------------------- eigene Tickets
   const tk = await q<Row>(db,
     `SELECT t.id, t.number, t.title, t.description, t.form_data, s.label AS status, t.priority,
-            c.name AS category, ci.name AS catalog_item, ci.form_schema, t.beneficiary_mode, si.name AS site,
+            c.name AS category, ci.name AS catalog_item, ci.form_schema, t.beneficiary_mode,
             t.requester_sub = $1 AS is_requester, t.created_by_sub = $1 AS created_by_me,
             t.created_at, t.updated_at, t.due_at, t.resolved_at, t.closed_at, t.anonymized,
             m.number AS merged_into
@@ -114,7 +112,6 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
        JOIN categories c ON c.id = t.category_id
        LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
        LEFT JOIN tickets m ON m.id = t.merged_into
-       LEFT JOIN sites si ON si.id = t.site_id
       WHERE t.requester_sub = $1 OR t.created_by_sub = $1
       ORDER BY t.created_at`, [sub]);
   note('tickets', tk.truncated);
@@ -156,7 +153,6 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       formularangaben: readableForm(t['form_data'], t['form_schema']),
       status: t['status'],
       prioritaet: tr(PRIO, t['priority']),
-      dienststelle: t['site'] ?? null,
       kategorie: t['category'],
       katalogeintrag: t['catalog_item'] ?? null,
       ihre_rolle: !t['is_requester'] ? 'von Ihnen im Auftrag einer anderen Person angelegt'
@@ -282,8 +278,10 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     } : null,
     profil: profile ? {
       benutzername: profile['username'], anzeigename: profile['display_name'], e_mail: profile['email'] ?? null,
-      rollen: profile['roles'], dienststelle: profile['home_site'], zustaendig_fuer_dienststellen: profile['sites'],
-      ...(profile['also_sees'] ? { einsicht_beschraenkt_auf_weitere: profile['also_sees'] } : {}), erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
+      rollen: profile['roles'], // zurückgestellt (Migration 029), aber noch gespeichert
+      ...(profile['home_site'] ? { dienststelle: profile['home_site'] } : {}),
+      ...((profile['sites'] as string[]).length ? { zugeordnete_dienststellen: profile['sites'] } : {}),
+      erste_anmeldung: iso(profile['first_seen']), letzte_anmeldung: iso(profile['last_seen']),
       datenschutzerklaerung_bestaetigt: profile['privacy_accepted_at'] ? { version: profile['privacy_version'], am: iso(profile['privacy_accepted_at']) } : null,
     } : null,
     kontostatus: lc ? { beobachtet_seit: iso(lc['tracked_since']), wegen_inaktivitaet_gesperrt_am: iso(lc['locked_at']), entsperrt_am: iso(lc['unlocked_at']) } : null,

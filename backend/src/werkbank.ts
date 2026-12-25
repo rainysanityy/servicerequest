@@ -2,7 +2,6 @@
  * Kopplung mit der Admin-Werkbank (standardmäßig AUS: ohne WERKBANK_URL ist alles abgeschaltet).
  *
  *  - Lager: Bestand lesen (Hinweis für den UHD), Gerät oder Menge mit Ticketnummer ausbuchen.
- *  - Dienststellen: Das Portal schickt seine vollständige Liste (Name, Aktivstatus, Reihenfolge), keine Personen.
  *  - TLS: Das Portal holt das ihm in der Werkbank zugewiesene Zertifikat ab (Pull) und installiert es
  *    über dieselbe Ablage wie der manuelle Upload (Volume "tls", Proxy prüft mit nginx -t und lädt neu).
  *
@@ -11,8 +10,6 @@
  */
 import { request } from 'node:https';
 import { readFileSync } from 'node:fs';
-import type pg from 'pg';
-import type { DbClient } from './db.js';
 import { HttpError } from './util.js';
 
 /** Technische Ursache für das Log (nicht für die Oberfläche), z. B. TLS- oder DNS-Fehler. */
@@ -36,8 +33,6 @@ export interface StockArticle { id: string; category: string; manufacturer: stri
 export interface StockDevice { id: string; serial_no: string; asset_tag: string; warranty_until: string | null }
 
 export class WerkbankClient {
-  /** Hat diese Werkbank die Dienststellen angenommen? Eine ältere kennt siteId nicht und lieferte jedem dasselbe Lager. */
-  private hasSites = false;
   private token: { value: string; exp: number } | null = null;
   private readonly ca?: Buffer;
   constructor(readonly o: WerkbankOptions) {
@@ -73,11 +68,6 @@ export class WerkbankClient {
     return data.access_token;
   }
 
-  private async forSite<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-    if (!this.hasSites) throw new HttpError(404, 'Die Werkbank kennt diese Dienststelle noch nicht', 'site_unknown');
-    return this.call<T>(method, path, body);
-  }
-
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     if (!path.startsWith('/api/integration/')) throw new Error('Ungültiger Pfad');
     let res;
@@ -99,61 +89,19 @@ export class WerkbankClient {
     return data as T;
   }
 
-  /**
-   * Lager je Dienststelle. Fehler der Werkbank: 404 site_unknown (Dienststelle dort noch nicht angekommen, siehe
-   * siteSender), 409 stock_site (Artikel gehört zum Lager einer anderen Dienststelle).
-   */
-  stock(siteId: string) { return this.forSite<StockArticle[]>('GET', `/api/integration/stock?siteId=${encodeURIComponent(siteId)}`); }
-  devices(siteId: string, articleId: string) { return this.forSite<StockDevice[]>('GET', `/api/integration/stock/${encodeURIComponent(articleId)}/devices?siteId=${encodeURIComponent(siteId)}`); }
-  issue(b: { siteId: string; ref: string; ticket: string; person: string; personSub?: string; personUsername?: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
-    return this.forSite<{ duplicate: boolean; movement: { id: number; serial_no: string; quantity: number } }>('POST', '/api/integration/stock/issue', b);
+  stock() { return this.call<StockArticle[]>('GET', '/api/integration/stock'); }
+  devices(articleId: string) { return this.call<StockDevice[]>('GET', `/api/integration/stock/${encodeURIComponent(articleId)}/devices`); }
+  issue(b: { ref: string; ticket: string; person: string; personSub?: string; personUsername?: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
+    return this.call<{ duplicate: boolean; movement: { id: number; serial_no: string; quantity: number } }>('POST', '/api/integration/stock/issue', b);
   }
-  /** Was aus dem Lager der Dienststelle zu einem Ticket ausgegeben wurde und was die Person (Keycloak-sub) gerade daraus hat */
-  issued(siteId: string, ticket: string, sub?: string) {
-    const q = new URLSearchParams({ siteId, ticket });
+  /** Was zu einem Ticket ausgegeben wurde und was die Person (Keycloak-sub) gerade aus dem Lager hat */
+  issued(ticket: string, sub?: string) {
+    const q = new URLSearchParams({ ticket });
     if (sub) q.set('sub', sub);
-    return this.forSite<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
-  }
-  /** Vollständige Liste in Reihenfolge; Fehlendes schaltet die Werkbank nur inaktiv, reine Werkbank-Dienststellen bleiben */
-  async sendSites(sites: { id: string; name: string; active: boolean }[], views: ViewLimit[]) {
-    const send = (body: object) => this.call<{ changed: number }>('POST', '/api/integration/sites', body);
-    // Eine ältere Werkbank lehnt views ab (400). Die Liste braucht sie trotzdem, sonst gäbe es im Portal kein Lager.
-    const r = await send({ sites, views }).catch((e: unknown) => {
-      if (e instanceof HttpError && e.statusCode === 400) return send({ sites });
-      throw e;
-    });
-    this.hasSites = true;
-    return r;
+    return this.call<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
   certMeta(target: string) { return this.call<{ sha256: string | null; notAfter: string | null; name: string }>('GET', `/api/integration/certs/${encodeURIComponent(target)}`); }
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
-}
-
-/** Beschränktes Konto (Keycloak-sub) und die Dienststellen, die es neben den eigenen sieht */
-export interface ViewLimit { sub: string; sites: string[] }
-/** Alle beschränkten Konten; wer fehlt, ist nicht beschränkt. */
-export async function viewLimits(db: DbClient): Promise<ViewLimit[]> {
-  return (await db.query<ViewLimit>(
-    `SELECT l.sub, ARRAY(SELECT v.site_id FROM user_site_views v JOIN sites s ON s.id = v.site_id WHERE v.sub = l.sub ORDER BY s.sort_order) AS sites
-       FROM user_view_limits l ORDER BY l.sub`)).rows;
-}
-
-/**
- * Schickt die Dienststellen und die beschränkten Konten an die Werkbank: nach jeder Änderung, beim Start und regelmäßig (holt Ausfälle nach).
- * Aufrufe laufen nacheinander und lesen die Liste jeweils frisch, damit nie ein alter Stand zuletzt ankommt.
- * Ein Fehler steht nur im Log: Dienststellen lassen sich auch ohne erreichbare Werkbank verwalten.
- */
-export function siteSender(pool: pg.Pool, wb: Pick<WerkbankClient, 'sendSites'> | null, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }): () => Promise<void> {
-  if (!wb) return async () => undefined;
-  let last = Promise.resolve();
-  const run = async () => {
-    try {
-      const { rows } = await pool.query<{ id: string; name: string; active: boolean }>('SELECT id, name, active FROM sites ORDER BY sort_order, lower(name)');
-      const r = await wb.sendSites(rows, await viewLimits(pool));
-      if (r.changed) log.info({ changed: r.changed }, 'werkbank sites sent');
-    } catch (err) { log.warn({ err: errorDetail(err) }, 'werkbank sites failed'); }
-  };
-  return () => (last = last.then(run));
 }
 
 export interface IssuedTicketLine { created_at: string; kind: 'out' | 'return'; article_name: string; serial_no: string; quantity: number; person: string; status_now: string | null; still_out: boolean | null }

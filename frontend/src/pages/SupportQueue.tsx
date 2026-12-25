@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { Agent, Category, Paged, SiteRef, Solution, TicketListItem } from '../api/types';
+import type { Agent, Category, Paged, Solution, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
 import { StockAlert, useStock } from '../components/WerkbankStock';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
-import { may } from '../util/rights';
 
 interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string; snoozed?: string }
 
@@ -26,9 +25,11 @@ const QUICK_PARAMS: Record<string, string | null> = { status: null, assignee: nu
 type BulkAction = 'me' | 'assign' | 'priority' | 'solution' | 'snooze';
 
 export default function SupportQueue() {
-  const { me, hasRole } = useAuth();
+  const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
+  // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt)
+  const stock = useStock(true);
   const view = (['open', 'all', 'final'].includes(get('view')) ? get('view') : 'open') as View;
   const page = Math.max(1, Number(get('page')) || 1);
   const [q, setQ] = useState(get('q'));
@@ -45,19 +46,7 @@ export default function SupportQueue() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  // Dienststelle anzeigen und filtern, sobald mehr als eine sichtbar ist (Administration: alle, auch nicht mehr wählbare)
-  const isAdmin = hasRole('admin'), seesAll = me.seesAllSites;
-  // UHD mit Einsicht in weitere Dienststellen: zuerst die eigene Warteschlange
-  const homeQueue = !isAdmin && (seesAll || me.viewSites.length > 1) && me.sites.length === 1 ? me.sites[0]!.id : '';
-  const site = get('site') || homeQueue;
-  const siteParam = site === 'all' ? undefined : site || undefined;
-  // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt), für die gewählte Dienststelle oder alle
-  const stock = useStock(may(me, 'stock'), siteParam);
-  const stats = useApi(() => api.get<Stats>('/api/support/stats', { site: siteParam }), [params.toString()]);
-  const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
-    : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.viewSites })), [isAdmin, seesAll]);
-  const sites = allSites.data?.items ?? [];
-  const showSite = sites.length > 1;
+  const stats = useApi(() => api.get<Stats>('/api/support/stats'), [params.toString()]);
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);
   // Prognose „Frist gefährdet“ – optional, Fehler blenden nur den Hinweis aus
   const risks = useApi(() => api.get<{ items: Record<string, SlaRisk> }>('/api/support/sla-risk').catch(() => ({ items: {} as Record<string, SlaRisk> })), [params.toString()]);
@@ -65,7 +54,7 @@ export default function SupportQueue() {
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),
     category: get('category'), assignee: get('assignee'), overdue: get('overdue'), sort: get('sort') || 'priority',
-    snoozed: get('snoozed') || undefined, site: siteParam,
+    snoozed: get('snoozed') || undefined,
   }), [params.toString()]);
   const solutions = useApi(() => api.get<Solution[]>('/api/support/solutions').catch(() => [] as Solution[]), []);
 
@@ -97,24 +86,19 @@ export default function SupportQueue() {
   const snoozedOnly = get('snoozed') === 'only';
   const extraFilters = ['priority', 'category', 'assignee'].filter((k) => get(k) && !QUEUES.some((x) => x.param === k && x.value === get(k))).length
     + (get('sort') && get('sort') !== 'priority' ? 1 : 0);
-  const anyFilter = ['status', 'assignee', 'overdue', 'priority', 'category', 'q', 'snoozed', 'site'].some((k) => get(k));
+  const anyFilter = ['status', 'assignee', 'overdue', 'priority', 'category', 'q', 'snoozed'].some((k) => get(k));
 
   return (
     <>
       <div className="page-head compact">
         <div>
           <h1 className="headline-l">Support</h1>
-          <p className="muted body-m">{stats.data ? `${stats.data.resolved_7d} Tickets in den letzten 7 Tagen gelöst.` : 'Tickets sichten, zuweisen und lösen.'}
-            {!isAdmin && me.sites.length ? ` Dienststelle: ${me.sites.map((x) => x.name).join(', ')}.` : ''}</p>
+          <p className="muted body-m">{stats.data ? `${stats.data.resolved_7d} Tickets in den letzten 7 Tagen gelöst.` : 'Tickets sichten, zuweisen und lösen.'}</p>
         </div>
         <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" size={20} /> Aktualisieren</button>
       </div>
 
       <StockAlert state={stock.data} />
-      {!seesAll && !me.sites.length ? (
-        <div className="banner tone-warning" role="status"><Icon name="warning" />
-          <div><strong>Ihr Konto gehört noch zu keiner Dienststelle.</strong> Deshalb sehen Sie hier keine Tickets. Die Administration kann Ihr Konto unter „Dienststellen“ zuordnen.</div></div>
-      ) : null}
 
       <div className="queue-tiles" role="group" aria-label="Kennzahlen und Schnellfilter">
         {QUEUES.map((k) => {
@@ -139,12 +123,6 @@ export default function SupportQueue() {
           <label htmlFor="sq" className="sr-only">Tickets suchen</label>
           <input id="sq" className="input" type="search" placeholder="Nummer, Titel oder Person" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
         </div>
-        {showSite ? (
-          <select className="select small" aria-label="Dienststelle" value={site || 'all'} onChange={(e) => update({ site: e.target.value === (homeQueue || 'all') ? null : e.target.value })}>
-            <option value="all">{seesAll ? 'Alle Dienststellen' : 'Alle meine Dienststellen'}</option>
-            {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        ) : null}
         <button className="chip filter" aria-pressed={snoozedOnly} title="Tickets mit Wiedervorlage (in „Offen“ sonst ausgeblendet)"
           onClick={() => update({ snoozed: snoozedOnly ? null : 'only' })}>
           <Icon name="history" size={16} /> Zurückgestellt{stats.data?.snoozed && stats.data.snoozed !== '0' ? ` (${stats.data.snoozed})` : ''}
@@ -152,7 +130,7 @@ export default function SupportQueue() {
         <button className="chip filter" aria-pressed={selecting} onClick={() => { setSelecting((x) => !x); setSelected(new Set()); }}>
           <Icon name={selecting ? 'close' : 'done_all'} size={16} /> {selecting ? 'Auswahl beenden' : 'Mehrere auswählen'}
         </button>
-        {anyFilter ? <button className="btn text small" onClick={() => { setQ(''); update({ ...QUICK_PARAMS, category: null, q: null, snoozed: null, sort: null, site: null }); }}>Filter zurücksetzen</button> : null}
+        {anyFilter ? <button className="btn text small" onClick={() => { setQ(''); update({ ...QUICK_PARAMS, category: null, q: null, snoozed: null, sort: null }); }}>Filter zurücksetzen</button> : null}
       </div>
 
       {selecting ? (
@@ -181,7 +159,7 @@ export default function SupportQueue() {
           <select className="select" aria-label="Mit Standardlösung lösen" disabled={!selected.size || bulkBusy || !solutions.data?.length} value=""
             onChange={(e) => { if (e.target.value && window.confirm(`${selected.size} Ticket(s) mit dieser Standardlösung lösen? Die Personen erhalten den Text als Nachricht.`)) void runBulk('solution', e.target.value); }}>
             <option value="">Mit Standardlösung lösen …</option>
-            {solutions.data?.map((x) => <option key={x.id} value={x.id}>{x.title}{x.site_id && showSite ? ` (${sites.find((s) => s.id === x.site_id)?.name ?? 'andere Dienststelle'})` : ''}</option>)}
+            {solutions.data?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
           </select>
           {bulkMsg ? (
             <span className="body-s">{bulkMsg.ok} erledigt{bulkMsg.failed.length ? ` · ${bulkMsg.failed.length} nicht möglich (${bulkMsg.failed.map((f) => `${f.number ?? '?'}: ${f.error}`).join('; ')})` : ''}</span>
@@ -228,9 +206,9 @@ export default function SupportQueue() {
           <div className="list compact">{list.data.items.map((t) => selecting ? (
             <div key={t.id} className={`select-row${selected.has(t.id) ? ' selected' : ''}`}>
               <input type="checkbox" aria-label={`${t.number} auswählen`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} />
-              <TicketRow t={t} to={`/support/tickets/${t.id}`} showRequester showSite={showSite} risk={risks.data?.items[t.id]} />
+              <TicketRow t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />
             </div>
-          ) : <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester showSite={showSite} risk={risks.data?.items[t.id]} />)}</div>
+          ) : <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</div>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : <EmptyState icon="check" title="Keine Tickets für diese Filter" />}

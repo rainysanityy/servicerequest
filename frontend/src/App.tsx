@@ -52,7 +52,7 @@ export default function App() {
           <Route path="/freigaben" element={<Approvals />} />
           <Route path="/konten" element={<RequireRole roles={['first-level', 'admin']}><SupportUsers /></RequireRole>} />
           <Route path="/support/tickets/:id" element={<RequireRole roles={['first-level', 'admin']}><TicketDetail supportView /></RequireRole>} />
-          <Route path="/admin/*" element={<RequireRole roles={['admin', 'site-admin']}><Admin /></RequireRole>} />
+          <Route path="/admin/*" element={<RequireRole roles={['admin']}><Admin /></RequireRole>} />
           <Route path="/datenschutz" element={<PrivacyPage />} />
           <Route path="/403" element={<Forbidden />} />
           <Route path="*" element={<NotFound />} />

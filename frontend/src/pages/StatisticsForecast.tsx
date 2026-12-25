@@ -26,8 +26,8 @@ const dayLabel = (iso: string) => {
 const hh = (h: number) => `${String(h).padStart(2, '0')}`;
 
 /** Prognosen für UHD/Admin (Statistikseite). */
-export function ForecastSection({ site }: { site: string }) {
-  const { data: f, error, loading } = useApi(() => api.get<Forecast>('/api/forecast', { site }), [site]);
+export function ForecastSection() {
+  const { data: f, error, loading } = useApi(() => api.get<Forecast>('/api/forecast'), []);
 
   if (loading && !f) return <><VizSection icon="trending" title="Prognosen" /><Skeleton height={280} radius={28} /></>;
   if (error || !f) return <><VizSection icon="trending" title="Prognosen" /><ErrorBanner error={error} /></>;

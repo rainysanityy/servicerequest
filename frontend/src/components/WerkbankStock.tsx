@@ -10,38 +10,28 @@ import { Icon } from './Icon';
 import { ErrorBanner, useApi, useSnackbar } from './ui';
 
 export interface StockArticle { id: string; category: string; manufacturer: string; name: string; serialized: boolean; min_quantity: number; in_stock: number; low: boolean; empty: boolean }
-/** Lager einer Dienststelle */
-export interface SiteStock { id: string; name: string; articles: StockArticle[]; error?: string }
-interface StockState { enabled: boolean; sites: SiteStock[] }
+export interface StockState { enabled: boolean; articles: StockArticle[]; error?: string }
 interface StockDevice { id: string; serial_no: string; asset_tag: string }
 
 const title = (a: StockArticle) => (a.manufacturer ? `${a.manufacturer} ${a.name}` : a.name);
 
-/** Lager einer Dienststelle, ohne siteId alle sichtbaren. */
-export function useStock(enabled: boolean, siteId?: string | null) {
-  return useApi(() => (enabled ? api.get<StockState>('/api/support/stock', { siteId: siteId ?? undefined }) : Promise.resolve({ enabled: false, sites: [] } as StockState)), [enabled, siteId]);
+export function useStock(enabled: boolean) {
+  return useApi(() => (enabled ? api.get<StockState>('/api/support/stock') : Promise.resolve({ enabled: false, articles: [] } as StockState)), [enabled]);
 }
 
 export function StockAlert({ state, compact = false }: { state: StockState | null; compact?: boolean }) {
   if (!state?.enabled) return null;
-  const rows = state.sites.map((s) => ({ s, empty: s.articles.filter((a) => a.empty), low: s.articles.filter((a) => !a.empty && a.low) }))
-    .filter((r) => r.s.error || r.empty.length || r.low.length);
-  if (!rows.length) return null;
-  // Ist die ganze Werkbank nicht erreichbar, genügt die Meldung einmal und ohne Namen
-  const outage = !!rows[0]!.s.error && state.sites.every((s) => s.error === rows[0]!.s.error);
-  if (outage) rows.length = 1;
-  const tone = rows.some((r) => r.empty.length) ? 'tone-error' : rows.some((r) => r.low.length) ? 'tone-warning' : 'tone-neutral';
+  if (state.error) return <div className="banner tone-neutral" role="status"><Icon name="warning" /><div>{state.error}</div></div>;
+  const empty = state.articles.filter((a) => a.empty);
+  const low = state.articles.filter((a) => !a.empty && a.low);
+  if (!empty.length && !low.length) return null;
   return (
-    <div className={`banner ${tone}`} role="status"><Icon name="warning" />
-      <div>{rows.map(({ s, empty, low }) => (
-        <div key={s.id}>
-          {state.sites.length > 1 && !outage ? <strong>{s.name}: </strong> : null}
-          {s.error ? s.error : null}
-          {empty.length ? <><strong>Nicht mehr auf Lager:</strong> {empty.map(title).join(', ')}.{' '}</> : null}
-          {low.length && !compact ? <><strong>Fast leer:</strong> {low.map((a) => `${title(a)} (${a.in_stock}/${a.min_quantity})`).join(', ')}.</> : null}
-          {compact && low.length ? <>{low.length}{empty.length ? ' weitere' : ''} Artikel unter Mindestbestand.</> : null}
-        </div>
-      ))}</div>
+    <div className={`banner ${empty.length ? 'tone-error' : 'tone-warning'}`} role="status"><Icon name="warning" />
+      <div>
+        {empty.length ? <><strong>Nicht mehr auf Lager:</strong> {empty.map(title).join(', ')}.{' '}</> : null}
+        {low.length && !compact ? <><strong>Fast leer:</strong> {low.map((a) => `${title(a)} (${a.in_stock}/${a.min_quantity})`).join(', ')}.</> : null}
+        {compact && low.length ? <>{low.length}{empty.length ? ' weitere' : ''} Artikel unter Mindestbestand.</> : null}
+      </div>
     </div>
   );
 }
@@ -52,7 +42,7 @@ interface IssueResult { positionId: string; state: 'booked' | 'failed' | 'unclea
 const MAX_PICKS = 20;
 const UNCLEAR = 'Keine Antwort erhalten. Ob gebucht wurde, ist offen.';
 
-export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { ticketId: string; requesterName: string; stock: SiteStock | undefined; onIssued: () => void }) {
+export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { ticketId: string; requesterName: string; state: StockState | null; onIssued: () => void }) {
   const snack = useSnackbar();
   const [picks, setPicks] = useState<Pick[]>([]);
   const [person, setPerson] = useState(requesterName);
@@ -63,8 +53,8 @@ export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { t
   const [round, setRound] = useState(0);
   const running = useRef(false);
   // Nach einer Störung die offenen Positionen weiter zeigen, auch wenn das Lager selbst gerade fehlt
-  if ((!stock || stock.error) && !picks.length) return null;
-  const articles = stock?.articles ?? [];
+  if ((!state?.enabled || state.error) && !picks.length) return null;
+  const articles = state?.articles ?? [];
   const categories = [...new Set(articles.map((a) => a.category))];
   const picked = (a: StockArticle) => picks.filter((p) => p.article.id === a.id).length;
   // Geräte einzeln je Seriennummer, sonst eine Zeile mit Menge
@@ -112,7 +102,7 @@ export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { t
   };
   return (
     <section className="card stack" aria-label="Aus dem Lager ausgeben">
-      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager{stock ? ` ${stock.name}` : ''} ausgeben</strong></div>
+      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager ausgeben</strong></div>
       <ErrorBanner error={error} />
       {outcome ? (
         <div className={`banner ${outcome.booked.length ? 'tone-warning' : 'tone-error'}`} role="alert"><Icon name="warning" />
@@ -125,7 +115,7 @@ export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { t
       {picks.length ? (
         <ul className="stock-picks" aria-label="Ausgewählt">
           {picks.map((p) => (
-            <PickRow key={p.positionId} pick={p} siteId={stock?.id} round={round} busy={busy} article={articles.find((a) => a.id === p.article.id) ?? p.article}
+            <PickRow key={p.positionId} pick={p} round={round} busy={busy} article={articles.find((a) => a.id === p.article.id) ?? p.article}
               taken={picks.filter((o) => o !== p).map((o) => o.deviceId)}
               onChange={(patch) => change(p.positionId, patch)} onRemove={() => setPicks((l) => l.filter((x) => x.positionId !== p.positionId))} />
           ))}
@@ -159,13 +149,13 @@ export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { t
   );
 }
 
-function PickRow({ pick, article, siteId, round, busy, taken, onChange, onRemove }: {
-  pick: Pick; article: StockArticle; siteId: string | undefined; round: number; busy: boolean; taken: string[]; onChange: (patch: Partial<Pick>) => void; onRemove: () => void;
+function PickRow({ pick, article, round, busy, taken, onChange, onRemove }: {
+  pick: Pick; article: StockArticle; round: number; busy: boolean; taken: string[]; onChange: (patch: Partial<Pick>) => void; onRemove: () => void;
 }) {
   const name = title(article);
-  const choose = article.serialized && !pick.unclear && !!siteId;
+  const choose = article.serialized && !pick.unclear;
   // round: nach jedem Versuch neu laden, vergriffene Geräte verschwinden aus der Auswahl
-  const devices = useApi(() => (choose ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`, { siteId }) : Promise.resolve([])), [article.id, siteId, choose, round]);
+  const devices = useApi(() => (choose ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`) : Promise.resolve([])), [article.id, choose, round]);
   return (
     <li className="stock-pick">
       <span className="stock-pick-name">{name}</span>
@@ -224,7 +214,7 @@ export function TicketStockCard({ ticketId, ticketNumber, requesterName, version
           ))}
         </div>
       ) : null}
-      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur das Lager dieser Dienststelle und Geräte, die mit dem Konto der Person verknüpft sind.</p>
+      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur Geräte, die mit dem Konto der Person verknüpft sind.</p>
     </section>
   );
 }

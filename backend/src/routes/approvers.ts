@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
-import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
 import { conflict, HttpError, line, notFound, text } from '../util.js';
 
 type Db = pg.Pool | pg.PoolClient;
@@ -41,19 +40,15 @@ const ListQuery = z.object({ state: z.enum(['requested', 'approved', 'rejected',
 
 export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
-  const read = requireRight(pool, 'approvers', 'read');
-  const write = requireRight(pool, 'approvers', 'write');
+  const support = requireRole(pool, 'first-level', 'admin');
 
-  /** Freigeschaltete Abteilungsleitungen – Vorschläge im Antragsformular: die der eigenen Dienststelle bzw. alle, wenn sie alle einsieht. */
-  app.get('/api/approvers', { preHandler: anyRole }, async (req) => {
-    const user = mustUser(req);
-    const scope = await scopeOf(pool, user);
+  /** Freigeschaltete Abteilungsleitungen – Vorschläge im Antragsformular. */
+  app.get('/api/approvers', { preHandler: anyRole }, async () => {
     const { rows } = await pool.query(
       `SELECT u.display_name AS name, lower(u.email) AS email, v.department
          FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
-          JOIN user_profiles me ON me.sub = $1 JOIN sites s ON s.id = me.home_site_id AND (s.sees_all OR s.id = u.home_site_id)
-        WHERE v.state = 'approved' AND u.email IS NOT NULL AND ${personSql(2)}
-        ORDER BY u.display_name LIMIT 2000`, [user.sub, scope.support && scope.sites.length ? siteIds(scope) : null]);
+        WHERE v.state = 'approved' AND u.email IS NOT NULL
+        ORDER BY u.display_name LIMIT 2000`);
     return { items: rows };
   });
 
@@ -84,28 +79,25 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /* ------------------------------------------------------------ UHD / Administration */
-  app.get('/api/support/approvers', { preHandler: read }, async (req) => {
+  app.get('/api/support/approvers', { preHandler: support }, async (req) => {
     const q = ListQuery.parse(req.query);
-    const sites = siteIds(await scopeOf(pool, mustUser(req)), 'approvers');
     const { rows } = await pool.query(
       `SELECT v.sub, u.display_name AS name, u.username, lower(u.email) AS email, u.roles, v.state, v.department, v.note,
               v.requested_at, v.decided_at, v.decision_comment, d.display_name AS decided_by_name,
-              (SELECT s.name FROM sites s WHERE s.id = u.home_site_id) AS site_name,
               (SELECT count(*)::int FROM ticket_approvals a JOIN tickets t ON t.id = a.ticket_id
                 WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.approver_email = lower(u.email)) AS pending_approvals
          FROM approver_verifications v
          JOIN user_profiles u ON u.sub = v.sub
          LEFT JOIN user_profiles d ON d.sub = v.decided_by_sub
-        WHERE ($1 = 'all' OR v.state = $1 OR ($1 = 'closed' AND v.state IN ('rejected', 'revoked'))) AND ${personSql(2)}
-        ORDER BY (v.state = 'requested') DESC, u.display_name LIMIT 1000`, [q.state, sites]);
+        WHERE ($1 = 'all' OR v.state = $1 OR ($1 = 'closed' AND v.state IN ('rejected', 'revoked')))
+        ORDER BY (v.state = 'requested') DESC, u.display_name LIMIT 1000`, [q.state]);
     const counts = (await pool.query<{ requested: number; approved: number; closed: number }>(
-      `SELECT count(*) FILTER (WHERE v.state = 'requested')::int AS requested, count(*) FILTER (WHERE v.state = 'approved')::int AS approved,
-              count(*) FILTER (WHERE v.state IN ('rejected', 'revoked'))::int AS closed
-         FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub WHERE ${personSql(1)}`, [sites])).rows[0];
+      `SELECT count(*) FILTER (WHERE state = 'requested')::int AS requested, count(*) FILTER (WHERE state = 'approved')::int AS approved,
+              count(*) FILTER (WHERE state IN ('rejected', 'revoked'))::int AS closed FROM approver_verifications`)).rows[0];
     return { items: rows, counts };
   });
 
-  app.post('/api/support/approvers/:sub/decision', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/approvers/:sub/decision', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const user = mustUser(req);
     const { sub } = SubParam.parse(req.params);
     const b = Decision.parse(req.body);
@@ -115,11 +107,10 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
     }
     // Ablehnung braucht eine Begründung (die Person sieht sie); Entfernen geht auch ohne
     if (b.decision === 'reject' && b.comment.length < 3) throw new HttpError(422, 'Bitte begründen Sie die Entscheidung', 'comment_required');
-    const sites = siteIds(await scopeOf(pool, user), 'approvers', 'write');
     return withTx(pool, async (c) => {
       const v = (await c.query<{ state: string; email: string | null; username: string }>(
         `SELECT v.state, lower(u.email) AS email, u.username FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
-          WHERE v.sub = $1 AND ${personSql(2)} FOR UPDATE OF v`, [sub, sites])).rows[0];
+          WHERE v.sub = $1 FOR UPDATE OF v`, [sub])).rows[0];
       if (!v) throw notFound();
       const allowed = { approve: ['requested'], reject: ['requested'], revoke: ['approved'] }[b.decision];
       if (!allowed.includes(v.state)) throw conflict();
@@ -141,17 +132,16 @@ export async function approverRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /** Eintrag ganz löschen (z. B. alte abgelehnte/entzogene Einträge oder versehentlich Freigeschaltete). */
-  app.post('/api/support/approvers/:sub/delete', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/approvers/:sub/delete', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const user = mustUser(req);
     const { sub } = SubParam.parse(req.params);
     if (sub === user.sub && !user.roles.includes('admin')) {
       throw new HttpError(403, 'Über die eigene Freischaltung entscheidet eine andere Person aus UHD oder Administration', 'self_decision');
     }
-    const sites = siteIds(await scopeOf(pool, user), 'approvers', 'write');
     return withTx(pool, async (c) => {
       const v = (await c.query<{ state: string; email: string | null; username: string; department: string }>(
-        `DELETE FROM approver_verifications v USING user_profiles u WHERE v.sub = $1 AND u.sub = v.sub AND ${personSql(2)}
-         RETURNING v.state, lower(u.email) AS email, u.username, v.department`, [sub, sites])).rows[0];
+        `DELETE FROM approver_verifications v USING user_profiles u WHERE v.sub = $1 AND u.sub = v.sub
+         RETURNING v.state, lower(u.email) AS email, u.username, v.department`, [sub])).rows[0];
       if (!v) throw notFound();
       let delegations = 0;
       if (v.state === 'approved') {

@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
-import { scopeOf, siteIds, siteSql } from '../siteAccess.js';
 import { uuid } from '../util.js';
 
 /**
@@ -10,13 +9,6 @@ import { uuid } from '../util.js';
  * Ticket-Zeitleiste (Migration 006/018) sowie aus Abteilungsleitung und Vertretung (ohne Ticket, mit link).
  * Jede Person sieht ausschließlich ihre eigenen Meldungen.
  */
-
-/**
- * UHD-Konten sehen zu fremden Tickets nur, was sie persönlich betrifft (Freigabe, Gruppenantrag). Meldungen aus ihrer
- * Support-Arbeit verschwinden, sobald das Ticket an eine andere Dienststelle geht oder sie die Dienststelle verlassen.
- * $1 = Person, $2 = Dienststellen (null = keine Einschränkung)
- */
-const VISIBLE = `(n.ticket_id IS NULL OR t.requester_sub = $1 OR n.kind IN ('approval_requested', 'approval_reminder') OR n.kind LIKE 'beneficiary_%' OR ${siteSql(2)})`;
 const ListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).strict();
 const ReadBody = z
   .object({
@@ -41,24 +33,21 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
   app.get('/api/notifications', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const q = ListQuery.parse(req.query);
-    const scope = await scopeOf(pool, user);
-    const sites = scope.support ? siteIds(scope) : null;
     const items = await pool.query(
       `SELECT n.id::text AS id, n.ticket_id, n.kind, n.message, n.created_at, n.read_at, n.link,
               t.number, t.title, p.display_name AS actor_name
          FROM notifications n
          LEFT JOIN tickets t ON t.id = n.ticket_id
          LEFT JOIN user_profiles p ON p.sub = n.actor_sub
-        WHERE n.recipient_sub = $1 AND ${VISIBLE}
+        WHERE n.recipient_sub = $1
         ORDER BY n.created_at DESC, n.id DESC
-        LIMIT $3`,
-      [user.sub, sites, q.limit],
+        LIMIT $2`,
+      [user.sub, q.limit],
     );
     const unread = await pool.query<{ n: number; tickets: string[] | null }>(
-      `SELECT count(*)::int AS n, array_agg(DISTINCT n.ticket_id::text) AS tickets
-         FROM notifications n LEFT JOIN tickets t ON t.id = n.ticket_id
-        WHERE n.recipient_sub = $1 AND n.read_at IS NULL AND ${VISIBLE}`,
-      [user.sub, sites],
+      `SELECT count(*)::int AS n, array_agg(DISTINCT ticket_id::text) AS tickets
+         FROM notifications WHERE recipient_sub = $1 AND read_at IS NULL`,
+      [user.sub],
     );
     return {
       items: items.rows,

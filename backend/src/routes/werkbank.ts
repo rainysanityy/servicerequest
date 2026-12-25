@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser } from '../auth.js';
-import { assertTicketRight, requireRight, scopeOf, seesSite, siteIds } from '../siteAccess.js';
+import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
 import { HttpError, line } from '../util.js';
@@ -38,80 +37,59 @@ interface IssueResult { positionId: string; state: 'booked' | 'failed' | 'unclea
 /** Danach beginnt keine neue Position mehr, damit die Antwort vor dem Zeitlimit des Proxys (30 s) ankommt */
 const ISSUE_BUDGET_MS = 12_000;
 
-/** Lager der Werkbank im Portal, je Dienststelle getrennt (Administration; UHD nach Rolle der Dienststelle). Ohne Konfiguration: { enabled: false }. */
+/** Lager der Werkbank im Portal (nur UHD/Admin). Ohne Konfiguration: { enabled: false }. */
 export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
   const { pool, wb } = opts;
-  const read = requireRight(pool, 'stock', 'read');
-  const write = requireRight(pool, 'stock', 'write');
+  const support = requireRole(pool, 'first-level', 'admin');
 
-  /** Meldung für die Oberfläche; eine der Werkbank noch unbekannte Dienststelle ist kein Ausfall. */
   const problem = (req: FastifyRequest, e: unknown): string => {
-    if (e instanceof HttpError && e.code === 'site_unknown') return 'Die Werkbank kennt diese Dienststelle noch nicht. Der Abgleich läuft alle 15 Minuten.';
     req.log.warn({ err: errorDetail(e) }, 'werkbank stock failed');
     return 'Lager der Werkbank gerade nicht erreichbar.';
   };
 
-  /** Lager je Dienststelle: mit siteId nur dieses, sonst alle, die das Konto ansehen darf. */
-  app.get('/api/support/stock', { preHandler: read }, async (req) => {
-    const { siteId } = z.object({ siteId: z.string().uuid().optional() }).strict().parse(req.query);
-    if (!wb) return { enabled: false, sites: [] };
-    const { rows } = await pool.query<{ id: string; name: string }>(
-      `SELECT id, name FROM sites WHERE ($1::uuid[] IS NULL OR id = ANY($1)) AND (id = $2 OR ($2::uuid IS NULL AND active)) ORDER BY sort_order, lower(name)`,
-      [siteIds(await scopeOf(pool, mustUser(req)), 'stock'), siteId ?? null]);
-    return {
-      enabled: true,
-      sites: await Promise.all(rows.map(async (s) => {
-        try { return { ...s, articles: await wb.stock(s.id) }; } catch (e) { return { ...s, articles: [], error: problem(req, e) }; }
-      })),
-    };
+  app.get('/api/support/stock', { preHandler: support }, async (req) => {
+    if (!wb) return { enabled: false, articles: [] };
+    try { return { enabled: true, articles: await wb.stock() }; } catch (e) { return { enabled: true, articles: [], error: problem(req, e) }; }
   });
 
-  app.get('/api/support/stock/:id/devices', { preHandler: read }, async (req) => {
-    const { siteId } = z.object({ siteId: z.string().uuid() }).strict().parse(req.query);
+  app.get('/api/support/stock/:id/devices', { preHandler: support }, async (req) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
-    const visible = siteIds(await scopeOf(pool, mustUser(req)), 'stock');
-    if (visible && !visible.includes(siteId)) throw new HttpError(404, 'Lager nicht gefunden', 'not_found');
-    return wb.devices(siteId, z.string().uuid().parse((req.params as { id: string }).id));
+    return wb.devices(z.string().uuid().parse((req.params as { id: string }).id));
   });
 
   // Lager im Ticket: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon hat
-  app.get('/api/support/tickets/:id/stock', { preHandler: read }, async (req) => {
+  app.get('/api/support/tickets/:id/stock', { preHandler: support }, async (req) => {
     if (!wb) return { enabled: false, ticket: [], person: [] };
     const id = z.string().uuid().parse((req.params as { id: string }).id);
-    const { rows } = await pool.query<{ number: string; requester_sub: string; site_id: string | null }>('SELECT number, requester_sub, site_id FROM tickets WHERE id = $1', [id]);
+    const { rows } = await pool.query<{ number: string; requester_sub: string }>('SELECT number, requester_sub FROM tickets WHERE id = $1', [id]);
     const t = rows[0];
-    if (!t || !seesSite(await scopeOf(pool, mustUser(req)), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
-    await assertTicketRight(pool, req, 'stock', 'read', t.site_id);
-    // Ticket aus der Zeit vor der Trennung: erst zuordnen, dann ist klar, welches Lager gilt
-    if (!t.site_id) return { enabled: false, ticket: [], person: [] };
+    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     try {
       const sub = /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? t.requester_sub : undefined;
-      return { enabled: true, ...(await wb.issued(t.site_id, t.number, sub)) };
+      return { enabled: true, ...(await wb.issued(t.number, sub)) };
     } catch (e) {
       return { enabled: true, ticket: [], person: [], error: problem(req, e) };
     }
   });
 
-  app.post('/api/support/tickets/:id/stock-issue', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/tickets/:id/stock-issue', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     const user = mustUser(req);
     const id = z.string().uuid().parse((req.params as { id: string }).id);
     const b = IssueBody.parse(req.body);
-    const { rows } = await pool.query<{ number: string; is_final: boolean; site_id: string | null; requester_sub: string; username: string | null; display_name: string | null }>(
-      `SELECT t.number, s.is_final, t.site_id, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
+    const { rows } = await pool.query<{ number: string; is_final: boolean; requester_sub: string; username: string | null; display_name: string | null }>(
+      `SELECT t.number, s.is_final, t.requester_sub, p.username, p.display_name FROM tickets t JOIN ticket_statuses s ON s.code = t.status
          LEFT JOIN user_profiles p ON p.sub = t.requester_sub WHERE t.id = $1`, [id]);
     const t = rows[0];
-    if (!t || !seesSite(await scopeOf(pool, user), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
-    await assertTicketRight(pool, req, 'stock', 'write', t.site_id);
+    if (!t) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
-    if (!t.site_id) throw new HttpError(409, 'Ordnen Sie das Ticket zuerst einer Dienststelle zu. Ausgegeben wird aus deren Lager.', 'site_required');
     const started = Date.now();
     // Bezeichnungen für Notiz und Meldungen; ist die Werkbank nicht erreichbar, endet es hier, bevor etwas gebucht ist
-    const stock = await wb.stock(t.site_id).catch((e: unknown) => { throw new HttpError(503, `${problem(req, e)} Es wurde nichts gebucht.`, 'stock_unavailable'); });
+    const stock = await wb.stock().catch((e: unknown) => { throw new HttpError(503, `${problem(req, e)} Es wurde nichts gebucht.`, 'stock_unavailable'); });
     const names = new Map(stock.map((a) => [a.id, [a.manufacturer, a.name].filter(Boolean).join(' ')]));
     // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
     const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();
-    const common = { siteId: t.site_id, ticket: t.number, person: b.person, actor: user.username, note: b.note,
+    const common = { ticket: t.number, person: b.person, actor: user.username, note: b.note,
       ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}) };
     const issue = (i: IssueItem) => wb.issue({ ...common, ref: `${t.number}:${i.positionId}`, articleId: i.articleId, deviceId: i.deviceId, quantity: i.quantity });
 

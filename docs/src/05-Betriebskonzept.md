@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -72,7 +72,6 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 |---|---|---|
 | `/` | Frontend (SPA) | strikte CSP, nur GET/HEAD |
 | `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB |
-| `/api/integration/werkbank/sites` | Backend | Dienststellen, die in der Admin-Werkbank mit Ticketsystem angelegt, geändert oder gelöscht werden; Anmeldung und Schalter wie beim Zertifikats-Empfang |
 | `/api/integration/werkbank/tls` | Backend | Zertifikats-Empfang von der Admin-Werkbank, nur POST, ≤ 160 KB; ohne Einstellung 404 |
 | `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
@@ -186,7 +185,7 @@ Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` 
 ## Schritt 6 – Keycloak einrichten
 
 1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
-2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format) und fragt dort die **Dienststelle** ab. Die Liste kommt live aus dem Portal (`/api/public/sites`), Änderungen an den Dienststellen brauchen daher keinen neuen Lauf. Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
+2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format). Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
 3. Im **Master-Realm** personalisierte Admin-Konten anlegen, Rolle `admin` zuweisen, **OTP** als Required Action setzen.
 4. **Bootstrap-Konto löschen** und das Passwort leeren: `./scripts/init-secrets.sh --bootstrap-aus`. Für spätere Läufe von `keycloak-setup.sh` dann `KC_ADMIN_USER`/`KC_ADMIN_PASSWORD` eines personalisierten Master-Admins übergeben.
 5. Realm `itportal` prüfen: Clients `portal-frontend` (öffentlich, PKCE S256, Redirect-URI `https://<host>/*`), `portal-api` (Audience), `portal-admin-api` (Service-Account) und `grafana` (vertraulich, Redirect `https://<host>/grafana/login/generic_oauth`, Anmelde-Flow `grafana-zugang`), Client-Scope `portal-api-audience`, Gruppen und Realm-Rollen. Client `grafana` und Flow legt `keycloak-setup.sh` an.
@@ -292,12 +291,12 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 ### Grafana (Kennzahlen-Dashboards)
 
 * **Adresse:** `https://<PORTAL_HOSTNAME>/grafana/`, in der Portal-Statistik über **In Grafana öffnen**.
-* **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Zugang nur für UHD und Administration mit Sicht auf alle Dienststellen, doppelt abgesichert: (1) Der Client `grafana` nutzt den eigenen Anmelde-Flow `grafana-zugang` – Konten ohne Realm-Rolle `first-level` weist Keycloak ab, auch bei bestehender Portal-Sitzung; (2) Grafana fragt bei jeder Anmeldung das Backend (`/api/grafana/userinfo`, internes Netz). Es liefert eine Rolle nur für Konten, die alle Dienststellen sehen dürfen (Administration → *Editor*, UHD → *Viewer*); ohne Rolle lehnt Grafana ab (`role_attribute_strict`). Sitzungen enden nach 8 Stunden, eine geänderte Zuordnung wirkt also spätestens dann. Ist das Backend nicht erreichbar, kommt niemand neu hinein. Client und Flow legt `scripts/keycloak-setup.sh` an bzw. gleicht sie ab (Secret `secrets/grafana_oidc_secret`). Die CI prüft beides mit echten Anmeldungen.
-* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 025, mit Spalte *Rolle und Dienststelle*), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
+* **Anmeldung:** nur über Keycloak mit dem Portal-Konto. Grafanas eigenes Anmeldeformular ist abgeschaltet. Zugang nur für UHD und Administration, doppelt abgesichert: (1) Der Client `grafana` nutzt den eigenen Anmelde-Flow `grafana-zugang` – Konten ohne Realm-Rolle `first-level` weist Keycloak ab, auch bei bestehender Portal-Sitzung; (2) Grafana ordnet Rollen aus dem Claim `portal_roles` zu (`admin` → *Editor*, `first-level` → *Viewer*) und lehnt alle anderen ab (`role_attribute_strict`). Client und Flow legt `scripts/keycloak-setup.sh` an bzw. gleicht sie ab (Secret `secrets/grafana_oidc_secret`). Die CI prüft beides mit echten Anmeldungen.
+* **Daten:** Datenquelle *Portal (anonymisiert)* mit der Rolle `portal_grafana` – `SELECT` nur auf die Sichten `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (Migration 015), keine Rechte an Tabellen, Transaktionen nur lesend, Abfragen max. 30 s. Die Rolle legt `scripts/grafana-db-role.sh` an (läuft in `prod-setup.sh` und `update.sh`).
 * **Dashboards:** `grafana/dashboards/*.json`, als Ordner *Servicerequest* eingespielt, *Servicerequest – Auswertung* ist die Startseite (in der Oberfläche nicht überschreibbar; eigene Varianten mit *Speichern unter*). `grafana/check-queries.py` prüft in der CI alle Abfragen mit der Grafana-Rolle.
 * **Notfallzugang:** lokales Konto `grafana-admin`, Passwort in `secrets/grafana_admin_password` – nur über die Grafana-API im Container nutzbar, da das Login-Formular abgeschaltet ist.
 * **Internet:** nicht nötig (keine Update-, Plugin- oder News-Abfragen, keine vorinstallierten Plugins). Image-Bezug wie PostgreSQL von Docker Hub (`GRAFANA_IMAGE`, `GRAFANA_VERSION`).
-* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto ist weder UHD noch Administration oder darf nicht alle Dienststellen sehen (*Administration → Benutzer & Rollen*, Spalte *Rolle und Dienststelle*); trifft es alle, Backend prüfen. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
+* **Fehlerbilder:** `/grafana/` liefert 502 → `sudo srp-ctl status`, `sudo srp-ctl logs grafana`. Anmeldung endet mit „Login failed / role“ → Konto hat weder `admin` noch `first-level`. Panels zeigen „permission denied“ → `./scripts/grafana-db-role.sh` erneut ausführen.
 
 ### Pilotbetrieb, Zugangssperre und Wartung
 
@@ -409,13 +408,12 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 
 | Funktion | Ablauf |
 |---|---|
-| Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager seiner Dienststelle leer oder unter Mindestbestand sind. Das Portal fragt je Dienststelle ab und zeigt erst etwas an, wenn die Werkbank die Liste der Dienststellen angenommen hat; bei Updates deshalb zuerst die Werkbank aktualisieren. |
+| Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager der Werkbank leer oder unter Mindestbestand sind. |
 | Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: mehrere Artikel auf einmal, je Gerät (Seriennummer) bzw. Menge, und Person wählen. Das Portal bucht jede Position einzeln mit Ticketnummer in der Werkbank aus (dort keine Änderung nötig) und schreibt eine gemeinsame interne Notiz. Abgelehnte Positionen halten die übrigen nicht auf; wiederholte Anfragen werden nicht doppelt gebucht. Geht das Gerät an die antragstellende Person, übergibt das Portal deren Keycloak-ID (sub) und Anmeldenamen, damit die Werkbank es der Person zuordnet. |
 | Lager im Ticket | Karte *Lager*: Ausgaben und Rückgaben zu diesem Ticket und die Geräte/Transponder, die die antragstellende Person gerade hat (Abruf `GET /api/integration/stock/issued` mit Ticketnummer und sub, nur lesend). |
-| Dienststellen | Das Portal schickt Namen, Aktivstatus und Reihenfolge seiner Dienststellen an die Werkbank (`POST /api/integration/sites`), dazu Keycloak-ID und sichtbare Dienststellen der Konten mit beschränkter Einsicht: nach jeder Änderung, beim Start und alle 15 Minuten. Fehler stehen nur im Log (`werkbank sites failed`). Dienststellen, die nur die Werkbank nutzen, legt man dort an; sie bleiben unverändert. |
 | TLS-Zertifikat (empfohlen) | Die **Werkbank rollt das Zertifikat selbst aus**: Liegt in ihrem Tresor ein neues Zertifikat für den Portal-Hostnamen, schickt sie es an `POST /api/integration/werkbank/tls`. Das Portal prüft es wie beim manuellen Upload (Schlüssel, Hostname, Laufzeit, Schlüsselstärke, EKU) und legt es ab; der Proxy übernimmt es nach `nginx -t`. Die Werkbank prüft danach per TLS-Handshake und rollt bei Fehlern zurück. Bei Fehlern bleibt das alte Zertifikat aktiv. Alter Weg (Abholung alle 15 Minuten über `WERKBANK_CERT_TARGET`) funktioniert weiter. |
 
-**Sicherheit:** Für Lager ruft nur das Portal die Werkbank auf (Pull). In der Gegenrichtung schickt die Werkbank Zertifikate (Push) und Dienststellen, die dort mit eigenem Ticketsystem angelegt, umbenannt, deaktiviert oder (nur ohne Tickets) gelöscht werden. Konten, Rechte und Einsicht ändert sie nie. Beides wird nur angenommen mit einem Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`, gleicher Realm, Signatur, Issuer und `azp` geprüft) und nur von `WERKBANK_PUSH_ALLOW_CIDR` (IP der Werkbank); ohne Einstellung antwortet der Pfad mit 404. Das Portal braucht dafür kein ausgehendes Netz. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
+**Sicherheit:** Für Lager ruft nur das Portal die Werkbank auf (Pull). Einzige Gegenrichtung ist der Zertifikats-Push: Er wird nur angenommen mit einem Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`, gleicher Realm, Signatur, Issuer und `azp` geprüft) und nur von `WERKBANK_PUSH_ALLOW_CIDR` (IP der Werkbank); ohne Einstellung antwortet der Pfad mit 404. Das Portal braucht dafür kein ausgehendes Netz. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
 
 **Einschalten:**
 
@@ -462,26 +460,9 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
-| Admin-Konto sieht nur noch einen kleinen Teil des Admin-Bereichs | Einsicht beschränkt oder nicht dem *Hauptstandort* zugeordnet | *Admin → Benutzer & Rollen*, Spalte *Rolle und Dienststelle*, **Ändern**: Ein anderer Admin wählt den *Hauptstandort* und *Alle Dienststellen, auch neue* |
-| Registrierung fragt nicht nach der Dienststelle | nur eine wählbare Dienststelle, `keycloak-setup.sh` nach dem Update nicht ausgeführt oder Portal nicht erreichbar | `./scripts/keycloak-setup.sh` erneut ausführen. Bis dahin fragt das Portal nach der ersten Anmeldung |
-| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Benutzer & Rollen* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
+| Admin arbeitet nach dem Update als UHD | Konto durfte vorher nur die eigene Dienststelle verwalten (Migration 029) | Ein anderer Admin vergibt die Rolle *Admin* unter *Admin → Benutzer & Rollen* neu. Gibt es keinen: in der DB-Konsole `DELETE FROM portal.admins_on_hold WHERE sub = (SELECT sub FROM portal.user_profiles WHERE username = '<Personalnummer>');` und als Change dokumentieren |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
-
-**Admin-Zugriff wiederherstellen:** Nur wenn kein Konto mehr das ganze Portal verwaltet und das Portal die Zuordnung nicht mehr zulässt. Das Konto muss die Keycloak-Rolle `admin` haben und im Portal angemeldet gewesen sein. In der DB-Konsole (siehe *Wichtige Befehle*) mit der eigenen Personalnummer:
-
-```sql
-INSERT INTO portal.user_sites (sub, site_id)
-SELECT p.sub, s.id FROM portal.user_profiles p, portal.sites s
- WHERE p.username = '<Personalnummer>' AND s.sees_all
-ON CONFLICT DO NOTHING;
-
--- Beschränkung der Einsicht aufheben
-DELETE FROM portal.user_view_limits
- WHERE sub = (SELECT sub FROM portal.user_profiles WHERE username = '<Personalnummer>');
-```
-
-`sees_all` kennzeichnet den *Hauptstandort*; genau eine Dienststelle hat es, und sie lässt sich nicht löschen. Liefert die erste Anweisung `INSERT 0 0`, war das Konto schon zugeordnet, oder die Personalnummer stimmt nicht. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
 
 # Anhang
 
@@ -525,3 +506,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.12 | Dezember 2026 | Einsicht je Person: Fehlerbild, Wiederherstellung und Übermittlung an die Admin-Werkbank |
 | 1.13 | Dezember 2026 | Zuordnung zu Dienststellen unter *Benutzer & Rollen*; nur der *Hauptstandort* sieht andere Dienststellen |
 | 1.14 | Dezember 2026 | Dienststelle bei der Registrierung (nach dem Update `keycloak-setup.sh` ausführen) |
+| 1.15 | Dezember 2026 | Dienststellen zurückgestellt (1.9 bis 1.14, Migration 029), Fehlerbild *Admin arbeitet nach dem Update als UHD* |

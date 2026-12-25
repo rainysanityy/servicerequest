@@ -86,7 +86,6 @@ export function slaRisk(sortedHours: readonly number[], ageH: number, dueH: numb
 /* ------------------------------------------------------------------ Vergleichsgruppe */
 
 export interface DoneTicket {
-  siteId: string | null;
   itemId: string | null; categoryId: string; priority: string;
   createdAt: Date; firstResponseAt: Date | null; resolvedAt: Date;
 }

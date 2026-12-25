@@ -40,8 +40,8 @@ const TONE = { info: 'tone-info', warning: 'tone-warning', critical: 'tone-error
 const ICON = { info: 'info', warning: 'warning', critical: 'warning' } as const;
 export const LEVEL_LABEL = { info: 'Information', warning: 'Warnung', critical: 'Störung (nicht ausblendbar)' } as const;
 
-function dismissedIds(): string[] {
-  try { return window.localStorage.getItem(KEY)?.split('\n') ?? []; } catch { return []; }
+function dismissedId(): string | null {
+  try { return window.localStorage.getItem(KEY); } catch { return null; }
 }
 
 /** Banner über jeder Seite; alle 5 Minuten aktualisiert. Info/Warnung lassen sich ausblenden, bis der Text geändert wird. */
@@ -55,22 +55,21 @@ const MKEY = 'srp.maintenance.dismissed';
 const fmtWin = (iso: string) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function PortalAnnouncement() {
-  const [list, setList] = useState<(Announcement & { site?: string })[]>([]);
+  const [a, setA] = useState<Announcement | null>(null);
   const [m, setM] = useState<Maintenance | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>(dismissedIds);
+  const [dismissed, setDismissed] = useState<string | null>(dismissedId);
   const [mDismissed, setMDismissed] = useState<string | null>(() => { try { return window.localStorage.getItem(MKEY); } catch { return null; } });
 
   useEffect(() => {
     let alive = true;
-    const load = () => api.get<{ announcement: Announcement | null; siteAnnouncements?: (Announcement & { site: string })[]; maintenance?: Maintenance | null }>('/api/announcement')
-      .then((r) => { if (alive) { setList([...(r.announcement ? [r.announcement] : []), ...(r.siteAnnouncements ?? [])]); setM(r.maintenance ?? null); } }).catch(() => { /* Banner ist optional */ });
+    const load = () => api.get<{ announcement: Announcement | null; maintenance?: Maintenance | null }>('/api/announcement')
+      .then((r) => { if (alive) { setA(r.announcement); setM(r.maintenance ?? null); } }).catch(() => { /* Banner ist optional */ });
     void load();
     const t = window.setInterval(load, 5 * 60_000);
     return () => { alive = false; window.clearInterval(t); };
   }, []);
 
-  const idOf = (a: Announcement & { site?: string }) => (a.site ? `${a.site}:${a.updatedAt}` : a.updatedAt);
-  const shown = list.filter((a) => !(a.until && new Date(a.until).getTime() <= Date.now()) && !(a.level !== 'critical' && dismissed.includes(idOf(a))));
+  const showA = !!a && !(a.until && new Date(a.until).getTime() <= Date.now()) && !(a.level !== 'critical' && dismissed === a.updatedAt);
   const showM = !!m && new Date(m.endsAt).getTime() > Date.now() && (m.active || mDismissed !== m.id);
   return (
     <>
@@ -82,22 +81,20 @@ function PortalAnnouncement() {
               : `Geplante Wartung ${fmtWin(m.startsAt)} – ${fmtWin(m.endsAt)} Uhr${m.lockAccess ? ' (Portal in dieser Zeit nicht erreichbar)' : ''}. ${m.message}` }}
           onDismiss={m.active ? undefined : () => { try { window.localStorage.setItem(MKEY, m.id); } catch { /* nur Sitzung */ } setMDismissed(m.id); }} />
       ) : null}
-      {shown.map((a) => <AnnouncementView key={a.site ?? ''} a={a} onDismiss={a.level === 'critical' ? undefined : () => {
-        // nur Aktuelles merken, damit die Liste nicht wächst
-        const next = [...dismissed.filter((id) => list.some((x) => idOf(x) === id)), idOf(a)];
-        try { window.localStorage.setItem(KEY, next.join('\n')); } catch { /* nur für diese Sitzung */ }
-        setDismissed(next);
-      }} />)}
+      {showA && a ? <AnnouncementView a={a} onDismiss={a.level === 'critical' ? undefined : () => {
+        try { window.localStorage.setItem(KEY, a.updatedAt); } catch { /* nur für diese Sitzung */ }
+        setDismissed(a.updatedAt);
+      }} /> : null}
     </>
   );
 }
 
-export function AnnouncementView({ a, onDismiss }: { a: Pick<Announcement, 'text' | 'level' | 'until'> & { site?: string }; onDismiss?: () => void }) {
+export function AnnouncementView({ a, onDismiss }: { a: Pick<Announcement, 'text' | 'level' | 'until'>; onDismiss?: () => void }) {
   return (
     <div className={`announcement ${TONE[a.level]}`} role={a.level === 'info' ? 'status' : 'alert'}>
       <Icon name={ICON[a.level]} />
       <div className="grow">
-        {a.site ? <strong>{a.site}: </strong> : null}{a.text}
+        {a.text}
         {a.until ? <span className="body-s"> (bis {new Date(a.until).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })})</span> : null}
       </div>
       {onDismiss ? <button type="button" className="icon-btn" aria-label="Hinweis ausblenden" title="Ausblenden" onClick={onDismiss}><Icon name="close" size={18} /></button> : null}

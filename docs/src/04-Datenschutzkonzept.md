@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -62,7 +62,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername (bei neuen Konten die Personalnummer), Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
-| Ticketdaten | Ticketnummer, Dienststelle, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
+| Ticketdaten | Ticketnummer, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
 | Zufriedenheit | 1–5 Sterne, optionaler Kommentar, Zeitpunkt; einmal je Ticket, freiwillig | Eingabe der anfragenden Person | Z5 |
 | Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
 | Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
@@ -72,7 +72,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Audit-Daten | Akteur (ID, Name, Rollen), Aktion, Objekt, Ergebnis, Zeitpunkt, Request-ID, IP-Adresse; bei Sperre, Rollenwechsel und Löschung eines Kontos zusätzlich die eingegebene Begründung (Freitext), bei der Löschung außerdem die E-Mail-Adresse des gelöschten Kontos (Nachweis, wessen Konto gelöscht wurde) | System | Z3, Z4 |
 | Links für Mitarbeitende | Titel, Adresse, Notiz, Kategorie – keine personenbezogenen Daten; wer einen Link geändert hat, steht nur im Audit-Log | UHD / Administration | Bedienkomfort |
 | Technische Protokolle | IP-Adresse, Zeit, Pfad (ohne Parameter), Statuscode, User-Agent | Reverse Proxy, Backend | Z4 |
-| Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Personalnummer als Anmeldename, gewählte Dienststelle, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
+| Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Personalnummer als Anmeldename, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
 | Authentisierungsdaten | Login-Ereignisse, Fehlversuche, IP-Adresse, Sitzungen; Passwort-Hash und TOTP-Geheimnis ausschließlich in Keycloak | Keycloak | Z4 |
 | Freischaltung als Abteilungsleitung | Status, angegebene Abteilung, optionaler Hinweis, Zeitpunkte, entscheidende Person (UHD/Admin) und Begründung; gelöscht mit dem Konto | Antrag der Person / Entscheidung UHD oder Administration | Z3, Z4 |
 | Feedback zum Portal | Stimmung, Freitext, aufgerufene Seite, Zeitpunkt, verfassende Person (entfällt bei „ohne Namen“), Erledigt-Vermerk; erledigt nach 365 Tagen gelöscht | Eingabe der Person | Z4, Verbesserung des Portals (Pilotbetrieb) |
@@ -89,14 +89,13 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, am *Hauptstandort* alle Tickets, je Konto auf einzelne Dienststellen beschränkbar; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
-| Administration einer Dienststelle | wie der UHD der eigenen Dienststelle mit allen Rechten; kein Audit-Log, keine Rollenverwaltung |
-| Portal-Administration (`admin` mit Einsicht in alle Dienststellen) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
+| First-Level-Support (`first-level`) | alle Tickets, interne Notizen, E-Mail der anfragenden Person |
+| Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
-| Grafana (Kennzahlen, UHD lesend, Administration bearbeitend; nur Konten mit Sicht auf alle Dienststellen) | nur anonymisierte Sichten: je Ticket Dienststelle (kleine zusammengefasst), Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
+| Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
-| Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Dazu Keycloak-ID und sichtbare Dienststellen der UHD- und Admin-Konten, deren Einsicht beschränkt ist. Keine Ticketinhalte, keine Verbindung der Datenbanken |
+| Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
 
@@ -146,11 +145,10 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Minimale Angaben beim Onboarding | Für neue Beschäftigte werden nur Personalnummer, Abteilung, benötigte Hardware und Berechtigungen erfasst – keine Privatanschrift, Geburtsdaten o. Ä. |
 | Feedback auch anonym | Rückmeldungen zum Portal lassen sich ohne Namen senden; erledigtes Feedback wird nach 365 Tagen gelöscht |
 | Zufriedenheit nur zusammengefasst | Bewertungen erscheinen in der Statistik erst ab 3 Bewertungen und nie je bearbeitender Person; Kommentare sieht nur die Administration, sie werden mit dem Ticket anonymisiert |
-| Statistiken nur aggregiert | Kennzahlen ausschließlich als Summen/Durchschnitte; keine Auswertung je bearbeitender Person; allgemeine Kennzahlen unterdrücken Gruppen mit weniger als 3 Tickets; Umfang je Rolle und Dienststelle serverseitig begrenzt |
-| Schutz kleiner Dienststellen | Gelöste Tickets, Zeiten, SLA und Zufriedenheit einer Dienststelle erscheinen in Statistik und Export nur, wenn im Zeitraum mindestens drei verschiedene Personen Tickets gelöst haben. Damit sie sich nicht als Differenz zur Gesamtzahl errechnen lassen, werden bei Bedarf weitere Dienststellen mitgeschützt. In Grafana erscheinen solche Dienststellen nur zusammengefasst (Grundlage: letzte 90 Tage) |
+| Statistiken nur aggregiert | Kennzahlen ausschließlich als Summen/Durchschnitte; keine Auswertung je bearbeitender Person; allgemeine Kennzahlen unterdrücken Gruppen mit weniger als 3 Tickets; Umfang je Rolle serverseitig begrenzt |
 | Assistent ohne Speicherung | Eingaben im Hilfe-Assistenten werden nur für die Suche verarbeitet, weder gespeichert noch protokolliert; keine KI, keine externen Dienste; Ticketstatus nur für eigene Tickets (Support: alle) |
-| Grafana-Dashboards | Lesezugriff ausschließlich auf anonymisierte Sichten (DB-Rolle ohne Tabellenrechte, nur lesend); Zugang nur für UHD/Administration mit Sicht auf alle Dienststellen, über Keycloak mit Zwei-Faktor, Sitzung höchstens 8 Stunden; keine externen Abrufe; keine Auswertung einzelner Bearbeitender |
-| Anonymisierter Statistik-Export | XML-Export (UHD/Admin) enthält nur Aggregate und strukturierte Ticketmerkmale (Dienststelle, gerundete Zeitpunkte, laufende Nummer statt Ticketnummer); keine Personen, Adressen, Texte oder Bearbeitenden; jeder Export wird protokolliert; Weitergabe an externe Dienste nur nach Freigabe |
+| Grafana-Dashboards | Lesezugriff ausschließlich auf anonymisierte Sichten (DB-Rolle ohne Tabellenrechte, nur lesend); Zugang nur für UHD/Administration über Keycloak mit Zwei-Faktor; keine externen Abrufe; keine Auswertung einzelner Bearbeitender |
+| Anonymisierter Statistik-Export | XML-Export (UHD/Admin) enthält nur Aggregate und strukturierte Ticketmerkmale (gerundete Zeitpunkte, laufende Nummer statt Ticketnummer); keine Personen, Adressen, Texte oder Bearbeitenden; jeder Export wird protokolliert; Weitergabe an externe Dienste nur nach Freigabe |
 | Prognosen ohne Personenbezug | Vorhersagen (Aufkommen, Fristrisiko, Dauer) nutzen nur Zeitpunkte, Kategorie, Katalogeintrag und Priorität von Tickets – keine Inhalte, keine bearbeitende Person; Dauer-Erfahrungswerte erst ab 8 Vergleichstickets und nur als Quantile; Berechnung im Portal, keine externen Dienste |
 | Anonymisierung statt Löschung | Abgeschlossene Tickets verlieren nach Fristablauf alle Inhalte und Personenbezüge; aggregierte Statistik bleibt möglich |
 | Befristete Berechtigungen | Das Formular für VPN-Zugänge erzwingt ein Ablaufdatum; bei Mail- und Fileservice-Rechten prüft der Support die Befristung |
@@ -214,7 +212,7 @@ Die Maßnahmen sind im *Informationssicherheitskonzept* detailliert beschrieben.
 |---|---|
 | **Vertraulichkeit – Zutritt** | Server im gesicherten Rechenzentrum, Zutrittskontrolle, Besucherregelung |
 | **Vertraulichkeit – Zugang** | Single Sign-On (Keycloak), Passwortrichtlinie, MFA für privilegierte Rollen, Brute-Force-Schutz, SSH nur mit Schlüssel (Rate-Limit, optional nur aus dem Admin-Netz), gesperrter Root-Login |
-| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Trennung des UHD nach Dienststellen mit Rechten je UHD-Rolle, Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
+| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
 | **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm |
 | **Pseudonymisierung / Verschlüsselung** | Pseudonyme Benutzer-IDs, TLS 1.2/1.3, LUKS2-verschlüsselte Datenpartition, age-verschlüsselte Backups |
 | **Integrität – Weitergabe** | TLS, HSTS, keine Übermittlung an Dritte |
@@ -277,3 +275,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.10 | Dezember 2026 | Einsicht in andere Dienststellen je UHD- und Admin-Konto beschränkbar (engerer Empfängerkreis); Übermittlung dieser Beschränkung an die Admin-Werkbank | DSB (ausstehend) |
 | 1.11 | Dezember 2026 | Einsicht in andere Dienststellen nur noch am *Hauptstandort* möglich (engerer Empfängerkreis) | DSB (ausstehend) |
 | 1.12 | Dezember 2026 | Dienststelle wird schon bei der Registrierung angegeben (Speicherung in Keycloak und im Portal) | DSB (ausstehend) |
+| 1.13 | Dezember 2026 | Trennung nach Dienststellen zurückgestellt (1.8 bis 1.12): UHD und Administration sehen wieder alle Tickets. Bereits gespeicherte Dienststellen liegen ungenutzt in der Datenbank, stehen in der Auskunftsdatei und werden mit dem Konto gelöscht | DSB (ausstehend) |

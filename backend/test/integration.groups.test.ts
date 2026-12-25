@@ -35,12 +35,9 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   let ticketId = '';
 
   let callNo = 1;
-  let siteId: string;
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
-    // Dienststellen sind nicht Gegenstand dieser Tests (siehe integration.sites.test.ts): alle Tickets am selben
-    const payload = url === '/api/tickets' && method === 'POST' ? { siteId, ...(body as object) } : body;
     const res = await app.inject({
-      method, url, payload: payload as object | undefined,
+      method, url, payload: body as object | undefined,
       // eigene Absenderadresse je Aufruf: die Ratenbegrenzung (je IP) ist hier nicht Gegenstand des Tests
       headers: { authorization: `Bearer ${await sign(u)}`, origin: ORIGIN, 'x-forwarded-for': `10.${(callNo >> 16) & 255}.${(callNo >> 8) & 255}.${callNo++ & 255}` },
     });
@@ -82,8 +79,6 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
       `INSERT INTO catalog_items (category_id, name, form_schema, allow_group) VALUES ('general', 'Test ohne Gruppe ${run}', '{"fields":[]}', FALSE) RETURNING id`)).rows[0]!.id;
     // Profile anlegen (erste Anmeldung)
     for (const u of [anna, ben, mia, dave, udo]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
-    siteId = (await pool.query<{ id: string }>('SELECT id FROM sites WHERE active ORDER BY sort_order LIMIT 1')).rows[0]!.id;
-    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2)', [udo.sub, siteId]);
     // mia und dave sind freigeschaltete Abteilungsleitungen (Freischaltung durch UHD)
     await pool.query(
       `INSERT INTO approver_verifications (sub, state, department, decided_by_sub, decided_at)
@@ -483,9 +478,6 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const granted = (await notes(ben)).find((n) => n.kind === 'approver_approved');
     expect(granted?.ticket_id).toBeNull();
     expect(granted?.link).toBe('/freigaben');
-    // Vorschläge im Antrag: Abteilungsleitungen der eigenen Dienststelle
-    const site = (await call(anna, 'GET', '/api/sites')).body['items'][0].id as string;
-    for (const u of [anna, ben]) expect((await call(u, 'PUT', '/api/me/site', { siteId: site })).status).toBe(200);
     expect(((await call(anna, 'GET', '/api/approvers')).body['items'] as { email: string }[]).map((i) => i.email)).toContain(ben.email);
     // jetzt darf ben entscheiden
     expect((await call(ben, 'GET', '/api/approvals')).body['pending']).toHaveLength(1);

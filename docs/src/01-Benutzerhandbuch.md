@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.8"
+version: "1.9"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -75,8 +75,7 @@ Haben Sie noch kein Konto für das Portal, können Sie sich selbst registrieren:
 
 1. Öffnen Sie die Portal-Adresse. Auf der Anmeldeseite klicken Sie auf **„Registrieren“**.
 2. Geben Sie **Vorname, Nachname, Ihre geschäftliche E-Mail-Adresse, Ihre Personalnummer** (8 Ziffern, beginnt mit 1, 6 oder 9 – sie ist Ihr Anmeldename; angemeldet wird ausschließlich mit der Personalnummer, nicht mit der E-Mail-Adresse) und ein **Passwort** ein.
-3. Wählen Sie Ihre **Dienststelle** aus der Liste. Sie ist danach in Ihren Anträgen vorausgewählt. Gibt es nur eine, entfällt die Auswahl.
-4. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
+3. Klicken Sie auf **„Konto erstellen“**. Sie werden direkt angemeldet und können das Portal mit der Rolle **Mitarbeitende** nutzen.
 
 ::: info
 Zugriff erhalten nur Konten mit **geschäftlicher E-Mail-Adresse** (z. B. `@firma.de`). Das Formular zeigt die zulässige Domain unter dem E-Mail-Feld an und lehnt private Adressen schon beim Absenden ab. Ist ein älteres Konto noch mit privater Adresse angelegt, zeigt das Portal nach der Anmeldung **„E-Mail-Adresse ändern“** und **„Abmelden“** an. Verwenden Sie ausschließlich Ihre eigene Adresse – neue Konten werden von der IT gesichtet. Rollen für den Support (UHD) oder die Administration werden nicht bei der Registrierung vergeben, sondern von der Portal-Administration zugewiesen.
@@ -98,17 +97,12 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 
 **Vertretung bei Abwesenheit:** Die Vertretung muss ebenfalls als Abteilungsleitung freigeschaltet sein. Unter **Freigaben** (oder im Kontomenü oben rechts → *Freigaben & Vertretung*) tragen Sie unter *Vertretung bei Abwesenheit* die dienstliche E-Mail-Adresse Ihrer Vertretung und optional einen Zeitraum ein. In dieser Zeit sieht die Vertretung Ihre offenen und neuen Freigaben (gekennzeichnet „in Vertretung für …“) und kann entscheiden; Sie selbst können weiterhin entscheiden. Nach dem Ende-Datum wird die Vertretung automatisch entfernt, **Vertretung beenden** beendet sie sofort. Im Ticket steht bei der Entscheidung „in Vertretung für …“.
 
-## Dienststelle auswählen
-
-Ihre Dienststelle wählen Sie beim Erstellen des Kontos. Haben Sie noch keine und gibt es mehrere, fragt das Portal nach der Anmeldung einmal: **Zu welcher Dienststelle gehören Sie?** Danach sehen Sie Servicezeiten, Telefonnummer, Hinweise, Anleitungen und Links Ihrer Dienststelle, und in Anträgen ist sie vorausgewählt. Ändern können Sie die Auswahl jederzeit im Benutzermenü unter **Meine Dienststelle**. Vorhandene Tickets bleiben beim bisherigen Service Desk.
-
 ## Abmelden und Konto verwalten
 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 * **Konto & Sicherheit (Keycloak)** – Passwort ändern, Zwei-Faktor-Authentisierung (falls für Sie eingerichtet) verwalten, aktive Sitzungen einsehen.
 * **Darstellung** (Hell, Dunkel, System) – siehe unten.
-* **Meine Dienststelle** – ändern, wenn Sie die Dienststelle wechseln (nur bei mehreren Dienststellen).
 * **Freigaben & Vertretung** – für Abteilungsleitungen.
 * **Abmelden** – beendet die Sitzung im Portal und bei Keycloak.
 
@@ -184,7 +178,6 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 2. Der Katalog zeigt alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
 3. Wählen Sie den passenden **Katalogeintrag**. Der Hinweis **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss.
 4. Füllen Sie das Formular aus:
-    * **Dienststelle** – um welche Dienststelle es geht. Ihre eigene ist vorausgewählt; ändern Sie sie, wenn das Anliegen eine andere betrifft. Ihre Anfrage bearbeitet der Service Desk dieser Dienststelle; von anderen Dienststellen sieht sie nur, wer dort für alle zuständig ist. Gibt es nur eine Dienststelle, entfällt das Feld.
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.
     * Bei **Freigabe erforderlich**: die **E-Mail-Adresse Ihrer/Ihres Vorgesetzten** (dienstlich, nicht Ihre eigene).
@@ -353,7 +346,7 @@ Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), 
 
 ## Links
 
-Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Sie sehen die gemeinsamen Links und die Ihrer Dienststelle. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
+Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
 
 ## Feedback zum Portal
 
@@ -420,7 +413,7 @@ Gelöste Tickets müssen Sie nicht bestätigen: Sie werden nach 7 Tagen automati
 
 # Statistik
 
-Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen** ihrer Dienststelle; der Name steht unter der Überschrift. Haben Sie noch keine Dienststelle gewählt, erscheinen die Kennzahlen erst danach. Oben wählen Sie den Zeitraum (7 Tage, 30 Tage, 90 Tage, 12 Monate).
+Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen**. Oben wählen Sie den Zeitraum (7 Tage, 30 Tage, 90 Tage, 12 Monate).
 
 | Kennzahl / Grafik | Bedeutung |
 |---|---|
@@ -438,7 +431,7 @@ Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafike
 **Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
 
 ::: info
-Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt. Haben an einer Dienststelle im Zeitraum weniger als drei Personen Tickets gelöst, blendet das Portal gelöste Tickets, Zeiten und SLA aus. Oft hilft dann ein längerer Zeitraum.
+Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.
 :::
 
 # Häufige Fragen (FAQ)
