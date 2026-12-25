@@ -11,14 +11,14 @@ const categories: Category[] = [
   {
     id: 'hardware', name: 'Hardware', description: 'Geräte und Zubehör', icon: 'devices',
     items: [
-      { id: 'monitor', category_id: 'hardware', name: 'Monitor', description: 'Zusätzlicher Bildschirm', requires_approval: true, allow_group: false, popular: true },
-      { id: 'headset', category_id: 'hardware', name: 'Headset', description: 'Für Telefonate', requires_approval: false, allow_group: false, popular: false },
+      { id: 'monitor', category_id: 'hardware', name: 'Monitor', description: 'Zusätzlicher Bildschirm', requires_approval: true, allow_group: false, popular: true, keywords: 'bildschirm display' },
+      { id: 'headset', category_id: 'hardware', name: 'Headset', description: 'Für Telefonate', requires_approval: false, allow_group: false, popular: false, keywords: '' },
     ],
   },
   {
     id: 'software', name: 'Software', description: 'Programme und Lizenzen', icon: 'apps',
     items: [
-      { id: 'lizenz', category_id: 'software', name: 'Softwarelizenz', description: 'Neue Lizenz beantragen', requires_approval: true, allow_group: true, popular: false },
+      { id: 'lizenz', category_id: 'software', name: 'Softwarelizenz', description: 'Neue Lizenz beantragen', requires_approval: true, allow_group: true, popular: false, keywords: '' },
     ],
   },
 ];
@@ -26,17 +26,16 @@ const categories: Category[] = [
 const renderCatalog = (path = '/katalog') => renderRoute(path, '/katalog/:categoryId?', <Catalog />);
 
 describe('Service-Katalog', () => {
-  it('zeigt alle Kategorien mit ihren Einträgen und verlinkt auf das Formular', async () => {
+  it('zeigt jeden Antrag als Kachel und verlinkt auf das Formular', async () => {
     const { calls, fetchMock } = mockApi({ 'GET /api/catalog': { categories } });
     renderCatalog();
 
-    expect(await screen.findByRole('heading', { level: 2, name: /Hardware/ })).toBeInTheDocument();
+    const monitor = await screen.findByRole('link', { name: /Monitor/ });
     expect(screen.getByRole('heading', { level: 1, name: 'Service-Katalog' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /Software/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('link', { name: 'Alle Anträge anzeigen' })).toBeNull();
 
-    const monitor = screen.getByRole('link', { name: /Monitor/ });
     expect(monitor).toHaveAttribute('href', '/anfrage/monitor');
-    expect(within(monitor).getByText('Häufig gebraucht')).toBeInTheDocument();
     expect(within(monitor).getByText('Freigabe nötig')).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: /Headset/ })).queryByText('Freigabe nötig')).toBeNull();
 
@@ -45,7 +44,7 @@ describe('Service-Katalog', () => {
     expect(fetchMock.mock.calls[0]![1]!.headers).toMatchObject({ Authorization: 'Bearer test-token' });
   });
 
-  it('filtert über die Suche nach Name, Beschreibung und Kategorie', async () => {
+  it('filtert über die Suche nach Name, Beschreibung, Suchbegriffen und Kategorie', async () => {
     mockApi({ 'GET /api/catalog': { categories } });
     const user = userEvent.setup();
     renderCatalog();
@@ -54,16 +53,24 @@ describe('Service-Katalog', () => {
     await user.type(screen.getByLabelText('Katalog durchsuchen'), 'lizenz');
     expect(screen.getByRole('link', { name: /Softwarelizenz/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Monitor/ })).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2, name: /Hardware/ })).toBeNull();
 
     await user.clear(screen.getByLabelText('Katalog durchsuchen'));
     await user.type(screen.getByLabelText('Katalog durchsuchen'), 'hardware');
     expect(screen.getByRole('link', { name: /Monitor/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Headset/ })).toBeInTheDocument();
+
+    // Suchbegriff steht nur in keywords; mehrere Wörter müssen alle passen, die Reihenfolge ist egal
+    await user.clear(screen.getByLabelText('Katalog durchsuchen'));
+    await user.type(screen.getByLabelText('Katalog durchsuchen'), 'Display hardware');
+    expect(screen.getByRole('link', { name: /Monitor/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Headset/ })).toBeNull();
   });
 
   it('zeigt einen Hinweis auf die allgemeine Anfrage, wenn nichts passt', async () => {
-    mockApi({ 'GET /api/catalog': { categories } });
+    mockApi({ 'GET /api/catalog': { categories: [...categories, {
+      id: 'general', name: 'Allgemeine IT-Anfrage', description: '', icon: 'help',
+      items: [{ id: 'allgemein', category_id: 'general', name: 'Allgemeine Anfrage / Störung', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '' }],
+    }] } });
     const user = userEvent.setup();
     renderCatalog();
     await screen.findByRole('link', { name: /Monitor/ });
@@ -71,6 +78,11 @@ describe('Service-Katalog', () => {
     await user.type(screen.getByLabelText('Katalog durchsuchen'), 'Kaffeemaschine');
     expect(screen.getByText('Keine passenden Einträge')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'allgemeine IT-Anfrage' })).toHaveAttribute('href', '/katalog/general');
+
+    // Der Link leert die Suche, sonst bliebe die Zielseite leer
+    await user.click(screen.getByRole('link', { name: 'allgemeine IT-Anfrage' }));
+    expect(screen.getByLabelText('Katalog durchsuchen')).toHaveValue('');
+    expect(await screen.findByRole('link', { name: /Allgemeine Anfrage/ })).toHaveAttribute('href', '/anfrage/allgemein');
   });
 
   it('zeigt bei gewählter Kategorie nur deren Einträge', async () => {
@@ -80,9 +92,7 @@ describe('Service-Katalog', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Software' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Softwarelizenz/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Monitor/ })).toBeNull();
-    const chips = within(screen.getByRole('navigation', { name: 'Kategorie filtern' }));
-    expect(chips.getByRole('link', { name: /Software/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(chips.getByRole('link', { name: 'Alle' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('link', { name: 'Alle Anträge anzeigen' })).toHaveAttribute('href', '/katalog');
   });
 
   it('zeigt Fehler der API an', async () => {

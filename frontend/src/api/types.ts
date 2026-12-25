@@ -46,6 +46,8 @@ export interface CatalogItem {
   requires_approval: boolean;
   allow_group: boolean;
   popular: boolean;
+  /** Suchbegriffe aus der Katalogpflege (Umgangssprache → Antrag) */
+  keywords: string;
 }
 export interface Category {
   id: string;
@@ -54,7 +56,7 @@ export interface Category {
   icon: string;
   items: CatalogItem[];
 }
-export interface CatalogItemDetail extends CatalogItem {
+export interface CatalogItemDetail extends Omit<CatalogItem, 'keywords'> {
   category_name: string;
   form_schema: FormSchema;
   default_priority: Priority;

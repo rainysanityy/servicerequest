@@ -12,12 +12,15 @@ export default function Catalog() {
   const { data, error, loading } = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
 
   const categories = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (data?.categories ?? [])
       .filter((c) => !categoryId || c.id === categoryId)
       .map((c) => ({
         ...c,
-        items: c.items.filter((i) => !term || `${i.name} ${i.description} ${c.name}`.toLowerCase().includes(term)),
+        items: c.items.filter((i) => {
+          const text = `${i.name} ${i.description} ${i.keywords} ${c.name}`.toLowerCase();
+          return terms.every((t) => text.includes(t));
+        }),
       }))
       .filter((c) => c.items.length > 0);
   }, [data, q, categoryId]);
@@ -41,53 +44,30 @@ export default function Catalog() {
             value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} autoFocus={!categoryId} />
         </div>
       </div>
-      <nav className="cat-chips" aria-label="Kategorie filtern">
-        <Link to="/katalog" className="chip filter" aria-pressed={!categoryId}>Alle</Link>
-        {data?.categories.map((c) => (
-          <Link key={c.id} to={`/katalog/${c.id}`} className="chip filter" aria-pressed={c.id === categoryId}>
-            <Icon name={c.icon} size={16} /> {c.name}
-          </Link>
-        ))}
-      </nav>
+      {categoryId ? <Link to="/katalog" className="btn text small cat-all">Alle Anträge anzeigen</Link> : null}
 
       <ErrorBanner error={error} />
       {loading ? (
-        <div className="cat-tiles">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={120} radius={16} />)}</div>
+        <div className="cat-tiles">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} height={122} radius={18} />)}</div>
       ) : categories.length === 0 ? (
         <EmptyState icon="search" title="Keine passenden Einträge">
-          <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general">allgemeine IT-Anfrage</Link>.</p>
+          <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general" onClick={() => setQ('')}>allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <div className={`cat-sections${categories.length === 1 ? ' single' : ''}`}>
-          {categories.map((c) => (
-            <section key={c.id} className="cat-section" aria-labelledby={`cat-${c.id}`}>
-              <div className="cat-section-head">
-                <span className={`tile-icon ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={22} /></span>
-                <div className="cat-section-title">
-                  <h2 id={`cat-${c.id}`} className="title-l">{c.name} <span className="cat-count">{c.items.length}</span></h2>
-                  {c.description ? <p className="body-m muted">{c.description}</p> : null}
-                </div>
-              </div>
-              <ul className="cat-tiles">
-                {c.items.map((i) => (
-                  <li key={i.id}>
-                    <Link to={`/anfrage/${i.id}`} className="card cat-tile">
-                      <span className="cat-tile-name">{i.name}</span>
-                      <span className="cat-tile-desc">{i.description}</span>
-                      {i.popular || i.requires_approval ? (
-                        <span className="cat-tile-tags">
-                          {i.popular ? <span className="cat-tag pop"><Icon name="star" size={14} />Häufig gebraucht</span> : null}
-                          {i.requires_approval ? <span className="cat-tag appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
-                        </span>
-                      ) : null}
-                      <Icon name="chevron" size={20} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <ul className="cat-tiles">
+          {categories.flatMap((c) => c.items.map((i) => (
+            <li key={i.id}>
+              <Link to={`/anfrage/${i.id}`} className="card cat-tile">
+                <span className={`tile-icon ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={20} /></span>
+                <span className="cat-tile-text">
+                  <span className="cat-tile-name">{i.name}</span>
+                  <span className="cat-tile-desc">{i.description}</span>
+                  {i.requires_approval ? <span className="cat-tile-appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
+                </span>
+              </Link>
+            </li>
+          )))}
+        </ul>
       )}
     </>
   );
