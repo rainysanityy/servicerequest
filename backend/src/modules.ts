@@ -12,7 +12,10 @@ import { forbidden, HttpError, notFound } from './util.js';
 
 export const MODULES = ['fleet', 'rooms'] as const;
 export type ModuleId = (typeof MODULES)[number];
-export const isModule = (s: string): s is ModuleId => (MODULES as readonly string[]).includes(s);
+/** Bereiche mit Zusatzrolle unter Benutzer & Rollen; Räume haben ihre Verwaltung je Raum (room_managers). */
+export const ROLE_MODULES = ['fleet'] as const;
+export type RoleModule = (typeof ROLE_MODULES)[number];
+export const isRoleModule = (s: string): s is RoleModule => (ROLE_MODULES as readonly string[]).includes(s);
 /** off = ausgeschaltet, use = buchen, manage = zusätzlich verwalten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar */
@@ -45,7 +48,8 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
   const on = await enabledModules(db);
   const managed = hasRole(user, 'admin')
     ? new Set<string>(MODULES)
-    : new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
+    : new Set((await db.query<{ module: string }>(`SELECT module FROM module_managers WHERE sub = $1
+        UNION SELECT 'rooms' FROM room_managers WHERE sub = $1`, [user.sub])).rows.map((r) => r.module));
   return perModule((m) => (!on[m] ? 'off' : managed.has(m) ? 'manage' : 'use'));
 }
 
@@ -56,6 +60,7 @@ export function moduleGate(pool: Db, module: ModuleId) {
   };
 }
 
+/** Bei Räumen: verwaltet mindestens einen; welchen, prüft routes/rooms.ts. */
 export async function isManager(db: DbClient, module: ModuleId, user: AuthUser): Promise<boolean> {
   return (await moduleLevels(db, user))[module] === 'manage';
 }
@@ -73,15 +78,17 @@ export function requireManager(pool: Db, module: ModuleId) {
   };
 }
 
-/** Konten mit der Rolle Fahrzeug- bzw. Raumverwaltung (vergeben unter Benutzer & Rollen) */
-export async function managersByModule(db: DbClient): Promise<Record<ModuleId, Set<string>>> {
-  const { rows } = await db.query<{ module: ModuleId; sub: string }>('SELECT module, sub FROM module_managers');
-  return perModule((m) => new Set(rows.filter((r) => r.module === m).map((r) => r.sub)));
+/** Konten je Zusatzrolle (vergeben unter Benutzer & Rollen) */
+export async function managersByModule(db: DbClient): Promise<Record<RoleModule, Set<string>>> {
+  const { rows } = await db.query<{ module: string; sub: string }>('SELECT module, sub FROM module_managers');
+  return { fleet: new Set(rows.filter((r) => r.module === 'fleet').map((r) => r.sub)) };
 }
 
-/** Wer Meldungen des Bereichs bekommt: Konten mit der Rolle, sonst die Administration. */
-export async function managerSubs(db: DbClient, module: ModuleId): Promise<string[]> {
-  const named = (await db.query<{ sub: string }>('SELECT sub FROM module_managers WHERE module = $1', [module])).rows;
+/** Wer Meldungen bekommt: Konten mit der Zusatzrolle bzw. die Zuständigen des Raums, sonst die Administration. */
+export async function managerSubs(db: DbClient, of: { module: RoleModule } | { room: string }): Promise<string[]> {
+  const named = ('room' in of
+    ? await db.query<{ sub: string }>('SELECT sub FROM room_managers WHERE room_id = $1', [of.room])
+    : await db.query<{ sub: string }>('SELECT sub FROM module_managers WHERE module = $1', [of.module])).rows;
   const rows = named.length ? named : (await db.query<{ sub: string }>(`SELECT sub FROM user_profiles WHERE 'admin' = ANY(roles)`)).rows;
   return rows.map((r) => r.sub);
 }
@@ -120,6 +127,7 @@ export function rangeText(from: Date, to: Date): string {
  */
 export async function cleanupModules(db: Db, sub: string): Promise<{ trips: number; rooms: number }> {
   await db.query('DELETE FROM module_managers WHERE sub = $1', [sub]);
+  await db.query('DELETE FROM room_managers WHERE sub = $1', [sub]);
   const why = 'Konto gelöscht';
   const trips = await db.query(
     `UPDATE fleet_trips SET status = 'cancelled', decision_note = $2, updated_at = now() WHERE driver_sub = $1 AND status IN ('requested', 'planned')`, [sub, why]);

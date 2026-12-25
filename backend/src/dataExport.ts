@@ -236,7 +236,8 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
     q<Row>(db,
       `SELECT r.name AS room, b.title, b.persons, b.note, b.starts_at, b.ends_at, b.status, b.decision_note, b.created_at
          FROM room_bookings b JOIN rooms r ON r.id = b.room_id WHERE b.booked_by_sub = $1 ORDER BY b.created_at`, [sub]),
-    db.query<Row>('SELECT module, created_at FROM module_managers WHERE sub = $1 ORDER BY module', [sub]),
+    db.query<Row>(`SELECT module, NULL AS room, created_at FROM module_managers WHERE sub = $1
+       UNION ALL SELECT 'rooms', r.name, m.created_at FROM room_managers m JOIN rooms r ON r.id = m.room_id WHERE m.sub = $1 ORDER BY module, room`, [sub]),
   ]);
   note('fahrauftraege', trips.truncated); note('raumbuchungen', roomBookings.truncated);
   note('als_beguenstigte_person', asBenef.truncated); note('eigene_nachrichten_in_anderen_tickets', ownComments.truncated);
@@ -340,7 +341,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       raum: b['room'], titel: b['title'], personen: b['persons'] ?? null, bemerkung: b['note'] || null, von: iso(b['starts_at']), bis: iso(b['ends_at']),
       status: tr(BOOKING, b['status']), begruendung: b['decision_note'] || null, erstellt_am: iso(b['created_at']),
     })),
-    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', seit: iso(m['created_at']) })),
+    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', ...(m['room'] ? { raum: m['room'] } : {}), seit: iso(m['created_at']) })),
     portal_feedback: portalFeedback.rows.map((f) => ({ am: iso(f['created_at']), stimmung: tr(MOOD, f['mood']), text: f['message'], seite: f['page'] ?? null, erledigt_am: iso(f['done_at']) })),
     protokoll: audit.rows.map((a) => ({
       zeit: iso(a['ts']), aktion: a['action'], objekt: `${a['entity_type']}${a['entity_id'] ? ` ${a['entity_id']}` : ''}`,

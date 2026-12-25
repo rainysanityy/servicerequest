@@ -14,7 +14,7 @@ export function UserFilters({ value, onChange, idPrefix, modules = [] }: { modul
         <option value="user">Mitarbeitende</option>
         <option value="first-level">UHD</option>
         <option value="admin">Administration</option>
-        {AREAS.filter((a) => modules.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.role}</option>)}
+        {AREAS.map((a) => (a.role && modules.includes(a.id) ? <option key={a.id} value={a.id}>{a.role.name}</option> : null))}
       </select>
       <label className="sr-only" htmlFor={`${idPrefix}-status`}>Status</label>
       <select id={`${idPrefix}-status`} className="select" value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value as UserFilter['status'] })}>

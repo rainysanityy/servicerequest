@@ -9,7 +9,7 @@ import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
 import { cleanupDeletedAccount } from '../accountCleanup.js';
 import { adminsOnHold, releaseAdminHold } from '../adminHold.js';
-import { enabledModules, isModule, managersByModule, MODULES, type ModuleId } from '../modules.js';
+import { enabledModules, isRoleModule, managersByModule, ROLE_MODULES, type RoleModule } from '../modules.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -19,15 +19,15 @@ const ListQuery = z.object({
   role: z.enum(['all', 'user', 'first-level', 'admin']).default('all'),
   status: z.enum(['all', 'active', 'locked', 'inactive']).default('all'),
 }).strict();
-// Die Administration filtert zusätzlich nach den Rollen der Buchungsbereiche
-const AdminListQuery = ListQuery.extend({ role: z.enum(['all', 'user', 'first-level', 'admin', ...MODULES]).default('all') });
+// Die Administration filtert zusätzlich nach den Zusatzrollen
+const AdminListQuery = ListQuery.extend({ role: z.enum(['all', 'user', 'first-level', 'admin', ...ROLE_MODULES]).default('all') });
 type ListQ = z.infer<typeof AdminListQuery>;
 
 /**
  * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Rollen-/Statusfilter werden die
  * Treffer der Suche (max. 5000) geladen, gefiltert und hier seitenweise ausgegeben.
  */
-async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, managers?: Record<ModuleId, Set<string>>) {
+async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, managers?: Record<RoleModule, Set<string>>) {
   const search = (q.q ?? '').trim();
   if (q.role === 'all' && q.status === 'all') return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
   const all: KcUser[] = [];
@@ -41,13 +41,13 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
     inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
   }
   const hit = all.filter((u) =>
-    (q.role === 'all' || (isModule(q.role) ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
+    (q.role === 'all' || (isRoleModule(q.role) ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
     && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
   return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
 }
 const RoleBody = z.object({ role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default('') }).strict();
-const ModuleRoleBody = z.object({ role: z.enum(MODULES), granted: z.boolean(), reason: text(0, 300).default('') }).strict();
+const ModuleRoleBody = z.object({ role: z.enum(ROLE_MODULES), granted: z.boolean(), reason: text(0, 300).default('') }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
 // Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
@@ -137,7 +137,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: held.has(u.id) && admins.has(u.id) ? 'first-level' : roleFromGroups(u.id, admins, uhd),
         // Rollen ausgeschalteter Bereiche bleiben gespeichert, erscheinen aber nicht
-        moduleRoles: MODULES.filter((m) => on[m] && managers[m].has(u.id)),
+        moduleRoles: ROLE_MODULES.filter((m) => on[m] && managers[m].has(u.id)),
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -147,7 +147,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       total,
       page: q.page,
       pageSize: q.pageSize,
-      counts: { admin: admins.size, 'first-level': uhd.size, fleet: managers.fleet.size, rooms: managers.rooms.size },
+      counts: { admin: admins.size, 'first-level': uhd.size, fleet: managers.fleet.size },
     };
   });
 
@@ -202,7 +202,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return { role: body.role, changed: true, otpSetupRequired: otpRequired };
   });
 
-  // Fahrzeug- und Raumverwaltung: zusätzlich zur Portal-Rolle, wirkt sofort und bringt keine weiteren Rechte mit
+  // Zusatzrolle Fahrzeugverwaltung: zusätzlich zur Portal-Rolle, wirkt sofort und bringt keine weiteren Rechte mit
   app.put('/api/admin/users/:id/module-role', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const k = need();
     const { id } = IdParam.parse(req.params);

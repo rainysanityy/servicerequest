@@ -1229,10 +1229,10 @@ function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => v
   );
 }
 
-const areaOf = (id: ModuleId) => AREAS.find((a) => a.id === id)!;
+const extraRole = (id: ModuleId) => AREAS.find((a) => a.id === id)!.role!;
 
 function UsersAdmin() {
-  const moduleRoles = useAreas();
+  const moduleRoles = useAreas().flatMap((a) => (a.role ? [{ id: a.id, icon: a.icon, ...a.role }] : []));
   const { me } = useAuth();
   const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
@@ -1266,7 +1266,7 @@ function UsersAdmin() {
         : p.role
         ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason })
         : api.put(`/api/admin/users/${p.user.id}/enabled`, { enabled: !!p.enable, reason })),
-      p.module ? `${p.user.name}: ${areaOf(p.module).role} ${p.enable ? 'vergeben' : 'entzogen'}` : p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
+      p.module ? `${p.user.name}: ${extraRole(p.module).name} ${p.enable ? 'vergeben' : 'entzogen'}` : p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
       () => { setPending(null); setReason(''); list.reload(); info.reload(); },
     );
   };
@@ -1291,10 +1291,10 @@ function UsersAdmin() {
           {moduleRoles.map((m) => (
             <div key={m.id} className="card stack">
               <span className="row between">
-                <span className="title-l row"><span className="avatar tone-secondary"><Icon name={m.icon} size={20} /></span>{m.role}</span>
+                <span className="title-l row"><span className="avatar tone-secondary"><Icon name={m.icon} size={20} /></span>{m.name}</span>
                 {list.data ? <span className="chip tone-primary">{list.data.counts[m.id] ?? 0}</span> : null}
               </span>
-              <span className="body-m muted">{m.roleText} Zusätzlich zur Rolle im Portal; die Administration darf das immer.</span>
+              <span className="body-m muted">{m.text} Zusätzlich zur Rolle im Portal; die Administration darf das immer.</span>
             </div>
           ))}
         </div>
@@ -1394,7 +1394,7 @@ function UsersAdmin() {
                             return (
                               <button key={m.id} type="button" className="chip-toggle" aria-pressed={has} disabled={s.busy}
                                 onClick={() => { setReason(''); setPending({ user: u, module: m.id, enable: !has }); }}>
-                                <Icon name={has ? 'check' : 'add'} size={16} />{m.role}
+                                <Icon name={has ? 'check' : 'add'} size={16} />{m.name}
                               </button>
                             );
                           })}
@@ -1459,13 +1459,13 @@ function UsersAdmin() {
             <ErrorBanner error={s.error} />
             <p>
               {pending.module
-                ? <><strong>{pending.user.name}</strong> {pending.enable ? 'erhält' : 'verliert'} die Rolle <strong>{areaOf(pending.module).role}</strong>.</>
+                ? <><strong>{pending.user.name}</strong> {pending.enable ? 'erhält' : 'verliert'} die Rolle <strong>{extraRole(pending.module).name}</strong>.</>
                 : pending.role
                 ? <><strong>{pending.user.name}</strong>: {ROLE_LABEL[pending.user.role]} → <strong>{ROLE_LABEL[pending.role]}</strong></>
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
             {pending.module
-              ? <p className="body-m muted">{pending.enable ? areaOf(pending.module).roleText : 'Eigene Buchungen bleiben möglich.'} Wirkt sofort.</p>
+              ? <p className="body-m muted">{pending.enable ? extraRole(pending.module).text : 'Eigene Buchungen bleiben möglich.'} Wirkt sofort.</p>
               : (pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
               : pending.role === 'admin' || pending.role === 'first-level'

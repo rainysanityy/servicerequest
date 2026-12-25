@@ -5,12 +5,13 @@ import type { ModuleId } from '../api/types';
 import { Confirm } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
+import type { Person } from '../components/PeoplePicker';
 import { ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
 import { AREAS } from '../util/modules';
 
-interface Person { sub: string; name: string; username: string }
-interface Area { enabled: boolean; sidebar: boolean; managers: Person[] }
+interface Area { enabled: boolean; sidebar: boolean; managers?: Person[] }
 type State = Record<ModuleId, Area>;
+
 /** Schalter der Buchungsbereiche; bleibt für die Administration erreichbar, auch wenn ein Bereich aus ist. */
 export function ModulesAdmin() {
   const cur = useApi(() => api.get<State>('/api/admin/modules'), []);
@@ -53,10 +54,12 @@ function AreaCard({ area, state, onChange }: { area: (typeof AREAS)[number]; sta
         </label>
         <hr />
         <div className="row between">
-          <h4 className="title-m mt-0 mb-0">Rolle {area.role}</h4>
-          <Link className="btn tonal small" to="/admin/rollen" aria-label={`Rolle ${area.role} vergeben`}>Rolle vergeben</Link>
+          <h4 className="title-m mt-0 mb-0">{area.role ? `Rolle ${area.role.name}` : 'Verwaltung'}</h4>
+          {area.role ? <Link className="btn tonal small" to="/admin/rollen" aria-label={`Rolle ${area.role.name} vergeben`}>Rolle vergeben</Link> : null}
+          {area.managed ? <Link className="btn tonal small" to={area.managed.to}>{area.managed.label}</Link> : null}
         </div>
-        {state.managers.length ? (
+        {area.managed ? <p className="body-m mt-0 mb-0">{area.managed.text}</p> : null}
+        {!area.role ? null : state.managers?.length ? (
           <ul className="side-list">{state.managers.map((p) => <li key={p.sub}><strong>{p.name}</strong> <span className="body-s muted">{p.username}</span></li>)}</ul>
         ) : <p className="body-m mt-0 mb-0">Noch niemand hat diese Rolle, Anfragen gehen an die Administration.</p>}
       </> : null}
