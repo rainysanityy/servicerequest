@@ -204,7 +204,7 @@ jobs:
           PGPASSWORD: apppw
         run: |
           npm ci --ignore-scripts
-          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts
+          npx vitest run --no-file-parallelism test/integration.groups.test.ts test/integration.lifecycle.test.ts test/integration.links.test.ts test/integration.sites.test.ts
 
 
   keycloak:

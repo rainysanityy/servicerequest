@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { ErrorBanner, Segmented, Skeleton, useApi } from '../components/ui';
 import { auditLabel } from '../util/auditLabels';
 import { PRIORITY_LABEL } from '../util/format';
+import { may } from '../util/rights';
 import { ForecastSection } from './StatisticsForecast';
 
 type Row = { label: string; value: number };
@@ -108,7 +109,7 @@ function ExportButton({ days }: { days: string }) {
 }
 
 export default function Statistics() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const [days, setDays] = useState<'7' | '30' | '90' | '365'>('30');
   const { data, error, loading } = useApi(() => api.get<Stats>('/api/stats', { days }), [days]);
   const g = data?.general, s = data?.support, a = data?.admin;
@@ -125,19 +126,19 @@ export default function Statistics() {
           <h1 className="headline-l">Statistik</h1>
           <p className="muted body-m">
             {hasRole('admin') ? 'Alle Kennzahlen: Service, Support-Betrieb, Katalog, Benutzer und Sicherheit.'
-              : hasRole('first-level') ? 'Service- und Support-Kennzahlen für den UHD.'
+              : may(me, 'stats') ? 'Allgemeine Service-Kennzahlen und die Support-Kennzahlen Ihres Standorts.'
                 : 'Allgemeine Service-Kennzahlen und Ihre eigenen Anfragen.'}
           </p>
         </div>
         <div className="row wrap">
           <Segmented label="Zeitraum" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
-          {hasRole('first-level', 'admin') ? (
+          {may(me, 'stats') ? (
             <a className="btn outlined" href="/grafana/" target="_blank" rel="noopener"
               title="Dashboards in Grafana (Anmeldung mit Ihrem Portal-Konto, nur anonymisierte Kennzahlen)">
               <Icon name="trending" /> In Grafana öffnen
             </a>
           ) : null}
-          {hasRole('first-level', 'admin') ? <ExportButton days={days} /> : null}
+          {may(me, 'stats', 'write') ? <ExportButton days={days} /> : null}
         </div>
       </div>
       <p className="viz-privacy body-s muted"><Icon name="lock" size={16} /> Alle Werte sind zusammengefasst – keine Auswertung einzelner Bearbeitender (Datenschutzkonzept).</p>

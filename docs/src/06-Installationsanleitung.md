@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
-version: "1.6"
+version: "1.7"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -78,6 +78,8 @@ Zeitserver: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.1
 Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Podman (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
 **Cockpit (optional):** Mit `COCKPIT=yes` gibt `harden.sh` die Cockpit-Weboberfläche auf `https://<server>:9090` frei (nur TLS, Anmeldung mit dem lokalen Konto und Kennwort, `root` gesperrt, faillock). Ohne Angabe bleibt Cockpit aus und Port 9090 zu. Optional nur aus einem Netz: `COCKPIT_CIDR=10.10.0.0/24`. Die Einstellung steht in `/etc/srp/hardening.env`; `verify.sh` prüft dann TLS und die Root-Sperre statt „Cockpit nicht erreichbar“.
+
+**Zentraler Log-Server (optional):** Mit `LOG_SERVER=<log-server>` leitet `harden.sh` Journal, auditd und Container-Protokolle per TLS weiter; vorher ist ein Zertifikat des Log-Servers nötig. Nachträglich nur diesen Teil: `sudo LOG_SERVER=<log-server> fedora-hardening/scripts/harden.sh --nur-logserver` (Ablauf in `fedora-hardening/README.md`).
 
 Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH und richtet das Dienstkonto `srp` mit rootless Podman ein (Container als systemd-Dienste, Quadlet) und installiert `srp-ctl`. Am Ende erscheint eine Prüfübersicht.
 
@@ -156,12 +158,6 @@ Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste
 Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angezeigt. Notieren Sie es.
 :::
 
-Shell des Dienstkontos verlassen:
-
-```bash
-exit
-```
-
 # Schritt 7 – Erste Anmeldungen
 
 ## Portal
@@ -199,7 +195,7 @@ sudo systemctl start srp-backup.service
 sudo ls -l /srv/backup/srp/*/
 ```
 
-Erwartet: `portal.dump.age`, `keycloak.dump.age`, `config.tar.gz.age` und `SHA256SUMS`. Das Backup läuft ab jetzt täglich um 02:15 Uhr.
+Erwartet: `portal.dump.age`, `keycloak.dump.age`, `config.tar.gz.age` und `SHA256SUMS`; nach dem Hochladen eines Zertifikats zusätzlich `tls.tar.age`. Das Backup läuft ab jetzt täglich um 02:15 Uhr.
 
 ::: info
 Kopieren Sie `/srv/backup/srp` regelmäßig auf Ihr zentrales Backup-System. Testen Sie einmal eine Wiederherstellung in einer Testumgebung (`scripts/restore.sh`, siehe Betriebskonzept).

@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
+import { withTx } from '../db.js';
+import { requireRight } from '../siteAccess.js';
+import { MAX_SITES, setUserSites } from '../sites.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
@@ -42,7 +45,11 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
   return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
 }
-const RoleBody = z.object({ role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default('') }).strict();
+const RoleBody = z.object({
+  role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default(''),
+  // Rolle UHD: Standorte, deren Tickets das Konto bearbeitet
+  siteIds: z.array(uuid).max(MAX_SITES).optional(),
+}).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
 // Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
@@ -117,6 +124,9 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     // Letzte Anmeldung = letzte Aktivität im Portal (user_profiles.last_seen, höchstens alle 5 min aktualisiert)
     const lastSeen = new Map((await pool.query<{ sub: string; last_seen: Date }>(
       'SELECT sub, last_seen FROM user_profiles WHERE sub = ANY($1)', [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.last_seen.toISOString()]));
+    const siteNames = new Map((await pool.query<{ sub: string; names: string[] }>(
+      `SELECT us.sub, array_agg(s.name ORDER BY s.sort_order) AS names FROM user_sites us JOIN sites s ON s.id = us.site_id
+        WHERE us.sub = ANY($1) GROUP BY us.sub`, [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.names]));
     return {
       missingOtp,
       inactivity: { lockAfterDays: lifecycle.lockDays, deleteAfterDays: lifecycle.deleteDays },
@@ -129,6 +139,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         enabled: u.enabled,
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
+        sites: roleFromGroups(u.id, admins, uhd) === 'first-level' ? siteNames.get(u.id) ?? [] : [],
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -184,9 +195,13 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     await pool.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1',
       [id, body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user']]);
 
+    // Ohne UHD-Rolle keine Standorte, damit eine spätere Hochstufung nicht alte Zugriffe zurückbringt
+    const ids = body.role === 'user' ? [] : body.role === 'first-level' ? body.siteIds : undefined;
+    const sites = ids ? (await withTx(pool, (c) => setUserSites(c, req, id, ids))).sites : undefined;
+
     await writeAudit(pool, req, {
       action: 'admin.user.role', entityType: 'user', entityId: target.username,
-      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired },
+      details: { from: current, to: body.role, reason: body.reason, sessionsRevoked, otpSetupRequired: otpRequired, ...(sites ? { sites } : {}) },
     });
     return { role: body.role, changed: true, otpSetupRequired: otpRequired };
   });
@@ -304,9 +319,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
-  // UHD und Administration. Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
+  // Administration und UHD mit Recht „Konten“ (Rolle des Standorts). Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
   // könnte es über das Passwort eines Admin-/UHD-Kontos Rechte erlangen (Rechteausweitung).
-  const support = requireRole(pool, 'first-level', 'admin');
+  const readAccounts = requireRight(pool, 'accounts', 'read');
+  const writeAccounts = requireRight(pool, 'accounts', 'write');
   const guardTarget = async (req: FastifyRequest, id: string) => {
     const k = need();
     const me = mustUser(req);
@@ -320,7 +336,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return { k, me, target, role };
   };
 
-  app.get('/api/support/users', { preHandler: support }, async (req) => {
+  app.get('/api/support/users', { preHandler: readAccounts }, async (req) => {
     const k = need();
     const q = ListQuery.parse(req.query);
     const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
@@ -338,14 +354,14 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     };
   });
 
-  app.get('/api/support/users/:id/credentials', { preHandler: support }, async (req) => {
+  app.get('/api/support/users/:id/credentials', { preHandler: readAccounts }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const { k } = await guardTarget(req, id);
     const creds = await k.credentials(id);
     return { password: creds.some((c) => c.type === 'password'), otp: creds.some((c) => c.type === 'otp') };
   });
 
-  app.post('/api/support/users/:id/password-reset', { preHandler: support, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/users/:id/password-reset', { preHandler: writeAccounts, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Das eigene Passwort ändern Sie über Ihr Konto, nicht über die Verwaltung', 'self_reset');
@@ -361,7 +377,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return { password, temporary: true };
   });
 
-  app.post('/api/support/users/:id/otp-reset', { preHandler: support, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/support/users/:id/otp-reset', { preHandler: writeAccounts, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App setzt eine andere berechtigte Person zurück', 'self_reset');

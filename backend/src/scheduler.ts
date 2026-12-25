@@ -49,20 +49,20 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
   // ------------------------------------------------ Freigabe: Hinweis an den UHD
   if (opts.escalateHours > 0) {
     await withTx(pool, async (c) => {
-      const { rows } = await c.query<{ ticket_id: string; number: string; approver_email: string; assignee_sub: string | null }>(
-        `SELECT a.ticket_id, t.number, a.approver_email, t.assignee_sub
+      const { rows } = await c.query<{ ticket_id: string; number: string; approver_email: string; assignee_sub: string | null; site_id: string | null }>(
+        `SELECT a.ticket_id, t.number, a.approver_email, t.assignee_sub, t.site_id
            FROM ticket_approvals a JOIN tickets t ON t.id = a.ticket_id
           WHERE a.state = 'pending' AND t.status = 'waiting_for_approval' AND a.escalated_at IS NULL
             AND a.created_at <= $1::timestamptz - make_interval(hours => $2)
           ORDER BY a.created_at LIMIT 200 FOR UPDATE OF a SKIP LOCKED`, [now, opts.escalateHours]);
       for (const r of rows) {
         const msg = `Freigabe für ${r.number} seit über ${Math.round(opts.escalateHours / 24)} Tagen offen (${r.approver_email}) – bitte nachfassen`;
-        // zugewiesene Person, sonst alle UHD-Konten (Admins nur, wenn niemand im UHD ist)
+        // zugewiesene Person, sonst der UHD des Standorts und die Administration
         await c.query(
           `SELECT notify_user(x.sub, $1, 'approval_overdue', NULL, $2) FROM (
              SELECT $3::text AS sub WHERE $3::text IS NOT NULL
-             UNION SELECT sub FROM user_profiles WHERE $3::text IS NULL AND 'first-level' = ANY(roles)
-           ) x LIMIT 100`, [r.ticket_id, msg, r.assignee_sub]);
+             UNION SELECT sub FROM user_profiles WHERE $3::text IS NULL AND support_sees_site(sub, roles, $4::uuid)
+           ) x LIMIT 100`, [r.ticket_id, msg, r.assignee_sub, r.site_id]);
         await c.query('UPDATE ticket_approvals SET escalated_at = $2 WHERE ticket_id = $1', [r.ticket_id, now]);
         await audit(c, 'system.approval.escalate', 'ticket', r.number, { approver: r.approver_email, afterHours: opts.escalateHours });
         res.escalated++;

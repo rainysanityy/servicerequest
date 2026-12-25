@@ -61,6 +61,10 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/31-benachrichtigungen.png" alt="Benachrichtigungen mit Symbolen"><br><sub><b>Benachrichtigungen</b> – Symbol und Farbe je Ereignis</sub></td>
     <td width="50%"><img src="docs/screenshots/12-admin-workflow.png" alt="Admin: Status und Workflow"><br><sub><b>Administration</b> – Status & Workflow</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/33-links.png" alt="Links"><br><sub><b>Links</b> – Kacheln nach Kategorien</sub></td>
+    <td width="50%"><img src="docs/screenshots/32-admin-dokumente.png" alt="Admin: Dokumente"><br><sub><b>Administration</b> – Handbücher und Konzepte als PDF</sub></td>
+  </tr>
 </table>
 
 <table>
@@ -120,6 +124,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Gruppenanträge** für mehrere Personen (bis 200) oder eine ganze Abteilung
 - „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
+- **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch UHD und Administration, Rechte je Rolle einstellbar
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
 - **Stil Standard:** Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat – hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
 
@@ -132,15 +137,17 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - Support-Queue mit Kennzahlen, Schnellfiltern, Sortierung nach Priorität/SLA, **SLA-Ampel mit Restzeit** und „Frist gefährdet“
 - Annehmen/Zuweisen, Priorisieren (SLA-Neuberechnung), Statuswechsel nach Workflow, interne Notizen, Standardlösungen, **Antwortvorlagen** mit Platzhaltern
 - **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
+- **Kopplung mit der Admin-Werkbank** (optional, Standard: aus): Lagerhinweis, Geräte und Zubehör direkt aus dem Ticket ausgeben, Karte *Lager* im Ticket
 - *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
 - **Statistik Support-Betrieb** (weiche Verlaufskurven, Kennzahlen mit Symbolen) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
+- **Standorte & UHD-Rechte**: Standorte anlegen, UHD-Konten zuordnen, Rechte je UHD-Rolle; Tickets sieht nur der UHD des gewählten Standorts
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
-- **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit
+- **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit; optional rollt die Admin-Werkbank das Zertifikat selbst aus
 - **Zwei-Faktor-Pflicht** (TOTP mit KeePass/KeePassXC oder Aegis) für UHD und Admins, erzwungen in Keycloak – auch nach Rollenwechsel; Konten ohne zweiten Faktor zeigt das Portal Admins als Warnung (Startseite, *Benutzer & Rollen*) mit **„2FA anfordern“**
 - **Pilotbetrieb**: Zugangssperre für Mitarbeitende mit Ausnahme für eine Pilotgruppe, Feedback-Auswertung; **Wartung planen** mit Banner und automatischer Sperre; **Hinweisbanner**
 - **Servicezeiten** je Wochentag mit mehreren Zeitfenstern, Feier- und Schließtage, SLA-Fristen
@@ -221,12 +228,12 @@ inkl. fehlerhaftem Zertifikat, Backup, Restore und `update.sh` – läuft in der
 | Realm-Rolle | Keycloak-Gruppe | Berechtigungen |
 |---|---|---|
 | `user` | `/Mitarbeitende` | Katalog, Requests erstellen, eigene Tickets einsehen/kommentieren, erneut öffnen, zurückziehen, bewerten |
-| `first-level` | `/IT-UHD` | zusätzlich Support-Queue, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
+| `first-level` | `/IT-UHD` | zusätzlich Support-Queue der eigenen Standorte, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
 | `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Benutzer & Rollen, Pilot & Feedback, Zugangssperre, Audit-Log, Sicherheit, Zertifikat, Grafana (bearbeiten) |
 
 **Abteilungsleitung** ist keine Keycloak-Rolle, sondern eine Freischaltung im Portal: Die Person beantragt sie unter *Freigaben*, UHD oder Administration prüfen und schalten frei (Tabelle `approver_verifications`). Erst dann kann sie Freigaben entscheiden und Vertretungen eintragen.
 
-Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404). Die Oberfläche blendet nur aus.
+Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404, beim UHD auch Tickets anderer Standorte). Die Oberfläche blendet nur aus.
 
 ## Sicherheit
 
@@ -237,7 +244,7 @@ Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; 
 | Web | CSP ohne `unsafe-inline`, HSTS, X-Frame-Options, Permissions-Policy, keine externen Ressourcen |
 | Daten | TLS 1.2/1.3, LUKS2 für `/srv`, age-verschlüsselte Backups, DB-Rollen nach Least Privilege |
 | Nachvollziehbarkeit | Append-only Audit-Log (Trigger + Rechte) mit SHA-256-Hash-Kette, Request-ID End-to-End, auditd, journald mit FSS |
-| Plattform | SELinux enforcing, firewalld Default DROP, SSH nach TR-02102-4, sysctl-Härtung, AIDE, automatische Sicherheitsupdates, rootless Podman |
+| Plattform | SELinux enforcing, firewalld Default DROP, SSH nach TR-02102-4, sysctl-Härtung, AIDE, automatische Sicherheitsupdates, rootless Podman, Heap-Härtung (GrapheneOS hardened_malloc), Anwendungskontrolle (fapolicyd), Köderdatei mit Alarm, zentraler Log-Server per TLS (optional) |
 | Datenschutz | Anonymisierung abgeschlossener Tickets (3 Jahre), Löschung Audit-Log (1 Jahr) und IP-Adressen (90 Tage), Pseudonymisierung inaktiver Profile; Grafana und XML-Export nur mit anonymisierten Merkmalen; keine Auswertung je bearbeitender Person |
 | Freigaben | nur durch freigeschaltete Abteilungsleitungen, keine Freigabe eigener Anträge, Vier-Augen-Regel beim UHD |
 
@@ -247,13 +254,13 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 
 | Dokument | Zielgruppe |
 |---|---|
-| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Stile |
+| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Links, Statistik |
 | [Support- & Admin-Handbuch](docs/pdf/Support-und-Admin-Handbuch.pdf) | First-Level-Support, Portal-Administration |
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |
 | [Betriebskonzept](docs/pdf/Betriebskonzept.pdf) | IT-Betrieb (Inbetriebnahme, Monitoring, Backup/Restore, Updates, Eskalation) |
 | [Installationsanleitung](docs/pdf/Installationsanleitung.pdf) | Schritt-für-Schritt-Installation auf AlmaLinux 10 |
-| [Fedora-Härtung](fedora-hardening/README.md) | IT-Betrieb |
+| [Server-Härtung](fedora-hardening/README.md) | IT-Betrieb |
 | [Go-Live-Checkliste](docs/GO-LIVE.md) | Verfahrensverantwortliche, IT-Betrieb |
 
 Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `./docs/build-docs.sh` (benötigt pandoc, Python mit `playwright`, `pypdf`, `pdfplumber` und Chromium/Chrome).
@@ -270,7 +277,9 @@ Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `.
 ├── grafana/              Provisionierung (Datenquelle, Dashboards), Abfrageprüfung
 ├── proxy/                nginx-Konfiguration, Templates, Security-Header
 ├── scripts/              Secrets, Zertifikat, Backup/Restore, Smoke-Test
-├── fedora-hardening/     Ansible-Playbook, Bash-Skripte, Konfigurationsdateien
+├── fedora-hardening/     Server-Härtung (AlmaLinux 10): Bash-Skripte, Ansible-Playbook, Konfigurationsdateien
+├── hardened-malloc/      gehärteter Speicher-Allocator für die Container
+├── security-report/      Ablage für den Bericht der Server-Prüfung (Entwicklung)
 ├── docs/                 Markdown-Quellen, Grafiken, PDFs, Screenshots, Build-Skript
 ├── .github/              CI- und Screenshot-Workflow, Dependabot
 ├── docker-compose.yml

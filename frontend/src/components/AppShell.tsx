@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
+import { may } from '../util/rights';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
@@ -39,7 +40,7 @@ function useNav(): NavEntry[] {
   if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
-    items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
+    if (may(me, 'accounts') || may(me, 'approvers')) items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
   }
   if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'settings' });
   return items;
@@ -134,6 +135,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
+                {me.sites.map((x) => <span key={x.id} className="chip tone-neutral"><Icon name="building" size={14} />{x.name}</span>)}
               </div>
             </div>
           </div>

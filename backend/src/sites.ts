@@ -1,0 +1,66 @@
+/** Standorte: Anlegen, Zuordnung der Konten und was daran hängt. Zugriffsregel und Rechte: siteAccess.ts. */
+import type { FastifyRequest } from 'fastify';
+import type pg from 'pg';
+import { writeAudit } from './audit.js';
+import type { DbClient } from './db.js';
+import { addEvent } from './ticketService.js';
+import { conflict, HttpError } from './util.js';
+
+export const MAX_SITES = 50;
+
+export const nameTaken = (err: unknown): never => {
+  if ((err as { code?: string }).code === '23505') throw conflict('Einen Standort mit diesem Namen gibt es schon.');
+  throw err;
+};
+
+/**
+ * Legt einen Standort mit allem an, was dazugehört. Warteschlange und Auswahl beim Antrag ergeben sich aus dem Eintrag,
+ * die UHD-Rolle aus dem Vorgabewert von sites.uhd_rights. Weitere Bestandteile je Standort (z. B. ein eigenes Lager)
+ * gehören ebenfalls hierher, damit sie in derselben Transaktion entstehen.
+ */
+export async function createSite(c: pg.PoolClient, req: FastifyRequest, name: string): Promise<string> {
+  await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
+  const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM sites')).rows[0]!.n;
+  if (n >= MAX_SITES) throw new HttpError(400, `Höchstens ${MAX_SITES} Standorte`, 'too_many');
+  const { rows } = await c.query<{ id: string }>(
+    'INSERT INTO sites (name, sort_order) SELECT $1, coalesce(max(sort_order), 0) + 1 FROM sites RETURNING id', [name]).catch(nameTaken);
+  const id = rows[0]!.id;
+  await writeAudit(c, req, { action: 'admin.site.create', entityType: 'site', entityId: id, details: { name } });
+  return id;
+}
+
+/** Standort eines neuen Tickets prüfen. Bei genau einem wählbaren Standort ist keine Angabe nötig. */
+export async function siteForNewTicket(c: DbClient, siteId: string | undefined): Promise<string | null> {
+  const { rows } = await c.query<{ id: string }>('SELECT id FROM sites WHERE active');
+  if (!siteId) {
+    if (rows.length > 1) throw new HttpError(422, 'Bitte wählen Sie den Standort', 'site_required');
+    return rows[0]?.id ?? null;
+  }
+  if (!rows.some((s) => s.id === siteId)) throw new HttpError(422, 'Dieser Standort steht nicht mehr zur Auswahl. Bitte neu laden.', 'invalid_site');
+  return siteId;
+}
+
+/**
+ * Hebt Zuweisungen offener Tickets auf, die die bearbeitende Person nicht mehr sieht (Ticket weitergegeben bzw.
+ * Person aus dem Standort genommen). Sonst bliebe das Ticket unbemerkt bei jemandem ohne Zugriff liegen.
+ */
+export async function unassignHidden(c: pg.PoolClient, req: FastifyRequest, of: { ticketId: string } | { sub: string }): Promise<number> {
+  const [col, value] = 'ticketId' in of ? ['t.id::text', of.ticketId] : ['t.assignee_sub', of.sub];
+  const { rows } = await c.query<{ id: string; sub: string }>(
+    `UPDATE tickets t SET assignee_sub = NULL, version = t.version + 1, updated_at = now()
+       FROM user_profiles p, ticket_statuses s
+      WHERE ${col} = $1 AND p.sub = t.assignee_sub AND s.code = t.status AND NOT s.is_final
+        AND NOT support_sees_site(p.sub, p.roles, t.site_id)
+      RETURNING t.id, p.sub`, [value]);
+  for (const r of rows) await addEvent(c, r.id, req.user?.sub ?? null, 'assigned', r.sub, null);
+  return rows.length;
+}
+
+/** Ersetzt die Standorte eines Kontos. */
+export async function setUserSites(c: pg.PoolClient, req: FastifyRequest, sub: string, ids: string[]): Promise<{ sites: string[]; unassigned: number }> {
+  const { rows } = await c.query<{ id: string; name: string }>('SELECT id, name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
+  if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Einen der Standorte gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
+  await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, ids]);
+  await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, ids]);
+  return { sites: rows.map((r) => r.name), unassigned: await unassignHidden(c, req, { sub }) };
+}

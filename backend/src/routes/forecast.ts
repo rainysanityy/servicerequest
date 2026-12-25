@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { requireRole } from '../auth.js';
+import { mustUser, requireRole } from '../auth.js';
+import { requireRight, scopeOf, siteIds, siteSql } from '../siteAccess.js';
 import { dayKey } from '../holidays.js';
 import {
   backtest, BASIS_LABEL, comparable, conditionalEta, forecastDaily, hourlyProfile, MIN_SAMPLE, peakSlots, profile, slaRisk,
@@ -50,15 +51,15 @@ export async function etaFor(pool: pg.Pool, t: { itemId: string | null; category
 export interface RiskInfo { risk: number; phase: 'response' | 'resolution'; basis: Basis; n: number }
 
 /** Risiko je offenem Ticket mit laufender Frist (Reaktion, solange keine erste Antwort, sonst Lösung). */
-async function riskFor(pool: pg.Pool, ids?: string[]): Promise<Map<string, RiskInfo & { number: string; title: string; dueAt: string; priority: string }>> {
+async function riskFor(pool: pg.Pool, sites: string[] | null): Promise<Map<string, RiskInfo & { number: string; title: string; dueAt: string; priority: string }>> {
   const done = await loadDone(pool);
   const { rows } = await pool.query<{
     id: string; number: string; title: string; catalog_item_id: string | null; category_id: string; priority: string;
     created_at: Date; first_response_at: Date | null; response_due_at: Date | null; due_at: Date | null;
   }>(`SELECT t.id, t.number, t.title, t.catalog_item_id, t.category_id, t.priority, t.created_at, t.first_response_at, t.response_due_at, t.due_at
         FROM tickets t JOIN ticket_statuses s ON s.code = t.status
-       WHERE NOT s.is_final AND t.status <> 'resolved' AND ($1::uuid[] IS NULL OR t.id = ANY($1))
-       ORDER BY t.due_at NULLS LAST LIMIT 2000`, [ids ?? null]);
+       WHERE NOT s.is_final AND t.status <> 'resolved' AND ${siteSql(1)}
+       ORDER BY t.due_at NULLS LAST LIMIT 2000`, [sites]);
   const now = Date.now();
   const out = new Map<string, RiskInfo & { number: string; title: string; dueAt: string; priority: string }>();
   for (const t of rows) {
@@ -92,19 +93,20 @@ export async function forecastRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /** Risiko je offenem Ticket für die Support-Queue. */
-  app.get('/api/support/sla-risk', { preHandler: support, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async () => {
-    const m = await riskFor(pool);
+  app.get('/api/support/sla-risk', { preHandler: support, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+    const m = await riskFor(pool, siteIds(await scopeOf(pool, mustUser(req))));
     return { minSample: MIN_SAMPLE, items: Object.fromEntries([...m].map(([id, r]) => [id, { risk: r.risk, phase: r.phase, basis: r.basis, n: r.n }])) };
   });
 
   /** Prognosen für die Statistikseite (UHD/Admin). */
-  app.get('/api/forecast', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async () => {
+  app.get('/api/forecast', { preHandler: requireRight(pool, 'stats', 'read'), config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const sites = siteIds(await scopeOf(pool, mustUser(req)), 'stats');
     const now = new Date();
     const { rows } = await pool.query<{ created_at: Date; category_id: string; category_name: string }>(
       `SELECT t.created_at, t.category_id, c.name AS category_name
          FROM tickets t JOIN categories c ON c.id = t.category_id
-        WHERE t.created_at >= now() - interval '200 days' ORDER BY t.created_at`);
-    const first = (await pool.query<{ first: Date | null }>('SELECT min(created_at) AS first FROM tickets')).rows[0]?.first ?? null;
+        WHERE t.created_at >= now() - interval '200 days' AND ${siteSql(1)} ORDER BY t.created_at`, [sites]);
+    const first = (await pool.query<{ first: Date | null }>(`SELECT min(t.created_at) AS first FROM tickets t WHERE ${siteSql(1)}`, [sites])).rows[0]?.first ?? null;
     const historyDays = first ? Math.floor((now.getTime() - first.getTime()) / 86_400_000) : 0;
     const cal = await loadServiceCalendar(pool);
     const closed = new Set(cal.closed.keys());
@@ -133,7 +135,7 @@ export async function forecastRoutes(app: FastifyInstance, { pool }: { pool: pg.
       : [];
 
     const heat = hourlyProfile(rows.map((r) => r.created_at), now, 8, since);
-    const risks = [...(await riskFor(pool)).entries()]
+    const risks = [...(await riskFor(pool, sites)).entries()]
       .filter(([, r]) => r.risk >= 0.5)
       .sort((a, b) => b[1].risk - a[1].risk)
       .slice(0, 10)

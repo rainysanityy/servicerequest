@@ -1206,6 +1206,20 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 }
 .stock-cards:empty { display: none; }
 
+/* ---------------- Administration: Standorte & UHD-Rechte ---------------- */
+.site-actions { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
+.site-actions .icon-btn { width: 36px; height: 36px; flex: none; }
+.plain-fieldset { border: 0; margin: 0; padding: 0; }
+.plain-fieldset .checkbox { min-height: 40px; }
+table.data.rights-table { width: auto; min-width: 100%; }
+/* Der Bereich bleibt beim seitlichen Schieben stehen, wenn es viele Standorte gibt */
+.rights-table th:first-child { position: sticky; left: 0; z-index: 1; width: 320px; min-width: 180px; }
+.rights-table tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; }
+.rights-table tbody th > span { display: block; font-weight: 400; }
+.rights-table .select { width: 180px; }
+.rights-table .select.off { color: var(--md-sys-color-on-surface-variant); background: transparent; }
+@media (max-width: 600px) { .rights-table tbody th > span { display: none; } .rights-table th:first-child { min-width: 130px; width: 130px; } }
+
 /* Hinweis bei Störung der Anmeldung (components/SessionBanner): über allem, ohne den Inhalt zu verschieben */
 .session-banner-host { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: min(720px, calc(100vw - 24px)); pointer-events: none; }
 .session-banner { pointer-events: auto; align-items: center; box-shadow: var(--md-sys-elevation-3); }

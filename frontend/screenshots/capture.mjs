@@ -18,10 +18,12 @@ const ago = (h) => new Date(now - h * 3600_000).toISOString();
 const inH = (h) => new Date(now + h * 3600_000).toISOString();
 
 // ------------------------------------------------------------------ Personen
+const SITES = [{ id: 's1', name: 'Hauptstandort' }, { id: 's2', name: 'Nebenstandort' }];
+const RIGHTS = (level, over = {}) => ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
 const PERSONAS = {
-  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read' },
-  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write' },
-  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'], links: 'write' },
+  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read', sites: [], rights: RIGHTS('none') },
+  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write') },
+  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'], links: 'write', sites: [], rights: RIGHTS('write') },
 };
 
 // ------------------------------------------------------------------ Stammdaten
@@ -85,7 +87,7 @@ function ticket(title, status, priority, cat, item, requester, assignee, created
     assignee_sub: assignee?.sub ?? null, assignee_name: assignee?.name ?? null,
     response_due_at: inH(2), due_at: inH(30), created_at: ago(createdH), updated_at: ago(updatedH),
     resolved_at: status === 'resolved' || final ? ago(updatedH) : null, closed_at: final ? ago(updatedH) : null,
-    version: 3, overdue: false, ...extra,
+    version: 3, overdue: false, site_id: SITES[0].id, site_name: SITES[0].name, ...extra,
   };
 }
 const lisa = { sub: 'u-lisa', name: 'Lisa Schneider' }, jonas = { sub: 'u-jonas', name: 'Jonas Weber' },
@@ -138,6 +140,7 @@ function detail(t, persona, support) {
     approval: null,
     canComment: true,
     canInternalComment: support,
+    support: support ? { stock: 'write', transfer: 'write' } : null,
   };
 }
 
@@ -221,6 +224,15 @@ function forecastFixture() {
 function apiResponse(path, persona, method = "GET") {
   const p = path.replace(/\?.*$/, '');
   if (p === '/api/me') return persona;
+  if (p === '/api/sites') return { items: SITES };
+  if (p === '/api/admin/sites') return {
+    items: [
+      { ...SITES[0], active: true, tickets: 1012, open_tickets: 61, rights: RIGHTS('write') },
+      { ...SITES[1], active: true, tickets: 272, open_tickets: 26, rights: RIGHTS('write', { accounts: 'read', stats: 'none', links: 'read' }) }],
+    accounts: [
+      { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1', 's2'] }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s2'] },
+      { sub: 'u-uwe', name: 'Uwe Helpdesk', username: 'uwe.helpdesk', siteIds: ['s1'] }],
+    linksForUsers: 'read', openWithoutSite: 0 };
   if (p === '/api/catalog') return catalog;
   if (p.startsWith('/api/catalog/items/')) {
     const it = allItems.find((i) => p.endsWith(i.id)) ?? HW;
@@ -248,9 +260,10 @@ function apiResponse(path, persona, method = "GET") {
     return { items, total: items.length, page: 1, pageSize: 15 };
   }
   if (p.startsWith('/api/tickets/')) return detail(SR_DETAIL, persona, persona !== P.anna);
+  if (p === '/api/support/stock') return { enabled: false, articles: [] }; // Werkbank-Kopplung ist standardmäßig aus
   if (p === '/api/support/stats') return { new: '3', unassigned: '2', mine: '5', waiting_for_user: '1', overdue: '1', critical: '1', resolved_7d: '42' };
   if (p === '/api/support/tickets') return { items: queue, total: queue.length, page: 1, pageSize: 20 };
-  if (p === '/api/support/agents') return [P.uwe, P.alex].map((a) => ({ sub: a.sub, display_name: a.name, email: a.email }));
+  if (p === '/api/support/agents') return [P.uwe, P.alex].map((a) => ({ sub: a.sub, display_name: a.name, email: a.email, site_ids: a === P.alex ? null : [SITES[0].id] }));
   if (p === '/api/support/solutions') return [
     { id: 's1', category_id: 'hardware', title: 'Gerät bereit zur Abholung', body: '…' },
     { id: 's3', category_id: 'hardware', title: 'Bundle ausgeliefert', body: '…' },
@@ -279,17 +292,30 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/admin/documents') {
     const d = (id, file, title, subtitle, version, classification, audience, mb) => ({ id, file, title, subtitle, version, date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
     return { items: [
-      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.4', 'Intern', 'Alle Mitarbeitenden', 2.1),
-      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.4', 'Intern', 'UHD, Administration', 3.4),
-      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.4', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
-      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.5', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
-      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.4', 'Intern', 'Betrieb, IT-Leitung', 1.1),
-      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf Fedora Server', '1.4', 'Intern', 'Betrieb', 1.0),
+      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.6', 'Intern', 'Alle Mitarbeitenden', 2.1),
+      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.6', 'Intern', 'UHD, Administration', 3.4),
+      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.10', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
+      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.8', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
+      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.8', 'Intern', 'Betrieb, IT-Leitung', 1.1),
+      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', '1.7', 'Intern', 'Betrieb', 1.0),
     ] };
   }
-  if (p === '/api/admin/system') return { version: '1.4.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
-    migrations: Array.from({ length: 21 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
-    counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 30 } };
+  if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
+    migrations: Array.from({ length: 23 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
+    counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 90 } };
+  if (p === '/api/links') {
+    const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note });
+    return { canEdit: persona !== P.anna,
+      categories: [
+        { id: 'c1', parent_id: null, name: 'Alltag', color: 'primary' }, { id: 'c2', parent_id: null, name: 'Personal', color: 'success' },
+        { id: 'c3', parent_id: null, name: 'IT & Hilfe', color: 'warning' }],
+      links: [
+        l('l1', 'c1', 'Intranet', 'https://intranet.example.com', 'world', 'Neuigkeiten und Formulare'), l('l2', 'c1', 'Webmail', 'https://mail.example.com', 'mail'),
+        l('l3', 'c1', 'Raumbuchung', 'https://raum.example.com', 'calendar'), l('l4', 'c1', 'Telefonbuch', 'https://telefon.example.com', 'phone'),
+        l('l5', 'c2', 'Zeiterfassung', 'https://zeit.example.com', 'briefcase', 'Kommen, Gehen, Urlaub'), l('l6', 'c2', 'Reisekosten', 'https://reise.example.com', 'plane'),
+        l('l7', 'c2', 'Lernplattform', 'https://lernen.example.com', 'school'),
+        l('l8', 'c3', 'IT-Wiki', 'https://wiki.example.com', 'book', 'Anleitungen'), l('l9', 'c3', 'Cloud-Ablage', 'https://cloud.example.com', 'cloud')] };
+  }
   if (p === '/api/approvers') return { items: [] };
   if (p === '/api/support/reply-templates') return { items: [{ id: 'r1', title: 'Abholung bereit', body: 'Ihr Gerät liegt zur Abholung bereit.' }] };
   if (p === '/api/approvers/me') return { verification: null };
@@ -314,6 +340,7 @@ function apiResponse(path, persona, method = "GET") {
     ];
     return { items: rows.map(([id, username, name, role, enabled, verified], i) => ({
       id, username, name, email: `${username}@example.com`, emailVerified: verified, enabled, role,
+      sites: id === 'u-uwe' ? ['Hauptstandort'] : id === 'u-sara' ? ['Hauptstandort', 'Nebenstandort'] : [],
       createdAt: ago(24 * (i + 1) * 9) })), total: 222, page: 1, pageSize: 20, counts: { admin: 2, 'first-level': 6 } };
   }
   if (p === '/api/admin/audit') return audit;
@@ -397,6 +424,7 @@ try {
   await shot(anna, '/katalog', '03-katalog');
   await shot(anna, `/anfrage/${ONBOARD.id}`, '04-formular-onboarding', async (page) => {
     if (await page.locator('#f-title').count()) await page.fill('#f-title', 'Onboarding neue Kollegin Vertrieb Süd');
+    await page.selectOption('#f-site', 's1');
     await page.fill('#f-personnelNo', '108214');
     await page.fill('#f-department', 'Vertrieb Süd');
     for (const f of ['hwNotebook', 'hwMonitor', 'hwPhone', 'hwHeadset', 'hwMouseKeyboard']) await page.check(`#f-${f}`);
@@ -445,6 +473,7 @@ try {
     await page.locator('button[aria-label^="Benachrichtigungen"]').first().click();
     await page.locator('.notif-pop').waitFor({ timeout: 5000 });
   });
+  await shot(anna, '/links', '33-links');
   await shot(anna, '/statistik', '25-statistik-mitarbeitende', async (page) => {
     const bar = await page.$('.viz-plot svg rect[fill=transparent]:nth-of-type(1)');
     const box = await page.locator('.viz-plot').first().boundingBox();
@@ -474,6 +503,7 @@ try {
   await shot(alex, '/admin', '30-admin-uebersicht');
   await shot(alex, '/admin/audit', '13-admin-audit');
   await shot(alex, '/admin/rollen', '16-admin-benutzer-rollen');
+  await shot(alex, '/admin/standorte', '34-admin-standorte');
   await shot(alex, '/admin/dokumente', '32-admin-dokumente');
   await shot(alex, '/admin/zertifikat', '26-admin-zertifikat', async (page) => {
     await page.setInputFiles('#p12-file', { name: 'servicedesk.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from('MIIDemo-nur-Screenshot') });

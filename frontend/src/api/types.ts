@@ -9,10 +9,16 @@ export interface Me {
   email: string | null;
   roles: Role[];
   /** Recht auf die Seite „Links“ */
-  links: LinkLevel;
+  links: Level;
+  /** Standorte des UHD-Kontos (sonst leer; die Administration sieht alle) */
+  sites: SiteRef[];
+  /** Rechte der UHD-Rolle(n) */
+  rights: Record<RightArea, Level>;
 }
 
-export type LinkLevel = 'none' | 'read' | 'write';
+export type Level = 'none' | 'read' | 'write';
+export type RightArea = 'accounts' | 'approvers' | 'stats' | 'stock' | 'onbehalf' | 'transfer' | 'links';
+export interface SiteRef { id: string; name: string }
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
 /** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */
 export interface LinkCategory { id: string; parent_id: string | null; name: string; color: string }
@@ -90,6 +96,8 @@ export interface TicketListItem {
   overdue: boolean;
   beneficiary_mode: BeneficiaryMode;
   beneficiary_count: number;
+  site_id?: string | null;
+  site_name?: string | null;
   snoozed_until?: string | null;
   snooze_note?: string | null;
 }
@@ -133,9 +141,12 @@ export interface TicketDetail {
   approval: Approval | null;
   canComment: boolean;
   canInternalComment: boolean;
+  /** Bearbeitung durch den UHD des Standorts oder die Administration, mit den Rechten der dortigen Rolle; sonst null */
+  support: { stock: Level; transfer: Level } | null;
 }
 
-export interface Agent { sub: string; display_name: string; email: string | null }
+/** site_ids null = alle Standorte (Administration) */
+export interface Agent { sub: string; display_name: string; email: string | null; site_ids: string[] | null }
 export interface Solution { id: string; category_id: string | null; title: string; body: string; active?: boolean; self_service?: boolean; keywords?: string }
 
 export interface Approval {
