@@ -262,6 +262,7 @@ Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dü
 **Wann ist eine Zeit frei?** Wenn sie in den Servicezeiten liegt, kein Feier- oder Schließtag ist, nicht gesperrt ist, der Vorlauf eingehalten wird und noch jemand vom UHD da und nicht verplant ist. Mitarbeitende sehen nur *frei* oder *nicht buchbar*. Den Grund, Namen und Fehlzeiten schickt der Server nicht an ihren Browser, und auch die Fehlermeldung ist immer dieselbe.
 
 - **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
+- **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung ausgeschaltet ist.
 - **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sieht nur der UHD. Schon gebuchte Termine bleiben bestehen.
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.

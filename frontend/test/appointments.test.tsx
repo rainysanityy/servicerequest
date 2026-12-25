@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { ModulesProvider } from '../src/components/Modules';
+import SupportQueue from '../src/pages/SupportQueue';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import type { ModuleLevel, Role } from '../src/api/types';
 import { mockApi, renderRoute } from './helpers';
@@ -64,5 +65,30 @@ describe('Terminbuchung beim UHD', () => {
     expect(screen.getByText('Teamrunde')).toBeInTheDocument();
     expect(screen.getByText(/Werkbank antwortet gerade nicht/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Einstellungen' })).not.toBeInTheDocument();
+  });
+
+  it('Support zeigt die nächsten Termine auch bei ausgeblendetem Menüpunkt, ausgeschaltet nichts davon', async () => {
+    const item = { id: 'a1', person: 'Anna Müller', topic: 'Akku tauschen', note: 'Zweiter Akku dabei', starts_at: at(9), ends_at: at(10), uncovered: false };
+    const api = { 'GET /api/appointments/calendar': { items: [item] }, 'POST /api/appointments/a1/cancel': {} };
+    const support = () => renderRoute('/support', '*', <ModulesProvider><SupportQueue /></ModulesProvider>);
+    signIn('manage', false, 'first-level');
+    const { calls } = mockApi(api);
+    const first = support();
+    const card = await screen.findByRole('region', { name: /Termine vor Ort/ });
+    expect(within(card).getByRole('link', { name: 'Zum Kalender' })).toHaveAttribute('href', '/termine/kalender');
+    await userEvent.click(within(card).getByRole('button', { name: /Anna Müller/ }));
+    expect(screen.getByText('Zweiter Akku dabei')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Absagen' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Termin absagen?' })).getByRole('button', { name: 'Absagen' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/appointments/a1/cancel')).toBe(true));
+    first.unmount();
+
+    signIn('off', false, 'first-level', 'admin');
+    const off = mockApi(api);
+    support();
+    expect(await screen.findByRole('heading', { name: 'Support' })).toBeInTheDocument();
+    await waitFor(() => expect(off.calls.some((c) => c.path.startsWith('/api/support/tickets'))).toBe(true));
+    expect(screen.queryByText('Termine vor Ort')).not.toBeInTheDocument();
+    expect(off.calls.some((c) => c.path.startsWith('/api/appointments'))).toBe(false);
   });
 });

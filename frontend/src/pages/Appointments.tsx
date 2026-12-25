@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { ItemDialog, type Item } from '../components/UhdAppointments';
 import { Confirm, Field, FormDialog, must } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
@@ -17,7 +18,6 @@ interface Slot { start: string; free: boolean }
 interface Mine { id: string; topic: string; note: string; starts_at: string; ends_at: string; status: 'booked' | 'cancelled'; cancelled_by_uhd: boolean; message: string }
 interface Offer { minutes: number; place: string; hint: string; maxOpen: number; days: { date: string; slots: Slot[] }[]; mine: Mine[] }
 type AbsenceState = 'off' | 'ok' | 'stale' | 'error';
-interface Item { id: string; person: string; topic: string; note: string; starts_at: string; ends_at: string; uncovered: boolean }
 interface Block { id: string; starts_at: string; ends_at: string; note: string }
 interface Calendar {
   absences: AbsenceState; minutes: number; staff: number; blocks: Block[]; items: Item[];
@@ -210,24 +210,6 @@ function CalendarPage() {
       {block === 'new' ? <BlockDialog onClose={() => setBlock(null)} onDone={() => { setBlock(null); reload(); }} />
         : block ? <Unblock b={block} onClose={() => setBlock(null)} onDone={() => { setBlock(null); reload(); }} /> : null}
     </>
-  );
-}
-function ItemDialog({ a, onClose, onDone }: { a: Item; onClose: () => void; onDone: () => void }) {
-  const snack = useSnackbar();
-  const [ask, setAsk] = useState(false);
-  if (ask) {
-    return (
-      <FormDialog danger title="Termin absagen?" submit="Absagen" onClose={onClose} onSubmit={async (f) => { await api.post(`/api/appointments/${a.id}/cancel`, { message: f['message'] }); snack('Termin abgesagt'); onDone(); }}>
-        <p className="body-m mt-0 mb-0">{a.person} bekommt eine Meldung im Portal.</p>
-        <Field name="message" label={`Nachricht an ${a.person} (freiwillig)`} maxLength={300} hint="Sieht die Person genau so. Lassen Sie das Feld leer, wenn sie keinen Grund erfahren soll." />
-      </FormDialog>
-    );
-  }
-  return (
-    <FormDialog title={a.topic} onClose={onClose} extra={ms(a.ends_at) > Date.now() ? <button type="button" className="btn outlined" onClick={() => setAsk(true)}>Absagen</button> : null}>
-      {a.uncovered ? <p className="banner tone-warning"><Icon name="warning" size={20} /><span>Zu dieser Zeit ist inzwischen geschlossen, gesperrt oder niemand mehr da. Bitte absagen oder vertreten lassen.</span></p> : null}
-      <Kv rows={[['Zeit', fRange(a.starts_at, a.ends_at)], ['Person', a.person], ['Bemerkung', a.note]]} />
-    </FormDialog>
   );
 }
 function BlockDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
