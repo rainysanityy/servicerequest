@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogItemDetail } from '../src/api/types';
@@ -36,7 +36,8 @@ describe('Antragsformular', () => {
     renderForm('headset');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Headset' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/E-Mail Antragsteller\/in/)).toHaveValue('anna.mueller@firma.de');
+    // Vorbelegung läuft in einem Effekt nach dem ersten Rendern – darauf warten
+    await waitFor(() => expect(screen.getByLabelText(/E-Mail Antragsteller\/in/)).toHaveValue('anna.mueller@firma.de'));
     expect(screen.getByRole('navigation', { name: 'Brotkrumen' })).toHaveTextContent('KatalogHardwareHeadset');
     // Kein Freigabefeld ohne requires_approval
     expect(screen.queryByLabelText(/E-Mail der\/des Vorgesetzten/)).toBeNull();
