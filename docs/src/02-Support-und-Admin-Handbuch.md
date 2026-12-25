@@ -21,7 +21,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Funktion | `user` | `first-level` | `admin` |
 |---|:-:|:-:|:-:|
 | Katalog nutzen, Requests erstellen, eigene Tickets | ✓ | ✓ | ✓ |
-| Support-Queue, Tickets einsehen | – | eigene Dienststellen | alle |
+| Support-Queue, Tickets einsehen | – | eigene Dienststellen ** | eigene Dienststellen ** |
 | Tickets annehmen/zuweisen, Priorität, Status | – | ✓ | ✓ |
 | Interne Notizen, Standardlösungen anwenden | – | ✓ | ✓ |
 | Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
@@ -32,13 +32,18 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ * | ✓ |
 | Seite *Links* | ansehen | bearbeiten * | bearbeiten, Rechte vergeben |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
-| Katalog, Formulare, Kategorien | – | – | ✓ |
-| Status, Workflow, SLA, Standardlösungen pflegen | – | – | ✓ |
-| Dienststellen und Rechte der UHD-Rollen | – | – | ✓ |
-| Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ✓ |
-| Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ✓ |
+| Katalog, Formulare, Kategorien | – | – | ganzes Portal |
+| Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen der eigenen Dienststelle | – | – | ✓ |
+| Dasselbe für alle Dienststellen; Status und Workflow | – | – | ganzes Portal |
+| Dienststellen und Rechte der UHD-Rollen | – | – | ganzes Portal |
+| Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ganzes Portal |
+| Zugangssperre, Pilotgruppe, Wartung, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ganzes Portal |
 
 \* Standard. Die Administration kann diese Rechte je Dienststelle einschränken (*Admin → Dienststellen & UHD-Rechte*, siehe Teil B).
+
+\*\* Wer zu einer Dienststelle gehört, die alle anderen einsieht (ausgeliefert: der *Hauptstandort*), sieht alle.
+
+*Ganzes Portal:* nur Admins einer Dienststelle, die alle anderen einsieht. Übrige Admins verwalten nur ihre eigene Dienststelle.
 
 Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
 
@@ -54,7 +59,7 @@ Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/
 
 Den Arbeitsbereich öffnen Sie über **Support** in der Navigation.
 
-**Nur eigene Dienststellen:** Sie sehen die Tickets der Dienststellen, denen Ihr Konto zugeordnet ist; sie stehen unter der Überschrift. Das gilt überall: Liste, Suche, Kennzahlen, Benachrichtigungen, Duplikate, Hilfe-Assistent und Support-Statistik. Gehören Sie zu mehreren Dienststellen, zeigt jede Zeile die Dienststelle, und Sie können danach filtern. Tickets **ohne Dienststelle** (aus der Zeit vor der Trennung) sieht jeder UHD, bis sie zugeordnet sind. Eigene Anfragen an einer anderen Dienststelle sehen Sie wie alle anderen unter *Meine Tickets*, ohne Bearbeitung und interne Notizen.
+**Nur eigene Dienststellen:** Sie sehen die Tickets der Dienststellen, denen Ihr Konto zugeordnet ist; sie stehen unter der Überschrift. Das gilt überall: Liste, Suche, Kennzahlen, Benachrichtigungen, Duplikate, Hilfe-Assistent und Support-Statistik. Gehören Sie zu mehreren Dienststellen, zeigt jede Zeile die Dienststelle, und Sie können danach filtern. Sieht Ihre Dienststelle alle anderen ein, öffnet sich die Queue mit Ihrer eigenen; unter *Dienststelle* wählen Sie eine andere oder alle. Benachrichtigungen bekommen Sie nur zu Ihrer eigenen. Tickets **ohne Dienststelle** (aus der Zeit vor der Trennung) sieht nur, wer alle Dienststellen einsieht, bis sie zugeordnet sind. Eigene Anfragen an einer anderen Dienststelle sehen Sie wie alle anderen unter *Meine Tickets*, ohne Bearbeitung und interne Notizen.
 
 **Kennzahlen = Schnellfilter (oben):** Jede Kachel zeigt eine Zahl und filtert per Klick die Liste darunter; ein zweiter Klick hebt den Filter auf. Kacheln mit 0 sind grau.
 
@@ -156,11 +161,11 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 
 Ruft jemand an oder schreibt eine Mail, legen Sie das Ticket direkt für die Person an: Antrag im Katalog öffnen, oben bei **Für wen ist das Ticket?** *Für eine andere Person* wählen und nach Name, Personalnummer oder E-Mail suchen. Gefunden werden Personen, die sich schon einmal im Portal angemeldet haben. Profilfelder (Name, E-Mail, Personalnummer) werden mit den Daten der Person vorbelegt; Freigabe und Gruppenantrag funktionieren wie sonst. Die Person wird anfragende Person, erhält eine Benachrichtigung und sieht im Ticket „hat dieses Ticket für Sie angelegt“. Weil der Kontakt bereits stattgefunden hat, gilt die erste Reaktion als erfolgt. Audit `ticket.create` mit `onBehalfOf`.
 
-Im Antrag wählen Sie auch die **Dienststelle**. Gehört sie nicht zu Ihren, landet das Ticket direkt beim UHD dort; Sie kommen dann zurück zur Queue.
+Im Antrag wählen Sie auch die **Dienststelle**; vorausgewählt ist die der Person. Gehört sie nicht zu Ihren, landet das Ticket direkt beim UHD dort; Sie kommen dann zurück zur Queue.
 
 ### An eine andere Dienststelle weitergeben
 
-Hat jemand die falsche Dienststelle gewählt, klicken Sie im Ticket unter *Bearbeitung → Dienststelle* auf **Weitergeben** und wählen die neue Dienststelle. Danach sieht nur noch der UHD dort das Ticket. Eine Zuweisung an Personen ohne Zugriff und eine Wiedervorlage werden aufgehoben. Verlauf und **interne Notizen gehen mit**. Tickets ohne Dienststelle ordnen Sie an derselben Stelle zu (**Zuordnen**). Zuweisen können Sie nur an Personen, die das Ticket sehen dürfen. Audit `ticket.site`.
+Hat jemand die falsche Dienststelle gewählt, klicken Sie im Ticket unter *Bearbeitung → Dienststelle* auf **Weitergeben** und wählen die neue Dienststelle. Danach sieht nur noch der UHD dort das Ticket. Eine Zuweisung an Personen ohne Zugriff und eine Wiedervorlage werden aufgehoben. Verlauf und **interne Notizen gehen mit**. Tickets ohne Dienststelle ordnen Sie an derselben Stelle zu (**Zuordnen**). Zuweisen können Sie nur an Personen, die das Ticket sehen dürfen. Die Fristen berechnet das Portal nach den Servicezeiten und SLA-Fristen der neuen Dienststelle neu. Audit `ticket.site`.
 
 ### Freigabestatus im Ticket
 
@@ -227,6 +232,8 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 - Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
 
 Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Dienststellen & UHD-Rechte** ein, für den UHD je Dienststelle. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
+
+**Je Dienststelle:** Ein Link gilt für alle Dienststellen oder nur für eine (*Sichtbar für*). Mitarbeitende sehen die gemeinsamen und die ihrer Dienststelle. Gemeinsame Links sowie Reihenfolge und Namen der Kategorien pflegt nur, wer alle Dienststellen einsieht; alle anderen pflegen die Links ihrer eigenen.
 
 ## Lager der Admin-Werkbank
 
@@ -364,7 +371,7 @@ Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträ
 
 **Wartung planen** (Bereich *Zugang & Wartung*): *+ Wartungsfenster* mit Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Standard 3 Tage) und Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
 
-**Hinweisbanner:** Text (bis 500 Zeichen), Art *Information*, *Warnung* oder *Störung* und optional ein Zeitpunkt, ab dem das Banner automatisch verschwindet. Das Banner erscheint für alle angemeldeten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
+**Hinweisbanner:** *Für wen?* – alle Dienststellen oder eine; der Hinweis einer Dienststelle erscheint mit deren Namen zusätzlich zum gemeinsamen. Text (bis 500 Zeichen), Art *Information*, *Warnung* oder *Störung* und optional ein Zeitpunkt, ab dem das Banner automatisch verschwindet. Das Banner erscheint für die gewählten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
 
 ## Katalog & Formulare
 
@@ -513,6 +520,8 @@ Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen
 
 ## SLA & Servicezeiten
 
+**Je Dienststelle:** Servicezeiten, Schließtage, Telefonnummer und SLA-Fristen hat jede Dienststelle für sich; oben auswählen, welche Sie bearbeiten. Es gelten die der Dienststelle, zu der das Ticket gehört. Eine neue Dienststelle beginnt mit den Werten der ersten.
+
 **Servicezeiten** je Wochentag: Schalter *Geöffnet*, ein oder mehrere **Zeitfenster** *von*/*bis* (bis zu vier, z. B. 07:30–12:00 und 13:00–16:00 für die Mittagspause; „+ Zeitfenster“ fügt eins hinzu, Überschneidungen werden abgelehnt) und ein optionaler Hinweis, z. B. zu Feiertagen. „Montag auf Di–Fr übernehmen“ füllt die Werktage gleich. Die Zeiten erscheinen auf der Startseite bei „Dringende Störung?“ (zusammengefasst, z. B. „Mo–Do 07:30–12:00, 13:00–16:00 · Fr 07:30–12:00“, mit „jetzt erreichbar“/„derzeit geschlossen“) und gelten für alle SLA-Fristen mit *Nur Geschäftszeiten* – Pausen zählen dabei nicht mit. Änderungen wirken sofort für neue Tickets; Audit `admin.service_hours.update`.
 
 **Feiertage & Schließtage:** Der Schalter *Bundesweite gesetzliche Feiertage* (Standard: an) behandelt Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober und den 1./2. Weihnachtstag als geschlossen; die beweglichen Tage werden aus dem Osterdatum berechnet. Landesfeiertage (z. B. Fronleichnam), Brückentage, Heiligabend/Silvester oder Betriebsruhe tragen Sie als **Schließtag** mit Datum und Bezeichnung ein. An geschlossenen Tagen laufen SLA-Fristen mit *Nur Geschäftszeiten* nicht weiter; die Startseite zeigt „heute geschlossen – …“ und die geschlossenen Tage der nächsten zwei Wochen (Migration `011_service_closures.sql`).
@@ -521,7 +530,7 @@ Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen
 
 ## Lösungen & Vorlagen
 
-Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
+Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), *Gilt für* (alle Dienststellen oder eine; ebenso bei Antwortvorlagen), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
 
 **Selbsthilfe:** Mit dem Häkchen *Selbsthilfe* schlägt der **Assistent** den Text auch Mitarbeitenden vor – formulieren Sie solche Artikel als Anleitung zum Selbermachen. *Suchbegriffe* sind Wörter, mit denen Mitarbeitende das Problem beschreiben würden (z. B. „toner papierstau scanner“). Ausgeliefert sind neun allgemeine Artikel (Gerät reagiert nicht, Netzwerk, Drucker, Laufwerk fehlt, VPN, E-Mail, Ton/Headset, Bildschirm, Passwort) – **bitte vor dem Go-live an die eigene Umgebung anpassen** (Programmnamen, Telefonnummern, Abläufe). Der Filter oben zeigt nur Selbsthilfe-Artikel oder nur Support-Bausteine. Auch Katalogeinträge haben ein Feld *Suchbegriffe für Katalogsuche und Assistent*; Mitarbeitende finden den Antrag damit auch über die Suche im Katalog. Änderungen wirken im Assistenten nach spätestens einer Minute.
 
@@ -542,7 +551,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 **Rolle vergeben:**
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Beim **UHD** die **Dienststelle(n)** ankreuzen. Ohne Dienststelle sieht das Konto nur Tickets, die noch keiner Dienststelle zugeordnet sind.
+2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen & UHD-Rechte*). Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
 3. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
 4. **Bestätigen**.
 
@@ -602,9 +611,18 @@ Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nu
 
 ## Dienststellen & UHD-Rechte
 
-Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen die Dienststelle beim Antrag, das Ticket sieht dann nur dieser UHD. Die Administration sieht weiterhin alle Tickets. Ausgeliefert werden **Hauptstandort** und **Nebenstandort**.
+Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle einmal bei der ersten Anmeldung; im Antrag ist sie vorausgewählt und änderbar. Ausgeliefert werden **Hauptstandort** und **Nebenstandort**.
 
-**Dienststellen pflegen:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen die eigene Ticket-Warteschlange und die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten; danach UHD-Konten zuordnen und die Rechte anpassen. Umbenennen und Sortieren ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
+**Dienststellen pflegen:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Werte der ersten Dienststelle); danach Konten zuordnen und Rechte und Zeiten anpassen. Umbenennen und Sortieren ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
+
+**Wer sieht was:** Der Schalter **Sieht alle anderen** legt fest, ob UHD und Admins einer Dienststelle auch die übrigen einsehen und bearbeiten. Ausgeliefert ist er nur beim *Hauptstandort* an; neue Dienststellen sehen nur sich selbst.
+
+| | Dienststelle sieht alle anderen | übrige Dienststellen |
+|---|---|---|
+| UHD | Tickets, Konten und Abteilungsleitungen aller Dienststellen | nur die der eigenen |
+| Admin | verwaltet das ganze Portal | wie der UHD mit allen Rechten, dazu im Admin-Bereich nur *Mitteilungen* (Hinweisbanner), *SLA & Servicezeiten* und *Lösungen & Vorlagen* der eigenen Dienststelle |
+
+Konten gehören zu der Dienststelle, die die Person bei der Anmeldung gewählt hat. Personen ohne Auswahl und Tickets ohne Dienststelle sieht nur, wer alle Dienststellen einsieht. Gemeinsam bleiben Katalog, Status und Workflow, Link-Kategorien, Zugangssperre, Wartung und Datenschutzerklärung. Mindestens ein Admin-Konto muss das ganze Portal verwalten; das Portal verhindert, dass Sie sich diesen Zugriff selbst nehmen.
 
 **Rechte je UHD-Rolle:** Die Tabelle zeigt je Dienststelle eine Spalte:
 
@@ -618,17 +636,17 @@ Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen die Dienststelle 
 | Ticket weitergeben | *Aus* · *An* |
 | Seite *Links* | *Aus* · *Ansehen* · *Bearbeiten* |
 
-Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abschaltbar. Rechte gelten sofort, das Portal prüft sie bei jeder Anfrage auf dem Server; Menüpunkte ändern sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, in einem Ticket das der Ticket-Dienststelle.
+Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abschaltbar. Rechte gelten sofort, das Portal prüft sie bei jeder Anfrage auf dem Server; Menüpunkte ändern sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Dienststellen, zählt das höchste Recht, in einem Ticket das der Ticket-Dienststelle. Die Rechte gelten für den UHD; Admins haben an ihren Dienststellen immer alle.
 
-**Konten zuordnen:** Je UHD-Konto die Dienststellen anklicken. Wird eine Dienststelle herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an deren offenen Tickets.
+**Konten zuordnen:** Je UHD- und Admin-Konto die Dienststellen anklicken. Wird eine Dienststelle herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an deren offenen Tickets.
 
-**Hinweise oben auf der Seite:** Dienststelle ohne UHD (Tickets dorthin sieht nur die Administration), UHD-Konto ohne Dienststelle und offene Tickets ohne Dienststelle. Die Go-live-Checkliste prüft ebenfalls, ob jede Dienststelle einen UHD hat.
+**Hinweise oben auf der Seite:** Dienststelle ohne UHD (Tickets dorthin sieht nur, wer alle einsieht), Konten ohne Dienststelle (sehen keine Tickets, Admins auch keinen Admin-Bereich) und offene Tickets ohne Dienststelle. Die Go-live-Checkliste prüft ebenfalls, ob jede Dienststelle einen UHD hat.
 
 ::: info
-**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen, damit niemand ausgesperrt ist. Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen.
+**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen.
 :::
 
-Das Lager der Werkbank und Grafana sind noch nicht nach Dienststellen getrennt.
+Das Lager der Werkbank ist noch nicht nach Dienststellen getrennt; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Auch Grafana trennt noch nicht. Die Keycloak-Rolle `admin` gilt unverändert auch dort und in der Werkbank: Sie unterscheidet keine Dienststellen.
 
 ## TLS-Zertifikat austauschen
 
@@ -673,7 +691,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Recht der Mitarbeitenden auf die Seite *Links* |
-| `admin.site.create`, `.update`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben |
+| `admin.site.create`, `.update`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site`, `user.site` | Dienststellen und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben, eigene Dienststelle gewählt |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

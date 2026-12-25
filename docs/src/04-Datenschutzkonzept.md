@@ -89,8 +89,9 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen (und Tickets, die noch keiner Dienststelle zugeordnet sind), interne Notizen, E-Mail der anfragenden Person; Konten, Abteilungsleitungen und Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
-| Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
+| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen, bei Dienststellen mit Einsicht in alle (ausgeliefert: *Hauptstandort*) alle Tickets; interne Notizen, E-Mail der anfragenden Person; Konten und Abteilungsleitungen in denselben Grenzen; diese und das Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
+| Administration einer Dienststelle | wie der UHD der eigenen Dienststelle mit allen Rechten; kein Audit-Log, keine Rollenverwaltung |
+| Portal-Administration (`admin` mit Einsicht in alle Dienststellen) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
@@ -270,4 +271,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.5 | Dezember 2026 | Auskunft nach Art. 15 als Datei im Portal (HTML/JSON, Handelnde Dritte nur als Rolle, interne Notizen nur nach Prüfung), Test-Tickets nur mit Kennzeichnung und ohne Benachrichtigungen | DSB (ausstehend) |
 | 1.6 | Dezember 2026 | Löschen eines Kontos entfernt Freischaltung, Vertretungen, Pilot-Eintrag und Benachrichtigungen; Inhalt der Audit-Einträge zur Kontolöschung (E-Mail, Begründung) benannt; Seite *Links* (keine personenbezogenen Daten) | DSB (ausstehend) |
 | 1.7 | Dezember 2026 | Admin-Werkbank und zentraler Log-Server als interne Empfänger, Lagerausgabe und Vertretungen als Datenkategorien, Datenübertragbarkeit über die Auskunftsdatei (JSON), Befristung von Berechtigungen richtiggestellt, Anzeigezustände im Browser | DSB (ausstehend) |
-| 1.8 | Dezember 2026 | Trennung des UHD nach Dienststellen: Dienststelle als Ticketmerkmal, Zuordnung der UHD-Konten, engerer Empfängerkreis | DSB (ausstehend) |
+| 1.8 | Dezember 2026 | Trennung von UHD und Administration nach Dienststellen: Dienststelle als Merkmal von Ticket und Person (einmal selbst gewählt), Zuordnung der UHD- und Admin-Konten, engerer Empfängerkreis | DSB (ausstehend) |
