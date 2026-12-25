@@ -189,8 +189,8 @@ async function setupMfa(realmName, role, what) {
 }
 
 // ------------------------------------------------------- 0d. Grafana-Client
-// Vertraulicher Client mit Code-Flow + PKCE. Grafana ordnet die Realm-Rollen zu (admin → Editor,
-// first-level → Viewer, sonst kein Zugang); dafür ein flacher Claim "portal_roles" in ID-Token und Userinfo.
+// Vertraulicher Client mit Code-Flow + PKCE. Der flache Claim "portal_roles" nennt dem Portal die Realm-Rollen; es
+// entscheidet bei der Anmeldung über die Grafana-Rolle (nur mit Sicht auf alle Dienststellen, backend/src/routes/grafana.ts).
 if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
   const origin = `https://${env('PORTAL_HOSTNAME')}`;
   const want = {

@@ -1,13 +1,16 @@
 import type pg from 'pg';
-import { siteSql } from './siteAccess.js';
+import { NO_SITE, selSql } from './statsScope.js';
 
 /**
  * Anonymisierter Statistik-Export als XML.
  * Je Ticket nur strukturierte Merkmale; Zeitpunkte auf volle Stunden gerundet; laufende Nummer statt
  * Ticketnummer. Bewusst nicht enthalten: Personen (anfragend, bearbeitend, freigebend), E-Mail-Adressen,
  * Titel, Beschreibung, Formularangaben, Nachrichten, Kommentare der Zufriedenheitsabfrage.
+ * Zeiten, SLA und Bewertung einer einzelnen Dienststelle nur, wenn genug Personen beteiligt waren (statsScope.ts).
  */
 export interface ExportTicket {
+  /** Name der Dienststelle; null bei geschützten (zu wenige Bearbeitende) */
+  site: string | null;
   category: string; categoryName: string; item: string | null; priority: string; status: string; final: boolean;
   createdHour: string; weekday: number; hour: number;
   firstResponseMin: number | null; resolutionMin: number | null;
@@ -17,15 +20,16 @@ export interface ExportTicket {
   merged: boolean; snoozed: boolean; rating: number | null;
 }
 
-export async function exportTickets(pool: pg.Pool, days: number, sites: string[] | null): Promise<ExportTicket[]> {
+export async function exportTickets(pool: pg.Pool, days: number, sites: string[] | null, performance: boolean): Promise<ExportTicket[]> {
   const { rows } = await pool.query<{
-    category: string; category_name: string; item: string | null; priority: string; status: string; final: boolean;
+    site: string | null; protected: boolean; category: string; category_name: string; item: string | null; priority: string; status: string; final: boolean;
     created_hour: Date; first_response_min: string | null; resolution_min: string | null;
     response_met: boolean | null; resolution_met: boolean | null; approval: string | null; approval_wait_h: string | null;
     group_mode: string; group_size: number; reopened: number; public_messages: number; internal_notes: number;
     merged: boolean; snoozed: boolean; rating: number | null;
   }>(
-    `SELECT t.category_id AS category, c.name AS category_name, ci.name AS item, t.priority, t.status, s.is_final AS final,
+    `SELECT CASE WHEN t.site_id IS NULL THEN 'Ohne Dienststelle' ELSE si.name END AS site, coalesce(t.site_id, '${NO_SITE}'::uuid) = ANY(p.prot) AS protected,
+            t.category_id AS category, c.name AS category_name, ci.name AS item, t.priority, t.status, s.is_final AS final,
             date_trunc('hour', t.created_at) AS created_hour,
             round(extract(epoch FROM t.first_response_at - t.created_at) / 60) AS first_response_min,
             round(extract(epoch FROM t.resolved_at - t.created_at) / 60) AS resolution_min,
@@ -45,25 +49,29 @@ export async function exportTickets(pool: pg.Pool, days: number, sites: string[]
             EXISTS (SELECT 1 FROM ticket_events e WHERE e.ticket_id = t.id AND e.event_type = 'snoozed' AND e.to_value IS NOT NULL) AS snoozed,
             f.rating
        FROM tickets t
+       CROSS JOIN (SELECT stats_protected_sites(now() - make_interval(days => $1)) AS prot OFFSET 0) p
+       LEFT JOIN sites si ON si.id = t.site_id
        JOIN categories c ON c.id = t.category_id
        JOIN ticket_statuses s ON s.code = t.status
        LEFT JOIN catalog_items ci ON ci.id = t.catalog_item_id
        LEFT JOIN ticket_approvals a ON a.ticket_id = t.id
        LEFT JOIN ticket_feedback f ON f.ticket_id = t.id
-      WHERE t.created_at >= now() - make_interval(days => $1) AND ${siteSql(2)}
+      WHERE t.created_at >= now() - make_interval(days => $1) AND ${selSql(2)}
       ORDER BY t.created_at
       LIMIT 50000`, [days, sites]);
   return rows.map((r) => {
     const local = new Date(r.created_hour);
+    const perf = <T,>(v: T) => (performance ? v : null);
     return {
+      site: r.protected && sites?.length !== 1 ? null : r.site,
       category: r.category, categoryName: r.category_name, item: r.item, priority: r.priority, status: r.status, final: r.final,
       createdHour: local.toISOString(), weekday: ((local.getDay() + 6) % 7) + 1, hour: local.getHours(),
-      firstResponseMin: r.first_response_min === null ? null : Number(r.first_response_min),
-      resolutionMin: r.resolution_min === null ? null : Number(r.resolution_min),
-      responseSlaMet: r.response_met, resolutionSlaMet: r.resolution_met,
+      firstResponseMin: perf(r.first_response_min === null ? null : Number(r.first_response_min)),
+      resolutionMin: perf(r.resolution_min === null ? null : Number(r.resolution_min)),
+      responseSlaMet: perf(r.response_met), resolutionSlaMet: perf(r.resolution_met),
       approval: r.approval, approvalWaitH: r.approval_wait_h === null ? null : Number(r.approval_wait_h),
       groupMode: r.group_mode, groupSize: r.group_size, reopened: r.reopened,
-      publicMessages: r.public_messages, internalNotes: r.internal_notes, merged: r.merged, snoozed: r.snoozed, rating: r.rating,
+      publicMessages: r.public_messages, internalNotes: r.internal_notes, merged: r.merged, snoozed: r.snoozed, rating: perf(r.rating),
     };
   });
 }
@@ -92,10 +100,10 @@ export function toXml(name: string, v: unknown, indent = '  '): string {
   return `${indent}<${t}>${esc(String(v))}</${t}>\n`;
 }
 
-export function buildExportXml(o: { days: number; generatedAt: Date; stats: Record<string, unknown>; tickets: ExportTicket[] }): string {
+export function buildExportXml(o: { days: number; site: string; generatedAt: Date; stats: Record<string, unknown>; tickets: ExportTicket[] }): string {
   const attrs = (r: ExportTicket, i: number) => {
     const a: [string, unknown][] = [
-      ['seq', i + 1], ['category', r.category], ['priority', r.priority], ['status', r.status], ['final', r.final],
+      ['seq', i + 1], ['site', r.site], ['category', r.category], ['priority', r.priority], ['status', r.status], ['final', r.final],
       ['createdHour', r.createdHour], ['weekday', r.weekday], ['hour', r.hour],
       ['firstResponseMin', r.firstResponseMin], ['resolutionMin', r.resolutionMin],
       ['responseSlaMet', r.responseSlaMet], ['resolutionSlaMet', r.resolutionSlaMet],
@@ -114,10 +122,12 @@ export function buildExportXml(o: { days: number; generatedAt: Date; stats: Reco
   Bearbeitende, Freigebende, Titel, Beschreibungen, Formularangaben, Nachrichten und Freitext-Bewertungen.
   Zeitpunkte sind auf volle Stunden gerundet (UTC), "seq" ist eine laufende Nummer ohne Bezug zur Ticketnummer.
   Dauern in Minuten bzw. Stunden ab Erstellung (Kalenderzeit). weekday: 1 = Montag … 7 = Sonntag (Ortszeit), hour: Ortszeit.
+  site: Dienststelle. Haben dort im Zeitraum weniger als drei Personen Tickets gelöst, fehlen je nach Auswahl die
+  Dienststelle oder Zeiten, SLA und Bewertung, damit keine Rückschlüsse auf einzelne Bearbeitende möglich sind.
   Hinweis: Auch anonymisierte Daten können bei sehr kleinen Gruppen Rückschlüsse erlauben – vor der Weitergabe
   an externe Dienste die Freigabe nach Datenschutzkonzept beachten.
 -->
-<servicerequestExport version="1" generatedAt="${o.generatedAt.toISOString()}" periodDays="${o.days}" tickets="${o.tickets.length}">
+<servicerequestExport version="1" generatedAt="${o.generatedAt.toISOString()}" periodDays="${o.days}" site="${esc(o.site)}" tickets="${o.tickets.length}">
 ${toXml('statistics', o.stats)}  <categories>
 ${[...cats].map(([id, n]) => `    <category id="${esc(id)}" name="${esc(n)}"/>`).join('\n')}
   </categories>

@@ -975,6 +975,7 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .viz-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .viz-stats > * { flex: 1 1 178px; min-width: 0; }
 .viz-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.viz-grid.top { align-items: start; }
 .viz-grid + .viz-grid { margin-top: 16px; }
 .viz-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .viz-col > .viz { flex: 1; }

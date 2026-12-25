@@ -17,6 +17,7 @@ import { documentRoutes } from './routes/documents.js';
 import { goLiveRoutes } from './routes/golive.js';
 import { serviceHoursRoutes } from './routes/serviceHours.js';
 import { siteRoutes } from './routes/sites.js';
+import { grafanaRoutes } from './routes/grafana.js';
 import { linkRoutes } from './routes/links.js';
 import { announcementRoutes } from './routes/announcement.js';
 import { forecastRoutes } from './routes/forecast.js';
@@ -167,6 +168,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(serviceHoursRoutes, { pool: opts.pool });
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(linkRoutes, { pool: opts.pool });
+  await app.register(grafanaRoutes, { pool: opts.pool, auth: opts.auth });
   await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, wb: opts.werkbank ?? null });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
