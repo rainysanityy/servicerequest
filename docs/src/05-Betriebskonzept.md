@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.16"
+version: "1.17"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -409,6 +409,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 | Funktion | Ablauf |
 |---|---|
 | Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager der Werkbank leer oder unter Mindestbestand sind. |
+| Fehlzeiten für die Terminbuchung | Das Portal fragt höchstens alle zwei Minuten `GET /api/integration/absences` ab: nur Tage, an denen jemand nicht vor Ort ist, ohne Art oder Grund. Dafür muss die Werkbank diese Schnittstelle kennen, **deshalb zuerst die Werkbank aktualisieren, dann das Portal**. Mit älterer Werkbank ist kein Termin buchbar, bis sie aktualisiert ist oder *Fehlzeiten berücksichtigen* ausgeschaltet wird. |
 | Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: mehrere Artikel auf einmal, je Gerät (Seriennummer) bzw. Menge, und Person wählen. Das Portal bucht jede Position einzeln mit Ticketnummer in der Werkbank aus (dort keine Änderung nötig) und schreibt eine gemeinsame interne Notiz. Abgelehnte Positionen halten die übrigen nicht auf; wiederholte Anfragen werden nicht doppelt gebucht. Geht das Gerät an die antragstellende Person, übergibt das Portal deren Keycloak-ID (sub) und Anmeldenamen, damit die Werkbank es der Person zuordnet. |
 | Lager im Ticket | Karte *Lager*: Ausgaben und Rückgaben zu diesem Ticket und die Geräte/Transponder, die die antragstellende Person gerade hat (Abruf `GET /api/integration/stock/issued` mit Ticketnummer und sub, nur lesend). |
 | TLS-Zertifikat (empfohlen) | Die **Werkbank rollt das Zertifikat selbst aus**: Liegt in ihrem Tresor ein neues Zertifikat für den Portal-Hostnamen, schickt sie es an `POST /api/integration/werkbank/tls`. Das Portal prüft es wie beim manuellen Upload (Schlüssel, Hostname, Laufzeit, Schlüsselstärke, EKU) und legt es ab; der Proxy übernimmt es nach `nginx -t`. Die Werkbank prüft danach per TLS-Handshake und rollt bei Fehlern zurück. Bei Fehlern bleibt das alte Zertifikat aktiv. Alter Weg (Abholung alle 15 Minuten über `WERKBANK_CERT_TARGET`) funktioniert weiter. |
@@ -508,3 +509,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.14 | Dezember 2026 | Dienststelle bei der Registrierung (nach dem Update `keycloak-setup.sh` ausführen) |
 | 1.15 | Dezember 2026 | Dienststellen zurückgestellt (1.9 bis 1.14, Migration 029), Fehlerbild *Admin arbeitet nach dem Update als UHD* |
 | 1.16 | Dezember 2026 | Fahraufträge und Raumbuchung (Migration 030): Bilder und PDF liegen in der Portal-Datenbank und damit in der täglichen Sicherung, deren Größe entsprechend wächst | Service Owner (ausstehend) |
+| 1.17 | Dezember 2026 | Terminbuchung beim UHD (Migration 032), Abruf der Fehlzeiten aus der Admin-Werkbank | Service Owner (ausstehend) |

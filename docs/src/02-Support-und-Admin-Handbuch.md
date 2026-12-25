@@ -33,6 +33,8 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
 | Fahrzeugbuchung bzw. Raumbuchung verwalten | nur mit Zusatzrolle | nur mit Zusatzrolle | ✓ |
 | Fahrzeugbuchung und Raumbuchung ein- und ausschalten, Zusatzrollen vergeben | – | – | ✓ |
+| Termine beim UHD ansehen und absagen, Zeiten sperren | – | ✓ | ✓ |
+| Terminbuchung einstellen, ein- und ausschalten | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
@@ -248,6 +250,21 @@ Verwalten dürfen Personen mit der Rolle **Raumverwaltung** und die Administrati
 - **Anfragen:** Buchungen bestätigen oder mit Grund ablehnen.
 - Im Belegungsplan sieht die Raumverwaltung Anlass und Person und kann jede Buchung ändern oder stornieren; die Person bekommt eine Meldung.
 - Serientermine gibt es nicht.
+
+## Termine beim UHD
+
+Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dürfen UHD und Administration, eine Zusatzrolle gibt es nicht.
+
+**Wann ist eine Zeit frei?** Wenn sie in den Servicezeiten liegt, kein Feier- oder Schließtag ist, nicht gesperrt ist, der Vorlauf eingehalten wird und noch jemand vom UHD da und nicht verplant ist. Mitarbeitende sehen nur *frei* oder *nicht buchbar*. Den Grund, Namen und Fehlzeiten schickt der Server nicht an ihren Browser, und auch die Fehlermeldung ist immer dieselbe.
+
+- **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
+- **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sieht nur der UHD. Schon gebuchte Termine bleiben bestehen.
+- **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
+- **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
+
+**Einstellungen** (nur Administration, *Terminbuchung → Einstellungen*): Dauer, Termine gleichzeitig, Vorlauf, Tage im Voraus, offene Termine je Person, Ort, Hinweis und wer Termine übernimmt (ohne Auswahl alle UHD-Konten).
+
+**Öffnungszeiten** sind die Servicezeiten unter *Admin → SLA & Servicezeiten*. **Fehlzeiten** kommen aus der Werkbank (*Anwesenheit & Vertretung*): Wer dort als abwesend oder mobil arbeitend eingetragen ist, zählt an dem Tag nicht mit. Fehlzeiten gelten dort für ganze Tage; für einzelne Stunden nutzen Sie *Zeit sperren*. Antwortet die Werkbank nicht, gilt der letzte Stand bis zu 24 Stunden, danach ist nichts mehr buchbar. Ist sie nicht gekoppelt, gelten alle als anwesend.
 
 ## Lager der Admin-Werkbank
 
@@ -676,6 +693,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
 | `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Bereich ein- oder ausgeschaltet |
+| `appointments.*` | Termine beim UHD gebucht oder storniert, Zeiten gesperrt oder freigegeben, Einstellungen geändert |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

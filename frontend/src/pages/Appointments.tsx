@@ -314,7 +314,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: (s: Settings) => v
             <h2 className="title-l mt-0 mb-0">Wer übernimmt Termine?</h2>
             {s.people.length ? <>
               <p className="body-m muted mt-0 mb-0">{staff.length ? 'Nur die ausgewählten Personen zählen.' : 'Ohne Auswahl zählen alle UHD-Konten.'}</p>
-              <div className="form-grid">{s.people.map((p) => (
+              <div className="grid cols-2 gap-sm">{s.people.map((p) => (
                 <label key={p.sub} className="checkbox"><input type="checkbox" checked={staff.includes(p.sub)} onChange={(e) => setStaff((l) => (e.target.checked ? [...l, p.sub] : l.filter((x) => x !== p.sub)))} /><span>{p.name}{p.admin ? <span className="muted"> (Admin)</span> : null}</span></label>))}</div>
             </> : <p className="body-m mt-0 mb-0">Noch kein UHD-Konto hat sich im Portal angemeldet.</p>}
           </section>

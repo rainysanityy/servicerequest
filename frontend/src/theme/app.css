@@ -1383,7 +1383,7 @@ button.w-slot { cursor: pointer; }
 .chip-toggle:hover:not(:disabled) { border-color: var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
 .chip-toggle[aria-pressed='true'] { border: 1px solid transparent; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 /* Terminbuchung: eine Spalte je Tag, am Handy untereinander */
-.slot-week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: start; }
+.slot-week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
 .slot-day { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .slot-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; margin: 0; }
 .slot-head.today { color: var(--md-sys-color-primary); }

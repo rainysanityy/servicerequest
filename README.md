@@ -139,6 +139,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch UHD und Administration, Rechte je Rolle einstellbar
 - **Fahrzeugbuchung**: freie Dienstfahrzeuge finden und anfragen; die KFZ-Stelle gibt frei, gibt aus, nimmt zurück und führt Bestand, Schäden und Sperren (im ganzen Portal abschaltbar)
 - **Raumbuchung**: Tages- und Wochenplan, Buchung per Klick, auf Wunsch mit Bestätigung (ebenfalls abschaltbar)
+- **Terminbuchung beim UHD**: Termin vor Ort nach Servicezeiten und Fehlzeiten aus der Admin-Werkbank, ohne Angabe von Gründen (ebenfalls abschaltbar)
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
 - **Stil Standard:** Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat – hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
 
