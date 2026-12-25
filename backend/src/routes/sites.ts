@@ -46,7 +46,7 @@ async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<S
   return known.map((k) => ({ ...k, siteIds: bySub.get(k.sub) ?? [] })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.Pool; kc: KeycloakAdmin | null }) {
+export async function siteRoutes(app: FastifyInstance, { pool, kc, sendSites }: { pool: pg.Pool; kc: KeycloakAdmin | null; sendSites: () => Promise<void> }) {
   const read = { preHandler: requireRole(pool, 'admin') };
   const write = { ...read, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
@@ -72,6 +72,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
   app.post('/api/admin/sites', write, async (req, reply) => {
     const b = CreateBody.parse(req.body);
     const id = await withTx(pool, (c) => createSite(c, req, b.name));
+    void sendSites();
     reply.code(201);
     return { id };
   });
@@ -83,6 +84,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
         `UPDATE sites s SET sort_order = o.pos, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, pos) WHERE s.id = o.id`, [ids]);
       await writeAudit(c, req, { action: 'admin.site.order', entityType: 'site', details: { count: ids.length } });
     });
+    void sendSites();
     return { ok: true };
   });
 
@@ -111,6 +113,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       if (before.sees_all !== b.seesAll) await scopeChanged(c, req, id);
       await writeAudit(c, req, { action: 'admin.site.update', entityType: 'site', entityId: id, details: { before, after: b } });
     });
+    void sendSites();
     return { ok: true };
   });
 
@@ -143,6 +146,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     });
     invalidateAssistant();
     invalidateSchedule();
+    void sendSites();
     return { ok: true };
   });
 

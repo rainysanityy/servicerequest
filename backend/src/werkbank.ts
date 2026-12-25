@@ -2,6 +2,7 @@
  * Kopplung mit der Admin-Werkbank (standardmäßig AUS: ohne WERKBANK_URL ist alles abgeschaltet).
  *
  *  - Lager: Bestand lesen (Hinweis für den UHD), Gerät oder Menge mit Ticketnummer ausbuchen.
+ *  - Dienststellen: Das Portal schickt seine vollständige Liste (Name, Aktivstatus, Reihenfolge), keine Personen.
  *  - TLS: Das Portal holt das ihm in der Werkbank zugewiesene Zertifikat ab (Pull) und installiert es
  *    über dieselbe Ablage wie der manuelle Upload (Volume "tls", Proxy prüft mit nginx -t und lädt neu).
  *
@@ -10,6 +11,7 @@
  */
 import { request } from 'node:https';
 import { readFileSync } from 'node:fs';
+import type pg from 'pg';
 import { HttpError } from './util.js';
 
 /** Technische Ursache für das Log (nicht für die Oberfläche), z. B. TLS- oder DNS-Fehler. */
@@ -100,8 +102,28 @@ export class WerkbankClient {
     if (sub) q.set('sub', sub);
     return this.call<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
+  /** Vollständige Liste in Reihenfolge; Fehlendes schaltet die Werkbank nur inaktiv, reine Werkbank-Dienststellen bleiben */
+  sendSites(sites: { id: string; name: string; active: boolean }[]) { return this.call<{ changed: number }>('POST', '/api/integration/sites', { sites }); }
   certMeta(target: string) { return this.call<{ sha256: string | null; notAfter: string | null; name: string }>('GET', `/api/integration/certs/${encodeURIComponent(target)}`); }
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
+}
+
+/**
+ * Schickt die Dienststellen an die Werkbank: nach jeder Änderung, beim Start und regelmäßig (holt Ausfälle nach).
+ * Aufrufe laufen nacheinander und lesen die Liste jeweils frisch, damit nie ein alter Stand zuletzt ankommt.
+ * Ein Fehler steht nur im Log: Dienststellen lassen sich auch ohne erreichbare Werkbank verwalten.
+ */
+export function siteSender(pool: pg.Pool, wb: Pick<WerkbankClient, 'sendSites'> | null, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }): () => Promise<void> {
+  if (!wb) return async () => undefined;
+  let last = Promise.resolve();
+  const run = async () => {
+    try {
+      const { rows } = await pool.query<{ id: string; name: string; active: boolean }>('SELECT id, name, active FROM sites ORDER BY sort_order, lower(name)');
+      const r = await wb.sendSites(rows);
+      if (r.changed) log.info({ changed: r.changed }, 'werkbank sites sent');
+    } catch (err) { log.warn({ err: errorDetail(err) }, 'werkbank sites failed'); }
+  };
+  return () => (last = last.then(run));
 }
 
 export interface IssuedTicketLine { created_at: string; kind: 'out' | 'return'; article_name: string; serial_no: string; quantity: number; person: string; status_now: string | null; still_out: boolean | null }

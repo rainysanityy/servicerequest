@@ -31,7 +31,7 @@ import type { KeycloakAdmin } from './keycloakAdmin.js';
 import { tlsRoutes } from './routes/tls.js';
 import { werkbankRoutes } from './routes/werkbank.js';
 import { werkbankPushRoutes } from './routes/werkbankPush.js';
-import type { WerkbankClient } from './werkbank.js';
+import { siteSender, type WerkbankClient } from './werkbank.js';
 import { notificationRoutes } from './routes/notifications.js';
 
 export interface BuildOptions {
@@ -167,7 +167,13 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(serviceHoursRoutes, { pool: opts.pool });
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(linkRoutes, { pool: opts.pool });
-  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null });
+  const sendSites = siteSender(opts.pool, opts.werkbank ?? null, app.log);
+  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, sendSites });
+  if (opts.werkbank) {
+    let timer: NodeJS.Timeout | undefined;
+    app.addHook('onListen', async () => { void sendSites(); timer = setInterval(() => void sendSites(), 15 * 60_000); timer.unref(); });
+    app.addHook('onClose', async () => { clearInterval(timer); });
+  }
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });

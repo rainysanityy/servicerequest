@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { parsePkcs12 } from '../src/pkcs12.js';
 import { syncTlsFromWerkbank } from '../src/routes/werkbank.js';
-import type { WerkbankClient } from '../src/werkbank.js';
+import { siteSender, type WerkbankClient } from '../src/werkbank.js';
 
 const audit: unknown[] = [];
 const pool = { query: async (_s: string, p: unknown[]) => { audit.push(p); return { rows: [], rowCount: 1 }; } } as unknown as pg.Pool;
@@ -40,6 +40,26 @@ describe('TLS-Abgleich mit der Werkbank', () => {
     const wb = { o: {} } as unknown as WerkbankClient;
     expect(await syncTlsFromWerkbank(pool, wb, '/nicht-da', 'portal.firma.de', log)).toBe('none');
   });
+});
+
+describe('Dienststellen an die Werkbank', () => {
+  const quiet = { info: () => undefined, warn: () => undefined };
+  it('liest die Liste je Aufruf frisch und sendet der Reihe nach', async () => {
+    let n = 0;
+    const db = { query: async () => ({ rows: [{ id: 'a', name: `Stand ${++n}`, active: true }] }) } as unknown as pg.Pool;
+    const got: string[] = [];
+    const send = siteSender(db, { sendSites: async (s) => { if (!got.length) await new Promise((r) => setTimeout(r, 20)); got.push(s[0]!.name); return { changed: 1 }; } }, quiet);
+    await Promise.all([send(), send()]);
+    expect(got).toEqual(['Stand 1', 'Stand 2']);
+  });
+  it('ein Fehler landet im Log und blockiert den nächsten Versuch nicht', async () => {
+    const db = { query: async () => ({ rows: [] }) } as unknown as pg.Pool;
+    let calls = 0; const warned: unknown[] = [];
+    const send = siteSender(db, { sendSites: async () => { if (++calls === 1) throw new Error('weg'); return { changed: 0 }; } }, { ...quiet, warn: (o) => warned.push(o) });
+    await send(); await send();
+    expect([calls, warned]).toEqual([2, [{ err: 'weg' }]]);
+  });
+  it('ohne Kopplung passiert nichts', async () => { await expect(siteSender(null as unknown as pg.Pool, null, quiet)()).resolves.toBeUndefined(); });
 });
 
 describe('Konfiguration der Kopplung', () => {

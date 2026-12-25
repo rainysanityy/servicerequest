@@ -647,7 +647,7 @@ Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abscha
 **Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen.
 :::
 
-Das Lager der Werkbank ist noch nicht nach Dienststellen getrennt; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Auch Grafana trennt noch nicht. Die Keycloak-Rolle `admin` gilt unverändert auch dort und in der Werkbank: Sie unterscheidet keine Dienststellen.
+Das Portal zeigt das Lager der Werkbank noch nicht je Dienststelle; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Auch Grafana trennt noch nicht. Die Keycloak-Rolle `admin` gilt unverändert auch dort und in der Werkbank: Sie unterscheidet keine Dienststellen.
 
 ## TLS-Zertifikat austauschen
 
