@@ -4,8 +4,9 @@
  * Ausgeschaltet gibt es einen Bereich für die Betroffenen nicht: Die API antwortet mit 404, und Glocke, Navigation, Katalog und
  * Statistik lassen ihn weg. Der Schalter (routes/modules.ts) bleibt für die Administration erreichbar, die Daten bleiben gespeichert.
  *
- * Es zählt die höchste Rolle einer Person. Wer Fahrzeuge oder einen Raum verwaltet, behält diesen Bereich auch dann, wenn er
- * für die eigene Rolle aus ist, nicht aber, wenn er für alle aus ist.
+ * Es zählt die höchste Rolle einer Person. Dazu kommen die Verwalterrollen der Buchungen (module_managers, vergeben unter Benutzer &
+ * Rollen): Wer eine hat, verwaltet den Bereich auch dann, wenn er für die eigene Rolle aus ist, nicht aber, wenn er für alle oder für
+ * Verwalter aus ist. Raumverwalter verwalten nur die Räume, die ihnen zugewiesen sind (room_managers).
  */
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
@@ -19,20 +20,16 @@ export type ModuleId = (typeof MODULES)[number];
 /** Alles, was sich ein- und ausschalten lässt */
 export const AREAS = [...MODULES, 'links', 'stats', 'assistant', 'feedback'] as const;
 export type AreaId = (typeof AREAS)[number];
-export const isModule = (a: AreaId): a is ModuleId => (MODULES as readonly string[]).includes(a);
-/** Bereiche mit Zusatzrolle unter Benutzer & Rollen; Räume haben ihre Verwaltung je Raum (room_managers). */
-export const ROLE_MODULES = ['fleet'] as const;
-export type RoleModule = (typeof ROLE_MODULES)[number];
-export const isRoleModule = (s: string): s is RoleModule => (ROLE_MODULES as readonly string[]).includes(s);
+export const isModule = (a: string): a is ModuleId => (MODULES as readonly string[]).includes(a);
 /** off = ausgeschaltet, use = benutzen, manage = zusätzlich verwalten bzw. bearbeiten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
-/** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar */
-export interface ModuleState { level: ModuleLevel; sidebar: boolean }
+/** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar. manager = hat die Verwalterrolle */
+export interface ModuleState { level: ModuleLevel; sidebar: boolean; manager: boolean }
 
 /** Ein Wert je Bereich */
 export const perArea = <T>(of: (a: AreaId) => T) => Object.fromEntries(AREAS.map((a) => [a, of(a)])) as Record<AreaId, T>;
 
-export const roleKey = (a: AreaId, r: Role) => `module.${a}.role.${r}`;
+export const roleKey = (a: AreaId, r: Role | 'manager') => `module.${a}.role.${r}`;
 /** 'read' | 'write': ob der UHD Links bearbeitet; die Administration darf es immer, Mitarbeitende nie */
 export const LINKS_UHD_KEY = 'links.access.first-level';
 
@@ -40,6 +37,8 @@ export interface AreaSettings {
   /** gilt für alle; aus schlägt die Rollen */
   enabled: boolean;
   roles: Record<Role, boolean>;
+  /** wirkt die Verwalterrolle? nur Buchungen */
+  manager: boolean;
   /** Menüpunkt; Buchungen stehen im Katalog und sind in der Seitenleiste nur, wenn die Administration sie einblendet */
   sidebar: boolean;
 }
@@ -47,7 +46,7 @@ export interface AreaSettings {
 export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, AreaSettings>; uhdEditsLinks: boolean }> {
   const { rows } = await db.query<{ key: string; value: string }>(
     'SELECT key, value FROM portal_settings WHERE key = ANY($1)',
-    [[LINKS_UHD_KEY, ...AREAS.flatMap((a) => [`module.${a}`, `module.${a}.sidebar`, ...ROLES.map((r) => roleKey(a, r))])]]);
+    [[LINKS_UHD_KEY, ...AREAS.flatMap((a) => [`module.${a}`, `module.${a}.sidebar`, roleKey(a, 'manager'), ...ROLES.map((r) => roleKey(a, r))])]]);
   const v = new Map(rows.map((r) => [r.key, r.value]));
   // Nur ein ausdrückliches „on“ schaltet ein: Bei einer unlesbaren Einstellung bleibt der Bereich verborgen
   const on = (key: string) => v.get(key) === 'on';
@@ -55,6 +54,7 @@ export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, A
     areas: perArea((a) => ({
       enabled: on(`module.${a}`),
       roles: { user: on(roleKey(a, 'user')), 'first-level': on(roleKey(a, 'first-level')), admin: on(roleKey(a, 'admin')) },
+      manager: isModule(a) && on(roleKey(a, 'manager')),
       sidebar: !isModule(a) || on(`module.${a}.sidebar`),
     })),
     uhdEditsLinks: v.get(LINKS_UHD_KEY) === 'write',
@@ -63,8 +63,9 @@ export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, A
 
 /** Stand für die Oberfläche. Bei ausgeschalteten Bereichen steht nichts über den Menüpunkt darin. */
 export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleState>> {
-  const { levels, areas } = await access(db, user);
-  return perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && areas[a].sidebar }));
+  const { levels, areas, named } = await access(db, user);
+  // Wer den Bereich verwaltet, braucht den Menüpunkt für die tägliche Arbeit
+  return perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && (areas[a].sidebar || named(a)), manager: named(a) }));
 }
 
 export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleLevel>> {
@@ -74,18 +75,18 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
 async function access(db: DbClient, user: AuthUser) {
   const { areas, uhdEditsLinks } = await loadAreas(db);
   const role: Role = hasRole(user, 'admin') ? 'admin' : hasRole(user, 'first-level') ? 'first-level' : 'user';
-  const named = new Set((await db.query<{ module: string }>(`SELECT module FROM module_managers WHERE sub = $1
-        UNION SELECT 'rooms' FROM room_managers WHERE sub = $1`, [user.sub])).rows.map((r) => r.module));
-  // Termine verwaltet der UHD selbst, ohne Zusatzrolle
+  const held = new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
+  const named = (a: AreaId) => areas[a].enabled && areas[a].manager && held.has(a);
+  // Termine verwaltet auch der UHD, ohne Verwalterrolle
   const byRole = (a: AreaId) => (role === 'admin' && (isModule(a) || a === 'links'))
     || (role === 'first-level' && (a === 'appointments' || (a === 'links' && uhdEditsLinks)));
   const levels = perArea<ModuleLevel>((a) => {
     if (!areas[a].enabled) return 'off';
-    if (named.has(a)) return 'manage';
+    if (named(a)) return 'manage';
     if (!areas[a].roles[role]) return 'off';
     return byRole(a) ? 'manage' : 'use';
   });
-  return { levels, areas };
+  return { levels, areas, named };
 }
 
 /** Buchungsbereiche, die die Person nicht sieht (für Meldungen und Auswertungen) */
@@ -101,7 +102,7 @@ export function moduleGate(pool: Db, area: AreaId) {
   };
 }
 
-/** Bei Räumen: verwaltet mindestens einen; welchen, prüft routes/rooms.ts. */
+/** Bei Räumen: welche davon, prüft routes/rooms.ts. */
 export async function isManager(db: DbClient, module: AreaId, user: AuthUser): Promise<boolean> {
   return (await moduleLevels(db, user))[module] === 'manage';
 }
@@ -119,18 +120,28 @@ export function requireManager(pool: Db, module: AreaId) {
   };
 }
 
-/** Konten je Zusatzrolle (vergeben unter Benutzer & Rollen) */
-export async function managersByModule(db: DbClient): Promise<Record<RoleModule, Set<string>>> {
+/** Konten je Verwalterrolle (vergeben unter Benutzer & Rollen) */
+export async function managersByModule(db: DbClient): Promise<Record<ModuleId, Set<string>>> {
   const { rows } = await db.query<{ module: string; sub: string }>('SELECT module, sub FROM module_managers');
-  return { fleet: new Set(rows.filter((r) => r.module === 'fleet').map((r) => r.sub)) };
+  const of = (m: ModuleId) => new Set(rows.filter((r) => r.module === m).map((r) => r.sub));
+  return { fleet: of('fleet'), rooms: of('rooms'), appointments: of('appointments') };
 }
 
-/** Wer Meldungen bekommt: Konten mit der Zusatzrolle bzw. die Zuständigen des Raums, sonst die Administration. */
-export async function managerSubs(db: DbClient, of: { module: RoleModule } | { room: string }): Promise<string[]> {
-  const named = ('room' in of
-    ? await db.query<{ sub: string }>('SELECT sub FROM room_managers WHERE room_id = $1', [of.room])
-    : await db.query<{ sub: string }>('SELECT sub FROM module_managers WHERE module = $1', [of.module])).rows;
-  const rows = named.length ? named : (await db.query<{ sub: string }>(`SELECT sub FROM user_profiles WHERE 'admin' = ANY(roles)`)).rows;
+/** SQL-Bedingung: Die Verwalterrolle des Bereichs ist eingeschaltet. */
+export const managerRoleOn = (m: ModuleId) => `EXISTS (SELECT 1 FROM portal_settings WHERE key = '${roleKey(m, 'manager')}' AND value = 'on')`;
+
+/** Konten, deren Verwalterrolle gerade wirkt; bei einem Raum die ihm zugewiesenen */
+export async function namedSubs(db: DbClient, of: { module: ModuleId } | { room: string }): Promise<string[]> {
+  return ('room' in of
+    ? await db.query<{ sub: string }>(`SELECT sub FROM room_managers WHERE room_id = $1 AND ${managerRoleOn('rooms')}`, [of.room])
+    : await db.query<{ sub: string }>(`SELECT sub FROM module_managers WHERE module = $1 AND ${managerRoleOn(of.module)}`, [of.module])).rows.map((r) => r.sub);
+}
+
+/** Wer Meldungen bekommt: die Verwalter des Bereichs bzw. des Raums, sonst die Administration. */
+export async function managerSubs(db: DbClient, of: { module: ModuleId } | { room: string }): Promise<string[]> {
+  const named = await namedSubs(db, of);
+  if (named.length) return named;
+  const { rows } = await db.query<{ sub: string }>(`SELECT sub FROM user_profiles WHERE 'admin' = ANY(roles)`);
   return rows.map((r) => r.sub);
 }
 

@@ -30,7 +30,7 @@ const LABEL: Record<string, string> = {
   'admin.module.switch': 'Bereich ein- oder ausgeschaltet',
   'admin.module.role': 'Bereich für eine Rolle ein- oder ausgeschaltet',
   'admin.module.sidebar': 'Bereich in der Seitenleiste ein- oder ausgeblendet',
-  'admin.user.module_role': 'Zusatzrolle geändert',
+  'admin.user.module_role': 'Verwalterrolle geändert',
   'rooms.room.managers': 'Zuständige eines Raums geändert',
   'fleet.trip.request': 'Fahrzeug angefragt',
   'fleet.trip.withdraw': 'Fahrzeugbuchung zurückgezogen',

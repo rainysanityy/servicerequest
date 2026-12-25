@@ -256,7 +256,7 @@ function ManagePage() {
             {r.equipment.length ? <span className="row gap-sm">{r.equipment.map((x) => <span key={x} className="chip tone-neutral">{x}</span>)}</span> : null}
             <span className="row gap-sm">{r.active ? null : <Chip tone={['Nicht buchbar', 'error']} />}<Chip tone={r.needs_approval ? ['Mit Freigabe', 'warning'] : ['Sofort gebucht', 'success']} /></span>
             {r.managers ? <span className="body-s muted">Verwaltung: {r.managers.map((p) => p.name).join(', ') || 'Administration'}</span> : null}</button></li>))}</ul>
-      ) : <EmptyState icon="door" title="Noch keine Räume" />}
+      ) : <EmptyState icon="door" title={isAdmin ? 'Noch keine Räume' : 'Ihnen ist noch kein Raum zugewiesen'}>{isAdmin ? null : 'Räume weist Ihnen die Administration zu.'}</EmptyState>}
       {edit ? <RoomDialog room={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} /> : null}
     </>
   );
@@ -286,7 +286,7 @@ function RoomDialog({ room, onClose, onDone }: { room?: Room; onClose: () => voi
           <Check name="active" label="Buchbar" defaultChecked={room?.active ?? true} />
         </div>
         {isAdmin ? <PeoplePicker label="Verwaltet von" value={managers} onChange={setManagers}
-          hint="Diese Personen bestätigen, ändern und stornieren Buchungen dieses Raums und pflegen seine Angaben. Ohne Auswahl macht das die Administration." /> : null}
+          hint="Diese Personen bestätigen, ändern und stornieren Buchungen dieses Raums und pflegen seine Angaben. Sie bekommen dafür die Rolle Raumverwalter. Ohne Auswahl macht das die Administration." /> : null}
       </div>
     </FormDialog>
   );

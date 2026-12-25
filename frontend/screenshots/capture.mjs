@@ -20,8 +20,8 @@ const inH = (h) => new Date(now + h * 3600_000).toISOString();
 // ------------------------------------------------------------------ Personen
 /** Bereiche wie nach der Einrichtung: alles an, Buchungen nur im Katalog */
 const areas = (links) => ({
-  ...Object.fromEntries(['fleet', 'rooms', 'appointments'].map((a) => [a, { level: 'use', sidebar: false }])),
-  ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true }])), links: { level: links, sidebar: true },
+  ...Object.fromEntries(['fleet', 'rooms', 'appointments'].map((a) => [a, { level: 'use', sidebar: false, manager: false }])),
+  ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])), links: { level: links, sidebar: true, manager: false },
 });
 const PERSONAS = {
   anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], modules: areas('use') },

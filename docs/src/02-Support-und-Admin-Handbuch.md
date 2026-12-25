@@ -31,11 +31,11 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
 | Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte festlegen |
 | Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
-| Fahrzeugbuchung verwalten | nur mit Zusatzrolle | nur mit Zusatzrolle | ✓ |
-| Räume verwalten | nur zugewiesene Räume | nur zugewiesene Räume | ✓ |
+| Fahrzeugbuchung verwalten | nur als Fahrzeugverwalter | nur als Fahrzeugverwalter | ✓ |
+| Räume verwalten | als Raumverwalter, nur zugewiesene Räume | als Raumverwalter, nur zugewiesene Räume | ✓ |
 | Räume anlegen und Personen zuweisen | – | – | ✓ |
-| Bereiche je Rolle ein- und ausschalten, Zusatzrolle vergeben | – | – | ✓ |
-| Termine beim UHD ansehen und absagen, Zeiten sperren | – | ✓ | ✓ |
+| Bereiche je Rolle ein- und ausschalten, Verwalterrollen vergeben | – | – | ✓ |
+| Termine beim UHD ansehen und absagen, Zeiten sperren | nur als Terminverwalter | ✓ | ✓ |
 | Terminbuchung einstellen | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
@@ -225,7 +225,7 @@ Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, ste
 
 ## Fahrzeugbuchung verwalten (KFZ-Stelle)
 
-Verwalten dürfen Personen mit der Rolle **Fahrzeugverwaltung** und die Administration. Die Rolle UHD allein genügt nicht.
+Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administration. Die Rolle UHD allein genügt nicht.
 
 | Seite | Zweck |
 |---|---|
@@ -246,7 +246,7 @@ Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → PDF liegt vor → *
 
 ## Räume verwalten
 
-Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fest. Diese Personen verwalten nur ihre Räume; die Administration verwaltet alle.
+Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fest. Diese Personen bekommen damit die Rolle **Raumverwalter** und verwalten nur ihre Räume; die Administration verwaltet alle.
 
 - **Anfragen:** Buchungen der eigenen Räume bestätigen oder mit Grund ablehnen. Eine Meldung bekommen nur die Personen, die den Raum verwalten; ist niemand zugewiesen, die Administration.
 - **Belegung:** In den eigenen Räumen Anlass und Person sehen, Buchungen ändern oder stornieren; die Person bekommt eine Meldung. In anderen Räumen steht wie bei allen nur *Belegt*. Fremde Buchungen lassen sich nur in Räume verschieben, die man selbst verwaltet.
@@ -257,13 +257,13 @@ Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fes
 
 ## Termine beim UHD
 
-Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dürfen UHD und Administration, eine Zusatzrolle gibt es nicht.
+Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dürfen UHD, Personen mit der Rolle **Terminverwalter** und die Administration. Terminverwalter sehen den Kalender, sagen Termine ab und sperren Zeiten; Tickets, Konten und die Einstellungen der Terminbuchung sehen sie nicht. Neue und stornierte Termine meldet die Glocke auch ihnen. Als Personal, das Termine übernimmt, zählen sie nicht.
 
 **Wann ist eine Zeit frei?** Wenn sie in den Servicezeiten liegt, kein Feier- oder Schließtag ist, nicht gesperrt ist, der Vorlauf eingehalten wird und noch jemand vom UHD da und nicht verplant ist. Mitarbeitende sehen nur *frei* oder *nicht buchbar*. Den Grund, Namen und Fehlzeiten schickt der Server nicht an ihren Browser, und auch die Fehlermeldung ist immer dieselbe.
 
 - **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
 - **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung für alle oder für den UHD ausgeschaltet ist.
-- **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sieht nur der UHD. Schon gebuchte Termine bleiben bestehen.
+- **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sehen nur UHD, Terminverwalter und Administration. Schon gebuchte Termine bleiben bestehen.
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
 
@@ -390,24 +390,33 @@ Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen 
 
 ## Bereiche je Rolle ein- und ausschalten
 
-Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
+Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
 
 - **Schalter je Rolle:** Ausgeschaltet gibt es den Bereich für diese Rolle nicht. Menüpunkt, Katalogeintrag, Kachel auf der Startseite und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*. Änderungen gelten sofort.
-- **Für alle:** Schaltet den Bereich insgesamt aus, auch für Personen mit Zusatzrolle. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
+- **Für alle:** Schaltet den Bereich insgesamt aus, auch für Verwalter. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
 - **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
-- **Zusatzrolle und Räume:** Wer Fahrzeuge oder einen Raum verwaltet, behält diesen Bereich, auch wenn er für die eigene Rolle aus ist.
-- **Menüpunkt zeigen** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
+- **Verwalter:** Gilt für Personen mit der Rolle *Fahrzeugverwalter*, *Raumverwalter* oder *Terminverwalter* in ihrem Bereich, auch wenn er für ihre Rolle im Portal aus ist. Ausgeschaltet zählt für sie nur noch die Rolle im Portal, und Anfragen gehen an die Administration; die Vergabe bleibt gespeichert.
+- **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen.
+- **Menüpunkt für alle** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Verwalter sehen den Menüpunkt ihres Bereichs immer. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
 
-Nicht schaltbar sind Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich. Die Tabelle bleibt für die Administration immer erreichbar, aussperren können Sie sich damit nicht. Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, der UHD sie aber nicht sieht.
+Nicht schaltbar sind Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich. Die Tabelle bleibt für die Administration immer erreichbar, aussperren können Sie sich damit nicht. Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
 
 Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
 
-Fahrzeuge verwalten Personen mit der **Zusatzrolle Fahrzeugverwaltung**. Sie vergeben sie unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirkt sofort und bringt keine weiteren UHD- oder Admin-Rechte mit. Hat niemand die Rolle, gehen Anfragen an die Administration. Ist die Fahrzeugbuchung für alle ausgeschaltet, blendet *Benutzer & Rollen* die Rolle aus; die Vergaben bleiben gespeichert.
+### Verwalterrollen vergeben
 
-Für Räume gibt es keine Rolle: Unter **Raumbuchung → Räume verwalten** weisen Sie jedem Raum die Personen zu, die ihn verwalten (Abschnitt *Räume verwalten*).
+| Rolle | Darf |
+|---|---|
+| **Fahrzeugverwalter** | Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren führen |
+| **Raumverwalter** | Buchungen der zugewiesenen Räume bestätigen, ändern und stornieren, Angaben dieser Räume pflegen |
+| **Terminverwalter** | alle Termine beim UHD sehen, absagen und Zeiten sperren |
 
-Termine verwalten UHD und Administration ohne Zusatzrolle (Abschnitt *Termine beim UHD*).
+Sie vergeben die Rollen unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirken sofort, bringen keine weiteren UHD- oder Admin-Rechte mit und stehen im Audit-Log (`admin.user.module_role`). Eine Person kann mehrere haben. Ist ein Bereich für alle ausgeschaltet, blendet *Benutzer & Rollen* seine Rolle aus; die Vergaben bleiben gespeichert.
+
+- **Fahrzeuge:** Hat niemand die Rolle, gehen Anfragen an die Administration.
+- **Räume:** Welche Räume jemand verwaltet, legen Sie bei jedem Raum unter **Raumbuchung → Räume verwalten** fest. Die Rolle kommt mit dem ersten zugewiesenen Raum von selbst und endet mit dem letzten. Entziehen Sie die Rolle, werden alle Zuweisungen aufgehoben. Mit der Rolle allein, ohne Raum, ist noch nichts zu verwalten.
+- **Termine:** Der UHD verwaltet Termine auch ohne diese Rolle.
 
 ## Übersicht
 

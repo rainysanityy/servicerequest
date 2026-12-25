@@ -13,7 +13,7 @@ interface AreaState {
   enabled: boolean; roles: Record<Role, boolean>;
   /** nur Buchungen */ sidebar?: boolean;
   /** nur Links: bearbeitet der UHD die Liste? */ uhdEdits?: boolean;
-  /** nur mit Zusatzrolle */ managers?: Person[];
+  /** nur Buchungen: wirkt die Verwalterrolle, und wer hat sie? */ manager?: boolean; managers?: Person[];
 }
 type State = Record<AreaId, AreaState>;
 type Switchable = (typeof SWITCHABLE)[number];
@@ -23,11 +23,12 @@ const LABEL: Record<Role, string> = { user: 'Mitarbeitende', 'first-level': 'UHD
 
 /** Was nach dem Umschalten liegen bliebe, weil es niemand mehr sieht */
 function gap(id: AreaId, s: AreaState): string | null {
+  const named = !!s.manager && !!s.managers?.length;
   const others = s.roles.user || s.roles['first-level'];
   if (!s.enabled) return null;
-  if (id === 'appointments' && s.roles.user && !s.roles['first-level']) return 'Mitarbeitende können Termine buchen, der UHD sieht sie aber nicht.';
-  if (id === 'fleet' && others && !s.roles.admin && !s.managers?.length) return 'Anfragen sieht zurzeit niemand: Vergeben Sie die Rolle Fahrzeugverwaltung oder schalten Sie den Bereich für die Administration ein.';
-  if (id === 'rooms' && others && !s.roles.admin) return 'Anfragen für Räume ohne zugewiesene Person sieht zurzeit niemand.';
+  if (id === 'appointments' && s.roles.user && !s.roles['first-level'] && !named) return 'Mitarbeitende können Termine buchen, weder UHD noch Terminverwalter sehen sie aber.';
+  if (id === 'fleet' && others && !s.roles.admin && !named) return `Anfragen sieht zurzeit niemand: ${s.manager ? 'Vergeben Sie die Rolle Fahrzeugverwalter' : 'Schalten Sie Verwalter ein'} oder schalten Sie den Bereich für die Administration ein.`;
+  if (id === 'rooms' && others && !s.roles.admin) return s.manager ? 'Anfragen für Räume ohne zugewiesene Person sieht zurzeit niemand.' : 'Anfragen sieht zurzeit niemand.';
   return null;
 }
 
@@ -50,7 +51,7 @@ export function ModulesAdmin() {
           <thead><tr>
             <th scope="col">Bereich</th><th scope="col">Für alle</th>
             {ROLES.map((r) => <th key={r} scope="col">{LABEL[r]}</th>)}
-            <th scope="col">Weitere Einstellungen</th>
+            <th scope="col">Verwalter</th><th scope="col">Weitere Einstellungen</th>
           </tr></thead>
           <tbody>
             {SWITCHABLE.map((a) => {
@@ -72,6 +73,12 @@ export function ModulesAdmin() {
                         onChange={(e) => void put(a, { role: r, on: e.target.checked }, `für ${LABEL[r]} ${e.target.checked ? 'eingeschaltet' : 'ausgeschaltet'}`)} />
                     </td>
                   ))}
+                  {a.booking ? (
+                    <td data-label="Verwalter">
+                      <input type="checkbox" role="switch" className="switch" aria-label={`${a.title} für Verwalter`} checked={!!st.manager} disabled={s.busy || !st.enabled}
+                        onChange={(e) => void put(a, { role: 'manager', on: e.target.checked }, `für Verwalter ${e.target.checked ? 'eingeschaltet' : 'ausgeschaltet'}`)} />
+                    </td>
+                  ) : <td />}
                   <td className="area-more">
                     {st.enabled ? <Details a={a} st={st} busy={s.busy} put={put} /> : <span className="body-s muted">Für alle aus. Daten und Einstellungen je Rolle bleiben gespeichert.</span>}
                     {warn ? <p className="body-s area-warn" role="status"><Icon name="warning" size={16} /><span>{warn}</span></p> : null}
@@ -87,7 +94,8 @@ export function ModulesAdmin() {
         <ul className="area-notes body-m">
           <li>Ausgeschaltet ist der Bereich für diese Rolle weg: Menüpunkt, Katalog, Startseite, Meldungen und auch die direkte Adresse. Änderungen gelten sofort.</li>
           <li>Es zählt die höchste Rolle einer Person: Für UHD-Mitarbeitende gilt nur die Spalte UHD, für Admins nur die Spalte Administration.</li>
-          <li>Wer Fahrzeuge oder einen Raum verwaltet, behält diesen Bereich, bis er für alle aus ist.</li>
+          <li>Fahrzeug-, Raum- und Terminverwalter sind zusätzliche Rollen aus <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>. Für sie zählt in ihrem Bereich die Spalte Verwalter, und ihr Menüpunkt ist immer da.</li>
+          <li>Soll ein Bereich nur für Verwalter da sein, schalten Sie Mitarbeitende und UHD aus und lassen Verwalter an.</li>
           <li>Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich sind immer da. Sie können sich hier also nicht aussperren.</li>
         </ul>
       </section>
@@ -109,18 +117,17 @@ function Details({ a, st, busy, put }: { a: Switchable; st: AreaState; busy: boo
       {b ? (
         <label className="checkbox"><input type="checkbox" checked={!!st.sidebar} disabled={busy}
           onChange={(e) => void put(a, { sidebar: e.target.checked }, e.target.checked ? 'Menüpunkt eingeblendet' : 'Menüpunkt ausgeblendet')} />
-          <span>Menüpunkt zeigen <span className="muted">(sonst nur im Katalog)</span></span></label>
+          <span>Menüpunkt für alle <span className="muted">(sonst nur im Katalog)</span></span></label>
       ) : null}
       {a.id === 'links' ? (
         <label className="checkbox"><input type="checkbox" checked={!!st.uhdEdits} disabled={busy || !st.roles['first-level']}
           onChange={(e) => void put(a, { uhdEdits: e.target.checked }, e.target.checked ? 'UHD darf bearbeiten' : 'UHD darf nur ansehen')} />
           <span>UHD darf Links bearbeiten <span className="muted">(Admins immer)</span></span></label>
       ) : null}
-      {b?.role ? (
-        <span className="body-s"><span className="muted">{b.role.name}: {st.managers?.length ? st.managers.map((p) => p.name).join(', ') : 'niemand, Anfragen gehen an die Administration'}.</span>{' '}
-          <Link to="/admin/rollen">Rolle vergeben</Link></span>
+      {b ? (
+        <span className="body-s"><span className="muted">{b.role.name}: {st.managers?.length ? st.managers.map((p) => p.name).join(', ') : 'noch niemand'}.</span>{' '}
+          <Link to="/admin/rollen">Rolle vergeben</Link>{b.settings && visible ? <> · <Link to={b.settings.to}>{b.settings.label}</Link></> : null}</span>
       ) : null}
-      {b?.managed && visible ? <span className="body-s"><Link to={b.managed.to}>{b.managed.label}</Link></span> : null}
     </>
   );
 }

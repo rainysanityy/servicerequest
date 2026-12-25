@@ -1227,12 +1227,12 @@ function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => v
   );
 }
 
-const extraRole = (id: ModuleId) => AREAS.find((a) => a.id === id)!.role!;
+const extraRole = (id: ModuleId) => AREAS.find((a) => a.id === id)!.role;
 
 function UsersAdmin() {
   const { me } = useAuth();
   const status = useApi(() => api.get<{ enabled: boolean; moduleRoles?: ModuleId[] }>('/api/admin/users/status'), []);
-  const moduleRoles = AREAS.flatMap((a) => (a.role && status.data?.moduleRoles?.includes(a.id) ? [{ id: a.id, icon: a.icon, ...a.role }] : []));
+  const moduleRoles = AREAS.flatMap((a) => (status.data?.moduleRoles?.includes(a.id) ? [{ id: a.id, icon: a.icon, ...a.role }] : []));
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
@@ -1285,14 +1285,14 @@ function UsersAdmin() {
         ))}
       </div>
       {moduleRoles.length ? (
-        <div className={`grid ${moduleRoles.length > 1 ? 'cols-2' : ''}`}>
+        <div className="grid cols-3">
           {moduleRoles.map((m) => (
             <div key={m.id} className="card stack">
               <span className="row between">
                 <span className="title-l row"><span className="avatar tone-secondary"><Icon name={m.icon} size={20} /></span>{m.name}</span>
                 {list.data ? <span className="chip tone-primary">{list.data.counts[m.id] ?? 0}</span> : null}
               </span>
-              <span className="body-m muted">{m.text} Zusätzlich zur Rolle im Portal; die Administration darf das immer.</span>
+              <span className="body-m muted">{m.text}</span>
             </div>
           ))}
         </div>
@@ -1463,7 +1463,7 @@ function UsersAdmin() {
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
             {pending.module
-              ? <p className="body-m muted">{pending.enable ? extraRole(pending.module).text : 'Eigene Buchungen bleiben möglich.'} Wirkt sofort.</p>
+              ? <p className="body-m muted">{[...(pending.enable ? [extraRole(pending.module).text, extraRole(pending.module).grant] : [extraRole(pending.module).revoke, 'Danach gilt wieder nur die Rolle im Portal.']), 'Wirkt sofort.'].filter(Boolean).join(' ')}</p>
               : (pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
               : pending.role === 'admin' || pending.role === 'first-level'

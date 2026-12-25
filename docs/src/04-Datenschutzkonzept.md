@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.15"
+version: "1.16"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -85,7 +85,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Raumbuchungen (abschaltbar) | buchende Person (Name, Keycloak-ID), Raum, Zeitraum, Anlass, Personenzahl, Bemerkung | Eingabe der Person | Z6 |
 | Termine beim UHD (abschaltbar) | buchende Person (Name, Keycloak-ID), Zeitraum, Anliegen, Bemerkung, bei Absage Nachricht des UHD | Eingabe der Person / UHD | Z6 |
 | Fehlzeiten des UHD (nur bei Kopplung mit der Admin-Werkbank) | Keycloak-ID oder Name und Tage, an denen die Person nicht vor Ort ist, ohne Art und Grund; nur im Arbeitsspeicher | Admin-Werkbank | Z6 |
-| Zusatzrolle Fahrzeugverwaltung und Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
+| Rollen Fahrzeug-, Raum- und Terminverwalter, Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
 | Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
@@ -101,8 +101,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
-| Personen mit der Zusatzrolle *Fahrzeugverwaltung* bzw. mit Zuweisung zu einem Raum, dazu die Administration | alle Fahraufträge, Fahrzeuge, Schäden und Dateien bzw. die Buchungen der zugewiesenen Räume mit Person und Anlass |
-| UHD und Administration (Terminbuchung) | alle Termine beim UHD mit Person und Anliegen; aus den Fehlzeiten nur die Zahl der Anwesenden je Tag |
+| Personen mit der Rolle *Fahrzeugverwalter* bzw. *Raumverwalter* (nur zugewiesene Räume), dazu die Administration | alle Fahraufträge, Fahrzeuge, Schäden und Dateien bzw. die Buchungen der zugewiesenen Räume mit Person und Anlass |
+| UHD, Personen mit der Rolle *Terminverwalter* und Administration (Terminbuchung) | alle Termine beim UHD mit Person und Anliegen; aus den Fehlzeiten nur die Zahl der Anwesenden je Tag |
 | Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
@@ -149,7 +149,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Rollenabhängige Sichten | Nutzende sehen nur eigene Tickets; interne Notizen und E-Mail-Adressen nur für Support; Begünstigte eines Gruppenantrags sehen nur Status und ihren eigenen Eintrag |
 | Benachrichtigungen ohne E-Mail | Hinweise nur im Portal (optional als Browser-Hinweis auf dem eigenen Gerät); kein Mailversand, Meldungen enthalten nur Ticketnummer, Titel und Ereignis; jede Person kann eigene Meldungen jederzeit löschen |
 | Keine Datei-Uploads an Tickets | Verhindert unkontrollierte Ablage von Dokumenten (Screenshots mit Fremddaten). Dateien gibt es nur bei Fahraufträgen (PDF), Fahrzeugen und Schäden (Bilder, PDF) |
-| Buchungen anderer nur als *belegt* | Mitarbeitende sehen bei Fahrzeugen und Räumen nur, ob etwas frei ist, nicht von wem und wofür; Namen und Anlass sehen nur Personen mit der Zusatzrolle bzw. der Zuweisung zum Raum und die Administration |
+| Buchungen anderer nur als *belegt* | Mitarbeitende sehen bei Fahrzeugen und Räumen nur, ob etwas frei ist, nicht von wem und wofür; Namen und Anlass sehen nur Fahrzeugverwalter bzw. die dem Raum zugewiesenen Raumverwalter und die Administration |
 | Eingabehinweise | „Bitte keine Passwörter oder sonstigen Zugangsdaten angeben“ in Formularen |
 | Kein Tracking | Keine externen Dienste, keine Analyse-Cookies, keine Fremdschriften |
 | Log-Minimierung | Proxy protokolliert Pfade ohne Query-Parameter; Tokens/Cookies werden nie geloggt; IP-Adressen im Audit-Log werden nach 90 Tagen entfernt |
@@ -293,3 +293,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.13 | Dezember 2026 | Trennung nach Dienststellen zurückgestellt (1.8 bis 1.12): UHD und Administration sehen wieder alle Tickets. Bereits gespeicherte Dienststellen liegen ungenutzt in der Datenbank, stehen in der Auskunftsdatei und werden mit dem Konto gelöscht | DSB (ausstehend) |
 | 1.14 | Dezember 2026 | Fahraufträge und Raumbuchung (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen, Dateien zu Fahrzeugen | DSB (ausstehend) |
 | 1.15 | Dezember 2026 | Terminbuchung beim UHD (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen; Fehlzeiten aus der Admin-Werkbank | DSB (ausstehend) |
+| 1.16 | Dezember 2026 | Verwalterrollen für Fahrzeuge, Räume und Termine: Terminverwalter als Empfänger der Terminbuchung | DSB (ausstehend) |

@@ -17,8 +17,8 @@ export type ModuleId = 'fleet' | 'rooms' | 'appointments';
 export type AreaId = ModuleId | 'links' | 'stats' | 'assistant' | 'feedback';
 /** ausgeschaltet, benutzen oder verwalten bzw. bearbeiten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
-/** sidebar = Menüpunkt in der Seitenleiste */
-export type ModuleStates = Record<AreaId, { level: ModuleLevel; sidebar: boolean }>;
+/** sidebar = Menüpunkt in der Seitenleiste, manager = hat die Verwalterrolle des Bereichs */
+export type ModuleStates = Record<AreaId, { level: ModuleLevel; sidebar: boolean; manager: boolean }>;
 
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
 /** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */

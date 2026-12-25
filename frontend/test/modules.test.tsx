@@ -14,8 +14,8 @@ vi.mock('../src/auth/AuthProvider', async () => ({ ...(await import('./mocks')).
 
 type Levels = Record<ModuleId, ModuleLevel> & Partial<Record<AreaId, ModuleLevel>>;
 const REST = { links: 'use', stats: 'use', assistant: 'use', feedback: 'use' } as const;
-const states = (l: Levels, hidden: ModuleId[] = []) =>
-  Object.fromEntries(Object.entries({ ...REST, ...l }).map(([m, level]) => [m, { level, sidebar: level !== 'off' && !hidden.includes(m as ModuleId) }])) as ModuleStates;
+const states = (l: Levels, hidden: ModuleId[] = [], named: ModuleId[] = []) =>
+  Object.fromEntries(Object.entries({ ...REST, ...l }).map(([m, level]) => [m, { level, sidebar: level !== 'off' && !hidden.includes(m as ModuleId), manager: named.includes(m as ModuleId) }])) as ModuleStates;
 const signIn = (l: Levels, ...roles: Role[]) => { auth.me = { ...testUser, roles: ['user', ...roles], modules: states(l) }; };
 afterEach(() => { auth.me = testUser; });
 const open = (path: string) => renderRoute(path, '*', <ThemeProvider><ModulesProvider><App /></ModulesProvider></ThemeProvider>);
@@ -36,6 +36,16 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
     open('/gibt-es-nicht');
     expect((await screen.findAllByRole('link', { name: 'Raumbuchung' })).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Fahrzeugbuchung' })).not.toBeInTheDocument();
+  });
+
+  it('Terminverwalter: Menüpunkt und Kalender, aber kein Support', async () => {
+    signIn({ fleet: 'off', rooms: 'off', appointments: 'manage' });
+    auth.me = { ...auth.me, modules: states({ fleet: 'off', rooms: 'off', appointments: 'manage' }, [], ['appointments']) };
+    mockApi({ 'GET /api/appointments': { minutes: 30, place: '', hint: '', maxOpen: 2, mine: [], days: [] } });
+    open('/termine');
+    expect((await screen.findAllByRole('link', { name: 'Terminbuchung' })).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('link', { name: 'Kalender des UHD' })).toBeInTheDocument();
+    for (const name of ['Einstellungen', 'Support', 'Admin']) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
   });
 
   it('aus der Seitenleiste ausgeblendet bleibt ein Bereich im Katalog, ausgeschaltet nicht', async () => {
@@ -76,14 +86,15 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
 });
 
 describe('Admin → Bereiche je Rolle', () => {
-  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; sidebar?: boolean; uhdEdits?: boolean; managers?: object[] }>;
+  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; sidebar?: boolean; uhdEdits?: boolean; manager?: boolean; managers?: object[] }>;
   /** Server mit Gedächtnis */
   const server = () => {
     const on = () => ({ enabled: true, roles: { user: true, 'first-level': true, admin: true } });
-    const s: S = { fleet: { ...on(), sidebar: true, managers: [] }, rooms: { ...on(), sidebar: true }, appointments: { ...on(), sidebar: true }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on() };
+    const booking = () => ({ sidebar: true, manager: true, managers: [] });
+    const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on() };
     const put = (a: AreaId) => ({ body }: { body: unknown }) => {
-      const b = body as { role?: Role; on?: boolean };
-      if (b.role) s[a].roles[b.role] = !!b.on; else Object.assign(s[a], b);
+      const b = body as { role?: Role | 'manager'; on?: boolean };
+      if (b.role === 'manager') s[a].manager = !!b.on; else if (b.role) s[a].roles[b.role] = !!b.on; else Object.assign(s[a], b);
       return structuredClone(s);
     };
     signIn({ fleet: 'manage', rooms: 'manage', appointments: 'manage' }, 'first-level', 'admin');
@@ -120,10 +131,20 @@ describe('Admin → Bereiche je Rolle', () => {
     expect(sw('Raumbuchung einschalten')).toBeChecked();
   });
 
+  it('Verwalter haben nur bei den Buchungen einen Schalter', async () => {
+    const { calls } = server();
+    show();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Terminbuchung für Verwalter' }));
+    await waitFor(() => expect(sw('Terminbuchung für Verwalter')).not.toBeChecked());
+    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/api/admin/modules/appointments', body: { role: 'manager', on: false } });
+    expect(screen.getAllByRole('switch', { name: /für Verwalter$/ })).toHaveLength(3);
+    expect(screen.getByText('Terminverwalter: noch niemand.')).toBeInTheDocument();
+  });
+
   it('warnt, wenn niemand mehr die Termine sieht', async () => {
     server();
     show();
     await userEvent.click(await screen.findByRole('switch', { name: 'Terminbuchung für UHD' }));
-    expect(await screen.findByText(/der UHD sieht sie aber nicht/)).toBeInTheDocument();
+    expect(await screen.findByText(/weder UHD noch Terminverwalter sehen sie/)).toBeInTheDocument();
   });
 });

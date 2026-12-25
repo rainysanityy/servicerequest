@@ -10,7 +10,7 @@ import { writeAudit } from '../audit.js';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
 import type { KeycloakAdmin } from '../keycloakAdmin.js';
-import { managerSubs, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
+import { managerRoleOn, managerSubs, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
 import { conflict, forbidden, HttpError, line, notFound, text, uuid } from '../util.js';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -41,7 +41,7 @@ const nameTaken = (err: unknown): never => {
 interface Scope { all: boolean; ids: string[] }
 async function scopeOf(db: DbClient, user: AuthUser): Promise<Scope> {
   if (hasRole(user, 'admin')) return { all: true, ids: [] };
-  return { all: false, ids: (await db.query<{ room_id: string }>('SELECT room_id FROM room_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.room_id) };
+  return { all: false, ids: (await db.query<{ room_id: string }>(`SELECT room_id FROM room_managers WHERE sub = $1 AND ${managerRoleOn('rooms')}`, [user.sub])).rows.map((r) => r.room_id) };
 }
 const manages = (s: Scope, roomId: string) => s.all || s.ids.includes(roomId);
 
@@ -222,9 +222,14 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       return { sub: u.id, username: u.username, name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username };
     }));
   };
+  const dropRole = (c: pg.PoolClient, subs: string[]) => c.query(
+    `DELETE FROM module_managers m WHERE module = 'rooms' AND sub = ANY($1) AND NOT EXISTS (SELECT 1 FROM room_managers r WHERE r.sub = m.sub)`, [subs]);
   const assign = async (c: pg.PoolClient, req: FastifyRequest, room: { id: string; name: string }, ids: string[], added: Awaited<ReturnType<typeof people>>) => {
-    const removed = (await c.query<{ username: string }>('DELETE FROM room_managers WHERE room_id = $1 AND NOT (sub = ANY($2)) RETURNING username', [room.id, ids])).rows;
+    const removed = (await c.query<{ sub: string; username: string }>('DELETE FROM room_managers WHERE room_id = $1 AND NOT (sub = ANY($2)) RETURNING sub, username', [room.id, ids])).rows;
     for (const p of added) await c.query('INSERT INTO room_managers (room_id, sub, name, username) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [room.id, p.sub, p.name, p.username]);
+    // Die Rolle Raumverwalter kommt mit dem ersten Raum und geht mit dem letzten
+    for (const p of added) await c.query(`INSERT INTO module_managers (module, sub, name, username) VALUES ('rooms', $1, $2, $3) ON CONFLICT DO NOTHING`, [p.sub, p.name, p.username]);
+    await dropRole(c, removed.map((p) => p.sub));
     if (added.length || removed.length) {
       await writeAudit(c, req, { action: 'rooms.room.managers', entityType: 'room', entityId: room.id,
         details: { name: room.name, added: added.map((p) => p.username), removed: removed.map((p) => p.username) } });
@@ -271,8 +276,10 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       if ((await c.query('SELECT 1 FROM room_bookings WHERE room_id = $1 LIMIT 1', [id])).rowCount) {
         throw conflict('Zu diesem Raum gibt es Buchungen. Bitte stattdessen „Buchbar“ ausschalten.');
       }
+      const people = (await c.query<{ sub: string }>('DELETE FROM room_managers WHERE room_id = $1 RETURNING sub', [id])).rows;
       const { rows } = await c.query<{ name: string }>('DELETE FROM rooms WHERE id = $1 RETURNING name', [id]);
       if (!rows[0]) throw notFound();
+      await dropRole(c, people.map((p) => p.sub));
       await writeAudit(c, req, { action: 'rooms.room.delete', entityType: 'room', entityId: id, details: { name: rows[0].name } });
     });
     return { ok: true };
