@@ -1,6 +1,8 @@
+import http from 'node:http';
+import type net from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { extractRoles, verifyAccessToken, type AuthUser } from '../src/auth.js';
+import { extractRoles, remoteJwks, verifyAccessToken, type AuthUser } from '../src/auth.js';
 import { FormSchema, parseFormData } from '../src/formSchema.js';
 import { allowedTargets, computeDue, type Transition } from '../src/workflow.js';
 import { cleanLine, cleanText, likeEscape, sanitizeForLog } from '../src/util.js';
@@ -32,6 +34,27 @@ describe('Token-Validierung', () => {
     const u = await verifyAccessToken(t, { issuer: ISSUER, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks });
     expect(u.roles).toEqual(['user']);
     expect(u.username).toBe('anna');
+  });
+
+  it('Keycloak nicht erreichbar: 503 statt „ungültiges Token“', async () => {
+    const { sign } = await tokenSetup();
+    const t = await sign({ azp: 'portal-frontend', typ: 'Bearer', preferred_username: 'anna' });
+    const verify = (port: number) => verifyAccessToken(t, { issuer: ISSUER, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: remoteJwks(`http://127.0.0.1:${port}/certs`) });
+    const kc = http.createServer((_req, res) => { res.writeHead(503); res.end('kaputt'); });
+    await new Promise<void>((r) => kc.listen(0, '127.0.0.1', () => r()));
+    const port = (kc.address() as net.AddressInfo).port;
+    await expect(verify(port)).rejects.toMatchObject({ statusCode: 503, code: 'auth_unavailable' });
+    await new Promise((r) => kc.close(r));
+    await expect(verify(port)).rejects.toMatchObject({ statusCode: 503, code: 'auth_unavailable' });
+  });
+  it('Schlüssel gehört nicht zum Keycloak: abgelehnt, nicht 503', async () => {
+    const { sign } = await tokenSetup();
+    const t = await sign({ azp: 'portal-frontend', typ: 'Bearer', preferred_username: 'anna' });
+    const kc = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"keys":[]}'); });
+    await new Promise<void>((r) => kc.listen(0, '127.0.0.1', () => r()));
+    const jwks = remoteJwks(`http://127.0.0.1:${(kc.address() as net.AddressInfo).port}/certs`);
+    await expect(verifyAccessToken(t, { issuer: ISSUER, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks })).rejects.toMatchObject({ code: 'ERR_JWKS_NO_MATCHING_KEY' });
+    await new Promise((r) => kc.close(r));
   });
 
   it('lehnt falsche Audience ab', async () => {

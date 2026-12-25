@@ -69,7 +69,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     // Genau ein vertrauenswürdiger Hop: der Reverse Proxy (überschreibt X-Forwarded-For)
     trustProxy: (_address: string, hop: number) => hop === 0,
     bodyLimit: 64 * 1024,
-    maxParamLength: 100,
+    routerOptions: { maxParamLength: 100 },
     disableRequestLogging: false,
     genReqId: (req) => {
       const h = req.headers['x-request-id'];
