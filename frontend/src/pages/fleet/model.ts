@@ -46,7 +46,7 @@ export const needsKm = (v: Vehicle) => v.type !== 'anh';
 export const isOpen = (t: { status: TripStatus }) => t.status === 'requested' || t.status === 'planned' || t.status === 'out';
 export const isVoid = (t: { status: TripStatus }) => t.status === 'cancelled' || t.status === 'rejected';
 export const isLate = (t: { status: TripStatus; ends_at: string }) => t.status === 'out' && ms(t.ends_at) < Date.now();
-export const canEditDocs = (t: { status: TripStatus }) => t.status === 'requested' || t.status === 'planned';
+export const canChange = (t: { status: TripStatus }) => t.status === 'requested' || t.status === 'planned';
 export const tripStart = (t: Trip) => Math.min(ms(t.starts_at), t.issued_at ? ms(t.issued_at) : Infinity);
 /** Überfällige Fahrzeuge gelten bis zum Ende des Tages als unterwegs. */
 const tripEnd = (t: Trip) => (t.status === 'done' && t.returned_at ? ms(t.returned_at) : isLate(t) ? dayStart(addDays(dayKey(Date.now()), 1)) : ms(t.ends_at));
@@ -56,10 +56,10 @@ export const blockState = (b: Block): keyof typeof BLOCK_STATE => (b.lifted_at |
 
 export const tripTone = (t: Trip): Tone => (t.status === 'requested' ? ['Angefragt', 'primary'] : t.status === 'rejected' ? ['Abgelehnt', 'neutral']
   : t.status === 'out' ? (isLate(t) ? ['Überfällig', 'warning'] : ['Unterwegs', 'primary']) : t.status === 'done' ? ['Zurück', 'success']
-    : t.status === 'cancelled' ? ['Storniert', 'neutral'] : t.files.length ? ['Bereit', 'tertiary'] : ['PDF fehlt', 'warning']);
-export const TRIP_STEPS = ['Angelegt', 'PDF liegt vor', 'Fahrzeug ausgegeben', 'Zurück'];
-export const tripStep = (t: Trip) => (t.status === 'done' ? 4 : t.status === 'out' ? 3 : t.status === 'planned' && t.files.length ? 2 : 1);
-export const tripWaiting = (t: Trip) => isLate(t) || t.status === 'requested' || (t.status === 'planned' && !t.files.length);
+    : t.status === 'cancelled' ? ['Storniert', 'neutral'] : ['Bereit', 'tertiary']);
+export const TRIP_STEPS = ['Angelegt', 'Freigegeben', 'Fahrzeug ausgegeben', 'Zurück'];
+export const tripStep = (t: Trip) => (t.status === 'done' ? 4 : t.status === 'out' ? 3 : t.status === 'planned' ? 2 : 1);
+export const tripWaiting = (t: Trip) => isLate(t) || t.status === 'requested';
 
 export const myTone = (t: MyTrip): Tone => (isLate(t) ? ['Rückgabe überfällig', 'warning'] : ({
   requested: ['Wartet auf Freigabe', 'warning'], planned: ['Freigegeben', 'success'], out: ['Unterwegs', 'primary'],
@@ -83,7 +83,7 @@ export function fleetOf(d: FleetData) {
       .map((t) => (isLate(t) ? `noch nicht zurück von ${t.number} (${t.driver_name})`
         : `${{ out: 'unterwegs', planned: 'verplant', requested: 'angefragt' }[t.status as 'out' | 'planned' | 'requested']} mit ${t.number} (${t.driver_name}), ${fRange(tripStart(t), t.ends_at)}`)),
   ];
-  const plannedIn = (id: string, from: number, to: number) => d.trips.filter((t) => t.vehicle_id === id && canEditDocs(t) && ms(t.starts_at) < to && ms(t.ends_at) > from);
+  const plannedIn = (id: string, from: number, to: number) => d.trips.filter((t) => t.vehicle_id === id && canChange(t) && ms(t.starts_at) < to && ms(t.ends_at) > from);
   const active = d.vehicles.filter((v) => v.active);
   return {
     ...d, active, vehicle, outTrip, activeBlock, conflicts, plannedIn,
@@ -106,7 +106,6 @@ export function todos(f: Fleet): Todo[] {
     ...f.trips.filter(isLate).map((t) => ({ crit: true, icon: 'alarm', title: `Rückgabe überfällig: ${label(t)}`, text: `${t.driver_name} sollte seit ${fSpan(t.ends_at, Date.now())} zurück sein.`, to: at(t), label: 'Öffnen' })),
     ...f.trips.filter((t) => t.status === 'planned' && ms(t.starts_at) < soon && hit(t).length).map((t) => ({ crit: true, icon: 'warning', title: `${t.number} braucht ein anderes Fahrzeug`, text: `${label(t)} ist ${hit(t)[0]}.`, to: at(t), label: 'Öffnen' })),
     ...f.trips.filter((t) => t.status === 'requested').map((t) => ({ icon: 'user_check', title: `Buchungsanfrage: ${t.driver_name}`, text: `${label(t)}, ${fRange(t.starts_at, t.ends_at)}.`, to: at(t), label: 'Prüfen' })),
-    ...f.trips.filter((t) => t.status === 'planned' && !t.files.length && ms(t.starts_at) < soon).map((t) => ({ icon: 'pdf', title: `PDF fehlt: ${t.number} · ${t.driver_name}`, text: `Abfahrt ${fRange(t.starts_at, t.ends_at)} mit ${label(t)}.`, to: at(t), label: 'Hochladen' })),
     ...f.dues.filter((x) => x.n < 0).map((x) => ({ icon: 'calendar', title: `${x.kind} abgelaufen: ${x.v.plate} · ${x.v.name}`, text: `${dueText(x.n)[0]!.toUpperCase()}${dueText(x.n).slice(1)}.`, to: `/fahrzeuge/bestand/${x.v.id}`, label: 'Öffnen' })),
   ];
 }

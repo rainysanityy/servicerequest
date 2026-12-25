@@ -44,7 +44,7 @@ const vehicleLabel = (v: Vehicle) => `${v.plate} · ${v.name} (${TYPES[v.type]?.
 
 function TripDialog({ id, vehicle }: { id?: string; vehicle?: string }) {
   const { fleet } = useFleet();
-  const { close, done, snack } = useDone();
+  const { close, done } = useDone();
   const navigate = useNavigate();
   const t = id ? fleet.trips.find((x) => x.id === id) : undefined;
   const [from, setFrom] = useState(toInput(t?.starts_at ?? nextHour()));
@@ -55,13 +55,11 @@ function TripDialog({ id, vehicle }: { id?: string; vehicle?: string }) {
   const chosen = rows.find((r) => r.x.id === v);
   return (
     <FormDialog wide title={t ? `${t.number} bearbeiten` : 'Neuer Fahrauftrag'} submit={t ? 'Speichern' : 'Anlegen'} onClose={close}
-      onSubmit={async (f, files) => {
+      onSubmit={async (f) => {
         must(ok, 'Die Rückgabe muss nach der Abfahrt liegen.');
         const body = { vehicle_id: v, driver_name: f['driver'], unit: f['unit'], starts_at: fromInput(from), ends_at: fromInput(to), dest: f['dest'], purpose: f['purpose'], persons: Number(f['persons']) || null, note: f['note'] };
         if (t) { await api.put(`/api/fleet/trips/${t.id}`, body); done(`${t.number} gespeichert`); return; }
-        const ready = await prepareFiles(files, 'pdf');
         const made = await api.post<{ id: string; number: string }>('/api/fleet/trips', body);
-        await attach(sendFiles('trip', made.id, ready), snack);
         done(`${made.number} angelegt`); navigate(`/fahrzeuge/auftraege/${made.id}`);
       }}>
       <div className="form-grid">
@@ -79,7 +77,6 @@ function TripDialog({ id, vehicle }: { id?: string; vehicle?: string }) {
         <Field name="purpose" label="Zweck" required defaultValue={t?.purpose} />
         <Field name="persons" label="Personen im Fahrzeug" type="number" min={1} max={100} defaultValue={t?.persons ?? ''} />
         <Field name="note" label="Bemerkung" defaultValue={t?.note} maxLength={500} />
-        {t ? null : <div className="span-all"><DropZone kind="pdf" label="Fahrauftrag als PDF hochladen (auch später möglich)" /></div>}
       </div>
     </FormDialog>
   );

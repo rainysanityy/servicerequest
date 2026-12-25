@@ -229,18 +229,19 @@ Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administr
 
 | Seite | Zweck |
 |---|---|
-| **Übersicht** | Überfällige Rückgaben, offene Anfragen, fehlende Unterlagen, wer gerade welches Fahrzeug hat, Prüftermine (HU, UVV) der nächsten 30 Tage |
+| **Übersicht** | Überfällige Rückgaben, offene Anfragen, wer gerade welches Fahrzeug hat, Prüftermine (HU, UVV) der nächsten 30 Tage |
 | **Fahraufträge** | Anfragen freigeben oder ablehnen, Aufträge für andere anlegen, Fahrzeug ausgeben und zurücknehmen |
 | **Belegung** | Fahrten und Sperren je Fahrzeug über zwei Wochen |
 | **Bestand** | Fahrzeuge mit Bildern, Stellplatz, Schlüssel, Kilometerstand, Prüfterminen und Verlauf |
 | **Schäden** | Melden, mit Fotos belegen, bis zur Reparatur verfolgen |
 | **Sperren** | Fahrzeug für einen Zeitraum oder bis auf Weiteres sperren |
 
-Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → PDF liegt vor → *Unterwegs* → *Zurück*.
+Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → *Unterwegs* → *Zurück*.
 
-- **Ausgeben** geht erst, wenn der Fahrauftrag als PDF hinterlegt ist. Kilometerstand und Tank werden festgehalten; dass der Führerschein geprüft und Schlüssel samt Papieren übergeben sind, muss die KFZ-Stelle bestätigen.
+- **Ausgeben** geht, sobald die Buchung freigegeben ist. Kilometerstand und Tank werden festgehalten; dass der Führerschein geprüft und Schlüssel samt Papieren übergeben sind, muss die KFZ-Stelle bestätigen.
 - **Zurücknehmen** übernimmt den Kilometerstand in den Bestand. Ein neuer Schaden lässt sich direkt anschließend erfassen.
 - Doppelte Buchungen und Buchungen in einer Sperre lehnt der Server ab.
+- **Dokumente** am Fahrauftrag sind freiwillig: Nur die KFZ-Stelle kann dort ein PDF ablegen. Die Person sieht es unter *Meine Buchungen*.
 - Dateien: PDF, JPG, PNG und WebP bis 8 MB. Große Fotos verkleinert der Browser vor dem Hochladen.
 - Ein Fahrzeug mit Verlauf wird nicht gelöscht, sondern **ausgemustert** (Haken *Im Bestand* entfernen).
 

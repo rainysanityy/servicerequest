@@ -199,11 +199,12 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await bell('anna'))[0]).toMatchObject({ kind: 'fleet_approved' });
 
     const issue = { km: 1010, tank: 'voll', license_checked: true, key_handed: true };
-    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/issue`, issue)).status).toBe(409); // PDF fehlt
+    // Dokumente legt nur die KFZ-Stelle ab, die Person kann ihre ansehen
     const file = { owner: 'trip', id, name: 'Fahrauftrag.pdf', data: PDF };
-    expect((await call('ben', 'POST', '/api/fleet/files', file)).status).toBe(404);
-    expect((await call('anna', 'POST', '/api/fleet/files', { ...file, data: PNG })).status).toBe(400);
-    const doc = (await call('anna', 'POST', '/api/fleet/files', file)).body['id'] as string;
+    for (const w of ['anna', 'ben'] as const) expect((await call(w, 'POST', '/api/fleet/files', file)).status).toBe(403);
+    expect((await call('kim', 'POST', '/api/fleet/files', { ...file, data: PNG })).status).toBe(400);
+    const doc = (await call('kim', 'POST', '/api/fleet/files', file)).body['id'] as string;
+    expect((await call('anna', 'POST', `/api/fleet/files/${doc}/delete`, {})).status).toBe(403);
     expect((await raw('ben', 'GET', `/api/fleet/files/${doc}`)).statusCode).toBe(404);
     const got = await raw('anna', 'GET', `/api/fleet/files/${doc}`);
     expect(got.headers['content-type']).toBe('application/pdf');
@@ -250,6 +251,14 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await call('kim', 'POST', `/api/fleet/vehicles/${v}/delete`, {})).status).toBe(409);
     expect((await call('kim', 'PUT', `/api/fleet/vehicles/${v}`, { ...body, active: false })).status).toBe(200);
     expect((await call('kim', 'POST', '/api/fleet/trips', { ...request(v, 1, 2), driver_name: 'Gast' })).status).toBe(400);
+  });
+
+  it('Freigabe, Ausgabe und Rückgabe gehen ohne Dokument', async () => {
+    const v = await newVehicle();
+    const id = (await call('anna', 'POST', '/api/fleet/requests', request(v, 1, 5))).body['id'] as string;
+    for (const [step, body] of [['approve', {}], ['issue', { km: 1010, tank: 'voll', license_checked: true, key_handed: true }], ['return', { km: 1020, tank: 'voll' }]] as const) {
+      expect((await call('kim', 'POST', `/api/fleet/trips/${id}/${step}`, body)).status, step).toBe(200);
+    }
   });
 
   it('Schaden sperrt das Fahrzeug, „Behoben“ hebt die Sperre auf', async () => {
