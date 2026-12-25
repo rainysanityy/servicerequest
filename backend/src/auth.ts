@@ -138,8 +138,8 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
 
   app.addHook('onRequest', async (req: FastifyRequest) => {
     if (!req.url.startsWith('/api/') || req.url.startsWith('/api/health')) return;
-    // einzige öffentliche Ressource: die Datenschutzerklärung als Text (Link auf der Anmeldeseite)
-    if (req.url === '/api/public/privacy.txt') return;
+    // Öffentlich, für Anmeldung und Registrierung: Datenschutzerklärung als Text und die Namen der wählbaren Dienststellen
+    if (req.url === '/api/public/privacy.txt' || req.url === '/api/public/sites') return;
     // Zertifikats-Push der Werkbank: eigene Prüfung (Dienstkonto-Token, IP) in routes/werkbankPush.ts
     if (req.url.startsWith('/api/integration/werkbank/')) return;
 

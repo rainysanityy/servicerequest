@@ -1,5 +1,5 @@
 /** Dienststellen und Einsicht eines UHD- oder Admin-Kontos: Regeln, Speichern, Eingabefelder und Dialog. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import type { SiteRef } from '../api/types';
 import { Dialog, ErrorBanner, useSaver, useSnackbar } from './ui';
@@ -36,7 +36,7 @@ export function useStaffAccess(after: () => void) {
 }
 
 /** Häkchen für die eigenen Dienststellen und, beim Hauptstandort, was die Person darüber hinaus sieht. */
-export function AccessFields({ value, onChange, items, admin, self = false }: { value: Access; onChange: (v: Access) => void; items: StaffSite[]; admin: boolean; self?: boolean }) {
+export function AccessFields({ value, onChange, items, admin, required = admin, self = false }: { value: Access; onChange: (v: Access) => void; items: StaffSite[]; admin: boolean; required?: boolean; self?: boolean }) {
   const toggle = (ids: string[], id: string, on: boolean) => (on ? [...ids, id] : ids.filter((x) => x !== id));
   const others = items.filter((x) => !value.siteIds.includes(x.id));
   return (
@@ -47,7 +47,7 @@ export function AccessFields({ value, onChange, items, admin, self = false }: { 
           <label key={x.id} className="checkbox"><input type="checkbox" checked={value.siteIds.includes(x.id)}
             onChange={(e) => onChange({ ...value, siteIds: toggle(value.siteIds, x.id, e.target.checked) })} />{x.name}</label>
         ))}
-        {value.siteIds.length ? null : <span className="body-s muted">{admin ? 'Bitte mindestens eine Dienststelle wählen.' : 'Ohne Dienststelle sieht die Person keine Tickets.'}</span>}
+        {value.siteIds.length ? null : <span className="body-s muted">{required ? 'Bitte mindestens eine Dienststelle wählen.' : 'Ohne Dienststelle sieht die Person keine Tickets.'}</span>}
       </fieldset>
       {canLimit(value, items) && others.length ? (
         <fieldset className="stack gap-xs plain-fieldset">
@@ -87,13 +87,20 @@ export function AccessCell({ a, items, onEdit }: { a: StaffAccount; items: Staff
   const own = items.filter((x) => a.siteIds.includes(x.id));
   const more = seen(a, items).filter((x) => !own.includes(x));
   return (
+    <SiteCell name={a.name} onEdit={onEdit}>
+      {own.length ? own.map((x) => x.name).join(', ') : <span className="chip tone-warning">keine Dienststelle</span>}
+      {canLimit(a, items) && items.length > own.length
+        ? <span className="muted"> · {seesAll(a, items) ? 'sieht alle' : more.length ? `sieht auch ${more.map((x) => x.name).join(', ')}` : 'sieht keine anderen'}</span> : null}
+    </SiteCell>
+  );
+}
+
+/** Text und „Ändern“; ohne onEdit (Daten laden noch) ist der Knopf gesperrt, aber sichtbar */
+export function SiteCell({ name, onEdit, children }: { name: string; onEdit?: (() => void) | undefined; children?: ReactNode }) {
+  return (
     <div className="access-cell body-s">
-      <span>
-        {own.length ? own.map((x) => x.name).join(', ') : <span className="chip tone-warning">keine Dienststelle</span>}
-        {canLimit(a, items) && items.length > own.length
-          ? <span className="muted"> · {seesAll(a, items) ? 'sieht alle' : more.length ? `sieht auch ${more.map((x) => x.name).join(', ')}` : 'sieht keine anderen'}</span> : null}
-      </span>
-      <button type="button" className="btn text small" aria-label={`Dienststellen von ${a.name} ändern`} onClick={onEdit}>Ändern</button>
+      <span>{children}</span>
+      <button type="button" className="btn text small" aria-label={`Dienststelle von ${name} ändern`} disabled={!onEdit} onClick={onEdit}>Ändern</button>
     </div>
   );
 }

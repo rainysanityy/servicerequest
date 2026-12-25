@@ -59,3 +59,28 @@ document.addEventListener('DOMContentLoaded', function () {
     page.insertBefore(aside, page.firstChild);
   } catch (e) { /* ohne Markenbereich weiter */ }
 });
+
+/* Registrierung: Dienststelle als Pflichtauswahl. Keycloak liefert dafür nur ein Textfeld (per CSS verborgen); die Liste kommt
+   aus dem Portal, damit neue, umbenannte und ausgeblendete Dienststellen sofort stimmen. Gibt es nur eine oder antwortet das
+   Portal nicht, bleibt das Feld verborgen und leer, und das Portal fragt nach der ersten Anmeldung. */
+document.addEventListener('DOMContentLoaded', function () {
+  var input = document.getElementById('dienststelle');
+  if (!input || !window.fetch) return;
+  var old = input.value;
+  input.value = '';
+  fetch('/api/public/sites', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : { items: [] }; }).then(function (d) {
+    if (d.items.length < 2) return;
+    var sel = document.createElement('select');
+    sel.id = input.id; sel.name = input.name; sel.required = true; sel.className = input.className;
+    if (input.getAttribute('aria-invalid')) sel.setAttribute('aria-invalid', input.getAttribute('aria-invalid'));
+    [{ id: '', name: 'Bitte auswählen' }].concat(d.items).forEach(function (x) {
+      var o = document.createElement('option'); o.value = x.id; o.textContent = x.name; sel.appendChild(o);
+    });
+    sel.value = d.items.some(function (x) { return x.id === old; }) ? old : '';
+    input.parentNode.replaceChild(sel, input);
+    var label = document.querySelector('label[for="dienststelle"]');
+    if (label && !/\*/.test(label.parentNode.textContent)) {
+      var star = document.createElement('span'); star.textContent = ' *'; label.parentNode.appendChild(star);
+    }
+  }).catch(function () { /* das Portal fragt später */ });
+});

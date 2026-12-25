@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.10"
+version: "1.11"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -560,7 +560,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 **Rolle vergeben:**
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Bei **UHD** und **Admin** die **Dienststelle(n)** ankreuzen. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen*). Beim *Hauptstandort* legen Sie zusätzlich fest, welche anderen sie sieht. Ohne Dienststelle sieht ein UHD-Konto keine Tickets; bei Admins ist die Angabe Pflicht.
+2. Bei **UHD** und **Admin** fragt der Dialog die **Dienststelle(n)** ab; die bisherige der Person ist vorausgewählt. Ohne Auswahl lässt sich die Rolle nicht vergeben. Sie entscheiden, was die Person sieht und verwaltet (siehe *Dienststellen*). Beim *Hauptstandort* legen Sie zusätzlich fest, welche anderen sie sieht. Rolle und Zuordnung werden zusammen gespeichert; mit **Abbrechen** bleibt alles, wie es war.
 3. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
 4. **Bestätigen**.
 
@@ -571,7 +571,7 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 | Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet |
 | Entsperren | Anmeldung wieder möglich |
 
-**Dienststellen einer Person:** In der Spalte *Rolle und Dienststelle* auf **Ändern** klicken, ankreuzen, **Speichern**. Es gilt sofort und ohne neue Anmeldung.
+**Dienststellen einer Person:** Bei UHD und Admin steht in der Spalte *Rolle und Dienststelle* immer der Knopf **Ändern**. Ankreuzen, **Speichern**; es gilt sofort und ohne neue Anmeldung. Mitarbeitende wählen ihre Dienststelle selbst, beim Erstellen des Kontos oder nach der Anmeldung. Die Liste dort zeigt immer die Dienststellen, die *Beim Antrag wählbar* sind.
 
 - **Gehört zu:** eine oder mehrere Dienststellen. Wird eine herausgenommen, verliert die Person den Zugriff und die Zuweisung an deren offenen Tickets.
 - **Darf außerdem sehen:** erscheint nur bei Personen des *Hauptstandorts* (siehe *Einsicht je Person* im Abschnitt *Dienststellen*). Die eigene Einsicht kann nur ein anderer Admin ändern.

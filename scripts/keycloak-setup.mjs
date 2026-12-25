@@ -321,8 +321,16 @@ if (env('GRAFANA_OIDC_SECRET') && env('PORTAL_HOSTNAME')) {
       if (mail.annotations) delete mail.annotations.inputHelperTextAfter;
     }
   }
+  // Dienststelle: Kennung aus der Liste des Portals. Das Theme (js/look.js) macht daraus eine Auswahl. Hier nicht "required",
+  // sonst fragte Keycloak auch bestehende Konten beim Anmelden danach; wer keine hat, wählt sie im Portal.
+  const site = {
+    name: 'dienststelle', displayName: 'Dienststelle', multivalued: false,
+    validations: { length: { max: 36 }, pattern: { pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', 'error-message': 'Bitte Ihre Dienststelle aus der Liste auswählen.' } },
+    permissions: { view: ['admin', 'user'], edit: ['admin', 'user'] },
+  };
+  if (attr('dienststelle')) Object.assign(attr('dienststelle'), site); else up.attributes.push(site);
   await api('PUT', '/users/profile', up);
-  log(`✓ Registrierung: Hinweise und Domain-Prüfung${domains.length ? ` (${domains.join(', ')})` : ' (keine Domain-Einschränkung)'}`);
+  log(`✓ Registrierung: Hinweise, Dienststelle und Domain-Prüfung${domains.length ? ` (${domains.join(', ')})` : ' (keine Domain-Einschränkung)'}`);
 }
 
 // ------------------------------------------------------- 0. Adressen des SPA-Clients

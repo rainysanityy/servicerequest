@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.13"
+version: "1.14"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -175,7 +175,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Workflow-Durchsetzung | Statusübergänge aus DB-Tabelle je Rolle, serverseitig geprüft, verweigerte Versuche auditiert | AC-3, AU-2 |
 | Admin-Pfade | `/auth/admin` und Master-Realm: TOTP-Pflicht für Admins, optional nur aus Admin-Netz | AC-17, IA-2(1), SC-7 |
 | TLS-Zertifikatstausch | PKCS#12-Upload in der Admin-Oberfläche: Prüfung (Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU), Aktivierung nur nach Bestätigung, Austausch ohne Unterbrechung mit Rückfallebene, Audit | SC-12, SC-17, CM-3 |
-| Selbstregistrierung | Keycloak-Registrierung ohne Mailserver (keine E-Mail-Bestätigung, kein Passwort-Reset per Mail), Standardgruppe `/Mitarbeitende`, Zugriff nur mit Adresse aus `ALLOWED_EMAIL_DOMAINS` (Backend), keine Vergabe privilegierter Rollen, Sichtung neuer Konten | AC-2, IA-8 |
+| Selbstregistrierung | Keycloak-Registrierung ohne Mailserver (keine E-Mail-Bestätigung, kein Passwort-Reset per Mail), Standardgruppe `/Mitarbeitende`, Zugriff nur mit Adresse aus `ALLOWED_EMAIL_DOMAINS` (Backend), keine Vergabe privilegierter Rollen, Sichtung neuer Konten; die gewählte Dienststelle gibt keine Rechte, das Backend übernimmt sie nur einmalig und nur, wenn sie wählbar ist. Die Liste dafür ist ohne Anmeldung abrufbar (`/api/public/sites`, nur Kennung und Name, Rate Limit) | AC-2, IA-8 |
 | Statistik | `GET /api/stats` liefert je Rolle nur den zulässigen Umfang (user: allgemeine Kennzahlen der eigenen Dienststelle + eigene Tickets; first-level: + Support-Betrieb der eigenen Dienststellen, sofern die UHD-Rolle es erlaubt; admin: + Katalog/Benutzer/Sicherheit); fremde Dienststellen liefern 403, Gesamtzahlen nur mit Sicht auf alle; Leistungswerte erst ab drei beteiligten Personen; Rate Limit 60/min | AC-3, AC-6 |
 | Abteilungsleitung | Freigaben (auch in Vertretung) und Vertretungsregeln nur für Konten mit Eintrag in `approver_verifications` im Zustand *freigeschaltet*; Antrag durch die Person, Prüfung durch UHD/Administration, Ablehnung mit Begründung, Entzug beendet Vertretungen; Benachrichtigungen an Person und Prüfende; Audit `approver.*` | AC-2, AC-3, AC-5 |
 | Grafana | OIDC über eigenen Client `grafana` (PKCE + Secret), Rolle vom Portal (`/api/grafana/userinfo`) anhand der wirksamen Rolle und der Sicht auf alle Dienststellen: Administration → Editor, UHD → Viewer, sonst Abweisung (strict) – zusätzlich Abweisung im Keycloak-Flow `grafana-zugang`; Sitzungsdauer höchstens 8 Stunden; Grafana-eigene Anmeldung, Registrierung, anonymer Zugang, Snapshots und öffentliche Dashboards deaktiviert | AC-3, AC-6, IA-2 |
@@ -364,3 +364,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.11 | Dezember 2026 | Statistik, Export und Prognose je Dienststelle; Grafana-Zugang nur mit Sicht auf alle Dienststellen, vom Portal geprüft, Sitzungen 8 Stunden (R24) | ISB (ausstehend) |
 | 1.12 | Dezember 2026 | Einsicht in andere Dienststellen je Konto beschränkbar (R30, RBAC, Objektberechtigung) | ISB (ausstehend) |
 | 1.13 | Dezember 2026 | Einsicht in andere Dienststellen nur noch für den *Hauptstandort*, Schalter je Dienststelle entfallen (R30, RBAC, Objektberechtigung) | ISB (ausstehend) |
+| 1.14 | Dezember 2026 | Dienststelle bei der Selbstregistrierung, Namen der Dienststellen ohne Anmeldung abrufbar | ISB (ausstehend) |
