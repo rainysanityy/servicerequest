@@ -113,7 +113,7 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 | Bereich | Beschreibung |
 |---|---|
 | **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
-| **„Neue Anfrage“** (oben in der Navigationsleiste bzw. unten rechts) | Startet eine neue Anfrage. |
+| **„Neue Anfrage“** (oben in der Navigationsleiste, auf Smartphones unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
 
