@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.10"
+version: "1.11"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -112,7 +112,7 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 
 | Bereich | Beschreibung |
 |---|---|
-| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*, je nach Einstellung auch *Fahrzeugbuchung* und *Raumbuchung* (sonst im *Katalog* unter *Buchungen*); Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
+| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*; Fahrzeuge, Räume und Termine buchen Sie im *Katalog* unter *Buchungen*, je nach Einstellung auch direkt in der Navigation. Welche Bereiche Sie sehen, legt die Administration fest; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
 | **„Neue Anfrage“** (oben in der Navigationsleiste, auf Smartphones unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
@@ -350,7 +350,7 @@ Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Allt
 
 ## Fahrzeugbuchung
 
-*Fahrzeugbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+*Fahrzeugbuchung* steht im *Katalog* unter *Buchungen*, wenn die Administration den Bereich für Sie eingeschaltet hat.
 
 1. Unter **Buchen** Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart wählen. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
 2. **Buchen** anklicken, Ziel, Zweck und Personenzahl eintragen. Den Fahrauftrag als PDF können Sie gleich oder später hochladen.
@@ -361,7 +361,7 @@ Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder storni
 
 ## Raumbuchung
 
-*Raumbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+*Raumbuchung* steht im *Katalog* unter *Buchungen*, wenn die Administration den Bereich für Sie eingeschaltet hat.
 
 - **Belegung** zeigt alle Räume als Tages- oder Wochenplan. Ein Klick in eine freie Zeit öffnet die Buchung; Räume lassen sich nach Plätzen und Ausstattung filtern.
 - Die meisten Räume sind sofort gebucht. Manche muss die zuständige Person bestätigen; bis dahin ist die Zeit für Sie vorgemerkt.
@@ -370,7 +370,7 @@ Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder storni
 
 ## Terminbuchung beim UHD
 
-*Terminbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat. Ist er in der Seitenleiste ausgeblendet, finden Sie ihn im Katalog unter *Buchungen*.
+*Terminbuchung* steht im *Katalog* unter *Buchungen*, wenn die Administration den Bereich für Sie eingeschaltet hat.
 
 1. Unter **Termin buchen** eine freie Zeit anklicken. Umrandete Zeiten sind frei, graue sind nicht buchbar.
 2. Kurz angeben, worum es geht, und **Buchen** anklicken. Der Termin steht sofort fest; Ort und Dauer stehen oben auf der Seite.

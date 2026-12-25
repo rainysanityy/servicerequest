@@ -242,7 +242,7 @@ function SettingsPage() {
   const { data, error, setData } = useApi(() => api.get<Settings>('/api/appointments/settings'), []);
   return (
     <>
-      <Head title="Einstellungen der Terminbuchung" text="Wann, wo und bei wem Termine buchbar sind. Ein- und ausschalten lässt sich der Bereich unter Admin → Buchungen." />
+      <Head title="Einstellungen der Terminbuchung" text="Wann, wo und bei wem Termine buchbar sind. Ein- und ausschalten lässt sich der Bereich unter Admin → Bereiche je Rolle." />
       <ErrorBanner error={error} />
       {data ? <SettingsForm s={data} onSaved={setData} /> : error ? null : <ListSkeleton rows={4} />}
     </>

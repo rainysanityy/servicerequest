@@ -1,6 +1,6 @@
 /**
  * Terminbuchung vor Ort beim UHD. Mitarbeitende bekommen nur „frei“ oder „nicht frei“: Antworten und Fehlermeldungen nennen keinen
- * Grund, keine Namen und keine Fehlzeiten, und verschiedene Gründe sind nicht zu unterscheiden. UHD und Administration sehen die
+ * Grund, keine Namen und keine Fehlzeiten, und verschiedene Gründe sind nicht zu unterscheiden. UHD, Terminverwalter und Administration sehen die
  * Termine und wie viele Personen da sind, aber nicht, wer fehlt (das regeln die Freigaben in der Werkbank).
  */
 import type { FastifyInstance } from 'fastify';
@@ -11,7 +11,7 @@ import { closedLabel, dates, presentCount, slotsOf, uncovered, unmatched, type P
 import { writeAudit } from '../audit.js';
 import { mustUser, requireRole } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
-import { isManager, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
+import { isManager, moduleGate, namedSubs, notifyModule, rangeText, requireManager } from '../modules.js';
 import { conflict, HttpError, line, notFound, text, uuid } from '../util.js';
 import { loadServiceHours } from './serviceHours.js';
 
@@ -63,6 +63,8 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
     const chosen = all.filter((p) => p.selected), uhd = all.filter((p) => !p.admin);
     return chosen.length ? chosen : uhd.length ? uhd : all;
   };
+  /** Meldungen gehen an alle, die Termine übernehmen, und an die Terminverwalter */
+  const office = async (db: DbClient, staff: Person[]) => [...staff.map((p) => p.sub), ...await namedSubs(db, { module: 'appointments' })];
   const situation = async (db: pg.Pool | pg.PoolClient, s: Settings, away: Situation['absences'], from: Date, to: Date) => {
     const hours = await loadServiceHours(db, new Date(Math.min(from.getTime(), Date.now())));
     const people = await candidates(db);
@@ -119,7 +121,7 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
         `INSERT INTO appointments (booked_by_sub, booked_by_name, topic, note, starts_at, ends_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
         [user.sub, user.name, b.topic, b.note, slot.start, slot.end])).rows[0]!.id;
       await writeAudit(c, req, { action: 'appointments.create', entityType: 'appointment', entityId: id, details: { starts_at: slot.start.toISOString() } });
-      await notifyModule(c, 'appointments', { to: sit.staff.map((p) => p.sub), actor: user.sub, kind: 'appointment_booked', link: '/termine/kalender',
+      await notifyModule(c, 'appointments', { to: await office(c, sit.staff), actor: user.sub, kind: 'appointment_booked', link: '/termine/kalender',
         message: `Neuer Termin: ${user.name}, ${rangeText(slot.start, slot.end)} (${b.topic})` });
       return { id };
     });
@@ -140,13 +142,13 @@ export async function appointmentRoutes(app: FastifyInstance, { pool, absences }
       await writeAudit(c, req, { action: 'appointments.cancel', entityType: 'appointment', entityId: id, details: { by_uhd: !own } });
       const when = rangeText(a.starts_at, a.ends_at);
       await notifyModule(c, 'appointments', own
-        ? { to: staffOf(await candidates(c)).map((p) => p.sub), actor: user.sub, kind: 'appointment_cancelled', link: '/termine/kalender', message: `Termin storniert: ${a.booked_by_name}, ${when}` }
+        ? { to: await office(c, staffOf(await candidates(c))), actor: user.sub, kind: 'appointment_cancelled', link: '/termine/kalender', message: `Termin storniert: ${a.booked_by_name}, ${when}` }
         : { to: [a.booked_by_sub], actor: user.sub, kind: 'appointment_cancelled', link: '/termine/meine', message: `Ihr Termin beim UHD wurde abgesagt: ${when}${message ? `. ${message}` : ''}` });
     });
     return { ok: true };
   });
 
-  /* ------------------------------------------------------------ UHD und Administration */
+  /* ------------------------------------------------------------ UHD, Terminverwalter und Administration */
   app.get('/api/appointments/calendar', { preHandler: requireManager(pool, 'appointments') }, async (req) => {
     const q = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), days: z.coerce.number().int().min(1).max(31).default(7) }).strict().parse(req.query);
     const from = midnight(q.from);

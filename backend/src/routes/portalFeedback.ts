@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
+import { moduleGate } from '../modules.js';
 import { notFound, text } from '../util.js';
 
 /**
  * Feedback zum Portal selbst (nicht zu einem Ticket) – vor allem für den Pilotbetrieb.
- * Alle angemeldeten Personen können es senden, auf Wunsch ohne Namen; die Administration sieht es unter
+ * Senden kann es, wessen Rolle den Bereich „feedback“ sieht, auf Wunsch ohne Namen; die Administration sieht es unter
  * Administration → Pilot & Feedback, wird per Glocke informiert und markiert Erledigtes.
  * Aufbewahrung: erledigtes Feedback wird nach 365 Tagen gelöscht (Hintergrundjob).
  */
@@ -28,7 +29,7 @@ export async function portalFeedbackRoutes(app: FastifyInstance, { pool }: { poo
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const admin = requireRole(pool, 'admin');
 
-  app.post('/api/portal-feedback', { preHandler: anyRole, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/api/portal-feedback', { preHandler: [anyRole, moduleGate(pool, 'feedback')], config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
     const user = mustUser(req);
     const b = Body.parse(req.body);
     const id = await withTx(pool, async (c) => {

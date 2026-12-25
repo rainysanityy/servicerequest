@@ -47,6 +47,7 @@ const MOOD: Record<string, string> = { good: 'gut', neutral: 'neutral', bad: 'sc
 const BOOKING: Record<string, string> = {
   requested: 'angefragt', planned: 'freigegeben', out: 'unterwegs', done: 'abgeschlossen', confirmed: 'bestätigt', rejected: 'abgelehnt', cancelled: 'storniert',
 };
+const AREA: Record<string, string> = { fleet: 'Fahrzeugbuchung', rooms: 'Raumbuchung', appointments: 'Terminbuchung' };
 const VERIF: Record<string, string> = { requested: 'beantragt', approved: 'freigeschaltet', rejected: 'abgelehnt', revoked: 'aufgehoben' };
 interface FormField { name: string; label: string; type?: string; options?: { value: string; label: string }[] }
 /** Formularangaben mit den Feldbeschriftungen des Formulars statt technischer Feldnamen. */
@@ -344,7 +345,7 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       raum: b['room'], titel: b['title'], personen: b['persons'] ?? null, bemerkung: b['note'] || null, von: iso(b['starts_at']), bis: iso(b['ends_at']),
       status: tr(BOOKING, b['status']), begruendung: b['decision_note'] || null, erstellt_am: iso(b['created_at']),
     })),
-    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', ...(m['room'] ? { raum: m['room'] } : {}), seit: iso(m['created_at']) })),
+    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: tr(AREA, m['module']), ...(m['room'] ? { raum: m['room'] } : {}), seit: iso(m['created_at']) })),
     termine_beim_uhd: appointments.rows.map((a) => ({
       anliegen: a['topic'], bemerkung: a['note'] || null, von: iso(a['starts_at']), bis: iso(a['ends_at']),
       status: a['status'] === 'booked' ? 'gebucht' : a['cancelled_by_uhd'] ? 'vom UHD abgesagt' : 'storniert', nachricht_des_uhd: a['message'] || null, erstellt_am: iso(a['created_at']),

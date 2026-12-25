@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
-import { NOTIFICATION_VISIBLE } from '../modules.js';
+import { hiddenModules, notificationVisible } from '../modules.js';
 import { uuid } from '../util.js';
 
 /**
@@ -34,21 +34,22 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
   app.get('/api/notifications', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const q = ListQuery.parse(req.query);
+    const hidden = await hiddenModules(pool, user);
     const items = await pool.query(
       `SELECT n.id::text AS id, n.ticket_id, n.kind, n.message, n.created_at, n.read_at, n.link,
               t.number, t.title, p.display_name AS actor_name
          FROM notifications n
          LEFT JOIN tickets t ON t.id = n.ticket_id
          LEFT JOIN user_profiles p ON p.sub = n.actor_sub
-        WHERE n.recipient_sub = $1 AND ${NOTIFICATION_VISIBLE}
+        WHERE n.recipient_sub = $1 AND ${notificationVisible(3)}
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT $2`,
-      [user.sub, q.limit],
+      [user.sub, q.limit, hidden],
     );
     const unread = await pool.query<{ n: number; tickets: string[] | null }>(
       `SELECT count(*)::int AS n, array_agg(DISTINCT ticket_id::text) AS tickets
-         FROM notifications n WHERE recipient_sub = $1 AND read_at IS NULL AND ${NOTIFICATION_VISIBLE}`,
-      [user.sub],
+         FROM notifications n WHERE recipient_sub = $1 AND read_at IS NULL AND ${notificationVisible(2)}`,
+      [user.sub, hidden],
     );
     return {
       items: items.rows,
@@ -65,7 +66,7 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const body = ReadBody.parse(req.body);
     let res: pg.QueryResult;
     if (body.all) {
-      res = await pool.query(`UPDATE notifications n SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL AND ${NOTIFICATION_VISIBLE}`, [user.sub]);
+      res = await pool.query(`UPDATE notifications n SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL AND ${notificationVisible(2)}`, [user.sub, await hiddenModules(pool, user)]);
     } else if (body.ticketId) {
       res = await pool.query(
         'UPDATE notifications SET read_at = now() WHERE recipient_sub = $1 AND ticket_id = $2 AND read_at IS NULL',
@@ -88,7 +89,7 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const user = mustUser(req);
     const body = DeleteBody.parse(req.body);
     const res = body.all
-      ? await pool.query(`DELETE FROM notifications n WHERE recipient_sub = $1 AND ${NOTIFICATION_VISIBLE}`, [user.sub])
+      ? await pool.query(`DELETE FROM notifications n WHERE recipient_sub = $1 AND ${notificationVisible(2)}`, [user.sub, await hiddenModules(pool, user)])
       : await pool.query('DELETE FROM notifications WHERE recipient_sub = $1 AND id = ANY($2::bigint[])', [user.sub, body.ids]);
     return { deleted: res.rowCount ?? 0 };
   });

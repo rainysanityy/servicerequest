@@ -18,13 +18,13 @@ import { NotificationBell, NotificationsProvider, useNotifications } from './Not
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
 function useNav(): NavEntry[] {
-  const { me, hasRole } = useAuth();
+  const { hasRole } = useAuth();
   const { pathname } = useLocation();
   // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
   const [approvals, setApprovals] = useState(0);
   const [approverRequests, setApproverRequests] = useState(0);
   const { unread } = useNotifications();
-  const { inSidebar, setStates } = useModules();
+  const { level, inSidebar, setStates } = useModules();
   const areas = useAreas();
   useEffect(() => {
     let alive = true;
@@ -37,11 +37,11 @@ function useNav(): NavEntry[] {
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
     { to: '/tickets', label: 'Meine Tickets', icon: 'ticket' },
-    { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
-  if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
-  items.splice(items.length - 1, 0, ...areas.filter((a) => inSidebar(a.id)).map((a) => ({ to: a.to, label: a.title, icon: a.icon })));
-  if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
+  if (approvals > 0 || pathname.startsWith('/freigaben')) items.push({ to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
+  items.push(...areas.filter((a) => inSidebar(a.id)).map((a) => ({ to: a.to, label: a.title, icon: a.icon })));
+  if (level('links') !== 'off') items.push({ to: '/links', label: 'Links', icon: 'bookmark' });
+  if (level('stats') !== 'off') items.push({ to: '/statistik', label: 'Statistik', icon: 'chart' });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
     items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
@@ -115,7 +115,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
-  const { level } = useModules();
+  const { level, named } = useModules();
   const areas = useAreas();
   const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
@@ -141,7 +141,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
-                {me.roles.includes('admin') ? null : areas.map((a) => (a.role && level(a.id) === 'manage' ? <span key={a.id} className="chip tone-secondary">{a.role.name}</span> : null))}
+                {me.roles.includes('admin') ? null : areas.map((a) => (named(a.id) ? <span key={a.id} className="chip tone-secondary">{a.role.name}</span> : null))}
               </div>
             </div>
           </div>
@@ -157,11 +157,13 @@ function UserMenu() {
             </div>
           </div>
           <hr />
-          <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">
-            <Icon name="assistant" /> Hilfe-Assistent
-          </button>
+          {level('assistant') !== 'off' ? (
+            <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">
+              <Icon name="assistant" /> Hilfe-Assistent
+            </button>
+          ) : null}
           <WhatsNew variant="menu" />
-          <PortalFeedback variant="menu" />
+          {level('feedback') !== 'off' ? <PortalFeedback variant="menu" /> : null}
           <Link className="menu-item" role="menuitem" to="/freigaben" onClick={() => setOpen(false)}>
             <Icon name="verified" /> Freigaben &amp; Vertretung
           </Link>
@@ -206,6 +208,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Shell({ children }: { children: ReactNode }) {
   const items = useNav();
+  const { level } = useModules();
+  const assistant = level('assistant') !== 'off';
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -223,7 +227,7 @@ function Shell({ children }: { children: ReactNode }) {
         <NavItems items={items} />
         <div className="nav-spacer" />
         <WhatsNew variant="rail" />
-        <PortalFeedback variant="rail" />
+        {level('feedback') !== 'off' ? <PortalFeedback variant="rail" /> : null}
       </nav>
       <div className="main">
         <header className="top-bar">
@@ -231,7 +235,7 @@ function Shell({ children }: { children: ReactNode }) {
             <span className="brand-mark"><ExpressiveShape lobes={8} depth={0.07} /></span>
             <span>IT-Service-Portal</span>
           </Link>
-          <CommandBar />
+          {assistant ? <CommandBar /> : null}
           <span className="grow" />
           <NotificationBell />
           <ThemeToggle />
@@ -246,7 +250,7 @@ function Shell({ children }: { children: ReactNode }) {
         <Icon name="add" /> Neue Anfrage
       </Link>
       <MobileNav items={items} path={location.pathname} />
-      <Assistant />
+      {assistant ? <Assistant /> : null}
       <EasterEgg />
     </div>
   );

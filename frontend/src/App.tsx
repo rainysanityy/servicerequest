@@ -3,7 +3,7 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { RequireRole } from './auth/AuthProvider';
 import { AppShell } from './components/AppShell';
 import { useModules } from './components/Modules';
-import type { ModuleId } from './api/types';
+import type { AreaId } from './api/types';
 import { EmptyState, PageLoader } from './components/ui';
 import Home from './pages/Home';
 
@@ -41,7 +41,7 @@ function NotFound() {
 }
 
 /** Ausgeschaltete Bereiche sehen aus wie eine Adresse, die es nicht gibt. */
-function IfModule({ id, children }: { id: ModuleId; children: ReactNode }) {
+function IfModule({ id, children }: { id: AreaId; children: ReactNode }) {
   return useModules().level(id) === 'off' ? <NotFound /> : <>{children}</>;
 }
 
@@ -56,11 +56,11 @@ export default function App() {
           <Route path="/anfrage/:itemId" element={<RequestForm />} />
           <Route path="/tickets" element={<MyTickets />} />
           <Route path="/tickets/:id" element={<TicketDetail />} />
-          <Route path="/links" element={<Links />} />
+          <Route path="/links" element={<IfModule id="links"><Links /></IfModule>} />
           <Route path="/fahrzeuge/*" element={<IfModule id="fleet"><Fleet /></IfModule>} />
           <Route path="/termine/*" element={<IfModule id="appointments"><Appointments /></IfModule>} />
           <Route path="/raeume/*" element={<IfModule id="rooms"><Rooms /></IfModule>} />
-          <Route path="/statistik" element={<Statistics />} />
+          <Route path="/statistik" element={<IfModule id="stats"><Statistics /></IfModule>} />
           <Route path="/support" element={<RequireRole roles={['first-level', 'admin']}><SupportQueue /></RequireRole>} />
           <Route path="/freigaben" element={<Approvals />} />
           <Route path="/konten" element={<RequireRole roles={['first-level', 'admin']}><SupportUsers /></RequireRole>} />

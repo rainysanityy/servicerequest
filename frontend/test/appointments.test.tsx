@@ -5,7 +5,7 @@ import App from '../src/App';
 import { ModulesProvider } from '../src/components/Modules';
 import SupportQueue from '../src/pages/SupportQueue';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
-import type { ModuleLevel, Role } from '../src/api/types';
+import type { ModuleStates, ModuleLevel, Role } from '../src/api/types';
 import { mockApi, renderRoute } from './helpers';
 import { auth, testUser } from './mocks';
 
@@ -13,7 +13,7 @@ vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMo
 vi.mock('../src/auth/AuthProvider', async () => ({ ...(await import('./mocks')).authMock, RequireRole: () => null, logout: () => undefined }));
 
 const off = { level: 'off', sidebar: false } as const;
-const signIn = (level: ModuleLevel, sidebar: boolean, ...roles: Role[]) => { auth.me = { ...testUser, roles: ['user', ...roles], modules: { fleet: off, rooms: off, appointments: { level, sidebar } } }; };
+const signIn = (level: ModuleLevel, sidebar: boolean, ...roles: Role[]) => { auth.me = { ...testUser, roles: ['user', ...roles], modules: { fleet: off, rooms: off, appointments: { level, sidebar } } as ModuleStates }; };
 afterEach(() => { auth.me = testUser; });
 const open = (path: string) => renderRoute(path, '*', <ThemeProvider><ModulesProvider><App /></ModulesProvider></ThemeProvider>);
 const day = new Date(Date.now() + 7 * 86_400_000), at = (h: number) => { const d = new Date(day); d.setHours(h, 0, 0, 0); return d.toISOString(); };

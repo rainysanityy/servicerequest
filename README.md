@@ -70,7 +70,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/35-raeume.png" alt="Räume: Belegung"><br><sub><b>Raumbuchung</b> – Tagesplan, Klick bucht</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Fahrzeuge und Räume"><br><sub><b>Administration</b> – Fahrzeugbuchung und Raumbuchung abschalten</sub></td>
+    <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Bereiche je Rolle"><br><sub><b>Administration</b> – Bereiche je Rolle ein- und ausschalten</sub></td>
     <td width="50%"></td>
   </tr>
   <tr>
@@ -137,7 +137,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
 - **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch UHD und Administration, Rechte je Rolle einstellbar
-- **Fahrzeugbuchung**: freie Dienstfahrzeuge finden und anfragen; die KFZ-Stelle gibt frei, gibt aus, nimmt zurück und führt Bestand, Schäden und Sperren (im ganzen Portal abschaltbar)
+- **Fahrzeugbuchung**: freie Dienstfahrzeuge finden und anfragen; die KFZ-Stelle gibt frei, gibt aus, nimmt zurück und führt Bestand, Schäden und Sperren (je Rolle abschaltbar, wie auch Links, Statistik, Hilfe-Assistent und Feedback)
 - **Raumbuchung**: Tages- und Wochenplan, Buchung per Klick, auf Wunsch mit Bestätigung (ebenfalls abschaltbar)
 - **Terminbuchung beim UHD**: Termin vor Ort nach Servicezeiten und Fehlzeiten aus der Admin-Werkbank, ohne Angabe von Gründen (ebenfalls abschaltbar)
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen

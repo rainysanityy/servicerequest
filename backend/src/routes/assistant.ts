@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { hasRole, mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
+import { moduleGate } from '../modules.js';
 import { search, similarity, ticketNumber, tokens, urgency, type SearchDoc } from '../search.js';
 import { addEvent, primaryRole } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
@@ -107,13 +108,14 @@ const MergeBody = z.object({ targetId: uuid, version: z.number().int().min(1) })
 export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const support = requireRole(pool, 'first-level', 'admin');
+  const visible = moduleGate(pool, 'assistant');
 
-  app.get('/api/assistant/articles', { preHandler: anyRole }, async () => {
+  app.get('/api/assistant/articles', { preHandler: [anyRole, visible] }, async () => {
     const { articles } = await load(pool);
     return { items: articles.map(({ id, title, body, category_name }) => ({ id, title, body, category_name })) };
   });
 
-  app.get('/api/assistant', { preHandler: anyRole, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+  app.get('/api/assistant', { preHandler: [anyRole, visible], config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
     const user = mustUser(req);
     const { q } = Ask.parse(req.query);
     const { articles, items, generalId } = await load(pool);

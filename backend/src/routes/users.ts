@@ -9,7 +9,8 @@ import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
 import { cleanupDeletedAccount } from '../accountCleanup.js';
 import { adminsOnHold, releaseAdminHold } from '../adminHold.js';
-import { enabledModules, isRoleModule, managersByModule, ROLE_MODULES, type RoleModule } from '../modules.js';
+import { isModule, loadAreas, managersByModule, MODULES, type ModuleId } from '../modules.js';
+import { withTx } from '../db.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -19,15 +20,15 @@ const ListQuery = z.object({
   role: z.enum(['all', 'user', 'first-level', 'admin']).default('all'),
   status: z.enum(['all', 'active', 'locked', 'inactive']).default('all'),
 }).strict();
-// Die Administration filtert zusätzlich nach den Zusatzrollen
-const AdminListQuery = ListQuery.extend({ role: z.enum(['all', 'user', 'first-level', 'admin', ...ROLE_MODULES]).default('all') });
+// Die Administration filtert zusätzlich nach den Verwalterrollen
+const AdminListQuery = ListQuery.extend({ role: z.enum(['all', 'user', 'first-level', 'admin', ...MODULES]).default('all') });
 type ListQ = z.infer<typeof AdminListQuery>;
 
 /**
  * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Rollen-/Statusfilter werden die
  * Treffer der Suche (max. 5000) geladen, gefiltert und hier seitenweise ausgegeben.
  */
-async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, managers?: Record<RoleModule, Set<string>>) {
+async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, managers?: Record<ModuleId, Set<string>>) {
   const search = (q.q ?? '').trim();
   if (q.role === 'all' && q.status === 'all') return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
   const all: KcUser[] = [];
@@ -41,13 +42,13 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
     inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
   }
   const hit = all.filter((u) =>
-    (q.role === 'all' || (isRoleModule(q.role) ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
+    (q.role === 'all' || (isModule(q.role) ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
     && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
   return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
 }
 const RoleBody = z.object({ role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default('') }).strict();
-const ModuleRoleBody = z.object({ role: z.enum(ROLE_MODULES), granted: z.boolean(), reason: text(0, 300).default('') }).strict();
+const ModuleRoleBody = z.object({ role: z.enum(MODULES), granted: z.boolean(), reason: text(0, 300).default('') }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
 const IdParam = z.object({ id: uuid }).strict();
 // Begründung Pflicht: Identitätsprüfung (z. B. Rückruf) bzw. Ticketnummer für das Audit-Log
@@ -101,13 +102,17 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return kc;
   };
 
-  app.get('/api/admin/users/status', { preHandler: admin }, async () => ({ enabled: kc !== null }));
+  app.get('/api/admin/users/status', { preHandler: admin }, async () => {
+    const { areas } = await loadAreas(pool);
+    // Verwalterrollen, die sich vergeben lassen, auch wenn der Bereich für die Administration selbst aus ist
+    return { enabled: kc !== null, moduleRoles: MODULES.filter((m) => areas[m].enabled) };
+  });
 
   app.get('/api/admin/users', { preHandler: admin }, async (req) => {
     const k = need();
     const q = AdminListQuery.parse(req.query);
-    const [admins, uhd, managers, on] = await Promise.all([
-      k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level']), managersByModule(pool), enabledModules(pool)]);
+    const [admins, uhd, managers, { areas }] = await Promise.all([
+      k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level']), managersByModule(pool), loadAreas(pool)]);
     const { users, total } = await listUsers(k, pool, q, admins, uhd, managers);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
     const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: admins });
@@ -137,7 +142,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: held.has(u.id) && admins.has(u.id) ? 'first-level' : roleFromGroups(u.id, admins, uhd),
         // Rollen ausgeschalteter Bereiche bleiben gespeichert, erscheinen aber nicht
-        moduleRoles: ROLE_MODULES.filter((m) => on[m] && managers[m].has(u.id)),
+        moduleRoles: MODULES.filter((m) => areas[m].enabled && managers[m].has(u.id)),
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -147,7 +152,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       total,
       page: q.page,
       pageSize: q.pageSize,
-      counts: { admin: admins.size, 'first-level': uhd.size, fleet: managers.fleet.size },
+      counts: { admin: admins.size, 'first-level': uhd.size, ...Object.fromEntries(MODULES.map((m) => [m, managers[m].size])) },
     };
   });
 
@@ -202,21 +207,26 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return { role: body.role, changed: true, otpSetupRequired: otpRequired };
   });
 
-  // Zusatzrolle Fahrzeugverwaltung: zusätzlich zur Portal-Rolle, wirkt sofort und bringt keine weiteren Rechte mit
+  // Verwalterrolle einer Buchung: zusätzlich zur Portal-Rolle, wirkt sofort und bringt keine weiteren Rechte mit.
+  // Wer sie als Raumverwalter verliert, verliert auch die zugewiesenen Räume.
   app.put('/api/admin/users/:id/module-role', { preHandler: admin, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const k = need();
     const { id } = IdParam.parse(req.params);
     const { role, granted, reason } = ModuleRoleBody.parse(req.body);
-    if (!(await enabledModules(pool))[role]) throw notFound();
+    if (!(await loadAreas(pool)).areas[role].enabled) throw notFound();
     const target = await k.getUser(id);
     const name = [target.firstName, target.lastName].filter(Boolean).join(' ') || target.username;
-    const r = granted
-      ? await pool.query('INSERT INTO module_managers (module, sub, name, username) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [role, id, name, target.username])
-      : await pool.query('DELETE FROM module_managers WHERE module = $1 AND sub = $2', [role, id]);
-    if (r.rowCount) {
-      await writeAudit(pool, req, { action: 'admin.user.module_role', entityType: 'user', entityId: target.username, details: { role, granted, reason } });
-    }
-    return { role, granted, changed: !!r.rowCount };
+    const changed = await withTx(pool, async (c) => {
+      const r = granted
+        ? await c.query('INSERT INTO module_managers (module, sub, name, username) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [role, id, name, target.username])
+        : await c.query('DELETE FROM module_managers WHERE module = $1 AND sub = $2', [role, id]);
+      const rooms = role === 'rooms' && !granted
+        ? (await c.query<{ name: string }>('DELETE FROM room_managers m USING rooms r WHERE r.id = m.room_id AND m.sub = $1 RETURNING r.name', [id])).rows.map((x) => x.name) : [];
+      if (!r.rowCount && !rooms.length) return false;
+      await writeAudit(c, req, { action: 'admin.user.module_role', entityType: 'user', entityId: target.username, details: { role, granted, reason, ...(rooms.length ? { rooms } : {}) } });
+      return true;
+    });
+    return { role, granted, changed };
   });
 
   // Kurzinfo für die Startseite der Administration: UHD-/Admin-Konten ohne Zwei-Faktor

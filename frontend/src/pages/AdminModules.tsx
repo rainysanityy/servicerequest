@@ -1,70 +1,133 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ModuleId } from '../api/types';
+import type { AreaId, Role } from '../api/types';
 import { Confirm } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
 import type { Person } from '../components/PeoplePicker';
 import { ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
-import { AREAS } from '../util/modules';
+import { SWITCHABLE } from '../util/modules';
 
-interface Area { enabled: boolean; sidebar: boolean; managers?: Person[] }
-type State = Record<ModuleId, Area>;
+interface AreaState {
+  enabled: boolean; roles: Record<Role, boolean>;
+  /** nur Buchungen */ sidebar?: boolean;
+  /** nur Links: bearbeitet der UHD die Liste? */ uhdEdits?: boolean;
+  /** nur Buchungen: wirkt die Verwalterrolle, und wer hat sie? */ manager?: boolean; managers?: Person[];
+}
+type State = Record<AreaId, AreaState>;
+type Switchable = (typeof SWITCHABLE)[number];
+const ROLES: Role[] = ['user', 'first-level', 'admin'];
+/** Kurz, damit die Spalten schmal bleiben */
+const LABEL: Record<Role, string> = { user: 'Mitarbeitende', 'first-level': 'UHD', admin: 'Administration' };
 
-/** Schalter der Buchungsbereiche; bleibt für die Administration erreichbar, auch wenn ein Bereich aus ist. */
+/** Was nach dem Umschalten liegen bliebe, weil es niemand mehr sieht */
+function gap(id: AreaId, s: AreaState): string | null {
+  const named = !!s.manager && !!s.managers?.length;
+  const others = s.roles.user || s.roles['first-level'];
+  if (!s.enabled) return null;
+  if (id === 'appointments' && s.roles.user && !s.roles['first-level'] && !named) return 'Mitarbeitende können Termine buchen, weder UHD noch Terminverwalter sehen sie aber.';
+  if (id === 'fleet' && others && !s.roles.admin && !named) return `Anfragen sieht zurzeit niemand: ${s.manager ? 'Vergeben Sie die Rolle Fahrzeugverwalter' : 'Schalten Sie Verwalter ein'} oder schalten Sie den Bereich für die Administration ein.`;
+  if (id === 'rooms' && others && !s.roles.admin) return s.manager ? 'Anfragen für Räume ohne zugewiesene Person sieht zurzeit niemand.' : 'Anfragen sieht zurzeit niemand.';
+  return null;
+}
+
+/**
+ * Bereiche mal Rollen. Die Seite hängt nur an der Rolle Administration und bleibt erreichbar, auch wenn dort alles aus ist.
+ */
 export function ModulesAdmin() {
   const cur = useApi(() => api.get<State>('/api/admin/modules'), []);
+  const s = useSaver();
+  const { refresh } = useModules();
+  const [ask, setAsk] = useState<Switchable | null>(null);
+  const put = (a: Switchable, body: object, done: string) =>
+    s.save(async () => { cur.setData(await api.put<State>(`/api/admin/modules/${a.id}`, body)); refresh(); }, `${a.title}: ${done}`);
   return (
-    <>
-      <ErrorBanner error={cur.error} />
-      {cur.loading && !cur.data ? <ListSkeleton rows={2} /> : null}
-      {cur.data ? <div className="grid cols-3">{AREAS.map((a) => <AreaCard key={a.id} area={a} state={cur.data![a.id]} onChange={cur.setData} />)}</div> : null}
-    </>
+    <div className="stack">
+      <ErrorBanner error={cur.error ?? s.error} />
+      {cur.loading && !cur.data ? <ListSkeleton rows={4} /> : null}
+      {cur.data ? (
+        <div className="table-wrap area-matrix"><table className="data">
+          <thead><tr>
+            <th scope="col">Bereich</th><th scope="col">Für alle</th>
+            {ROLES.map((r) => <th key={r} scope="col">{LABEL[r]}</th>)}
+            <th scope="col">Verwalter</th><th scope="col">Weitere Einstellungen</th>
+          </tr></thead>
+          <tbody>
+            {SWITCHABLE.map((a) => {
+              const st = cur.data![a.id];
+              const warn = gap(a.id, st);
+              return (
+                <tr key={a.id} className={st.enabled ? undefined : 'area-off'}>
+                  <td role="rowheader"><div className="area-name">
+                    <span className={`tile-icon small ${a.tone}`}><Icon name={a.icon} size={18} /></span>
+                    <span><span className="title-m">{a.title}</span><span className="body-s muted">{a.desc}</span></span>
+                  </div></td>
+                  <td data-label="Für alle">
+                    <input type="checkbox" role="switch" className="switch" aria-label={`${a.title} einschalten`} checked={st.enabled} disabled={s.busy}
+                      onChange={(e) => (e.target.checked ? void put(a, { enabled: true }, 'eingeschaltet') : setAsk(a))} />
+                  </td>
+                  {ROLES.map((r) => (
+                    <td key={r} data-label={LABEL[r]}>
+                      <input type="checkbox" role="switch" className="switch" aria-label={`${a.title} für ${LABEL[r]}`} checked={st.roles[r]} disabled={s.busy || !st.enabled}
+                        onChange={(e) => void put(a, { role: r, on: e.target.checked }, `für ${LABEL[r]} ${e.target.checked ? 'eingeschaltet' : 'ausgeschaltet'}`)} />
+                    </td>
+                  ))}
+                  {a.booking ? (
+                    <td data-label="Verwalter">
+                      <input type="checkbox" role="switch" className="switch" aria-label={`${a.title} für Verwalter`} checked={!!st.manager} disabled={s.busy || !st.enabled}
+                        onChange={(e) => void put(a, { role: 'manager', on: e.target.checked }, `für Verwalter ${e.target.checked ? 'eingeschaltet' : 'ausgeschaltet'}`)} />
+                    </td>
+                  ) : <td />}
+                  <td className="area-more">
+                    {st.enabled ? <Details a={a} st={st} busy={s.busy} put={put} /> : <span className="body-s muted">Für alle aus. Daten und Einstellungen je Rolle bleiben gespeichert.</span>}
+                    {warn ? <p className="body-s area-warn" role="status"><Icon name="warning" size={16} /><span>{warn}</span></p> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
+      ) : null}
+      <section className="card stack" aria-labelledby="areas-how">
+        <h3 id="areas-how" className="title-m mt-0 mb-0">So wirken die Schalter</h3>
+        <ul className="area-notes body-m">
+          <li>Ausgeschaltet ist der Bereich für diese Rolle weg: Menüpunkt, Katalog, Startseite, Meldungen und auch die direkte Adresse. Änderungen gelten sofort.</li>
+          <li>Es zählt die höchste Rolle einer Person: Für UHD-Mitarbeitende gilt nur die Spalte UHD, für Admins nur die Spalte Administration.</li>
+          <li>Fahrzeug-, Raum- und Terminverwalter sind zusätzliche Rollen aus <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>. Für sie zählt in ihrem Bereich die Spalte Verwalter, und ihr Menüpunkt ist immer da.</li>
+          <li>Soll ein Bereich nur für Verwalter da sein, schalten Sie Mitarbeitende und UHD aus und lassen Verwalter an.</li>
+          <li>Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich sind immer da. Sie können sich hier also nicht aussperren.</li>
+        </ul>
+      </section>
+      {ask ? (
+        <Confirm title={`${ask.title} ausschalten?`} label="Ausschalten" onClose={() => setAsk(null)}
+          text="Der Bereich verschwindet sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da."
+          onYes={async () => { await put(ask, { enabled: false }, 'ausgeschaltet'); setAsk(null); }} />
+      ) : null}
+    </div>
   );
 }
 
-function AreaCard({ area, state, onChange }: { area: (typeof AREAS)[number]; state: Area; onChange: (s: State) => void }) {
-  const s = useSaver();
-  const { refresh } = useModules();
-  const [ask, setAsk] = useState(false);
-  const url = `/api/admin/modules/${area.id}`;
-  const turn = (enabled: boolean) => s.save(async () => { onChange(await api.put<State>(url, { enabled })); refresh(); }, `${area.title} ${enabled ? 'eingeschaltet' : 'ausgeschaltet'}`);
-  const menu = (sidebar: boolean) => s.save(async () => { onChange(await api.put<State>(url, { sidebar })); refresh(); }, `${area.title} ${sidebar ? 'in der Seitenleiste eingeblendet' : 'aus der Seitenleiste ausgeblendet'}`);
+function Details({ a, st, busy, put }: { a: Switchable; st: AreaState; busy: boolean; put: (a: Switchable, body: object, done: string) => Promise<unknown> }) {
+  // Links in den Bereich nur, wenn er für die eigene Rolle an ist
+  const visible = useModules().level(a.id) !== 'off';
+  const b = a.booking;
   return (
-    <section className="card stack" aria-labelledby={`mod-${area.id}`}>
-      <h3 id={`mod-${area.id}`} className="title-l row mt-0 mb-0"><Icon name={area.icon} /> {area.title}</h3>
-      <p className="body-m muted mt-0 mb-0">{area.desc}</p>
-      <ErrorBanner error={s.error} />
-      <label className="notif-switch">
-        <span className="body-m"><strong>Eingeschaltet</strong><br />
-          <span className="muted">{state.enabled ? <>Alle können die <Link to={area.to}>{area.title}</Link> nutzen.</> : 'Niemand sieht den Bereich, auch Sie selbst nicht. Die Daten bleiben gespeichert.'}</span></span>
-        <input type="checkbox" role="switch" className="switch" aria-label={`${area.title} einschalten`} checked={state.enabled} disabled={s.busy}
-          onChange={(e) => (e.target.checked ? void turn(true) : setAsk(true))} />
-      </label>
-      {state.enabled ? <>
-        <label className="notif-switch">
-          <span className="body-m"><strong>In der Seitenleiste zeigen</strong><br />
-            <span className="muted">{state.sidebar ? 'Der Menüpunkt ist bei allen da.' : 'Kein Menüpunkt, der Bereich steht nur im Katalog unter „Buchungen“.'}</span></span>
-          <input type="checkbox" role="switch" className="switch" aria-label={`${area.title} in der Seitenleiste zeigen`} checked={state.sidebar} disabled={s.busy}
-            onChange={(e) => void menu(e.target.checked)} />
-        </label>
-        <hr />
-        <div className="row between">
-          <h4 className="title-m mt-0 mb-0">{area.role ? `Rolle ${area.role.name}` : 'Verwaltung'}</h4>
-          {area.role ? <Link className="btn tonal small" to="/admin/rollen" aria-label={`Rolle ${area.role.name} vergeben`}>Rolle vergeben</Link> : null}
-          {area.managed ? <Link className="btn tonal small" to={area.managed.to}>{area.managed.label}</Link> : null}
-        </div>
-        {area.managed ? <p className="body-m mt-0 mb-0">{area.managed.text}</p> : null}
-        {!area.role ? null : state.managers?.length ? (
-          <ul className="side-list">{state.managers.map((p) => <li key={p.sub}><strong>{p.name}</strong> <span className="body-s muted">{p.username}</span></li>)}</ul>
-        ) : <p className="body-m mt-0 mb-0">Noch niemand hat diese Rolle, Anfragen gehen an die Administration.</p>}
-      </> : null}
-      {ask ? (
-        <Confirm title={`${area.title} ausschalten?`} label="Ausschalten" onClose={() => setAsk(false)}
-          text="Menüpunkt, Katalogeintrag, Seiten und Meldungen verschwinden sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da."
-          onYes={async () => { await turn(false); setAsk(false); }} />
+    <>
+      {b ? (
+        <label className="checkbox"><input type="checkbox" checked={!!st.sidebar} disabled={busy}
+          onChange={(e) => void put(a, { sidebar: e.target.checked }, e.target.checked ? 'Menüpunkt eingeblendet' : 'Menüpunkt ausgeblendet')} />
+          <span>Menüpunkt für alle <span className="muted">(sonst nur im Katalog)</span></span></label>
       ) : null}
-    </section>
+      {a.id === 'links' ? (
+        <label className="checkbox"><input type="checkbox" checked={!!st.uhdEdits} disabled={busy || !st.roles['first-level']}
+          onChange={(e) => void put(a, { uhdEdits: e.target.checked }, e.target.checked ? 'UHD darf bearbeiten' : 'UHD darf nur ansehen')} />
+          <span>UHD darf Links bearbeiten <span className="muted">(Admins immer)</span></span></label>
+      ) : null}
+      {b ? (
+        <span className="body-s"><span className="muted">{b.role.name}: {st.managers?.length ? st.managers.map((p) => p.name).join(', ') : 'noch niemand'}.</span>{' '}
+          <Link to="/admin/rollen">Rolle vergeben</Link>{b.settings && visible ? <> · <Link to={b.settings.to}>{b.settings.label}</Link></> : null}</span>
+      ) : null}
+    </>
   );
 }

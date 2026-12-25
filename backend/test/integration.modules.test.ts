@@ -21,8 +21,11 @@ const ROLE = { anna: 'user', ben: 'user', kim: 'user', uhd: 'first-level', admin
 type Who = keyof typeof ROLE;
 const SUB = Object.fromEntries(Object.keys(ROLE).map((w) => [w, randomUUID()])) as Record<Who, string>;
 const sub = (w: Who) => SUB[w];
-const states = (fleet: string, rooms: string, appointments = 'use') => ({
-  fleet: { level: fleet, sidebar: fleet !== 'off' }, rooms: { level: rooms, sidebar: rooms !== 'off' }, appointments: { level: appointments, sidebar: true },
+/** named = Bereiche, für die die Person die Verwalterrolle hat */
+const states = (fleet: string, rooms: string, appointments = 'use', links = 'use', named: string[] = []) => ({
+  // Buchungen stehen ohne Zutun nur im Katalog, außer für ihre Verwalter
+  ...Object.fromEntries(Object.entries({ fleet, rooms, appointments }).map(([a, level]) => [a, { level, sidebar: named.includes(a), manager: named.includes(a) }])),
+  links: { level: links, sidebar: true, manager: false }, ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])),
 });
 const HOUR = 3_600_000;
 /** volle Stunden ab jetzt */
@@ -83,9 +86,9 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
   });
 
   it('Zuständige bestimmt nur die Administration; der UHD hat keine Sonderrechte', async () => {
-    expect((await call('kim', 'GET', '/api/modules')).body).toEqual(states('manage', 'use'));
-    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual(states('use', 'use', 'manage'));
-    expect((await call('admin', 'GET', '/api/me')).body['modules']).toEqual(states('manage', 'manage', 'manage'));
+    expect((await call('kim', 'GET', '/api/modules')).body).toEqual(states('manage', 'use', 'use', 'use', ['fleet']));
+    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual(states('use', 'use', 'manage', 'manage'));
+    expect((await call('admin', 'GET', '/api/me')).body['modules']).toEqual(states('manage', 'manage', 'manage', 'manage'));
     for (const w of ['anna', 'kim', 'uhd'] as const) {
       expect((await call(w, 'GET', '/api/admin/modules')).status).toBe(403);
       expect((await call(w, 'PUT', '/api/admin/modules/fleet', { enabled: false })).status).toBe(403);
@@ -103,13 +106,71 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     const put = (body: object, who: Who = 'admin') => call(who, 'PUT', '/api/admin/modules/fleet', body);
     expect((await put({ sidebar: false }, 'kim')).status).toBe(403);
     expect((await put({})).status).toBe(400);
+    expect((await call('admin', 'GET', '/api/admin/modules')).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
+    expect((await put({ sidebar: true })).body['fleet']).toMatchObject({ sidebar: true });
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: true, manager: false });
     expect((await put({ sidebar: false })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
-    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: false });
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: false, manager: false });
     expect((await call('anna', 'GET', '/api/fleet/mine')).status).toBe(200);
     // Aus- und Einschalten ändert daran nichts
     await put({ enabled: false });
     expect((await put({ enabled: true })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
-    expect((await put({ sidebar: true })).body['fleet']).toMatchObject({ sidebar: true });
+    expect((await call('admin', 'PUT', '/api/admin/modules/links', { sidebar: false })).status).toBe(400);
+  });
+
+  it('je Rolle: es zählt die höchste, Zuständige behalten ihren Bereich, der Schalter bleibt erreichbar', async () => {
+    const role = (area: string, r: string, on: boolean) => call('admin', 'PUT', `/api/admin/modules/${area}`, { role: r, on });
+    const status = async (who: Who, url: string) => (await call(who, 'GET', url)).status;
+    const v = await newVehicle();
+    await call('ben', 'POST', '/api/fleet/requests', request(v, 900, 901));
+    expect((await bell('kim')).some((n) => n.kind === 'fleet_request')).toBe(true);
+    expect((await call('kim', 'PUT', '/api/admin/modules/fleet', { role: 'user', on: false })).status).toBe(403);
+
+    expect((await role('fleet', 'user', false)).body['fleet']).toMatchObject({ enabled: true, roles: { user: false, 'first-level': true, admin: true } });
+    expect([await status('anna', '/api/fleet/mine'), await status('uhd', '/api/fleet/mine'), await status('kim', '/api/fleet/manage')]).toEqual([404, 200, 200]);
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(v, 902, 903))).status).toBe(404);
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'off', sidebar: false, manager: false });
+
+    // Die Administration schaltet sich selbst aus und wieder ein; die Verwalterrolle lässt sich weiter vergeben
+    await role('fleet', 'admin', false);
+    expect([await status('admin', '/api/fleet/manage'), await status('admin', '/api/admin/modules')]).toEqual([404, 200]);
+    expect((await call('admin', 'GET', '/api/admin/users/status')).body['moduleRoles']).toEqual(['fleet', 'rooms', 'appointments']);
+    expect((await grant('fleet', true)).status).toBe(200);
+    // Für alle aus schlägt die Zuständigkeit, die Rollen bleiben gespeichert
+    await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: false });
+    expect(await status('kim', '/api/fleet/manage')).toBe(404);
+    expect((await bell('kim')).some((n) => n.kind.startsWith('fleet_'))).toBe(false);
+    expect((await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: true })).body['fleet'].roles).toEqual({ user: false, 'first-level': true, admin: false });
+    await role('fleet', 'admin', true);
+    await role('fleet', 'user', true);
+    expect(await status('anna', '/api/fleet/mine')).toBe(200);
+  });
+
+  it('Meldungen eines Bereichs verschwinden nur bei der betroffenen Rolle', async () => {
+    await pool.query(`INSERT INTO notifications (recipient_sub, kind, message, link, module) SELECT s, 'rooms_changed', $2, '/raeume', 'rooms' FROM unnest($1::text[]) AS s`, [[sub('ben'), sub('uhd')], `Raum ${run}`]);
+    const has = async (who: Who) => (await bell(who)).some((n) => n.message === `Raum ${run}`);
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { role: 'user', on: false });
+    expect([await has('ben'), await has('uhd')]).toEqual([false, true]);
+    await call('ben', 'POST', '/api/notifications/delete', { all: true });
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { role: 'user', on: true });
+    expect(await has('ben')).toBe(true);
+  });
+
+  it.each([
+    ['stats', [['GET', '/api/stats'], ['GET', '/api/stats/export.xml'], ['GET', '/api/forecast']]],
+    ['assistant', [['GET', '/api/assistant?q=drucker'], ['GET', '/api/assistant/articles']]],
+    ['feedback', [['POST', '/api/portal-feedback', { mood: 'good', message: 'Test' }]]],
+    ['links', [['GET', '/api/links'], ['POST', '/api/links', { title: 'x', url: 'https://x.example' }]]],
+  ] as const)('%s: für den UHD aus, sonst unverändert', async (area, routes) => {
+    const set = (on: boolean) => call('admin', 'PUT', `/api/admin/modules/${area}`, { role: 'first-level', on });
+    const codes = async (who: Who) => Promise.all(routes.map(async ([m, url, body]) => (await raw(who, m, url, body)).statusCode));
+    await set(false);
+    try {
+      expect(await codes('uhd')).toEqual(routes.map(() => 404));
+      expect((await codes('admin')).every((c) => c < 300)).toBe(true);
+      expect((await codes('anna'))[0]).toBeLessThan(300);
+    } finally { await set(true); }
+    expect((await codes('uhd')).every((c) => c < 300)).toBe(true);
   });
 
   it('Fahrauftrag von der Anfrage bis zur Rückgabe', async () => {
@@ -248,8 +309,8 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
         ['GET', `/api/fleet/files/${id}`], ['POST', '/api/fleet/vehicles'], ['POST', `/api/fleet/trips/${id}/cancel`],
         ['GET', `/api/rooms?from=${at(1)}&to=${at(2)}`], ['GET', '/api/rooms/mine'], ['GET', '/api/rooms/requests'], ['POST', '/api/rooms/bookings'], ['POST', '/api/rooms/list'],
       ] as const) expect((await call(w, method, url, method === 'POST' ? {} : undefined)).status, `${w} ${method} ${url}`).toBe(404);
-      expect((await call(w, 'GET', '/api/me')).body['modules']).toEqual(states('off', 'off', w === 'admin' || w === 'uhd' ? 'manage' : 'use'));
-      expect((await call(w, 'GET', '/api/tickets/summary')).body['modules']).toEqual(states('off', 'off', w === 'admin' || w === 'uhd' ? 'manage' : 'use'));
+      expect((await call(w, 'GET', '/api/me')).body['modules']).toEqual(states('off', 'off', ...(w === 'admin' || w === 'uhd' ? ['manage', 'manage'] : [])));
+      expect((await call(w, 'GET', '/api/tickets/summary')).body['modules']).toEqual(states('off', 'off', ...(w === 'admin' || w === 'uhd' ? ['manage', 'manage'] : [])));
       expect((await bell(w)).filter((n) => /^(fleet|rooms)_/.test(n.kind))).toEqual([]);
     }
     expect(await unread()).toBeLessThan(before);
@@ -269,7 +330,7 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     for (const w of ['ben', 'kim', 'uhd'] as const) expect((await call(w, 'POST', '/api/rooms/list', body())).status).toBe(403);
     const mk = async (x: object) => (await call('admin', 'POST', '/api/rooms/list', x)).body['id'] as string;
     const [ra, rb] = [await mk(a), await mk(b)];
-    expect((await call('ben', 'GET', '/api/modules')).body).toEqual(states('use', 'manage'));
+    expect((await call('ben', 'GET', '/api/modules')).body).toEqual(states('use', 'manage', 'use', 'use', ['rooms']));
 
     const book = async (who: Who, room_id: string, from: number) =>
       (await call(who, 'POST', '/api/rooms/bookings', { room_id, title: 'Thema', starts_at: at(from), ends_at: at(from + 1) })).body as { id: string; status: string };
@@ -311,21 +372,98 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await call('admin', 'POST', `/api/rooms/bookings/${ba.id}/cancel`, {})).status).toBe(200);
   });
 
-  it('Rolle Fahrzeugverwaltung: zusätzlich zur Portal-Rolle, ohne weitere Rechte', async () => {
+  it('Rolle Fahrzeugverwalter: zusätzlich zur Portal-Rolle, ohne weitere Rechte', async () => {
     const list = async (role: string) => (await call('admin', 'GET', `/api/admin/users?role=${role}`)).body;
-    expect((await grant('rooms', true, 'uhd')).status).toBe(400);
+    expect((await grant('links', true, 'uhd')).status).toBe(400);
     expect((await grant('fleet', true, 'anna')).body).toMatchObject({ changed: true });
-    expect((await call('anna', 'GET', '/api/modules')).body).toEqual(states('manage', 'use'));
+    expect((await call('anna', 'GET', '/api/modules')).body).toEqual(states('manage', 'use', 'use', 'use', ['fleet']));
     expect((await list('fleet'))['items'].map((u: { id: string }) => u.id).sort()).toEqual([sub('kim'), sub('anna')].sort());
     for (const url of ['/api/admin/users', '/api/support/users', '/api/support/tickets']) expect((await call('anna', 'GET', url)).status).toBe(403);
     // ausgeschalteter Bereich: Rolle weder sichtbar noch vergebbar, danach wieder da
     await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: false });
-    expect((await list('all'))['items'].every((u: { moduleRoles: string[] }) => !u.moduleRoles.length)).toBe(true);
+    expect((await list('all'))['items'].every((u: { moduleRoles: string[] }) => !u.moduleRoles.includes('fleet'))).toBe(true);
     expect((await grant('fleet', false, 'anna')).status).toBe(404);
     await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: true });
     expect((await call('anna', 'GET', '/api/modules')).body['fleet']['level']).toBe('manage');
     expect((await grant('fleet', false, 'anna')).status).toBe(200);
     expect((await call('anna', 'GET', '/api/modules')).body['fleet']['level']).toBe('use');
+  });
+
+  it('nur für Verwalter: Mitarbeitende und UHD sehen nichts, Verwalter arbeiten weiter', async () => {
+    const role = (area: string, r: string, on: boolean) => call('admin', 'PUT', `/api/admin/modules/${area}`, { role: r, on });
+    const status = async (who: Who, url: string) => (await call(who, 'GET', url)).status;
+    const calendar = `/api/appointments/calendar?from=${at(0).slice(0, 10)}`;
+    expect((await role('links', 'manager', false)).status).toBe(400);
+    // Zuweisungen zu Räumen aus früheren Tests aufheben
+    for (const w of ['kim', 'uhd'] as const) await grant('rooms', false, w);
+    for (const m of ['rooms', 'appointments']) expect((await grant(m, true)).body).toMatchObject({ changed: true });
+    const areas = ['fleet', 'rooms', 'appointments'];
+    for (const a of areas) for (const r of ['user', 'first-level']) await role(a, r, false);
+    expect((await call('kim', 'GET', '/api/modules')).body).toEqual(states('manage', 'manage', 'manage', 'use', areas));
+    expect([await status('kim', '/api/fleet/manage'), await status('kim', '/api/rooms/requests'), await status('kim', calendar)]).toEqual([200, 200, 200]);
+    // Einstellungen, Tickets und Konten gehören nicht dazu
+    for (const url of ['/api/appointments/settings', '/api/support/tickets', '/api/support/users', '/api/admin/modules']) expect(await status('kim', url), url).toBe(403);
+    for (const w of ['ben', 'uhd'] as const) {
+      expect([await status(w, '/api/fleet/mine'), await status(w, '/api/rooms/mine'), await status(w, '/api/appointments'), await status(w, calendar)]).toEqual([404, 404, 404, 404]);
+    }
+    // Schalter „Verwalter“ aus: Es zählt wieder nur die Rolle im Portal, die Vergabe bleibt gespeichert
+    expect((await role('appointments', 'manager', false)).body['appointments']).toMatchObject({ manager: false, managers: [{ sub: sub('kim') }] });
+    expect([await status('kim', calendar), await status('kim', '/api/fleet/manage')]).toEqual([404, 200]);
+    await role('appointments', 'manager', true);
+    expect(await status('kim', calendar)).toBe(200);
+    for (const a of areas) for (const r of ['user', 'first-level']) await role(a, r, true);
+    for (const m of ['rooms', 'appointments']) await grant(m, false);
+    expect(await status('kim', calendar)).toBe(403);
+  });
+
+  it('Raumverwalter: Rolle und Zuweisung gehören zusammen', async () => {
+    const room = { name: `Raum ${randomUUID().slice(0, 8)}`, seats: 6, needs_approval: true };
+    const id = (await call('admin', 'POST', '/api/rooms/list', room)).body['id'] as string;
+    const state = async () => (await call('ben', 'GET', '/api/modules')).body['rooms'];
+    const assign = (...who: Who[]) => call('admin', 'PUT', `/api/rooms/list/${id}`, { ...room, managers: who.map(sub) });
+    const managed = async () => ((await call('ben', 'GET', `/api/rooms?from=${at(1)}&to=${at(2)}`)).body['rooms'] as { id: string; manage: boolean }[]).filter((r) => r.manage).map((r) => r.id);
+    // Rolle ohne Raum: Bereich ja, aber kein Raum
+    await grant('rooms', true, 'ben');
+    expect([(await state()).level, await managed()]).toEqual(['manage', []]);
+    await grant('rooms', false, 'ben');
+    // Zuweisung bringt die Rolle mit, die letzte nimmt sie wieder
+    await assign('ben');
+    expect([await state(), await managed()]).toEqual([{ level: 'manage', sidebar: true, manager: true }, [id]]);
+    expect((await call('admin', 'GET', '/api/admin/users?role=rooms')).body['items'].find((u: { id: string }) => u.id === sub('ben'))).toMatchObject({ moduleRoles: ['rooms'] });
+    await assign();
+    expect(await state()).toEqual({ level: 'use', sidebar: false, manager: false });
+    // Rolle entziehen hebt auch die Zuweisung auf
+    await assign('ben');
+    expect((await grant('rooms', false, 'ben')).body).toMatchObject({ changed: true });
+    expect([(await state()).level, await managed()]).toEqual(['use', []]);
+    // Verwalter aus: auch die eigenen Räume lassen sich nicht mehr verwalten, Anfragen gehen an die Administration
+    await assign('ben');
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { role: 'manager', on: false });
+    expect([(await state()).level, await managed()]).toEqual(['use', []]);
+    await call('uhd', 'POST', '/api/rooms/bookings', { room_id: id, title: 'Thema', starts_at: at(70), ends_at: at(71) });
+    const asked = async (who: Who) => (await bell(who)).some((n) => n.kind === 'rooms_request' && n.message.includes(room.name));
+    expect([await asked('ben'), await asked('admin')]).toEqual([false, true]);
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { role: 'manager', on: true });
+    expect(await managed()).toEqual([id]);
+    // Raum gelöscht: ohne weiteren Raum endet auch die Rolle
+    const empty = (await call('admin', 'POST', '/api/rooms/list', { ...room, name: `${room.name} b`, managers: [sub('uhd')] })).body['id'] as string;
+    expect((await call('uhd', 'GET', '/api/modules')).body['rooms'].level).toBe('manage');
+    await call('admin', 'POST', `/api/rooms/list/${empty}/delete`, {});
+    expect((await call('uhd', 'GET', '/api/modules')).body['rooms']).toMatchObject({ manager: false });
+  });
+
+  it('Terminverwalter bekommt neue Termine gemeldet und darf absagen', async () => {
+    const booking = (await pool.query<{ id: string }>(`INSERT INTO appointments (booked_by_sub, booked_by_name, topic, starts_at, ends_at) VALUES ($1, 'Ben', $2, $3, $4) RETURNING id`,
+      [sub('ben'), `Thema ${run}`, at(80), at(81)])).rows[0]!.id;
+    const cancel = (who: Who) => call(who, 'POST', `/api/appointments/${booking}/cancel`, {});
+    expect((await cancel('kim')).status).toBe(404);
+    await grant('appointments', true);
+    const other = (await pool.query<{ id: string }>(`INSERT INTO appointments (booked_by_sub, booked_by_name, topic, starts_at, ends_at) VALUES ($1, 'Ben', 'x', $2, $3) RETURNING id`, [sub('ben'), at(90), at(91)])).rows[0]!.id;
+    await call('ben', 'POST', `/api/appointments/${other}/cancel`, {});
+    expect((await bell('kim')).some((n) => n.kind === 'appointment_cancelled')).toBe(true);
+    expect((await cancel('kim')).status).toBe(200);
+    expect((await bell('ben'))[0]).toMatchObject({ kind: 'appointment_cancelled' });
+    await grant('appointments', false);
   });
 
   it('Auskunft, Kontolöschung und Aufbewahrungsfrist', async () => {
