@@ -10,7 +10,12 @@ export interface Me {
   roles: Role[];
   /** Recht auf die Seite „Links“ */
   links: LinkLevel;
+  /** Fahrzeuge und Räume: ausgeschaltet, benutzen oder verwalten */
+  modules?: ModuleLevels;
 }
+export type ModuleId = 'fleet' | 'rooms';
+export type ModuleLevel = 'off' | 'use' | 'manage';
+export type ModuleLevels = Record<ModuleId, ModuleLevel>;
 
 export type LinkLevel = 'none' | 'read' | 'write';
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }

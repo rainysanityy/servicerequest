@@ -80,6 +80,17 @@ server {
     proxy_pass http://srp_backend;
   }
 
+  # ---------------- Fahraufträge: PDFs und Fotos hochladen (Dateien bis 8 MB, als Base64) ----
+  location ^~ /api/fleet/files {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    limit_req zone=api burst=60 nodelay;
+    client_max_body_size 12m;
+    limit_except GET POST { deny all; }
+    proxy_read_timeout 60s;
+    proxy_pass http://srp_backend;
+  }
+
   # ---------------- API ------------------------------------------------------
   location /api/ {
     include /etc/nginx/snippets/security-headers.conf;
@@ -153,7 +164,7 @@ server {
   # ---------------- SPA ----------------------------------------------------
   location / {
     include /etc/nginx/snippets/security-headers.conf;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'; upgrade-insecure-requests" always;
     limit_req zone=web burst=200 nodelay;
     limit_except GET HEAD { deny all; }
     proxy_pass http://srp_frontend;

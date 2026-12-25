@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
+import type { ModuleLevels } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
@@ -11,6 +12,7 @@ import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
 import { Assistant, openAssistant } from './Assistant';
 import { EasterEgg } from './EasterEgg';
+import { ModulesProvider, useModules } from './Modules';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -22,13 +24,14 @@ function useNav(): NavEntry[] {
   const [approvals, setApprovals] = useState(0);
   const [approverRequests, setApproverRequests] = useState(0);
   const { unread } = useNotifications();
+  const { levels, setLevels } = useModules();
   useEffect(() => {
     let alive = true;
-    api.get<{ approvals_pending?: string; approver_requests?: string }>('/api/tickets/summary')
-      .then((r) => { if (alive) { setApprovals(Number(r.approvals_pending ?? 0)); setApproverRequests(Number(r.approver_requests ?? 0)); } })
+    api.get<{ approvals_pending?: string; approver_requests?: string; modules?: ModuleLevels }>('/api/tickets/summary')
+      .then((r) => { if (alive) { if (r.modules) setLevels(r.modules); setApprovals(Number(r.approvals_pending ?? 0)); setApproverRequests(Number(r.approver_requests ?? 0)); } })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [pathname, unread]);
+  }, [pathname, unread, setLevels]);
   const items: NavEntry[] = [
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
@@ -36,6 +39,10 @@ function useNav(): NavEntry[] {
     { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
   if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
+  const areas: NavEntry[] = [];
+  if (levels.fleet !== 'off') areas.push({ to: '/fahrzeuge', label: 'Fahrzeuge', icon: 'car' });
+  if (levels.rooms !== 'off') areas.push({ to: '/raeume', label: 'Räume', icon: 'door' });
+  items.splice(items.length - 1, 0, ...areas);
   if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
@@ -193,7 +200,7 @@ function CommandBar() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return <NotificationsProvider><Shell>{children}</Shell></NotificationsProvider>;
+  return <NotificationsProvider><ModulesProvider><Shell>{children}</Shell></ModulesProvider></NotificationsProvider>;
 }
 
 function Shell({ children }: { children: ReactNode }) {

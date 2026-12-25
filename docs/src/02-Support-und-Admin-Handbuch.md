@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -30,6 +30,9 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
 | Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte vergeben |
+| Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
+| Fahrzeuge bzw. Räume verwalten | nur wenn eingetragen | nur wenn eingetragen | ✓ |
+| Fahrzeuge und Räume ein- und ausschalten, Zuständige festlegen | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
@@ -216,6 +219,34 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 
 Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
 
+## Fahraufträge verwalten (KFZ-Stelle)
+
+Verwalten dürfen die Personen, die unter **Admin → Fahrzeuge & Räume** eingetragen sind, und die Administration. Die Rolle UHD allein genügt nicht.
+
+| Seite | Zweck |
+|---|---|
+| **Übersicht** | Überfällige Rückgaben, offene Anfragen, fehlende Unterlagen, wer gerade welches Fahrzeug hat, Prüftermine (HU, UVV) der nächsten 30 Tage |
+| **Fahraufträge** | Anfragen freigeben oder ablehnen, Aufträge für andere anlegen, Fahrzeug ausgeben und zurücknehmen |
+| **Belegung** | Fahrten und Sperren je Fahrzeug über zwei Wochen |
+| **Bestand** | Fahrzeuge mit Bildern, Stellplatz, Schlüssel, Kilometerstand, Prüfterminen und Verlauf |
+| **Schäden** | Melden, mit Fotos belegen, bis zur Reparatur verfolgen |
+| **Sperren** | Fahrzeug für einen Zeitraum oder bis auf Weiteres sperren |
+
+Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → PDF liegt vor → *Unterwegs* → *Zurück*.
+
+- **Ausgeben** geht erst, wenn der Fahrauftrag als PDF hinterlegt ist. Kilometerstand und Tank werden festgehalten; dass der Führerschein geprüft und Schlüssel samt Papieren übergeben sind, muss die KFZ-Stelle bestätigen.
+- **Zurücknehmen** übernimmt den Kilometerstand in den Bestand. Ein neuer Schaden lässt sich direkt anschließend erfassen.
+- Doppelte Buchungen und Buchungen in einer Sperre lehnt der Server ab.
+- Dateien: PDF, JPG, PNG und WebP bis 8 MB. Große Fotos verkleinert der Browser vor dem Hochladen.
+- Ein Fahrzeug mit Verlauf wird nicht gelöscht, sondern **ausgemustert** (Haken *Im Bestand* entfernen).
+
+## Räume verwalten (Raumverwaltung)
+
+- **Räume verwalten:** Räume mit Ort, Plätzen und Ausstattung anlegen. *Buchungen müssen bestätigt werden* legt fest, ob ein Raum sofort gebucht oder erst angefragt wird.
+- **Anfragen:** Buchungen bestätigen oder mit Grund ablehnen.
+- Im Belegungsplan sieht die Raumverwaltung Anlass und Person und kann jede Buchung ändern oder stornieren; die Person bekommt eine Meldung.
+- Serientermine gibt es nicht.
+
 ## Lager der Admin-Werkbank
 
 Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
@@ -328,10 +359,20 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 | Gruppe | Bereiche |
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
-| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
+| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen · Fahrzeuge & Räume |
 | **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
+
+## Fahrzeuge & Räume ein- und ausschalten
+
+Unter **Admin → Fahrzeuge & Räume** hat jeder der beiden Bereiche einen eigenen Schalter *Für alle sichtbar*. Nach der Einrichtung sind beide eingeschaltet.
+
+**Ausgeschaltet** sieht den Bereich niemand mehr, auch die Administration nicht: Menüpunkt, Seiten, Zähler und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*, die Statistik zählt den Bereich nicht mit. Die Daten bleiben gespeichert und sind nach dem Einschalten wieder da.
+
+Erhalten bleiben auch ausgeschaltet: diese Einstellungsseite, die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Dieses Handbuch und das Benutzerhandbuch beschreiben die Bereiche unabhängig vom Schalter.
+
+Darunter tragen Sie die Zuständigen ein: die **KFZ-Stelle** und die **Raumverwaltung**. Auswählbar ist, wer sich schon einmal angemeldet hat. Ist niemand eingetragen, gehen Anfragen an die Administration.
 
 ## Übersicht
 
@@ -632,6 +673,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
+| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Bereich ein- oder ausgeschaltet, Zuständige geändert |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

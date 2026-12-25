@@ -160,6 +160,9 @@ function kindIcon(kind: string): { icon: string; tone: string } {
   if (kind === 'new_urgent') return { icon: 'flame', tone: 'warn' };
   if (kind === 'merged') return { icon: 'copy', tone: 'neutral' };
   if (kind.startsWith('delegation_')) return { icon: 'group', tone: 'info' };
+  if (kind.endsWith('_approved')) return { icon: 'check', tone: 'good' };
+  if (kind.startsWith('fleet_')) return { icon: 'car', tone: 'info' };
+  if (kind.startsWith('rooms_')) return { icon: 'door', tone: 'info' };
   if (kind.startsWith('status_')) return { icon: 'refresh', tone: 'info' };
   return { icon: 'notifications', tone: 'info' };
 }
@@ -168,6 +171,8 @@ function kindIcon(kind: string): { icon: string; tone: string } {
 function accountTopic(kind: string): string {
   if (kind.startsWith('approver_')) return 'Abteilungsleitung';
   if (kind.startsWith('delegation_')) return 'Vertretung für Freigaben';
+  if (kind.startsWith('fleet_')) return 'Fahrzeuge';
+  if (kind.startsWith('rooms_')) return 'Räume';
   return 'Portal';
 }
 

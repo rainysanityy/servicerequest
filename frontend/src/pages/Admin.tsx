@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
 import { LinksAccessAdmin } from './AdminLinks';
+import { ModulesAdmin } from './AdminModules';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
 import { RequestFormBody } from './RequestForm';
@@ -1523,6 +1524,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
     { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
     { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
+    { to: '/admin/bereiche', label: 'Fahrzeuge & Räume', icon: 'car', desc: 'Fahraufträge und Raumbuchung ein- oder ausschalten und Zuständige festlegen.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
@@ -1572,6 +1574,7 @@ export default function Admin() {
           <Route path="dokumente" element={<DocumentsAdmin />} />
           <Route path="pilot" element={<div className="admin-cols wide-first"><PilotAdmin /><PortalFeedbackAdmin /></div>} />
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
+          <Route path="bereiche" element={<ModulesAdmin />} />
           <Route path="rollen" element={<UsersAdmin />} />
           <Route path="links" element={<LinksAccessAdmin />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />

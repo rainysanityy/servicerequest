@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.13"
+version: "1.14"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -32,7 +32,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 |---|---|
 | Rechtmäßigkeit, Transparenz | Rechtsgrundlagen (Kap. 3), Datenschutzhinweis (Anhang), Betriebsvereinbarung |
 | Zweckbindung | Daten ausschließlich zur Bearbeitung von IT-Anfragen und zur IT-Sicherheit; **keine Leistungs- oder Verhaltenskontrolle** |
-| Datenminimierung | Nur Token-Basisdaten, Formulare mit notwendigen Feldern, keine Datei-Uploads, kein Tracking |
+| Datenminimierung | Nur Token-Basisdaten, Formulare mit notwendigen Feldern, keine Datei-Uploads an Tickets, kein Tracking |
 | Richtigkeit | Name/E-Mail werden bei jeder Anmeldung aus dem zentralen IdP aktualisiert |
 | Speicherbegrenzung | Automatische Anonymisierung und Löschung (Kap. 6) |
 | Integrität & Vertraulichkeit | TOM (Kap. 9), Informationssicherheitskonzept |
@@ -49,6 +49,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Z3 | Nachvollziehbarkeit von Freigaben und Berechtigungsvergaben (Revisionssicherheit, IT-Compliance) |
 | Z4 | Gewährleistung der Informationssicherheit (Authentisierung, Zugriffskontrolle, Protokollierung, Missbrauchserkennung) |
 | Z5 | Steuerung des IT-Service (SLA-Fristen, aggregierte Kennzahlen **ohne** Personenbezug zu Bearbeitenden) |
+| Z6 | Verwaltung von Dienstfahrzeugen (Buchung, Ausgabe, Rückgabe, Schäden) und Buchung von Besprechungsräumen, sofern der jeweilige Bereich eingeschaltet ist |
 
 ## Betroffene Personen
 
@@ -80,6 +81,9 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Bestätigung der Datenschutzerklärung | bestätigte Version und Zeitpunkt je Konto; Audit-Eintrag | Klick der Person beim ersten Login | Z3 (Nachweis der Information nach Art. 13) |
 | Vertretung bei Freigaben | E-Mail-Adressen der freigebenden Person und der Vertretung, Zeitraum | Eintrag der freigebenden Person | Z3 |
 | Lagerausgabe (nur bei Kopplung mit der Admin-Werkbank) | Name der empfangenden Person, bei Ausgabe an die anfragende Person zusätzlich deren Keycloak-ID und Anmeldename; Ticketnummer, Artikel bzw. Seriennummer, Menge, Notiz, Anmeldename der ausgebenden Person | UHD / Administration | Z1, Z3 |
+| Fahraufträge (abschaltbar) | Fahrer/in (Name, bei eigener Buchung Keycloak-ID), Abteilung, Ziel, Zweck, Zeitraum, Personenzahl, Kilometer- und Tankstand, Bemerkungen, Fahrauftrag als PDF; bei Schäden meldende Person, Beschreibung und Fotos. Der Führerschein wird bei der Ausgabe nur vorgezeigt; das Portal speichert weder Kopie noch Nummer | Eingabe der Person / KFZ-Stelle | Z6 |
+| Raumbuchungen (abschaltbar) | buchende Person (Name, Keycloak-ID), Raum, Zeitraum, Anlass, Personenzahl, Bemerkung | Eingabe der Person | Z6 |
+| Zuständige für Fahrzeuge und Räume | Keycloak-ID der eingetragenen Personen | Administration | Z4 |
 | Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
@@ -95,6 +99,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
+| KFZ-Stelle bzw. Raumverwaltung (namentlich eingetragene Personen, dazu die Administration) | alle Fahraufträge, Fahrzeuge, Schäden und Dateien bzw. alle Raumbuchungen mit Person und Anlass |
 | Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
@@ -114,6 +119,7 @@ Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet te
 | Nachweis von Freigaben/Berechtigungen (Z3) | Art. 6 Abs. 1 lit. c DSGVO (soweit gesetzliche Nachweis-/Aufbewahrungspflichten bestehen), im Übrigen lit. f | IT-Compliance, Revision, Sicherheitsanforderungen (z. B. Art. 32 DSGVO) |
 | Sicherheitsprotokollierung, Authentisierung (Z4) | Art. 6 Abs. 1 lit. c i. V. m. Art. 32 DSGVO; Art. 6 Abs. 1 lit. f DSGVO | Gewährleistung der Sicherheit der Verarbeitung, Erkennung von Missbrauch |
 | Aggregierte Service-Kennzahlen (Z5) | Art. 6 Abs. 1 lit. f DSGVO | Steuerung des IT-Service; nur aggregiert |
+| Fahraufträge und Raumbuchung (Z6) | Art. 6 Abs. 1 lit. f DSGVO, ggf. Betriebsvereinbarung | Berechtigtes Interesse an geordneter Nutzung, Haftung und Verkehrssicherheit der Dienstfahrzeuge sowie an der Raumplanung |
 | Feedback zum Portal, Zufriedenheitsbewertung | Art. 6 Abs. 1 lit. f DSGVO | Verbesserung des Portals und des IT-Service; Angabe freiwillig, Feedback auch ohne Namen |
 | Speicherung der Darstellungspräferenz | § 25 Abs. 2 Nr. 2 TDDDG; Art. 6 Abs. 1 lit. f DSGVO | Unbedingt erforderlich für die gewünschte Darstellung |
 
@@ -138,7 +144,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Minimale Token-Claims | Nur `sub`, Benutzername, Name, E-Mail, Rollen; keine weiteren Attribute (Abteilung, Kostenstelle) werden aus dem IdP übernommen |
 | Rollenabhängige Sichten | Nutzende sehen nur eigene Tickets; interne Notizen und E-Mail-Adressen nur für Support; Begünstigte eines Gruppenantrags sehen nur Status und ihren eigenen Eintrag |
 | Benachrichtigungen ohne E-Mail | Hinweise nur im Portal (optional als Browser-Hinweis auf dem eigenen Gerät); kein Mailversand, Meldungen enthalten nur Ticketnummer, Titel und Ereignis; jede Person kann eigene Meldungen jederzeit löschen |
-| Keine Datei-Uploads | Verhindert unkontrollierte Ablage von Dokumenten (Screenshots mit Fremddaten) |
+| Keine Datei-Uploads an Tickets | Verhindert unkontrollierte Ablage von Dokumenten (Screenshots mit Fremddaten). Dateien gibt es nur bei Fahraufträgen (PDF), Fahrzeugen und Schäden (Bilder, PDF) |
+| Buchungen anderer nur als *belegt* | Mitarbeitende sehen bei Fahrzeugen und Räumen nur, ob etwas frei ist, nicht von wem und wofür; Namen und Anlass sehen nur die eingetragenen Zuständigen und die Administration |
 | Eingabehinweise | „Bitte keine Passwörter oder sonstigen Zugangsdaten angeben“ in Formularen |
 | Kein Tracking | Keine externen Dienste, keine Analyse-Cookies, keine Fremdschriften |
 | Log-Minimierung | Proxy protokolliert Pfade ohne Query-Parameter; Tokens/Cookies werden nie geloggt; IP-Adressen im Audit-Log werden nach 90 Tagen entfernt |
@@ -161,6 +168,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Begünstigte eines Gruppenantrags (Name, Personalnummer, E-Mail, Hinweis) | mit Anonymisierung des Tickets | Entfernung im selben Lauf (Trigger) |
 | Benachrichtigungen im Portal | gelesen: **30 Tage**, ungelesen: **180 Tage**; bei Anonymisierung des Tickets sofort | Täglicher Löschlauf bzw. Trigger |
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
+| Fahraufträge und Schäden | **3 Jahre** nach Rückgabe, Ablehnung oder Stornierung bzw. nach der Reparatur (`RETENTION_TICKET_DAYS`) | Namen, Ziele, Texte und zugehörige Dateien werden im täglichen Lauf entfernt; Fahrzeug, Zeitraum und Kilometer bleiben. Der Lauf arbeitet auch bei ausgeschaltetem Bereich |
+| Raumbuchungen | **3 Jahre** nach dem Termin (`RETENTION_TICKET_DAYS`) | Löschung im täglichen Lauf |
 | Bewertungskommentar (Zufriedenheit) | mit Anonymisierung des Tickets; die Sternezahl bleibt ohne Personenbezug für die Statistik | Löschung im selben Lauf |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
 | Freischaltung als Abteilungsleitung, Vertretungsregelungen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte bzw. entzogene Freischaltungen können UHD/Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert |
@@ -234,7 +243,7 @@ Die Maßnahmen sind im *Informationssicherheitskonzept* detailliert beschrieben.
 | Schutzbedürftige Betroffene (Beschäftigte) | Ja |
 | Innovative Technologie | Nein |
 
-**Ergebnis:** Es ist lediglich ein Kriterium (Beschäftigte als schutzbedürftige Gruppe) erfüllt; ein voraussichtlich hohes Risiko i. S. v. Art. 35 DSGVO liegt nicht vor. Eine DSFA ist derzeit **nicht erforderlich**. Die Bewertung ist zu wiederholen, wenn personenbezogene Auswertungen von Bearbeitenden, Datei-Uploads, KI-gestützte Klassifizierung oder Schnittstellen zu HR-Systemen ergänzt werden.
+**Ergebnis:** Es ist lediglich ein Kriterium (Beschäftigte als schutzbedürftige Gruppe) erfüllt; ein voraussichtlich hohes Risiko i. S. v. Art. 35 DSGVO liegt nicht vor. Eine DSFA ist derzeit **nicht erforderlich**. Die 2026 ergänzten Datei-Uploads bei Fahraufträgen sind auf Fahrzeugdokumente beschränkt; die Bewertung dazu bestätigt die/der DSB. Die Bewertung ist zu wiederholen, wenn personenbezogene Auswertungen von Bearbeitenden, weitere Datei-Uploads, KI-gestützte Klassifizierung oder Schnittstellen zu HR-Systemen ergänzt werden.
 
 # Verletzungen des Schutzes personenbezogener Daten
 
@@ -276,3 +285,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.11 | Dezember 2026 | Einsicht in andere Dienststellen nur noch am *Hauptstandort* möglich (engerer Empfängerkreis) | DSB (ausstehend) |
 | 1.12 | Dezember 2026 | Dienststelle wird schon bei der Registrierung angegeben (Speicherung in Keycloak und im Portal) | DSB (ausstehend) |
 | 1.13 | Dezember 2026 | Trennung nach Dienststellen zurückgestellt (1.8 bis 1.12): UHD und Administration sehen wieder alle Tickets. Bereits gespeicherte Dienststellen liegen ungenutzt in der Datenbank, stehen in der Auskunftsdatei und werden mit dem Konto gelöscht | DSB (ausstehend) |
+| 1.14 | Dezember 2026 | Fahraufträge und Raumbuchung (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen, Dateien zu Fahrzeugen | DSB (ausstehend) |

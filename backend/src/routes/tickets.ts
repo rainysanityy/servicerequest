@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole } from '../auth.js';
+import { moduleLevels } from '../modules.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { parseFormData, type FormSchema } from '../formSchema.js';
@@ -234,7 +235,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     const vr = support
       ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications WHERE state = 'requested' AND sub <> $1`, [user.sub])).rows[0]?.n ?? '0'
       : undefined;
-    return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0', ...(vr !== undefined ? { approver_requests: vr } : {}) };
+    return { ...rows[0], modules: await moduleLevels(pool, user), approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0', ...(vr !== undefined ? { approver_requests: vr } : {}) };
   });
 
   // ---- Detail --------------------------------------------------------------

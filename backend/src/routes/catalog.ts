@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { APP_VERSION } from '../config.js';
 import { mustUser, requireRole } from '../auth.js';
 import { linkLevel } from '../linkAccess.js';
+import { moduleLevels } from '../modules.js';
 import { notFound, uuid } from '../util.js';
 
 export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
@@ -11,7 +12,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
 
   app.get('/api/me', { preHandler: anyRole }, async (req) => {
     const u = mustUser(req);
-    return { sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u) };
+    return { sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u), modules: await moduleLevels(pool, u) };
   });
 
   /** Kleine Systeminfo für die Fußzeile der Startseite (Version, Code-Stand, Laufzeit). */

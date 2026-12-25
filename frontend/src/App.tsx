@@ -1,7 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { RequireRole } from './auth/AuthProvider';
 import { AppShell } from './components/AppShell';
+import { useModules } from './components/Modules';
+import type { ModuleId } from './api/types';
 import { EmptyState, PageLoader } from './components/ui';
 import Home from './pages/Home';
 
@@ -16,6 +18,8 @@ const Approvals = lazy(() => import('./pages/Approvals'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Links = lazy(() => import('./pages/Links'));
 const Statistics = lazy(() => import('./pages/Statistics'));
+const Fleet = lazy(() => import('./pages/fleet/Fleet'));
+const Rooms = lazy(() => import('./pages/Rooms'));
 const PrivacyPage = lazy(() => import('./components/Privacy').then((m) => ({ default: m.PrivacyPage })));
 
 function Forbidden() {
@@ -35,6 +39,11 @@ function NotFound() {
   );
 }
 
+/** Ausgeschaltete Bereiche sehen aus wie eine Adresse, die es nicht gibt. */
+function IfModule({ id, children }: { id: ModuleId; children: ReactNode }) {
+  return useModules().levels[id] === 'off' ? <NotFound /> : <>{children}</>;
+}
+
 export default function App() {
   return (
     <AppShell>
@@ -47,6 +56,8 @@ export default function App() {
           <Route path="/tickets" element={<MyTickets />} />
           <Route path="/tickets/:id" element={<TicketDetail />} />
           <Route path="/links" element={<Links />} />
+          <Route path="/fahrzeuge/*" element={<IfModule id="fleet"><Fleet /></IfModule>} />
+          <Route path="/raeume/*" element={<IfModule id="rooms"><Rooms /></IfModule>} />
           <Route path="/statistik" element={<Statistics />} />
           <Route path="/support" element={<RequireRole roles={['first-level', 'admin']}><SupportQueue /></RequireRole>} />
           <Route path="/freigaben" element={<Approvals />} />
