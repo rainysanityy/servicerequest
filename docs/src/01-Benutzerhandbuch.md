@@ -175,8 +175,8 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 ## Allgemeiner Ablauf
 
 1. Klicken Sie auf **„Neue Anfrage“** oder öffnen Sie den **Katalog**.
-2. Wählen Sie eine **Kategorie** oder nutzen Sie das **Suchfeld** (z. B. „Monitor“, „Lizenz“, „Laufwerk“).
-3. Wählen Sie den passenden **Katalogeintrag**. Der Katalog zeigt die Kategorien untereinander, darin jeden Antrag als eigene Kachel mit kurzer Beschreibung; oben suchen Sie per Stichwort oder filtern nach Kategorie. Die Markierung **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss; **„Häufig gebraucht“** kennzeichnet oft genutzte Anträge.
+2. Der Katalog zeigt alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
+3. Wählen Sie den passenden **Katalogeintrag**. Der Hinweis **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss.
 4. Füllen Sie das Formular aus:
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.

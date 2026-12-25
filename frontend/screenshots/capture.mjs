@@ -59,7 +59,7 @@ const allItems = [...sql.matchAll(ITEM_RE)]
   .filter((m) => !OLD.has(m[2]))
   .map((m) => ({
     id: `bbbbbbbb-0000-4000-8000-${String(++k).padStart(12, '0')}`, category_id: m[1], name: m[2], description: m[3],
-    default_priority: m[4], requires_approval: m[5] === 'TRUE', popular: m[6] === 'TRUE', sort_order: Number(m[7]),
+    default_priority: m[4], requires_approval: m[5] === 'TRUE', popular: m[6] === 'TRUE', sort_order: Number(m[7]), keywords: '',
     form_schema: JSON.parse(m[8].replace(/''/g, "'")), active: true,
   }));
 const byName = (n) => allItems.find((i) => i.name === n);
