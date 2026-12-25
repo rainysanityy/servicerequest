@@ -7,17 +7,19 @@ import { Field, FormDialog } from './forms';
 import { Icon } from './Icon';
 import { ErrorBanner, useApi, useSnackbar } from './ui';
 
-export interface Item { id: string; person: string; topic: string; note: string; starts_at: string; ends_at: string; uncovered: boolean }
+export interface Item { id: string; person: string; topic: string; note: string; starts_at: string; ends_at: string; uncovered: boolean; /** false: für die Person eingetragen, sie hat dazu kein Konto */ by_user?: boolean }
 
 /** Termin ansehen und absagen; im Kalender des UHD und auf der Support-Seite */
 export function ItemDialog({ a, onClose, onDone }: { a: Item; onClose: () => void; onDone: () => void }) {
   const snack = useSnackbar();
   const [ask, setAsk] = useState(false);
+  // Ohne Konto erreicht die Person keine Meldung
+  const told = a.by_user !== false;
   if (ask) {
     return (
-      <FormDialog danger title="Termin absagen?" submit="Absagen" onClose={onClose} onSubmit={async (f) => { await api.post(`/api/appointments/${a.id}/cancel`, { message: f['message'] }); snack('Termin abgesagt'); onDone(); }}>
-        <p className="body-m mt-0 mb-0">{a.person} bekommt eine Meldung im Portal.</p>
-        <Field name="message" label={`Nachricht an ${a.person} (freiwillig)`} maxLength={300} hint="Sieht die Person genau so. Lassen Sie das Feld leer, wenn sie keinen Grund erfahren soll." />
+      <FormDialog danger title="Termin absagen?" submit="Absagen" onClose={onClose} onSubmit={async (f) => { await api.post(`/api/appointments/${a.id}/cancel`, told ? { message: f['message'] } : {}); snack('Termin abgesagt'); onDone(); }}>
+        <p className="body-m mt-0 mb-0">{told ? `${a.person} bekommt eine Meldung im Portal.` : `Bitte sagen Sie ${a.person} selbst Bescheid. Der Termin wurde für diese Person eingetragen, deshalb kommt keine Meldung im Portal an.`}</p>
+        {told ? <Field name="message" label={`Nachricht an ${a.person} (freiwillig)`} maxLength={300} hint="Sieht die Person genau so. Lassen Sie das Feld leer, wenn sie keinen Grund erfahren soll." /> : null}
       </FormDialog>
     );
   }

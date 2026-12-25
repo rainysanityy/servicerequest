@@ -15,7 +15,7 @@ import type { Tone } from './fleet/model';
 
 interface Room { id: string; name: string; location: string; seats: number; equipment: string[]; note: string; needs_approval: boolean; active: boolean; manage: boolean; managers?: Person[] }
 type Status = 'requested' | 'confirmed' | 'rejected' | 'cancelled';
-interface Slot { id: string; room_id: string; starts_at: string; ends_at: string; status: Status; mine: boolean; title: string | null; person: string | null; persons: number | null; note: string | null }
+interface Slot { id: string; room_id: string; starts_at: string; ends_at: string; status: Status; mine: boolean; by_user?: boolean | null; title: string | null; person: string | null; persons: number | null; note: string | null }
 interface Mine { id: string; room_id: string; room_name: string; location: string; title: string; persons: number | null; note: string; starts_at: string; ends_at: string; status: Status; decision_note: string; person?: string }
 interface RoomsData { rooms: Room[]; bookings: Slot[] }
 const STATUS: Record<Status, Tone> = { requested: ['Wartet auf Freigabe', 'warning'], confirmed: ['Bestätigt', 'success'], rejected: ['Abgelehnt', 'error'], cancelled: ['Storniert', 'neutral'] };
@@ -131,7 +131,7 @@ function RoomHead({ r }: { r: Room }) {
 }
 
 /* ---------------------------------------------------------------- Buchen und ändern */
-interface Editable { id: string; room_id: string; title: string; persons: number | null; note: string; starts_at: string; ends_at: string }
+interface Editable { /** false: von der Raumverwaltung für diese Person eingetragen */ by_user?: boolean | null; person?: string; id: string; room_id: string; title: string; persons: number | null; note: string; starts_at: string; ends_at: string }
 function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[]; draft: Draft; edit?: Editable; onClose: () => void; onDone: () => void }) {
   const snack = useSnackbar();
   const [room, setRoom] = useState(draft.room ?? '');
@@ -142,13 +142,15 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
   const busy = useApi(() => (ok && ms(to) - ms(from) < 32 * 24 * HOUR ? loadRooms(ms(from), ms(to)) : Promise.resolve(null)), [from, to]);
   const taken = new Set((busy.data?.bookings ?? []).filter((b) => b.id !== edit?.id).map((b) => b.room_id));
   const r = rooms.find((x) => x.id === room);
+  // Verwalter buchen ihre Räume auch für andere; bei einer eigenen Buchung bleibt die Person, wie sie ist
+  const forOther = edit ? edit.by_user === false : !!r?.manage;
   const begin = (v: string) => { if (v && ok) setTo(toInput(ms(v) + (ms(to) - ms(from)))); setFrom(v); };
   return (
-    <FormDialog wide title={edit ? 'Buchung ändern' : 'Raum buchen'} submit={edit ? 'Speichern' : r?.needs_approval ? 'Anfragen' : 'Buchen'} onClose={onClose} onSubmit={async (f) => {
+    <FormDialog wide title={edit ? 'Buchung ändern' : 'Raum buchen'} submit={edit ? 'Speichern' : r?.needs_approval && !r.manage ? 'Anfragen' : 'Buchen'} onClose={onClose} onSubmit={async (f) => {
       must(ok, 'Das Ende muss nach dem Beginn liegen.');
-      const body = { room_id: room, title: f['title'], persons: Number(f['persons']) || null, note: f['note'], starts_at: fromInput(from), ends_at: fromInput(to) };
+      const body = { room_id: room, title: f['title'], persons: Number(f['persons']) || null, note: f['note'], starts_at: fromInput(from), ends_at: fromInput(to), ...(forOther && f['person'] ? { person: f['person'] } : {}) };
       const res = await (edit ? api.put<{ status: Status }>(`/api/rooms/bookings/${edit.id}`, body) : api.post<{ status: Status }>('/api/rooms/bookings', body));
-      snack(res.status === 'requested' ? 'Anfrage gesendet, der Raum ist vorgemerkt' : edit ? 'Buchung gespeichert' : `${r?.name ?? 'Raum'} gebucht`);
+      snack(res.status === 'requested' ? 'Anfrage gesendet, der Raum ist vorgemerkt' : edit ? 'Buchung gespeichert' : `${r?.name ?? 'Raum'}${forOther && f['person'] ? ` für ${f['person']}` : ''} gebucht`);
       onDone();
     }}>
       <div className="form-grid">
@@ -159,7 +161,8 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
             <option value="">Bitte wählen</option>
             {[...rooms].sort((a, b) => Number(taken.has(a.id)) - Number(taken.has(b.id))).map((x) => <option key={x.id} value={x.id} disabled={taken.has(x.id)}>{x.name} ({roomSpec(x)}){taken.has(x.id) ? ' – belegt' : ''}</option>)}
           </select>
-          {r ? <span className="supporting">{[taken.has(r.id) ? 'In dieser Zeit schon belegt.' : '', r.equipment.join(', '), r.note, r.needs_approval ? 'Die Buchung muss bestätigt werden.' : ''].filter(Boolean).join(' · ')}</span> : null}</div>
+          {r ? <span className="supporting">{[taken.has(r.id) ? 'In dieser Zeit schon belegt.' : '', r.equipment.join(', '), r.note, r.needs_approval && !r.manage ? 'Die Buchung muss bestätigt werden.' : ''].filter(Boolean).join(' · ')}</span> : null}</div>
+        {forOther ? <Field all name="person" label="Für wen?" required={!!edit} maxLength={120} defaultValue={edit?.person} hint={edit ? 'Name der Person' : 'Name der Person. Leer lassen, wenn Sie selbst buchen.'} /> : null}
         <Field name="title" label="Anlass" required defaultValue={edit?.title} hint="Sehen nur Sie und wer den Raum verwaltet." />
         <Field name="persons" label="Personen" type="number" min={1} max={r?.seats ?? 2000} defaultValue={edit?.persons ?? ''} />
         <Field all name="note" label="Bemerkung" maxLength={500} defaultValue={edit?.note} />
@@ -182,7 +185,8 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
     return (
       <FormDialog danger title={step === 'reject' ? 'Anfrage ablehnen' : 'Buchung stornieren?'} submit={step === 'reject' ? 'Ablehnen' : 'Stornieren'} onClose={onClose}
         onSubmit={async (f) => { await api.post(`/api/rooms/bookings/${b.id}/${step}`, { reason: f['reason'] }); await run(async () => undefined, step === 'reject' ? 'Anfrage abgelehnt' : 'Buchung storniert'); }}>
-        <Field name="reason" label={`Grund (sieht ${b.person ?? 'die anfragende Person'})`} maxLength={300} />
+        <Field name="reason" label={b.by_user === false ? 'Grund (freiwillig)' : `Grund (sieht ${b.person ?? 'die anfragende Person'})`} maxLength={300}
+          hint={b.by_user === false ? `${b.person} bekommt keine Meldung im Portal. Bitte sagen Sie selbst Bescheid.` : undefined} />
       </FormDialog>
     );
   }
@@ -194,7 +198,7 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
       {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt')}>Bestätigen</button> : null}
     </> : null}>
       <div className="row"><Chip tone={isOver(b) && b.status === 'confirmed' ? ['Vorbei', 'neutral'] : STATUS[b.status]} /></div>
-      <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], ['Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />
+      <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], [b.by_user === false ? 'Gebucht für' : 'Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />
     </FormDialog>
   );
 }

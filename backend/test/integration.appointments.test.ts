@@ -146,6 +146,27 @@ describe.skipIf(!enabled)('Terminbuchung beim UHD (API + PostgreSQL)', () => {
     expect((await book('ben', at('09:30'))).status).toBe(201);
   });
 
+  it('UHD und Terminverwalter tragen Termine für andere ein, ohne Grenze je Person', async () => {
+    expect((await settings({ maxOpen: 1 })).status).toBe(200);
+    const enter = (who: Who, t: string, person = 'Eva Extern') => call(who, 'POST', '/api/appointments', { starts_at: at(t), topic: 'Notebook', person });
+    expect((await enter('ben', '09:00')).status).toBe(403);
+    await pool.query(`INSERT INTO module_managers (module, sub) VALUES ('appointments', $1)`, [SUB.ben]);
+    try {
+      expect((await enter('ben', '09:00')).status).toBe(201);
+      const second = await enter('ben', '09:30');
+      expect(second.status).toBe(201);
+      // belegt ist belegt, auch für die Verwaltung
+      expect((await enter('uwe', '09:30')).body['error']).toBe('slot_not_free');
+      expect((await call('ben', 'GET', '/api/appointments')).body['mine']).toEqual([]);
+      const cal = async () => (await call('ben', 'GET', `/api/appointments/calendar?from=${day}&days=1`)).body['items'] as object[];
+      expect(await cal()).toMatchObject([{ person: 'Eva Extern', by_user: false }, { person: 'Eva Extern', by_user: false }]);
+      expect((await bell('uwe'))[0]!.message).toContain('Eva Extern');
+      expect((await call('anna', 'POST', `/api/appointments/${second.body['id']}/cancel`)).status).toBe(404);
+      expect((await call('ben', 'POST', `/api/appointments/${second.body['id']}/cancel`)).status).toBe(200);
+      expect(await cal()).toHaveLength(1);
+    } finally { await pool.query(`DELETE FROM module_managers WHERE module = 'appointments' AND sub = $1`, [SUB.ben]); }
+  });
+
   it('stornieren und absagen, Grenze je Person, fremde Termine bleiben unsichtbar', async () => {
     expect((await settings({ maxOpen: 1 })).status).toBe(200);
     const id = (await book('anna', at('09:00'))).body['id'] as string;

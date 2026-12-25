@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.16"
+version: "1.17"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -82,8 +82,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Vertretung bei Freigaben | E-Mail-Adressen der freigebenden Person und der Vertretung, Zeitraum | Eintrag der freigebenden Person | Z3 |
 | Lagerausgabe (nur bei Kopplung mit der Admin-Werkbank) | Name der empfangenden Person, bei Ausgabe an die anfragende Person zusätzlich deren Keycloak-ID und Anmeldename; Ticketnummer, Artikel bzw. Seriennummer, Menge, Notiz, Anmeldename der ausgebenden Person | UHD / Administration | Z1, Z3 |
 | Fahraufträge (abschaltbar) | Fahrer/in (Name, bei eigener Buchung Keycloak-ID), Abteilung, Ziel, Zweck, Zeitraum, Personenzahl, Kilometer- und Tankstand, Bemerkungen, Fahrauftrag als PDF; bei Schäden meldende Person, Beschreibung und Fotos. Der Führerschein wird bei der Ausgabe nur vorgezeigt; das Portal speichert weder Kopie noch Nummer | Eingabe der Person / KFZ-Stelle | Z6 |
-| Raumbuchungen (abschaltbar) | buchende Person (Name, Keycloak-ID), Raum, Zeitraum, Anlass, Personenzahl, Bemerkung | Eingabe der Person | Z6 |
-| Termine beim UHD (abschaltbar) | buchende Person (Name, Keycloak-ID), Zeitraum, Anliegen, Bemerkung, bei Absage Nachricht des UHD | Eingabe der Person / UHD | Z6 |
+| Raumbuchungen (abschaltbar) | buchende Person (Name, Keycloak-ID; bei Eintrag durch Raumverwalter nur der Name), Raum, Zeitraum, Anlass, Personenzahl, Bemerkung | Eingabe der Person | Z6 |
+| Termine beim UHD (abschaltbar) | buchende Person (Name, Keycloak-ID; bei Eintrag durch UHD oder Terminverwalter nur der Name), Zeitraum, Anliegen, Bemerkung, bei Absage Nachricht des UHD | Eingabe der Person / UHD | Z6 |
 | Fehlzeiten des UHD (nur bei Kopplung mit der Admin-Werkbank) | Keycloak-ID oder Name und Tage, an denen die Person nicht vor Ort ist, ohne Art und Grund; nur im Arbeitsspeicher | Admin-Werkbank | Z6 |
 | Rollen Fahrzeug-, Raum- und Terminverwalter, Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
 | Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
@@ -202,7 +202,7 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 | Recht | Umsetzung |
 |---|---|
 | Information (Art. 13) | Datenschutzhinweis im Intranet und im Benutzerhandbuch (Muster im Anhang) |
-| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets inkl. Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback und Protokolleinträgen – lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`). |
+| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets inkl. Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback und Protokolleinträgen – lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Buchungen, die Verwalter nur mit dem Namen einer Person eingetragen haben, sind keinem Konto zugeordnet und stehen nicht in der Datei; sie sind bei Bedarf in Fahraufträgen, Raumbelegung und Terminkalender zu suchen. Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`). |
 | Berichtigung (Art. 16) | Name/E-Mail im zentralen Verzeichnis bzw. Keycloak; Ticketinhalte über Kommentar oder Korrektur durch Administration |
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung/Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe (Art. 17 Abs. 3 lit. b, e) entgegenstehen |
 | Einschränkung (Art. 18) | Kennzeichnung durch Administration, Ausschluss aus Löschlauf nach Abstimmung mit DSB |
@@ -294,3 +294,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.14 | Dezember 2026 | Fahraufträge und Raumbuchung (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen, Dateien zu Fahrzeugen | DSB (ausstehend) |
 | 1.15 | Dezember 2026 | Terminbuchung beim UHD (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen; Fehlzeiten aus der Admin-Werkbank | DSB (ausstehend) |
 | 1.16 | Dezember 2026 | Verwalterrollen für Fahrzeuge, Räume und Termine: Terminverwalter als Empfänger der Terminbuchung | DSB (ausstehend) |
+| 1.17 | Dezember 2026 | Raumbuchungen und Termine, die Verwalter für andere eintragen: nur Name, ohne Keycloak-ID | DSB (ausstehend) |
