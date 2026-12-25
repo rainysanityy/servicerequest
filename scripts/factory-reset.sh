@@ -37,7 +37,7 @@ BEGIN;
 SET LOCAL search_path = portal, public;
 TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
          account_lifecycle, approval_delegations, approver_verifications, maintenance_windows,
-         pilot_users, portal_feedback, user_profiles, admins_on_hold, user_sites, user_view_limits;
+         pilot_users, portal_feedback, user_profiles, admins_on_hold, user_sites, user_view_limits, user_site_views;
 TRUNCATE audit_log RESTART IDENTITY;
 ALTER SEQUENCE ticket_number_seq RESTART;
 INSERT INTO audit_log (actor_name, action, entity_type, details)
