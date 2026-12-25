@@ -1,5 +1,5 @@
 /**
- * Abschaltbare Bereiche: Fahrzeugbuchung ("fleet") und Raumbuchung ("rooms").
+ * Abschaltbare Bereiche: Fahrzeugbuchung ("fleet"), Raumbuchung ("rooms") und Terminbuchung beim UHD ("appointments").
  * Ausgeschaltet sieht sie niemand: Die API antwortet auch der Administration mit 404, als gäbe es den Bereich nicht, und Glocke,
  * Navigation und Statistik lassen ihn weg. Der Schalter (routes/modules.ts) bleibt erreichbar, die Daten bleiben gespeichert.
  */
@@ -10,7 +10,7 @@ import { hasRole, type AuthUser } from './auth.js';
 import type { Db, DbClient } from './db.js';
 import { forbidden, HttpError, notFound } from './util.js';
 
-export const MODULES = ['fleet', 'rooms'] as const;
+export const MODULES = ['fleet', 'rooms', 'appointments'] as const;
 export type ModuleId = (typeof MODULES)[number];
 export const isModule = (s: string): s is ModuleId => (MODULES as readonly string[]).includes(s);
 /** off = ausgeschaltet, use = buchen, manage = zusätzlich verwalten */
@@ -46,6 +46,8 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
   const managed = hasRole(user, 'admin')
     ? new Set<string>(MODULES)
     : new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
+  // Termine verwaltet der UHD selbst, ohne Zusatzrolle
+  if (hasRole(user, 'first-level')) managed.add('appointments');
   return perModule((m) => (!on[m] ? 'off' : managed.has(m) ? 'manage' : 'use'));
 }
 
@@ -118,7 +120,7 @@ export function rangeText(from: Date, to: Date): string {
  * Konto gelöscht: Verwaltung entziehen, offene Anfragen und künftige Buchungen freigeben. Ausgegebene Fahrzeuge bleiben als
  * unterwegs stehen, bis die KFZ-Stelle die Rückgabe erfasst.
  */
-export async function cleanupModules(db: Db, sub: string): Promise<{ trips: number; rooms: number }> {
+export async function cleanupModules(db: Db, sub: string): Promise<{ trips: number; rooms: number; appointments: number }> {
   await db.query('DELETE FROM module_managers WHERE sub = $1', [sub]);
   const why = 'Konto gelöscht';
   const trips = await db.query(
@@ -126,11 +128,14 @@ export async function cleanupModules(db: Db, sub: string): Promise<{ trips: numb
   const rooms = await db.query(
     `UPDATE room_bookings SET status = 'cancelled', decision_note = $2, updated_at = now()
       WHERE booked_by_sub = $1 AND status IN ('requested', 'confirmed') AND ends_at > now()`, [sub, why]);
-  return { trips: trips.rowCount ?? 0, rooms: rooms.rowCount ?? 0 };
+  await db.query('DELETE FROM appointment_staff WHERE sub = $1', [sub]);
+  const appointments = await db.query(
+    `UPDATE appointments SET status = 'cancelled', updated_at = now() WHERE booked_by_sub = $1 AND status = 'booked' AND ends_at > now()`, [sub]);
+  return { trips: trips.rowCount ?? 0, rooms: rooms.rowCount ?? 0, appointments: appointments.rowCount ?? 0 };
 }
 
-/** Aufbewahrung wie bei Tickets: danach Namen und Dateien aus Fahrten und Schäden entfernen, Raumbuchungen löschen. Läuft auch, wenn ein Bereich aus ist. */
-export async function pruneModules(pool: pg.Pool, days: number): Promise<{ anonymized_trips: number; anonymized_damages: number; deleted_room_bookings: number }> {
+/** Aufbewahrung wie bei Tickets: danach Namen und Dateien aus Fahrten und Schäden entfernen, Raumbuchungen und Termine löschen. Läuft auch, wenn ein Bereich aus ist. */
+export async function pruneModules(pool: pg.Pool, days: number): Promise<{ anonymized_trips: number; anonymized_damages: number; deleted_room_bookings: number; deleted_appointments: number }> {
   if (days < 30) throw new Error('Aufbewahrungsfrist unterhalb des Minimums');
   const trips = await pool.query(
     `WITH old AS (
@@ -146,6 +151,8 @@ export async function pruneModules(pool: pg.Pool, days: number): Promise<{ anony
         WHERE NOT anonymized AND status = 'behoben' AND done_at < now() - make_interval(days => $1) RETURNING id),
      gone AS (DELETE FROM fleet_files WHERE damage_id IN (SELECT id FROM old))
      SELECT id FROM old`, [days]);
+  const appointments = await pool.query('DELETE FROM appointments WHERE ends_at < now() - make_interval(days => $1)', [days]);
+  await pool.query('DELETE FROM appointment_blocks WHERE ends_at < now() - make_interval(days => $1)', [days]);
   const rooms = await pool.query('DELETE FROM room_bookings WHERE ends_at < now() - make_interval(days => $1)', [days]);
-  return { anonymized_trips: trips.rowCount ?? 0, anonymized_damages: damages.rowCount ?? 0, deleted_room_bookings: rooms.rowCount ?? 0 };
+  return { anonymized_trips: trips.rowCount ?? 0, anonymized_damages: damages.rowCount ?? 0, deleted_room_bookings: rooms.rowCount ?? 0, deleted_appointments: appointments.rowCount ?? 0 };
 }

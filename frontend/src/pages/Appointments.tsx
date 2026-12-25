@@ -34,7 +34,7 @@ const weekText = (first: string, last: string) => (first === last ? fDay(first) 
 
 export default function Appointments() {
   const { me } = useAuth();
-  const manager = useModules().levels.appointments === 'manage';
+  const manager = useModules().level('appointments') === 'manage';
   const admin = me.roles.includes('admin');
   return (
     <>
@@ -296,7 +296,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: (s: Settings) => v
         </section>
         <div className="stack">
           <section className="card stack">
-            <div className="row between"><h2 className="title-l mt-0 mb-0">Öffnungszeiten</h2><Link className="btn tonal small" to="/admin/zugang">Ändern</Link></div>
+            <div className="row between"><h2 className="title-l mt-0 mb-0">Öffnungszeiten</h2><Link className="btn tonal small" to="/admin/sla">Ändern</Link></div>
             <p className="body-m mt-0 mb-0">{s.hours}</p>
             <p className="body-s muted mt-0 mb-0">Es gelten die Servicezeiten des Portals mit Feier- und Schließtagen. Die Werkbank führt keine Öffnungszeiten.</p>
           </section>

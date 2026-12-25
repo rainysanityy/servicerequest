@@ -24,6 +24,11 @@ export const AREAS: Area[] = [
     role: 'Raumverwaltung',
     roleText: 'Verwaltet die Raumbuchung: Räume anlegen, Anfragen bestätigen, alle Buchungen sehen und ändern.',
   },
+  {
+    id: 'appointments', title: 'Terminbuchung', icon: 'calendar', to: '/termine', tone: 'tone-secondary',
+    desc: 'Einen Termin vor Ort beim User-Help-Desk buchen.',
+    keywords: 'termin uhd help desk helpdesk support vor ort sprechstunde abholen abgeben vorbeikommen buchen reservieren',
+  },
 ];
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
