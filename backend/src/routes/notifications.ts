@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
+import { NOTIFICATION_VISIBLE } from '../modules.js';
 import { uuid } from '../util.js';
 
 /**
@@ -39,14 +40,14 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
          FROM notifications n
          LEFT JOIN tickets t ON t.id = n.ticket_id
          LEFT JOIN user_profiles p ON p.sub = n.actor_sub
-        WHERE n.recipient_sub = $1
+        WHERE n.recipient_sub = $1 AND ${NOTIFICATION_VISIBLE}
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT $2`,
       [user.sub, q.limit],
     );
     const unread = await pool.query<{ n: number; tickets: string[] | null }>(
       `SELECT count(*)::int AS n, array_agg(DISTINCT ticket_id::text) AS tickets
-         FROM notifications WHERE recipient_sub = $1 AND read_at IS NULL`,
+         FROM notifications n WHERE recipient_sub = $1 AND read_at IS NULL AND ${NOTIFICATION_VISIBLE}`,
       [user.sub],
     );
     return {
@@ -64,7 +65,7 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const body = ReadBody.parse(req.body);
     let res: pg.QueryResult;
     if (body.all) {
-      res = await pool.query('UPDATE notifications SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL', [user.sub]);
+      res = await pool.query(`UPDATE notifications n SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL AND ${NOTIFICATION_VISIBLE}`, [user.sub]);
     } else if (body.ticketId) {
       res = await pool.query(
         'UPDATE notifications SET read_at = now() WHERE recipient_sub = $1 AND ticket_id = $2 AND read_at IS NULL',
@@ -87,7 +88,7 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const user = mustUser(req);
     const body = DeleteBody.parse(req.body);
     const res = body.all
-      ? await pool.query('DELETE FROM notifications WHERE recipient_sub = $1', [user.sub])
+      ? await pool.query(`DELETE FROM notifications n WHERE recipient_sub = $1 AND ${NOTIFICATION_VISIBLE}`, [user.sub])
       : await pool.query('DELETE FROM notifications WHERE recipient_sub = $1 AND id = ANY($2::bigint[])', [user.sub, body.ids]);
     return { deleted: res.rowCount ?? 0 };
   });

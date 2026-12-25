@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 import { createPool } from './db.js';
 import { KeycloakAdmin } from './keycloakAdmin.js';
 import { pruneNotifications } from './routes/notifications.js';
+import { pruneModules } from './modules.js';
 import { runAccountLifecycle } from './accountLifecycle.js';
 import { runFrequentJobs } from './scheduler.js';
 import { readFileSync } from 'node:fs';
@@ -81,7 +82,8 @@ async function runRetention(): Promise<void> {
     await pool.query(`UPDATE ticket_feedback f SET comment = NULL FROM tickets t WHERE t.id = f.ticket_id AND t.anonymized AND f.comment IS NOT NULL`);
     // Feedback zum Portal: erledigte Einträge nach 365 Tagen löschen
     const fb = await pool.query(`DELETE FROM portal_feedback WHERE done_at < now() - interval '365 days'`);
-    const details = { ...(rows[0] ?? {}), deleted_notifications: notificationsDeleted, deleted_portal_feedback: fb.rowCount ?? 0 };
+    const modules = await pruneModules(pool, env.RETENTION_TICKET_DAYS);
+    const details = { ...(rows[0] ?? {}), ...modules, deleted_notifications: notificationsDeleted, deleted_portal_feedback: fb.rowCount ?? 0 };
     app.log.info({ retention: details }, 'retention job finished');
     await pool.query(
       `INSERT INTO audit_log (action, entity_type, entity_id, details) VALUES ('system.retention','system','retention',$1)`,

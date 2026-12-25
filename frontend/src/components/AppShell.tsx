@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
+import type { ModuleStates } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
@@ -11,6 +12,7 @@ import { WhatsNew } from './WhatsNew';
 import { AnnouncementBanner } from './Announcement';
 import { Assistant, openAssistant } from './Assistant';
 import { EasterEgg } from './EasterEgg';
+import { ModulesProvider, useAreas, useModules } from './Modules';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
@@ -22,13 +24,15 @@ function useNav(): NavEntry[] {
   const [approvals, setApprovals] = useState(0);
   const [approverRequests, setApproverRequests] = useState(0);
   const { unread } = useNotifications();
+  const { inSidebar, setStates } = useModules();
+  const areas = useAreas();
   useEffect(() => {
     let alive = true;
-    api.get<{ approvals_pending?: string; approver_requests?: string }>('/api/tickets/summary')
-      .then((r) => { if (alive) { setApprovals(Number(r.approvals_pending ?? 0)); setApproverRequests(Number(r.approver_requests ?? 0)); } })
+    api.get<{ approvals_pending?: string; approver_requests?: string; modules?: ModuleStates }>('/api/tickets/summary')
+      .then((r) => { if (alive) { if (r.modules) setStates(r.modules); setApprovals(Number(r.approvals_pending ?? 0)); setApproverRequests(Number(r.approver_requests ?? 0)); } })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [pathname, unread]);
+  }, [pathname, unread, setStates]);
   const items: NavEntry[] = [
     { to: '/', label: 'Start', icon: 'home', end: true },
     { to: '/katalog', label: 'Katalog', icon: 'category' },
@@ -36,6 +40,7 @@ function useNav(): NavEntry[] {
     { to: '/statistik', label: 'Statistik', icon: 'chart' },
   ];
   if (approvals > 0 || pathname.startsWith('/freigaben')) items.splice(3, 0, { to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
+  items.splice(items.length - 1, 0, ...areas.filter((a) => inSidebar(a.id)).map((a) => ({ to: a.to, label: a.title, icon: a.icon })));
   if (me.links !== 'none') items.splice(items.length - 1, 0, { to: '/links', label: 'Links', icon: 'bookmark' });
   if (hasRole('first-level', 'admin')) {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
@@ -110,6 +115,8 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
+  const { level } = useModules();
+  const areas = useAreas();
   const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -134,6 +141,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
+                {me.roles.includes('admin') ? null : areas.map((a) => (a.role && level(a.id) === 'manage' ? <span key={a.id} className="chip tone-secondary">{a.role.name}</span> : null))}
               </div>
             </div>
           </div>
@@ -193,7 +201,7 @@ function CommandBar() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return <NotificationsProvider><Shell>{children}</Shell></NotificationsProvider>;
+  return <NotificationsProvider><ModulesProvider><Shell>{children}</Shell></ModulesProvider></NotificationsProvider>;
 }
 
 function Shell({ children }: { children: ReactNode }) {

@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.15"
+version: "1.16"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -71,7 +71,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | Pfad | Ziel | Besonderheiten |
 |---|---|---|
 | `/` | Frontend (SPA) | strikte CSP, nur GET/HEAD |
-| `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB |
+| `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB (Dateien zu Fahraufträgen unter `/api/fleet/files` ≤ 12 MB) |
 | `/api/integration/werkbank/tls` | Backend | Zertifikats-Empfang von der Admin-Werkbank, nur POST, ≤ 160 KB; ohne Einstellung 404 |
 | `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
@@ -507,3 +507,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.13 | Dezember 2026 | Zuordnung zu Dienststellen unter *Benutzer & Rollen*; nur der *Hauptstandort* sieht andere Dienststellen |
 | 1.14 | Dezember 2026 | Dienststelle bei der Registrierung (nach dem Update `keycloak-setup.sh` ausführen) |
 | 1.15 | Dezember 2026 | Dienststellen zurückgestellt (1.9 bis 1.14, Migration 029), Fehlerbild *Admin arbeitet nach dem Update als UHD* |
+| 1.16 | Dezember 2026 | Fahraufträge und Raumbuchung (Migration 030): Bilder und PDF liegen in der Portal-Datenbank und damit in der täglichen Sicherung, deren Größe entsprechend wächst | Service Owner (ausstehend) |

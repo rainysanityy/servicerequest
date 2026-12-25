@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.9"
+version: "1.10"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -112,7 +112,7 @@ Das Portal erscheint im Stil **Standard**: ruhige Graustufen mit einem Indigo-Ak
 
 | Bereich | Beschreibung |
 |---|---|
-| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*; Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
+| **Navigationsleiste** (links, auf Smartphones unten) | *Start*, *Katalog*, *Meine Tickets*, *Links*, *Statistik*, je nach Einstellung auch *Fahrzeugbuchung* und *Raumbuchung* (sonst im *Katalog* unter *Buchungen*); Abteilungsleitungen zusätzlich *Freigaben*, Support bzw. Administration zusätzlich *Support*, *Konten* bzw. *Admin*. Unten: **Neuigkeiten** und **Feedback**. |
 | **„Neue Anfrage“** (oben in der Navigationsleiste, auf Smartphones unten rechts) | Startet eine neue Anfrage. |
 | **Kopfzeile** | Portal-Logo (zurück zur Startseite), **Suchfeld** „Suchen oder Problem beschreiben“ (öffnet den Hilfe-Assistenten, auch mit `Strg`+`K` bzw. `⌘`+`K` von jeder Seite), Umschalter für den Farbmodus, Glocke (Benachrichtigungen), Benutzermenü. |
 | **Startseite** | Begrüßung, Kategorien, Ihre offenen Tickets, Hinweise auf Rückfragen. |
@@ -175,7 +175,7 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 ## Allgemeiner Ablauf
 
 1. Klicken Sie auf **„Neue Anfrage“** oder öffnen Sie den **Katalog**.
-2. Der Katalog zeigt alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
+2. Der Katalog zeigt oben die **Buchungen** (Fahrzeuge und Räume, sofern eingeschaltet) und darunter alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
 3. Wählen Sie den passenden **Katalogeintrag**. Der Hinweis **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss.
 4. Füllen Sie das Formular aus:
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
@@ -347,6 +347,26 @@ Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), 
 ## Links
 
 Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
+
+## Fahrzeugbuchung
+
+*Fahrzeugbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+
+1. Unter **Buchen** Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart wählen. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
+2. **Buchen** anklicken, Ziel, Zweck und Personenzahl eintragen. Den Fahrauftrag als PDF können Sie gleich oder später hochladen.
+3. Die KFZ-Stelle gibt die Buchung frei oder lehnt sie mit Begründung ab. Bis dahin ist das Fahrzeug für Sie vorgemerkt. Das Ergebnis kommt über die Glocke.
+4. Schlüssel bei der KFZ-Stelle abholen und den Führerschein mitbringen. Ohne PDF gibt die KFZ-Stelle das Fahrzeug nicht aus.
+
+Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder stornieren, solange das Fahrzeug nicht ausgegeben ist. Wer ein Fahrzeug sonst gebucht hat, sehen Sie nicht.
+
+## Raumbuchung
+
+*Raumbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat.
+
+- **Belegung** zeigt alle Räume als Tages- oder Wochenplan. Ein Klick in eine freie Zeit öffnet die Buchung; Räume lassen sich nach Plätzen und Ausstattung filtern.
+- Die meisten Räume sind sofort gebucht. Manche muss die zuständige Person bestätigen; bis dahin ist die Zeit für Sie vorgemerkt.
+- Unter **Meine Buchungen** ändern oder stornieren Sie Ihre Termine.
+- Bei fremden Buchungen steht nur *Belegt*. Den Anlass sehen nur Sie und die Personen, die den Raum verwalten.
 
 ## Feedback zum Portal
 

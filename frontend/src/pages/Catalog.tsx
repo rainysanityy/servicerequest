@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Category } from '../api/types';
 import { Icon } from '../components/Icon';
+import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, Skeleton, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
+import { BOOKINGS } from '../util/modules';
+
+const matches = (q: string, text: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => text.toLowerCase().includes(t));
 
 export default function Catalog() {
   const { categoryId } = useParams();
@@ -12,20 +16,19 @@ export default function Catalog() {
   const { data, error, loading } = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
 
   const categories = useMemo(() => {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (data?.categories ?? [])
       .filter((c) => !categoryId || c.id === categoryId)
       .map((c) => ({
         ...c,
-        items: c.items.filter((i) => {
-          const text = `${i.name} ${i.description} ${i.keywords} ${c.name}`.toLowerCase();
-          return terms.every((t) => text.includes(t));
-        }),
+        items: c.items.filter((i) => matches(q, `${i.name} ${i.description} ${i.keywords} ${c.name}`)),
       }))
       .filter((c) => c.items.length > 0);
   }, [data, q, categoryId]);
 
-  const active = data?.categories.find((c) => c.id === categoryId);
+  // Buchungsbereiche sind keine Anträge: eigene Kategorie, die Kacheln führen direkt zur Buchung
+  const areas = useAreas();
+  const bookings = (!categoryId || categoryId === BOOKINGS.id ? areas : []).filter((a) => matches(q, `${a.title} ${a.desc} ${a.keywords} ${BOOKINGS.name}`));
+  const active = categoryId === BOOKINGS.id && areas.length ? BOOKINGS : data?.categories.find((c) => c.id === categoryId);
 
   return (
     <>
@@ -49,26 +52,52 @@ export default function Catalog() {
       <ErrorBanner error={error} />
       {loading ? (
         <div className="cat-tiles">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} height={122} radius={18} />)}</div>
-      ) : categories.length === 0 ? (
+      ) : categories.length + bookings.length === 0 ? (
         <EmptyState icon="search" title="Keine passenden Einträge">
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general" onClick={() => setQ('')}>allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <ul className="cat-tiles">
-          {categories.flatMap((c) => c.items.map((i) => (
-            <li key={i.id}>
-              <Link to={`/anfrage/${i.id}`} className="card cat-tile">
-                <span className={`tile-icon ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={20} /></span>
-                <span className="cat-tile-text">
-                  <span className="cat-tile-name">{i.name}</span>
-                  <span className="cat-tile-desc">{i.description}</span>
+        <>
+          {bookings.length ? (
+            <Section title={BOOKINGS.name} heading={!categoryId}>
+              {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={a.tone} name={a.title} desc={a.desc} />)}
+            </Section>
+          ) : null}
+          {categories.length ? (
+            <Section title="IT-Anfragen" heading={bookings.length > 0}>
+              {categories.flatMap((c) => c.items.map((i) => (
+                <Tile key={i.id} to={`/anfrage/${i.id}`} icon={c.icon} tone={CATEGORY_TONE[c.id] ?? 'tone-primary'} name={i.name} desc={i.description}>
                   {i.requires_approval ? <span className="cat-tile-appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
-                </span>
-              </Link>
-            </li>
-          )))}
-        </ul>
+                </Tile>
+              )))}
+            </Section>
+          ) : null}
+        </>
       )}
     </>
+  );
+}
+
+function Section({ title, heading, children }: { title: string; heading: boolean; children: ReactNode }) {
+  return (
+    <section className="cat-section" aria-label={title}>
+      {heading ? <h2 className="title-l">{title}</h2> : null}
+      <ul className="cat-tiles">{children}</ul>
+    </section>
+  );
+}
+
+function Tile({ to, icon, tone, name, desc, children }: { to: string; icon: string; tone: string; name: string; desc: string; children?: ReactNode }) {
+  return (
+    <li>
+      <Link to={to} className="card cat-tile">
+        <span className={`tile-icon ${tone}`}><Icon name={icon} size={20} /></span>
+        <span className="cat-tile-text">
+          <span className="cat-tile-name">{name}</span>
+          <span className="cat-tile-desc">{desc}</span>
+          {children}
+        </span>
+      </Link>
+    </li>
   );
 }

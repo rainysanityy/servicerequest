@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
+import { AUDIT_ACTION_VISIBLE } from '../modules.js';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
@@ -176,7 +177,7 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
              FROM ${BUCKETS}
             ORDER BY b.ts`, [days, bucket]),
         q(`SELECT action AS label, count(*)::int AS value FROM audit_log
-            WHERE ts >= now() - make_interval(days => $1) GROUP BY action ORDER BY value DESC LIMIT 8`, [days]),
+            WHERE ts >= now() - make_interval(days => $1) AND ${AUDIT_ACTION_VISIBLE} GROUP BY action ORDER BY value DESC LIMIT 8`, [days]),
       ]);
       const feedbackComments = await q(
         `SELECT t.number, f.rating, f.comment, f.created_at FROM ticket_feedback f JOIN tickets t ON t.id = f.ticket_id

@@ -44,6 +44,9 @@ const EVENT: Record<string, string> = {
   merged: 'Zusammengeführt', snoozed: 'Wiedervorlage', site: 'Dienststelle geändert',
 };
 const MOOD: Record<string, string> = { good: 'gut', neutral: 'neutral', bad: 'schlecht' };
+const BOOKING: Record<string, string> = {
+  requested: 'angefragt', planned: 'freigegeben', out: 'unterwegs', done: 'abgeschlossen', confirmed: 'bestätigt', rejected: 'abgelehnt', cancelled: 'storniert',
+};
 const VERIF: Record<string, string> = { requested: 'beantragt', approved: 'freigeschaltet', rejected: 'abgelehnt', revoked: 'aufgehoben' };
 interface FormField { name: string; label: string; type?: string; options?: { value: string; label: string }[] }
 /** Formularangaben mit den Feldbeschriftungen des Formulars statt technischer Feldnamen. */
@@ -224,6 +227,19 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
         WHERE actor_sub = $1 OR (entity_type = 'user' AND entity_id IN ($1, $2))
         ORDER BY id`, [sub, username || '\u0000']),
   ]);
+  // Auch bei ausgeschaltetem Bereich: Die Daten sind weiterhin gespeichert.
+  const [trips, roomBookings, managed] = await Promise.all([
+    q<Row>(db,
+      `SELECT t.number, v.name AS vehicle, v.plate, t.unit, t.dest, t.purpose, t.persons, t.note, t.starts_at, t.ends_at, t.status, t.decision_note, t.issued_at, t.returned_at,
+              t.km_out, t.km_in, t.return_note, ARRAY(SELECT f.name FROM fleet_files f WHERE f.trip_id = t.id ORDER BY f.created_at) AS files, t.created_at
+         FROM fleet_trips t JOIN fleet_vehicles v ON v.id = t.vehicle_id WHERE t.driver_sub = $1 ORDER BY t.created_at`, [sub]),
+    q<Row>(db,
+      `SELECT r.name AS room, b.title, b.persons, b.note, b.starts_at, b.ends_at, b.status, b.decision_note, b.created_at
+         FROM room_bookings b JOIN rooms r ON r.id = b.room_id WHERE b.booked_by_sub = $1 ORDER BY b.created_at`, [sub]),
+    db.query<Row>(`SELECT module, NULL AS room, created_at FROM module_managers WHERE sub = $1
+       UNION ALL SELECT 'rooms', r.name, m.created_at FROM room_managers m JOIN rooms r ON r.id = m.room_id WHERE m.sub = $1 ORDER BY module, room`, [sub]),
+  ]);
+  note('fahrauftraege', trips.truncated); note('raumbuchungen', roomBookings.truncated);
   note('als_beguenstigte_person', asBenef.truncated); note('eigene_nachrichten_in_anderen_tickets', ownComments.truncated);
   note('eigene_aktionen_in_anderen_tickets', ownActions.truncated); note('ihnen_zugewiesene_tickets', assigned.truncated);
   note('freigaben', approverOf.truncated); note('benachrichtigungen', notifications.truncated);
@@ -315,6 +331,17 @@ export async function collectPersonalData(db: pg.Pool, o: ExportOptions): Promis
       ihnen_zugewiesene_tickets: assigned.rows.map((t) => ({ ticket: t['number'], status: t['status'], erstellt_am: iso(t['created_at']) })),
     },
     benachrichtigungen: notifications.rows.map((n) => ({ am: iso(n['created_at']), text: n['message'], ticket: n['number'] ?? null, gelesen_am: iso(n['read_at']) })),
+    fahrauftraege: trips.rows.map((t) => ({
+      nummer: t['number'], fahrzeug: `${t['vehicle']} (${t['plate']})`, bereich: t['unit'] || null, ziel: t['dest'], zweck: t['purpose'], personen: t['persons'] ?? null,
+      bemerkung: t['note'] || null, von: iso(t['starts_at']), bis: iso(t['ends_at']), status: tr(BOOKING, t['status']), begruendung: t['decision_note'] || null,
+      ausgegeben_am: iso(t['issued_at']), zurueck_am: iso(t['returned_at']), kilometer_ausgabe: t['km_out'] ?? null, kilometer_rueckgabe: t['km_in'] ?? null,
+      bemerkung_rueckgabe: t['return_note'] || null, dokumente: (t['files'] as string[]).join(', ') || null, erstellt_am: iso(t['created_at']),
+    })),
+    raumbuchungen: roomBookings.rows.map((b) => ({
+      raum: b['room'], titel: b['title'], personen: b['persons'] ?? null, bemerkung: b['note'] || null, von: iso(b['starts_at']), bis: iso(b['ends_at']),
+      status: tr(BOOKING, b['status']), begruendung: b['decision_note'] || null, erstellt_am: iso(b['created_at']),
+    })),
+    verwaltung_von_bereichen: managed.rows.map((m) => ({ bereich: m['module'] === 'fleet' ? 'Fahrzeugbuchung' : 'Raumbuchung', ...(m['room'] ? { raum: m['room'] } : {}), seit: iso(m['created_at']) })),
     portal_feedback: portalFeedback.rows.map((f) => ({ am: iso(f['created_at']), stimmung: tr(MOOD, f['mood']), text: f['message'], seite: f['page'] ?? null, erledigt_am: iso(f['done_at']) })),
     protokoll: audit.rows.map((a) => ({
       zeit: iso(a['ts']), aktion: a['action'], objekt: `${a['entity_type']}${a['entity_id'] ? ` ${a['entity_id']}` : ''}`,
@@ -330,7 +357,8 @@ const LABEL: Record<string, string> = {
   auskunft: 'Über diese Auskunft', konto: 'Konto (zentrale Anmeldung)', profil: 'Profil im Portal', kontostatus: 'Kontostatus',
   pilotgruppe: 'Pilotgruppe', tickets: 'Ihre Tickets', als_beguenstigte_person: 'Tickets, in denen Sie als begünstigte Person stehen',
   freigaben: 'Freigaben', eigene_beitraege_in_anderen_tickets: 'Ihre Beiträge in Tickets anderer Personen',
-  benachrichtigungen: 'Benachrichtigungen', portal_feedback: 'Feedback zum Portal', protokoll: 'Protokoll (Audit-Log)',
+  benachrichtigungen: 'Benachrichtigungen', fahrauftraege: 'Fahraufträge', raumbuchungen: 'Raumbuchungen', verwaltung_von_bereichen: 'Verwaltung von Fahrzeug- und Raumbuchung',
+  zurueck_am: 'Zurück am', kilometer_rueckgabe: 'Kilometer bei Rückgabe', kilometer_ausgabe: 'Kilometer bei Ausgabe', bemerkung_rueckgabe: 'Bemerkung zur Rückgabe', portal_feedback: 'Feedback zum Portal', protokoll: 'Protokoll (Audit-Log)',
   e_mail: 'E-Mail', e_mail_bestaetigt: 'E-Mail bestätigt', prioritaet: 'Priorität', faellig_am: 'Fällig am', geloest_am: 'Gelöst am',
   freigabeperson_e_mail: 'Freigabeperson (E-Mail)', entschieden_ueber: 'Entschieden über',
   ip_adresse: 'IP-Adresse', datenschutzerklaerung: 'Datenschutzerklärung', datenschutzerklaerung_bestaetigt: 'Datenschutzerklärung bestätigt',

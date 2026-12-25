@@ -4,8 +4,10 @@ import type { Category, Paged, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
+import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
 import { CATEGORY_TONE } from '../util/format';
+import { BOOKINGS } from '../util/modules';
 
 interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string; approvals_pending?: string }
 
@@ -21,6 +23,7 @@ function greeting(): string {
 export default function Home() {
   const { me } = useAuth();
   const cfg = getRuntimeConfig();
+  const hasBookings = useAreas().length > 0;
   const catalog = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
   const summary = useApi(() => api.get<Summary>('/api/tickets/summary'), []);
   const isAdmin = me.roles.includes('admin');
@@ -112,7 +115,7 @@ export default function Home() {
             <ErrorBanner error={catalog.error} />
             {catalog.loading ? <Skeleton height={220} radius={14} /> : (
               <ul className="home-cat-list">
-                {catalog.data?.categories.map((c) => (
+                {[...(catalog.data?.categories ?? []), ...(hasBookings ? [BOOKINGS] : [])].map((c) => (
                   <li key={c.id}>
                     <Link to={`/katalog/${c.id}`} className="home-cat">
                       <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>

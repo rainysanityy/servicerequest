@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -30,6 +30,11 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
 | Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte vergeben |
+| Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
+| Fahrzeugbuchung verwalten | nur mit Zusatzrolle | nur mit Zusatzrolle | ✓ |
+| Räume verwalten | nur zugewiesene Räume | nur zugewiesene Räume | ✓ |
+| Räume anlegen und Personen zuweisen | – | – | ✓ |
+| Fahrzeugbuchung und Raumbuchung ein- und ausschalten, Zusatzrolle vergeben | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
@@ -216,6 +221,38 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 
 Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
 
+## Fahrzeugbuchung verwalten (KFZ-Stelle)
+
+Verwalten dürfen Personen mit der Rolle **Fahrzeugverwaltung** und die Administration. Die Rolle UHD allein genügt nicht.
+
+| Seite | Zweck |
+|---|---|
+| **Übersicht** | Überfällige Rückgaben, offene Anfragen, fehlende Unterlagen, wer gerade welches Fahrzeug hat, Prüftermine (HU, UVV) der nächsten 30 Tage |
+| **Fahraufträge** | Anfragen freigeben oder ablehnen, Aufträge für andere anlegen, Fahrzeug ausgeben und zurücknehmen |
+| **Belegung** | Fahrten und Sperren je Fahrzeug über zwei Wochen |
+| **Bestand** | Fahrzeuge mit Bildern, Stellplatz, Schlüssel, Kilometerstand, Prüfterminen und Verlauf |
+| **Schäden** | Melden, mit Fotos belegen, bis zur Reparatur verfolgen |
+| **Sperren** | Fahrzeug für einen Zeitraum oder bis auf Weiteres sperren |
+
+Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → PDF liegt vor → *Unterwegs* → *Zurück*.
+
+- **Ausgeben** geht erst, wenn der Fahrauftrag als PDF hinterlegt ist. Kilometerstand und Tank werden festgehalten; dass der Führerschein geprüft und Schlüssel samt Papieren übergeben sind, muss die KFZ-Stelle bestätigen.
+- **Zurücknehmen** übernimmt den Kilometerstand in den Bestand. Ein neuer Schaden lässt sich direkt anschließend erfassen.
+- Doppelte Buchungen und Buchungen in einer Sperre lehnt der Server ab.
+- Dateien: PDF, JPG, PNG und WebP bis 8 MB. Große Fotos verkleinert der Browser vor dem Hochladen.
+- Ein Fahrzeug mit Verlauf wird nicht gelöscht, sondern **ausgemustert** (Haken *Im Bestand* entfernen).
+
+## Räume verwalten
+
+Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fest. Diese Personen verwalten nur ihre Räume; die Administration verwaltet alle.
+
+- **Anfragen:** Buchungen der eigenen Räume bestätigen oder mit Grund ablehnen. Eine Meldung bekommen nur die Personen, die den Raum verwalten; ist niemand zugewiesen, die Administration.
+- **Belegung:** In den eigenen Räumen Anlass und Person sehen, Buchungen ändern oder stornieren; die Person bekommt eine Meldung. In anderen Räumen steht wie bei allen nur *Belegt*. Fremde Buchungen lassen sich nur in Räume verschieben, die man selbst verwaltet.
+- **Räume verwalten:** Ort, Plätze, Ausstattung und Hinweis der eigenen Räume pflegen. *Buchungen müssen bestätigt werden* legt fest, ob ein Raum sofort gebucht oder erst angefragt wird; ohne *Buchbar* nimmt er keine neuen Buchungen an.
+- **Sperrzeiten:** Den Raum für die Zeit selbst buchen, zum Beispiel mit dem Anlass *Reinigung*. Eigene Räume sind sofort gebucht.
+- **Nur Administration:** Räume anlegen und löschen, Personen im Feld *Verwaltet von* zuweisen. Zuweisungen wirken sofort und stehen im Audit-Log (`rooms.room.managers`).
+- Serientermine gibt es nicht.
+
 ## Lager der Admin-Werkbank
 
 Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
@@ -328,10 +365,25 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 | Gruppe | Bereiche |
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
-| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
+| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen · Buchungen |
 | **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
+
+## Fahrzeugbuchung und Raumbuchung ein- und ausschalten
+
+Unter **Admin → Buchungen** hat jeder der beiden Bereiche zwei Schalter. Nach der Einrichtung sind beide eingeschaltet.
+
+- **Eingeschaltet:** Der Bereich ist für alle nutzbar. Er steht im *Katalog* in der Kategorie *Buchungen*. Diese Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
+- **In der Seitenleiste zeigen:** Blendet nur den Menüpunkt bei allen ein oder aus. Ausgeblendet bleibt der Bereich über den Katalog erreichbar.
+
+**Ausgeschaltet** sieht den Bereich niemand mehr, auch die Administration nicht: Menüpunkt, Katalogeintrag, Seiten, Zähler und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*, die Statistik zählt den Bereich nicht mit. Die Daten bleiben gespeichert und sind nach dem Einschalten wieder da.
+
+Erhalten bleiben auch ausgeschaltet: diese Einstellungsseite, die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Dieses Handbuch und das Benutzerhandbuch beschreiben die Bereiche unabhängig vom Schalter.
+
+Fahrzeuge verwalten Personen mit der **Zusatzrolle Fahrzeugverwaltung**. Sie vergeben sie unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirkt sofort und bringt keine weiteren UHD- oder Admin-Rechte mit. Hat niemand die Rolle, gehen Anfragen an die Administration. Ist die Fahrzeugbuchung ausgeschaltet, blendet *Benutzer & Rollen* die Rolle aus; die Vergaben bleiben gespeichert.
+
+Für Räume gibt es keine Rolle: Unter **Raumbuchung → Räume verwalten** weisen Sie jedem Raum die Personen zu, die ihn verwalten (Abschnitt *Räume verwalten*).
 
 ## Übersicht
 
@@ -625,13 +677,14 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `ticket.beneficiary`, `ticket.feedback` | Person eines Gruppenantrags abgehakt, Bewertung nach der Lösung |
 | `ticket.stock_issue` | Gerät oder Zubehör aus dem Lager der Werkbank ausgegeben |
 | `admin.catalog.*`, `admin.category.*`, `admin.workflow.update`, `admin.status.update`, `admin.sla.update`, `admin.solution.*`, `admin.reply_template.*`, `admin.service_hours.update` | Administration |
-| `admin.user.role`, `admin.user.enable`, `admin.user.disable` | Rollenvergabe, Sperren/Entsperren |
+| `admin.user.role`, `admin.user.module_role`, `admin.user.enable`, `admin.user.disable` | Rollenvergabe, Sperren/Entsperren |
 | `admin.tls.install`, `admin.tls.remove`, `admin.tls.push` | TLS-Zertifikat hochgeladen/aktiviert (auch fehlgeschlagene Versuche), wiederhergestellt, von der Werkbank empfangen (auch abgelehnte Versuche) |
 | `approver.request`, `.approve`, `.reject`, `.revoke`, `.delete` | Freischaltung als Abteilungsleitung |
 | `ticket.merge`, `ticket.snooze`, `ticket.unsnooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
+| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

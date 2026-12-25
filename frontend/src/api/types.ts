@@ -10,7 +10,14 @@ export interface Me {
   roles: Role[];
   /** Recht auf die Seite „Links“ */
   links: LinkLevel;
+  /** Buchungsbereiche */
+  modules?: ModuleStates;
 }
+export type ModuleId = 'fleet' | 'rooms';
+/** ausgeschaltet, benutzen oder verwalten */
+export type ModuleLevel = 'off' | 'use' | 'manage';
+/** sidebar = Menüpunkt in der Seitenleiste */
+export type ModuleStates = Record<ModuleId, { level: ModuleLevel; sidebar: boolean }>;
 
 export type LinkLevel = 'none' | 'read' | 'write';
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }

@@ -2,9 +2,10 @@
 # =============================================================================
 # Werkszustand vor dem Go-live – NICHT UMKEHRBAR. Vorher VM-Snapshot anlegen.
 #   Löscht:   alle Tickets (inkl. Kommentare, Verlauf, Freigaben, Gruppenanträge), Benachrichtigungen,
+#             Fahraufträge, Schäden, Sperren, Raumbuchungen und ihre Zuständigen,
 #             Benutzerprofile, Audit-Log, Inaktivitäts-Daten sowie ALLE Konten im Portal-Realm (Keycloak)
 #             und dessen Anmelde-/Admin-Ereignisse.
-#   Behält:   Katalog & Formulare, Status/Workflow, SLA, Servicezeiten, Standardlösungen, Links, Zertifikat,
+#   Behält:   Katalog & Formulare, Status/Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat,
 #             Konfiguration (.env, Secrets) und den Keycloak-Master-Admin.
 #   Danach:   erstes Admin-Konto mit Personalnummer anlegen (wird abgefragt).
 #
@@ -25,8 +26,9 @@ val() { dc exec -T -e PGPASSWORD="$pw" db psql -U postgres -d "$db" -qtAX -c "$1
 echo "WERKSZUSTAND – folgendes wird endgültig gelöscht:"
 echo "  • $(val 'SELECT count(*) FROM portal.tickets') Tickets mit Kommentaren, Verlauf, Freigaben und Gruppenanträgen"
 echo "  • $(val 'SELECT count(*) FROM portal.user_profiles') Benutzerprofile, $(val 'SELECT count(*) FROM portal.audit_log') Audit-Einträge, alle Benachrichtigungen"
+echo "  • Fahraufträge, Schäden und Sperren der Fahrzeuge sowie alle Raumbuchungen"
 echo "  • ALLE Konten im Portal (Keycloak), auch Admin- und UHD-Konten, sowie deren Anmeldeprotokoll"
-echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Zertifikat, Konfiguration."
+echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat, Konfiguration."
 echo
 read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans || ans=""
 [[ "$ans" == "WERKSZUSTAND" ]] || { echo "Abgebrochen."; exit 1; }
@@ -38,6 +40,13 @@ SET LOCAL search_path = portal, public;
 TRUNCATE notifications, ticket_feedback, ticket_beneficiaries, ticket_approvals, ticket_comments, ticket_events, tickets,
          account_lifecycle, approval_delegations, approver_verifications, maintenance_windows,
          pilot_users, portal_feedback, user_profiles, admins_on_hold, user_sites, user_view_limits, user_site_views;
+TRUNCATE module_managers, room_managers, room_bookings;
+DELETE FROM fleet_blocks;
+DELETE FROM fleet_damages;
+DELETE FROM fleet_trips;   -- samt PDFs; Fahrzeuge mit Bildern und Räume bleiben
+ALTER SEQUENCE fleet_trip_seq RESTART;
+ALTER SEQUENCE fleet_damage_seq RESTART;
+ALTER SEQUENCE fleet_block_seq RESTART;
 TRUNCATE audit_log RESTART IDENTITY;
 ALTER SEQUENCE ticket_number_seq RESTART;
 INSERT INTO audit_log (actor_name, action, entity_type, details)

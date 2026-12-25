@@ -66,6 +66,14 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/32-admin-dokumente.png" alt="Admin: Dokumente"><br><sub><b>Administration</b> – Handbücher und Konzepte als PDF</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/34-fahrzeuge-belegung.png" alt="Fahrzeuge: Belegung"><br><sub><b>Fahrzeugbuchung</b> – Fahrten und Sperren je Fahrzeug</sub></td>
+    <td width="50%"><img src="docs/screenshots/35-raeume.png" alt="Räume: Belegung"><br><sub><b>Raumbuchung</b> – Tagesplan, Klick bucht</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Fahrzeuge und Räume"><br><sub><b>Administration</b> – Fahrzeugbuchung und Raumbuchung abschalten</sub></td>
+    <td width="50%"></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
     <td width="50%"></td>
   </tr>
@@ -129,6 +137,8 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
 - **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch UHD und Administration, Rechte je Rolle einstellbar
+- **Fahrzeugbuchung**: freie Dienstfahrzeuge finden und anfragen; die KFZ-Stelle gibt frei, gibt aus, nimmt zurück und führt Bestand, Schäden und Sperren (im ganzen Portal abschaltbar)
+- **Raumbuchung**: Tages- und Wochenplan, Buchung per Klick, auf Wunsch mit Bestätigung (ebenfalls abschaltbar)
 - **Feedback** zum Portal (auch ohne Namen), **Neuigkeiten** zu Änderungen
 - **Stil Standard:** Graustufen mit Indigo-Akzent, Tabler-Linien-Symbole, Seitenleiste mit Text, Suchfeld mit Strg+K, Fortschrittsleiste je Ticket, Nachrichten als Chat – hell, dunkel oder nach System, auch auf der Anmeldeseite; barrierearme Bedienung (Tastatur, ARIA, reduzierte Bewegung)
 
@@ -257,7 +267,7 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 
 | Dokument | Zielgruppe |
 |---|---|
-| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Links, Statistik |
+| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Links, Fahrzeugbuchung, Raumbuchung, Statistik |
 | [Support- & Admin-Handbuch](docs/pdf/Support-und-Admin-Handbuch.pdf) | First-Level-Support, Portal-Administration |
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |

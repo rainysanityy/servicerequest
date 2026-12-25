@@ -64,6 +64,8 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
       // Zugangssperre während der Sitzung: AuthProvider zeigt den Sperrbildschirm
       window.dispatchEvent(new CustomEvent('srp:portal-locked', { detail: data.message ?? '' }));
     }
+    // Bereich inzwischen abgeschaltet? ModulesProvider fragt den Stand neu ab.
+    if (res.status === 404 && /^\/api\/(fleet|rooms)\b/.test(path)) window.dispatchEvent(new Event('srp:modules'));
     throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, data.issues ?? [], data.error ?? null);
   }
   if (res.status === 204) return undefined as T;
@@ -107,7 +109,15 @@ async function openInTab(path: string): Promise<void> {
   } catch (e) { tab?.close(); throw e; }
 }
 
+/** Dateiinhalt mit Anmeldung holen (Bilder lassen sich nicht direkt als Adresse einbinden). */
+async function blob(path: string): Promise<Blob> {
+  const res = await fetch(buildUrl(path), { credentials: 'omit', headers: { Authorization: `Bearer ${await accessToken()}`, Accept: '*/*' } });
+  if (!res.ok) throw new ApiError(res.status, `Fehler ${res.status}`);
+  return res.blob();
+}
+
 export const api = {
+  blob,
   download,
   openInTab,
   /** Datei per POST erzeugen und herunterladen (Angaben im Body statt in der Adresse) */

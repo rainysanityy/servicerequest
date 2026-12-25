@@ -1,0 +1,347 @@
+/**
+ * Fahraufträge und Raumbuchung gegen eine echte PostgreSQL-Datenbank (CI-Job "Datenbank", INTEGRATION_PG=1):
+ * Abschalten, Rechte, Überschneidungen, Ablauf eines Fahrauftrags, Dateien, Auskunft, Aufräumen.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { cleanupDeletedAccount } from '../src/accountCleanup.js';
+import { buildApp } from '../src/app.js';
+import { PORTAL_GROUPS, type KeycloakAdmin } from '../src/keycloakAdmin.js';
+import { collectPersonalData } from '../src/dataExport.js';
+import { pruneModules } from '../src/modules.js';
+
+const enabled = process.env['INTEGRATION_PG'] === '1';
+const ISS = 'https://idp.test/realms/itportal';
+const ORIGIN = 'https://portal.test';
+const run = randomUUID().slice(0, 8);
+const ROLE = { anna: 'user', ben: 'user', kim: 'user', uhd: 'first-level', admin: 'admin' } as const;
+type Who = keyof typeof ROLE;
+const SUB = Object.fromEntries(Object.keys(ROLE).map((w) => [w, randomUUID()])) as Record<Who, string>;
+const sub = (w: Who) => SUB[w];
+const states = (fleet: string, rooms: string) => ({ fleet: { level: fleet, sidebar: fleet !== 'off' }, rooms: { level: rooms, sidebar: rooms !== 'off' } });
+const HOUR = 3_600_000;
+/** volle Stunden ab jetzt */
+const at = (hours: number) => new Date(Math.ceil(Date.now() / HOUR) * HOUR + hours * HOUR).toISOString();
+const PDF = Buffer.from('%PDF-1.4\nTest\n%%EOF').toString('base64');
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]).toString('base64');
+
+describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
+  let app: FastifyInstance;
+  let pool: pg.Pool;
+  let sign: (who: Who) => Promise<string>;
+  let callNo = 1;
+  const raw = async (who: Who, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => app.inject({
+    method, url, payload: body as object | undefined,
+    headers: { authorization: `Bearer ${await sign(who)}`, origin: ORIGIN, 'x-forwarded-for': `10.2.0.${callNo++ % 250}` },
+  });
+  const call = async (...a: Parameters<typeof raw>) => {
+    const res = await raw(...a);
+    return { status: res.statusCode, body: res.json() as Record<string, any> };
+  };
+  const grant = (role: string, granted: boolean, who: Who = 'kim') => call('admin', 'PUT', `/api/admin/users/${sub(who)}/module-role`, { role, granted });
+  const bell = async (who: Who) => (await call(who, 'GET', '/api/notifications')).body['items'] as { kind: string; message: string }[];
+  const vehicle = (over: object = {}) => ({ plate: `T ${randomUUID().slice(0, 8)}`, name: `Testkombi ${run}`, type: 'kombi', fuel: 'Diesel', seats: 5, km: 1000, ...over });
+  const newVehicle = async (over: object = {}) => (await call('kim', 'POST', '/api/fleet/vehicles', vehicle(over))).body['id'] as string;
+  const request = (vehicle_id: string, from: number, to: number, over: object = {}) => ({ vehicle_id, starts_at: at(from), ends_at: at(to), dest: 'Musterstadt', purpose: 'Termin', persons: 2, ...over });
+
+  beforeAll(async () => {
+    const { publicKey, privateKey } = await generateKeyPair('RS256');
+    const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' };
+    sign = (who) => new SignJWT({ azp: 'portal-frontend', preferred_username: sub(who), name: `${who} ${run}`, email: `${sub(who)}@firma.de`, realm_access: { roles: [ROLE[who]] } })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject(sub(who)).setIssuer(ISS).setAudience('portal-api')
+      .setIssuedAt().setExpirationTime('5m').sign(privateKey);
+    pool = new pg.Pool({ max: 4 });
+    const user = (id: string) => ({ id, username: id, enabled: true });
+    const kc = {
+      groupMemberIds: async (g: string) => new Set(g === PORTAL_GROUPS.admin ? [sub('admin')] : g === PORTAL_GROUPS['first-level'] ? [sub('uhd')] : []),
+      getUser: async (id: string) => user(id), credentials: async () => [{ type: 'otp' }],
+      searchUsers: async (_q: string, first: number) => ({ users: first ? [] : Object.values(SUB).map(user), total: Object.keys(SUB).length }),
+    } as unknown as KeycloakAdmin;
+    app = await buildApp({
+      kc, pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
+      auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
+    });
+    await app.ready();
+    for (const w of Object.keys(ROLE) as Who[]) await call(w, 'GET', '/api/me');
+    for (const m of ['fleet', 'rooms'] as const) {
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
+    }
+    expect((await grant('fleet', true)).status).toBe(200);
+  });
+  afterAll(async () => {
+    for (const m of ['fleet', 'rooms'] as const) {
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
+    }
+    await grant('fleet', false);
+    await app?.close();
+    await pool?.end();
+  });
+
+  it('Zuständige bestimmt nur die Administration; der UHD hat keine Sonderrechte', async () => {
+    expect((await call('kim', 'GET', '/api/modules')).body).toEqual(states('manage', 'use'));
+    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual(states('use', 'use'));
+    expect((await call('admin', 'GET', '/api/me')).body['modules']).toEqual(states('manage', 'manage'));
+    for (const w of ['anna', 'kim', 'uhd'] as const) {
+      expect((await call(w, 'GET', '/api/admin/modules')).status).toBe(403);
+      expect((await call(w, 'PUT', '/api/admin/modules/fleet', { enabled: false })).status).toBe(403);
+      expect((await call(w, 'PUT', `/api/admin/users/${sub(w)}/module-role`, { role: 'fleet', granted: true })).status).toBe(403);
+    }
+    for (const w of ['anna', 'uhd'] as const) {
+      expect((await call(w, 'GET', '/api/fleet/manage')).status).toBe(403);
+      expect((await call(w, 'POST', '/api/fleet/vehicles', vehicle())).status).toBe(403);
+      expect((await call(w, 'GET', '/api/rooms/requests')).status).toBe(403);
+      expect((await call(w, 'POST', '/api/rooms/list', { name: 'X', seats: 4 })).status).toBe(403);
+    }
+  });
+
+  it('Menüpunkt ausblenden: der Bereich bleibt nutzbar', async () => {
+    const put = (body: object, who: Who = 'admin') => call(who, 'PUT', '/api/admin/modules/fleet', body);
+    expect((await put({ sidebar: false }, 'kim')).status).toBe(403);
+    expect((await put({})).status).toBe(400);
+    expect((await put({ sidebar: false })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: false });
+    expect((await call('anna', 'GET', '/api/fleet/mine')).status).toBe(200);
+    // Aus- und Einschalten ändert daran nichts
+    await put({ enabled: false });
+    expect((await put({ enabled: true })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
+    expect((await put({ sidebar: true })).body['fleet']).toMatchObject({ sidebar: true });
+  });
+
+  it('Fahrauftrag von der Anfrage bis zur Rückgabe', async () => {
+    const v = await newVehicle();
+    const made = await call('anna', 'POST', '/api/fleet/requests', request(v, 1, 5));
+    expect(made.status).toBe(201);
+    const id = made.body['id'] as string;
+    expect(made.body['number']).toMatch(/^FA-\d{5}$/);
+    expect((await bell('kim')).some((n) => n.kind === 'fleet_request' && n.message.includes(made.body['number']))).toBe(true);
+
+    // vorgemerkt: niemand sonst bekommt es, ohne zu erfahren, warum
+    const second = await call('ben', 'POST', '/api/fleet/requests', request(v, 4, 6));
+    expect(second.status).toBe(409);
+    expect(second.body['message']).not.toContain('anna');
+    expect((await call('ben', 'POST', '/api/fleet/requests', request(v, 5, 6))).status).toBe(201);
+    const free = async (from: number, to: number) => (await call('ben', 'GET', `/api/fleet/available?from=${at(from)}&to=${at(to)}`)).body['items'].find((x: { id: string }) => x.id === v);
+    expect(await free(2, 3)).toMatchObject({ free: false, free_from: at(6) });
+    expect(await free(6, 7)).toMatchObject({ free: true });
+    expect(Object.keys(await free(6, 7))).not.toContain('plate');
+
+    // Mitarbeitende entscheiden und bearbeiten nichts
+    for (const a of ['approve', 'reject', 'cancel', 'issue', 'return', 'extend']) expect((await call('anna', 'POST', `/api/fleet/trips/${id}/${a}`, {})).status, a).toBe(403);
+    expect((await call('ben', 'POST', `/api/fleet/requests/${id}/withdraw`, {})).status).toBe(404);
+
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/approve`, {})).status).toBe(200);
+    expect((await bell('anna'))[0]).toMatchObject({ kind: 'fleet_approved' });
+
+    const issue = { km: 1010, tank: 'voll', license_checked: true, key_handed: true };
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/issue`, issue)).status).toBe(409); // PDF fehlt
+    const file = { owner: 'trip', id, name: 'Fahrauftrag.pdf', data: PDF };
+    expect((await call('ben', 'POST', '/api/fleet/files', file)).status).toBe(404);
+    expect((await call('anna', 'POST', '/api/fleet/files', { ...file, data: PNG })).status).toBe(400);
+    const doc = (await call('anna', 'POST', '/api/fleet/files', file)).body['id'] as string;
+    expect((await raw('ben', 'GET', `/api/fleet/files/${doc}`)).statusCode).toBe(404);
+    const got = await raw('anna', 'GET', `/api/fleet/files/${doc}`);
+    expect(got.headers['content-type']).toBe('application/pdf');
+    expect(got.rawPayload.toString('base64')).toBe(PDF);
+
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/issue`, { ...issue, license_checked: false })).status).toBe(400);
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/issue`, { ...issue, km: 900 })).status).toBe(400);
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/issue`, issue)).status).toBe(200);
+    expect((await call('anna', 'POST', `/api/fleet/requests/${id}/withdraw`, {})).status).toBe(409);
+    expect((await call('kim', 'POST', `/api/fleet/files/${doc}/delete`, {})).status).toBe(409);
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/extend`, { ends_at: at(6) })).status).toBe(409); // Ben ist direkt danach dran
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/return`, { km: 1005, tank: '1/2' })).status).toBe(400);
+    expect((await call('kim', 'POST', `/api/fleet/trips/${id}/return`, { km: 1100, tank: '1/2' })).status).toBe(200);
+    const all = (await call('kim', 'GET', '/api/fleet/manage')).body;
+    expect(all['vehicles'].find((x: { id: string }) => x.id === v).km).toBe(1100);
+    expect(all['trips'].find((x: { id: string }) => x.id === id)).toMatchObject({ status: 'done', km_out: 1010, km_in: 1100 });
+    expect((await call('anna', 'GET', '/api/fleet/mine')).body['items'].map((x: { id: string }) => x.id)).toEqual([id]);
+  });
+
+  it('gleichzeitige Anfragen vergeben ein Fahrzeug nur einmal', async () => {
+    const v = await newVehicle();
+    const r = await Promise.all((['anna', 'ben', 'uhd', 'admin'] as const).map((w) => call(w, 'POST', '/api/fleet/requests', request(v, 10, 12))));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409, 409, 409]);
+  });
+
+  it('Buchbarkeit, Sitzplätze, Kennzeichen, Ausmustern und Löschen', async () => {
+    const hidden = await newVehicle({ bookable: false });
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(hidden, 1, 2))).status).toBe(400);
+    const photo = (await call('kim', 'POST', '/api/fleet/files', { owner: 'vehicle', id: hidden, name: 'a.png', data: PNG })).body['id'] as string;
+    expect((await raw('anna', 'GET', `/api/fleet/files/${photo}`)).statusCode).toBe(404);
+    expect((await raw('kim', 'GET', `/api/fleet/files/${photo}`)).statusCode).toBe(200);
+    expect((await call('kim', 'POST', '/api/fleet/files', { owner: 'vehicle', id: hidden, name: 'a.pdf', data: PDF })).status).toBe(400);
+    expect((await call('kim', 'POST', `/api/fleet/vehicles/${hidden}/delete`, {})).status).toBe(200);
+
+    const body = vehicle();
+    const v = (await call('kim', 'POST', '/api/fleet/vehicles', body)).body['id'] as string;
+    expect((await call('kim', 'POST', '/api/fleet/vehicles', { ...body, plate: body.plate.toLowerCase() })).status).toBe(409);
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(v, 1, 2, { persons: 6 }))).status).toBe(400);
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(v, -5, 2))).status).toBe(400);
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(v, 2, 1))).status).toBe(400);
+    const t = (await call('kim', 'POST', '/api/fleet/trips', { ...request(v, 1, 2), driver_name: 'Gast' })).body['id'] as string;
+    expect((await call('kim', 'PUT', `/api/fleet/vehicles/${v}`, { ...body, active: false })).status).toBe(409);
+    expect((await call('kim', 'POST', `/api/fleet/trips/${t}/cancel`, {})).status).toBe(200);
+    expect((await call('kim', 'POST', `/api/fleet/vehicles/${v}/delete`, {})).status).toBe(409);
+    expect((await call('kim', 'PUT', `/api/fleet/vehicles/${v}`, { ...body, active: false })).status).toBe(200);
+    expect((await call('kim', 'POST', '/api/fleet/trips', { ...request(v, 1, 2), driver_name: 'Gast' })).status).toBe(400);
+  });
+
+  it('Schaden sperrt das Fahrzeug, „Behoben“ hebt die Sperre auf', async () => {
+    const v = await newVehicle();
+    const t = await call('kim', 'POST', '/api/fleet/trips', { ...request(v, 20, 22), driver_name: 'Gast' });
+    const d = await call('kim', 'POST', '/api/fleet/damages', { vehicle_id: v, found_at: new Date().toISOString(), reported_by: 'Kim', place: 'Heck', severity: 'unsicher', description: 'Delle', block: true });
+    expect(d.body['affected']).toEqual([t.body['number']]);
+    expect((await call('anna', 'POST', '/api/fleet/requests', request(v, 30, 31))).status).toBe(409);
+    const free = async () => (await call('anna', 'GET', `/api/fleet/available?from=${at(30)}&to=${at(31)}`)).body['items'].find((x: { id: string }) => x.id === v);
+    expect(await free()).toMatchObject({ free: false, free_from: null });
+    expect((await call('kim', 'POST', '/api/fleet/blocks', { vehicle_id: v, reason: 'Werkstatt', starts_at: at(1), ends_at: at(2) })).status).toBe(409);
+    expect((await call('kim', 'PUT', `/api/fleet/damages/${d.body['id']}`, { status: 'behoben', note: 'ok', lift: true })).status).toBe(200);
+    expect(await free()).toMatchObject({ free: true });
+  });
+
+  it('Räume: Belegung ohne Namen, Freigabe, Überschneidung, Ändern und Stornieren', async () => {
+    const mk = async (over: object) => (await call('admin', 'POST', '/api/rooms/list', { managers: [sub('kim')], name: `Raum ${randomUUID().slice(0, 8)}`, seats: 6, equipment: ['Beamer'], ...over })).body['id'] as string;
+    const direct = await mk({}), checked = await mk({ needs_approval: true });
+    const book = (room_id: string, from: number, to: number, over: object = {}) => ({ room_id, title: 'Geheimes Thema', starts_at: at(from), ends_at: at(to), persons: 4, ...over });
+    const a = await call('anna', 'POST', '/api/rooms/bookings', book(direct, 1, 3));
+    expect(a.body['status']).toBe('confirmed');
+    expect((await call('ben', 'POST', '/api/rooms/bookings', book(direct, 2, 4))).status).toBe(409);
+    expect((await call('ben', 'POST', '/api/rooms/bookings', book(direct, 3, 4))).status).toBe(201);
+    expect((await call('ben', 'POST', '/api/rooms/bookings', book(direct, 5, 6, { persons: 7 }))).status).toBe(400);
+    const seen = async (w: Who) => (await call(w, 'GET', `/api/rooms?from=${at(0)}&to=${at(24)}`)).body['bookings'].find((x: { id: string }) => x.id === a.body['id']);
+    expect(await seen('ben')).toMatchObject({ mine: false, title: null, person: null, note: null, persons: null });
+    expect(await seen('uhd')).toMatchObject({ title: null, person: null });
+    expect(await seen('kim')).toMatchObject({ title: 'Geheimes Thema', person: `anna ${run}` });
+    expect((await call('ben', 'PUT', `/api/rooms/bookings/${a.body['id']}`, book(direct, 6, 7))).status).toBe(404);
+    expect((await call('ben', 'POST', `/api/rooms/bookings/${a.body['id']}/cancel`, {})).status).toBe(404);
+    expect((await call('anna', 'PUT', `/api/rooms/bookings/${a.body['id']}`, book(direct, 1, 2))).status).toBe(200);
+
+    const q = await call('anna', 'POST', '/api/rooms/bookings', book(checked, 1, 3));
+    expect(q.body['status']).toBe('requested');
+    expect((await call('kim', 'GET', '/api/rooms/requests')).body['items'].some((x: { id: string }) => x.id === q.body['id'])).toBe(true);
+    expect((await call('anna', 'POST', `/api/rooms/bookings/${q.body['id']}/approve`, {})).status).toBe(403);
+    expect((await call('kim', 'POST', `/api/rooms/bookings/${q.body['id']}/approve`, {})).status).toBe(200);
+    expect((await bell('anna'))[0]).toMatchObject({ kind: 'rooms_approved' });
+    // verschoben: braucht eine neue Freigabe
+    expect((await call('anna', 'PUT', `/api/rooms/bookings/${q.body['id']}`, book(checked, 5, 6))).body['status']).toBe('requested');
+    expect((await call('admin', 'POST', `/api/rooms/list/${checked}/delete`, {})).status).toBe(409);
+  });
+
+  it('ausgeschaltet sieht es niemand, auch nicht die Administration; danach ist alles wieder da', async () => {
+    const v = await newVehicle();
+    const id = (await call('anna', 'POST', '/api/fleet/requests', request(v, 40, 41))).body['id'] as string;
+    await call('kim', 'POST', `/api/fleet/trips/${id}/approve`, {});
+    const unread = async () => (await call('anna', 'GET', '/api/notifications')).body['unread'] as number;
+    const before = await unread();
+    const top = async () => JSON.stringify((await call('admin', 'GET', '/api/stats?days=30')).body['admin']['topActions']);
+    expect(await top()).toContain('fleet.');
+
+    for (const m of ['fleet', 'rooms']) expect((await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: false })).status).toBe(200);
+    for (const w of ['anna', 'kim', 'uhd', 'admin'] as const) {
+      for (const [method, url] of [
+        ['GET', `/api/fleet/available?from=${at(1)}&to=${at(2)}`], ['GET', '/api/fleet/mine'], ['GET', '/api/fleet/manage'], ['POST', '/api/fleet/requests'], ['POST', '/api/fleet/files'],
+        ['GET', `/api/fleet/files/${id}`], ['POST', '/api/fleet/vehicles'], ['POST', `/api/fleet/trips/${id}/cancel`],
+        ['GET', `/api/rooms?from=${at(1)}&to=${at(2)}`], ['GET', '/api/rooms/mine'], ['GET', '/api/rooms/requests'], ['POST', '/api/rooms/bookings'], ['POST', '/api/rooms/list'],
+      ] as const) expect((await call(w, method, url, method === 'POST' ? {} : undefined)).status, `${w} ${method} ${url}`).toBe(404);
+      expect((await call(w, 'GET', '/api/me')).body['modules']).toEqual(states('off', 'off'));
+      expect((await call(w, 'GET', '/api/tickets/summary')).body['modules']).toEqual(states('off', 'off'));
+      expect((await bell(w)).filter((n) => /^(fleet|rooms)_/.test(n.kind))).toEqual([]);
+    }
+    expect(await unread()).toBeLessThan(before);
+    expect(await top()).not.toMatch(/"(fleet|rooms)\./);
+    // „Alle löschen“ trifft keine verborgenen Meldungen
+    await call('anna', 'POST', '/api/notifications/delete', { all: true });
+    expect((await call('admin', 'GET', '/api/admin/modules')).body['fleet']).toMatchObject({ enabled: false, managers: [{ sub: sub('kim') }] });
+
+    for (const m of ['fleet', 'rooms']) await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
+    expect((await call('anna', 'GET', '/api/fleet/mine')).body['items'].some((x: { id: string; status: string }) => x.id === id && x.status === 'planned')).toBe(true);
+    expect((await bell('anna')).some((n) => n.kind === 'fleet_approved')).toBe(true);
+  });
+
+  it('Räume: wer zugewiesen ist, verwaltet nur seine Räume', async () => {
+    const body = (over: object = {}) => ({ name: `Raum ${randomUUID().slice(0, 8)}`, seats: 6, needs_approval: true, ...over });
+    const [a, b] = [body({ managers: [sub('ben')] }), body({ managers: [sub('uhd')] })];
+    for (const w of ['ben', 'kim', 'uhd'] as const) expect((await call(w, 'POST', '/api/rooms/list', body())).status).toBe(403);
+    const mk = async (x: object) => (await call('admin', 'POST', '/api/rooms/list', x)).body['id'] as string;
+    const [ra, rb] = [await mk(a), await mk(b)];
+    expect((await call('ben', 'GET', '/api/modules')).body).toEqual(states('use', 'manage'));
+
+    const book = async (who: Who, room_id: string, from: number) =>
+      (await call(who, 'POST', '/api/rooms/bookings', { room_id, title: 'Thema', starts_at: at(from), ends_at: at(from + 1) })).body as { id: string; status: string };
+    const [ba, bb] = [await book('anna', ra, 50), await book('anna', rb, 50)];
+    expect([ba.status, bb.status]).toEqual(['requested', 'requested']);
+    // eigener Raum sofort, fremder nur auf Anfrage
+    expect((await book('ben', ra, 52)).status).toBe('confirmed');
+    expect((await book('ben', rb, 52)).status).toBe('requested');
+    expect((await bell('ben')).filter((n) => n.kind === 'rooms_request' && n.message.includes(a.name))).toHaveLength(1);
+    expect((await bell('ben')).some((n) => n.message.includes(b.name))).toBe(false);
+
+    const requests = (await call('ben', 'GET', '/api/rooms/requests')).body['items'] as { room_id: string }[];
+    expect(requests.map((r) => r.room_id)).toEqual([ra]);
+    const plan = (await call('ben', 'GET', `/api/rooms?from=${at(49)}&to=${at(52)}`)).body;
+    expect(plan['bookings'].find((x: { id: string }) => x.id === ba.id)).toMatchObject({ title: 'Thema', person: `anna ${run}` });
+    expect(plan['bookings'].find((x: { id: string }) => x.id === bb.id)).toMatchObject({ title: null, person: null });
+    const seen = (id: string) => plan['rooms'].find((r: { id: string }) => r.id === id);
+    expect([seen(ra).manage, seen(rb).manage, 'managers' in seen(ra)]).toEqual([true, false, false]);
+
+    const move = (id: string, room_id: string) => call('ben', 'PUT', `/api/rooms/bookings/${id}`, { room_id, title: 'Thema', starts_at: at(54), ends_at: at(55) });
+    for (const path of ['approve', 'reject', 'cancel']) expect((await call('ben', 'POST', `/api/rooms/bookings/${bb.id}/${path}`, {})).status).toBe(404);
+    expect((await move(bb.id, ra)).status).toBe(404);
+    expect((await move(ba.id, rb)).status).toBe(400);
+    expect((await call('ben', 'POST', `/api/rooms/bookings/${ba.id}/approve`, {})).status).toBe(200);
+    expect((await move(ba.id, ra)).body['status']).toBe('confirmed');
+
+    const { managers: _, ...plain } = a;
+    expect((await call('ben', 'PUT', `/api/rooms/list/${ra}`, { ...plain, note: 'neu' })).status).toBe(200);
+    expect((await call('ben', 'PUT', `/api/rooms/list/${ra}`, { ...plain, managers: [sub('ben'), sub('anna')] })).status).toBe(403);
+    expect((await call('ben', 'PUT', `/api/rooms/list/${rb}`, { ...plain, name: b.name })).status).toBe(404);
+    expect((await call('ben', 'POST', `/api/rooms/list/${ra}/delete`, {})).status).toBe(403);
+
+    // Zuweisung ohne Angabe unverändert, mit leerer Liste entzogen
+    const managers = async () => (await call('admin', 'GET', `/api/rooms?from=${at(1)}&to=${at(2)}`)).body['rooms'].find((r: { id: string }) => r.id === ra).managers;
+    expect(await managers()).toMatchObject([{ sub: sub('ben'), name: `ben ${run}` }]);
+    expect((await call('admin', 'PUT', `/api/rooms/list/${ra}`, { ...plain, managers: [] })).status).toBe(200);
+    expect((await call('ben', 'GET', '/api/modules')).body['rooms']['level']).toBe('use');
+    expect((await call('ben', 'POST', `/api/rooms/bookings/${ba.id}/cancel`, {})).status).toBe(404);
+    expect((await call('admin', 'POST', `/api/rooms/bookings/${ba.id}/cancel`, {})).status).toBe(200);
+  });
+
+  it('Rolle Fahrzeugverwaltung: zusätzlich zur Portal-Rolle, ohne weitere Rechte', async () => {
+    const list = async (role: string) => (await call('admin', 'GET', `/api/admin/users?role=${role}`)).body;
+    expect((await grant('rooms', true, 'uhd')).status).toBe(400);
+    expect((await grant('fleet', true, 'anna')).body).toMatchObject({ changed: true });
+    expect((await call('anna', 'GET', '/api/modules')).body).toEqual(states('manage', 'use'));
+    expect((await list('fleet'))['items'].map((u: { id: string }) => u.id).sort()).toEqual([sub('kim'), sub('anna')].sort());
+    for (const url of ['/api/admin/users', '/api/support/users', '/api/support/tickets']) expect((await call('anna', 'GET', url)).status).toBe(403);
+    // ausgeschalteter Bereich: Rolle weder sichtbar noch vergebbar, danach wieder da
+    await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: false });
+    expect((await list('all'))['items'].every((u: { moduleRoles: string[] }) => !u.moduleRoles.length)).toBe(true);
+    expect((await grant('fleet', false, 'anna')).status).toBe(404);
+    await call('admin', 'PUT', '/api/admin/modules/fleet', { enabled: true });
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']['level']).toBe('manage');
+    expect((await grant('fleet', false, 'anna')).status).toBe(200);
+    expect((await call('anna', 'GET', '/api/modules')).body['fleet']['level']).toBe('use');
+  });
+
+  it('Auskunft, Kontolöschung und Aufbewahrungsfrist', async () => {
+    const data = await collectPersonalData(pool, { sub: sub('anna'), reason: 'Test', includeInternal: false, kcUser: null, kcCredentials: null, role: 'user' }) as Record<string, any[]>;
+    expect(data['fahrauftraege']!.some((t) => t.status === 'abgeschlossen' && t.dokumente === 'Fahrauftrag.pdf')).toBe(true);
+    expect(data['raumbuchungen']!.length).toBeGreaterThan(0);
+
+    await cleanupDeletedAccount(pool, sub('anna'));
+    const open = await pool.query(`SELECT 1 FROM fleet_trips WHERE driver_sub = $1 AND status IN ('requested', 'planned')
+      UNION ALL SELECT 1 FROM room_bookings WHERE booked_by_sub = $1 AND status IN ('requested', 'confirmed') AND ends_at > now()`, [sub('anna')]);
+    expect(open.rowCount).toBe(0);
+
+    const done = (await pool.query<{ id: string }>(`SELECT id FROM fleet_trips WHERE driver_sub = $1 AND status = 'done'`, [sub('anna')])).rows[0]!.id;
+    await pruneModules(pool, 1095);
+    expect((await pool.query('SELECT anonymized FROM fleet_trips WHERE id = $1', [done])).rows[0].anonymized).toBe(false);
+    await pool.query(`UPDATE fleet_trips SET returned_at = now() - interval '1200 days' WHERE id = $1`, [done]);
+    expect((await pruneModules(pool, 1095)).anonymized_trips).toBe(1);
+    expect((await pool.query('SELECT driver_sub, driver_name, dest FROM fleet_trips WHERE id = $1', [done])).rows[0]).toEqual({ driver_sub: null, driver_name: 'anonymisiert', dest: '–' });
+    expect((await pool.query('SELECT 1 FROM fleet_files WHERE trip_id = $1', [done])).rowCount).toBe(0);
+  });
+});
