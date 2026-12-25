@@ -505,7 +505,7 @@ try {
   await shot(alex, '/admin', '30-admin-uebersicht');
   await shot(alex, '/admin/audit', '13-admin-audit');
   await shot(alex, '/admin/rollen', '16-admin-benutzer-rollen');
-  await shot(alex, '/admin/standorte', '34-admin-standorte');
+  await shot(alex, '/admin/dienststellen', '34-admin-standorte');
   await shot(alex, '/admin/dokumente', '32-admin-dokumente');
   await shot(alex, '/admin/zertifikat', '26-admin-zertifikat', async (page) => {
     await page.setInputFiles('#p12-file', { name: 'servicedesk.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from('MIIDemo-nur-Screenshot') });

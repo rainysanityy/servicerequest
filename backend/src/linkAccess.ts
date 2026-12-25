@@ -1,5 +1,5 @@
 /**
- * Rechte auf die Seite „Links“ (Administration → Dienststellen & UHD-Rechte).
+ * Rechte auf die Seite „Links“ (Administration → Dienststellen).
  * Administration darf immer alles; der UHD, was in den Rollen seiner Dienststellen steht; Mitarbeitende sehen die Liste oder nicht.
  */
 import type { FastifyRequest } from 'fastify';

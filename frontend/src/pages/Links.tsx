@@ -336,7 +336,7 @@ export default function Links() {
           <p className="body-m muted">Wichtige Seiten und Anwendungen für die tägliche Arbeit</p>
         </div>
         <div className="row">
-          {hasRole('admin') ? <Link className="btn text" to="/admin/standorte"><Icon name="lock" size={20} /> Rechte</Link> : null}
+          {hasRole('admin') ? <Link className="btn text" to="/admin/dienststellen/rechte"><Icon name="lock" size={20} /> Rechte</Link> : null}
           {editAll ? <button className="btn tonal" onClick={() => setManage(true)}><Icon name="category" size={20} /> Kategorien</button> : null}
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Link hinzufügen</button> : null}
         </div>

@@ -167,7 +167,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(serviceHoursRoutes, { pool: opts.pool });
   await app.register(announcementRoutes, { pool: opts.pool });
   await app.register(linkRoutes, { pool: opts.pool });
-  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null });
+  await app.register(siteRoutes, { pool: opts.pool, kc: opts.kc ?? null, wb: opts.werkbank ?? null });
   await app.register(forecastRoutes, { pool: opts.pool });
   await app.register(assistantRoutes, { pool: opts.pool });
   await app.register(documentRoutes, { pool: opts.pool, dir: opts.docsDir });

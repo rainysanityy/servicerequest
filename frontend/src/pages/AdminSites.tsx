@@ -1,14 +1,28 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+/**
+ * Administration → Dienststellen, nur für die Administration des ganzen Portals: Übersicht mit einer Karte je
+ * Dienststelle, Rechte und Konten im Vergleich, dazu je Dienststelle eine Seite mit allem, was sich für sie einstellen lässt.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Level, RightArea } from '../api/types';
+import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
-import { Dialog, ErrorBanner, ListSkeleton, Segmented, useApi, useSaver, useSnackbar } from '../components/ui';
+import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Segmented, useApi, useSaver, useSnackbar } from '../components/ui';
+import { AnnouncementAdmin, ReplyTemplatesAdmin, SlaAdmin, SolutionsAdmin } from './AdminSiteSettings';
 
 type Rights = Record<RightArea, Level>;
-interface SiteRow { id: string; name: string; active: boolean; sees_all: boolean; people: number; tickets: number; open_tickets: number; rights: Rights }
+interface SiteRow {
+  id: string; name: string; active: boolean; sees_all: boolean; rights: Rights;
+  tickets: number; open_tickets: number; unassigned: number; overdue: number; approvals: number; people: number;
+  /** hours: Kurztext, null = keine; *_checked: für diese Dienststelle gespeichert oder bestätigt, sonst noch Startwerte */
+  phone: string; hours: string | null; hours_checked: boolean; sla_checked: boolean;
+  announcement: boolean; solutions: number; templates: number; links: number;
+}
 interface Account { sub: string; name: string; username: string; admin: boolean; siteIds: string[] }
-interface SitesInfo { items: SiteRow[]; accounts: Account[]; linksForUsers: 'none' | 'read'; openWithoutSite: number }
+interface SitesInfo { items: SiteRow[]; accounts: Account[]; linksForUsers: 'none' | 'read'; openWithoutSite: number; werkbankUrl: string | null }
+
+const BASE = '/admin/dienststellen';
 
 const LEVEL: Record<Level, string> = { none: 'Aus', read: 'Ansehen', write: 'Bearbeiten' };
 /** Bereiche der UHD-Rolle; `levels` ohne „read“ = nur an oder aus. */
@@ -22,125 +36,355 @@ const AREAS: { key: RightArea; label: string; hint: string; levels: [Level, stri
   { key: 'links', label: 'Seite „Links“', hint: 'Mit „Bearbeiten“ Links und Kategorien pflegen.', levels: [['none', LEVEL.none], ['read', LEVEL.read], ['write', LEVEL.write]] },
 ];
 
-/** Administration → Dienststellen & UHD-Rechte. Eine neue Dienststelle bringt Warteschlange und UHD-Rolle mit. */
+/* =============================================================== Einrichtung */
+interface Step { key: string; title: string; done: boolean; detail: string; tab: string; action: string; confirm?: 'hours' | 'sla' }
+
+/** Was zu einer Dienststelle gehört und ob es schon steht. */
+function setupSteps(x: SiteRow, team: number): Step[] {
+  const fallback = getRuntimeConfig()?.supportPhone;
+  // Die Nummer aus der Installation gehört zum zentralen Service Desk; eine eigene braucht, wer nicht alle einsieht
+  const phoneOk = !!x.phone || (x.sees_all && !!fallback);
+  return [
+    { key: 'team', title: 'Team', done: team > 0, tab: 'team', action: 'Konten zuordnen',
+      detail: team ? `${team} ${team === 1 ? 'Konto' : 'Konten'} aus UHD und Administration` : 'Noch niemand zugeordnet. Tickets sieht nur, wer alle Dienststellen einsieht.' },
+    { key: 'phone', title: 'Telefonnummer', done: phoneOk, tab: 'zeiten', action: 'Eintragen',
+      detail: x.phone || (fallback ? `${fallback} (aus der Installation)` : 'Keine Nummer eingetragen') },
+    { key: 'hours', title: 'Servicezeiten', done: !!x.hours && x.hours_checked, tab: 'zeiten', action: x.hours ? 'Ansehen' : 'Eintragen',
+      detail: !x.hours ? 'Keine Servicezeiten eingetragen' : x.hours_checked ? x.hours : `Noch die Startwerte: ${x.hours}`, ...(x.hours && !x.hours_checked ? { confirm: 'hours' as const } : {}) },
+    { key: 'sla', title: 'SLA-Fristen', done: x.sla_checked, tab: 'zeiten', action: 'Ansehen',
+      detail: x.sla_checked ? 'Für diese Dienststelle festgelegt' : 'Noch die Startwerte der ersten Dienststelle', ...(x.sla_checked ? {} : { confirm: 'sla' as const }) },
+  ];
+}
+
+const teamOf = (d: SitesInfo, id: string) => d.accounts.filter((a) => a.siteIds.includes(id));
+
+/** Offene Arbeit an einer Dienststelle (gezählt wie in der Statistik, ohne gelöste Tickets); jede Zahl führt zur passenden Liste. */
+function SiteNumbers({ x }: { x: SiteRow }) {
+  const queue = (filter = '') => `/support?site=${x.id}${filter}&snoozed=all`;
+  const items: { label: string; value: number; to: string; tone?: string }[] = [
+    { label: 'Offen', value: x.open_tickets, to: queue() },
+    { label: 'Überfällig', value: x.overdue, to: queue('&overdue=true'), tone: 'tone-error' },
+    { label: 'Nicht zugewiesen', value: x.unassigned, to: queue('&assignee=unassigned'), tone: 'tone-warning' },
+    { label: 'Wartende Konten', value: x.approvals, to: '/konten', tone: 'tone-warning' },
+  ];
+  return (
+    <div className="site-numbers">
+      {items.map((i) => (
+        <Link key={i.label} to={i.to} className={`site-number ${i.value && i.tone ? i.tone : ''}`} aria-label={`${x.name}: ${i.value} ${i.label}`}>
+          <strong>{i.value}</strong><span className="body-s">{i.label}</span></Link>
+      ))}
+    </div>
+  );
+}
+
+function SiteChips({ x }: { x: SiteRow }) {
+  return <>
+    {x.sees_all ? <span className="chip tone-primary">sieht alle</span> : null}
+    {x.active ? null : <span className="chip tone-neutral">nicht wählbar</span>}
+    {x.announcement ? <span className="chip tone-info">Hinweis aktiv</span> : null}
+  </>;
+}
+
+/* =============================================================== Rahmen */
+function Tabs({ label, items }: { label: string; items: { to: string; label: string; end?: boolean; badge?: number }[] }) {
+  return (
+    <nav className="tabs site-tabs" aria-label={label}>
+      {items.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="tab">{t.label}{t.badge ? <span className="chip tone-warning">{t.badge}<span className="sr-only"> offen</span></span> : null}</NavLink>)}
+    </nav>
+  );
+}
+
 export function SitesAdmin() {
-  const info = useApi(() => api.get<SitesInfo>('/api/admin/sites'), []);
+  const { pathname } = useLocation();
+  // Beim Wechsel der Seite neu laden: Zeiten, Fristen und Hinweis speichern ihre Seiten selbst
+  const info = useApi(() => api.get<SitesInfo>('/api/admin/sites'), [pathname]);
   const d = info.data;
   if (!d) return info.loading ? <ListSkeleton rows={4} /> : <ErrorBanner error={info.error} />;
-  const uhd = (id: string) => d.accounts.filter((a) => a.siteIds.includes(id)).length;
-  const noUhd = d.items.filter((s) => s.active && !uhd(s.id));
-  const noSite = d.accounts.filter((a) => !a.siteIds.length);
-  const seesAll = d.items.filter((s) => s.sees_all).map((s) => s.name).join(', ');
-  return (
+  const all = (body: ReactNode) => (
     <div className="stack">
+      <Tabs label="Dienststellen" items={[{ to: BASE, label: 'Übersicht', end: true }, { to: `${BASE}/rechte`, label: 'UHD-Rechte' }, { to: `${BASE}/konten`, label: 'Konten zuordnen' }]} />
       <ErrorBanner error={info.error} />
-      {noUhd.length ? (
-        <div className="banner tone-warning" role="status"><Icon name="warning" />
-          <div><strong>Ohne UHD: {noUhd.map((s) => s.name).join(', ')}.</strong> {seesAll ? `Tickets dorthin sieht nur, wer alle Dienststellen einsieht (${seesAll}), bis` : 'Tickets dorthin sieht niemand vor Ort, bis'} Sie unten ein Konto zuordnen.</div></div>
-      ) : null}
+      {body}
+    </div>
+  );
+  return (
+    <Routes>
+      <Route index element={all(<SitesOverview d={d} reload={info.reload} />)} />
+      <Route path="rechte" element={all(<><SiteRights items={d.items} reload={info.reload} /><LinksForUsers value={d.linksForUsers} reload={info.reload} /></>)} />
+      <Route path="konten" element={all(<SiteAccounts items={d.items} accounts={d.accounts} reload={info.reload} />)} />
+      <Route path=":siteId/*" element={<SiteDetail d={d} loading={info.loading} reload={info.reload} />} />
+    </Routes>
+  );
+}
+
+/* =============================================================== Übersicht */
+function SitesOverview({ d, reload }: { d: SitesInfo; reload: () => void }) {
+  const s = useSaver();
+  const navigate = useNavigate();
+  const [name, setName] = useState<string | null>(null);
+  const noSite = d.accounts.filter((a) => !a.siteIds.length);
+  const move = (i: number, by: number) => {
+    const ids = d.items.map((x) => x.id);
+    [ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!];
+    void s.save(() => api.put('/api/admin/sites/order', { ids }), 'Reihenfolge gespeichert', reload);
+  };
+  const create = () => {
+    const n = name?.trim();
+    if (!n) return;
+    void s.save(async () => {
+      const r = await api.post<{ id: string }>('/api/admin/sites', { name: n });
+      navigate(`${BASE}/${r.id}`);
+    }, `Dienststelle „${n}“ angelegt`);
+  };
+  return (
+    <>
       {noSite.length ? (
         <div className="banner tone-warning" role="status"><Icon name="user_off" />
-          <div><strong>Ohne Dienststelle: {noSite.map((a) => a.name).join(', ')}.</strong> Diese Konten sehen keine Tickets, Admin-Konten unter ihnen auch keinen Admin-Bereich.</div></div>
+          <div><strong>Ohne Dienststelle: {noSite.map((a) => a.name).join(', ')}.</strong> Diese Konten sehen keine Tickets, Admin-Konten unter ihnen auch keinen Admin-Bereich. <Link to={`${BASE}/konten`}>Konten zuordnen</Link></div></div>
       ) : null}
       {d.openWithoutSite ? (
         <div className="banner tone-info" role="status"><Icon name="info" />
           <div>{d.openWithoutSite === 1 ? '1 offenes Ticket' : `${d.openWithoutSite} offene Tickets`} aus der Zeit vor der Trennung nach Dienststellen {d.openWithoutSite === 1 ? 'hat' : 'haben'} noch keine Dienststelle. Bis zur Zuordnung im Ticket unter „Dienststelle“ {d.openWithoutSite === 1 ? 'sieht es' : 'sehen sie'} nur, wer alle Dienststellen einsieht.</div></div>
       ) : null}
-      <SiteList items={d.items} uhd={uhd} reload={info.reload} />
-      <SiteRights items={d.items} reload={info.reload} />
-      <SiteAccounts items={d.items} accounts={d.accounts} reload={info.reload} />
-      <LinksForUsers value={d.linksForUsers} reload={info.reload} />
+      {name === null ? <ErrorBanner error={s.error} /> : null}
+      <div className="row between wrap">
+        <span className="body-m muted">{d.items.length} {d.items.length === 1 ? 'Dienststelle' : 'Dienststellen'}
+          {d.werkbankUrl ? <> · Lager und Dienststellen ohne Ticketsystem: <a href={d.werkbankUrl} target="_blank" rel="noopener noreferrer">in der Werkbank verwalten</a></> : null}</span>
+        <button className="btn filled small" onClick={() => { s.setError(null); setName(''); }}><Icon name="add" size={18} /> Dienststelle hinzufügen</button>
+      </div>
+      <div className="site-cards">
+        {d.items.map((x, i) => (
+          <SiteCard key={x.id} x={x} team={teamOf(d, x.id)} actions={d.items.length > 1 ? <span className="row site-actions">
+            <button className="icon-btn" disabled={s.busy || i === 0} onClick={() => move(i, -1)} aria-label={`${x.name} nach vorn`} title="Nach vorn"><Icon name="arrow_up" size={18} /></button>
+            <button className="icon-btn" disabled={s.busy || i === d.items.length - 1} onClick={() => move(i, 1)} aria-label={`${x.name} nach hinten`} title="Nach hinten"><Icon name="arrow_down" size={18} /></button>
+          </span> : null} />
+        ))}
+      </div>
+      <Dialog open={name !== null} title="Dienststelle hinzufügen" onClose={() => setName(null)}
+        actions={<>
+          <button className="btn text" onClick={() => setName(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy || !name?.trim()} onClick={create}>Anlegen</button>
+        </>}>
+        <ErrorBanner error={s.error} />
+        <div className="field">
+          <label htmlFor="site-new">Name</label>
+          <input id="site-new" className="input" maxLength={60} value={name ?? ''} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !s.busy) { e.preventDefault(); create(); } }} />
+        </div>
+        <p className="body-m muted">Mit der Dienststelle entstehen Ticket-Warteschlange, UHD-Rolle, Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Danach öffnet sich ihre Seite und zeigt, was noch einzurichten ist. Die neue Dienststelle sieht nur sich selbst.</p>
+      </Dialog>
+    </>
+  );
+}
+
+function SiteCard({ x, team, actions }: { x: SiteRow; team: Account[]; actions: ReactNode }) {
+  const steps = setupSteps(x, team.length);
+  const open = steps.filter((t) => !t.done);
+  const fact = (key: string) => steps.find((t) => t.key === key)!.detail;
+  return (
+    <section className="card stack site-card" aria-labelledby={`site-${x.id}`}>
+      <div className="row between">
+        <span className="row wrap gap-sm"><h3 id={`site-${x.id}`} className="title-l"><Link to={`${BASE}/${x.id}`}>{x.name}</Link></h3><SiteChips x={x} /></span>
+        {actions}
+      </div>
+      <SiteNumbers x={x} />
+      <dl className="kv">
+        <div className="kv-row"><dt>Team</dt><dd>{team.length ? team.slice(0, 4).map((a) => a.name).join(', ') + (team.length > 4 ? ` und ${team.length - 4} weitere` : '') : 'niemand'}</dd></div>
+        <div className="kv-row"><dt>Mitarbeitende</dt><dd>{x.people}</dd></div>
+        <div className="kv-row"><dt>Telefon</dt><dd>{fact('phone')}</dd></div>
+        <div className="kv-row"><dt>Servicezeiten</dt><dd>{x.hours ?? 'keine'}</dd></div>
+      </dl>
+      {open.length ? (
+        <div className="stack gap-xs">
+          <span className="label-l">Noch einzurichten</span>
+          <span className="row wrap gap-sm">{open.map((t) => <Link key={t.key} className="chip tone-warning" to={`${BASE}/${x.id}/${t.tab}`} aria-label={`${t.title} für ${x.name} einrichten`}><Icon name="warning" size={16} />{t.title}</Link>)}</span>
+        </div>
+      ) : <span className="row gap-sm body-m muted"><Icon name="check" size={18} /> Vollständig eingerichtet</span>}
+      <div className="row site-card-foot"><Link className="btn tonal small" to={`${BASE}/${x.id}`} aria-label={`${x.name} verwalten`}><Icon name="settings" size={18} /> Verwalten</Link></div>
+    </section>
+  );
+}
+
+/* =============================================================== Eine Dienststelle */
+function SiteDetail({ d, loading, reload }: { d: SitesInfo; loading: boolean; reload: () => void }) {
+  const { siteId, '*': tab = '' } = useParams();
+  const navigate = useNavigate();
+  const x = d.items.find((i) => i.id === siteId);
+  // Gerade angelegt: Die Liste lädt noch
+  if (!x) return loading ? <ListSkeleton rows={4} /> : <EmptyState title="Diese Dienststelle gibt es nicht (mehr)"><Link className="btn tonal" to={BASE}>Zur Übersicht</Link></EmptyState>;
+  const team = teamOf(d, x.id);
+  const base = `${BASE}/${x.id}`;
+  const open = setupSteps(x, team.length).filter((t) => !t.done).length;
+  return (
+    <div className="stack">
+      <div className="row between wrap site-head">
+        <span className="row wrap gap-sm">
+          <Link className="btn text small" to={BASE}><Icon name="back" size={18} /> Alle Dienststellen</Link>
+          <h3 className="headline-s">{x.name}</h3><SiteChips x={x} />
+        </span>
+        {d.items.length > 1 ? (
+          <select className="select" aria-label="Andere Dienststelle öffnen" value={x.id} onChange={(e) => navigate(`${BASE}/${e.target.value}${tab ? `/${tab}` : ''}`)}>
+            {d.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          </select>
+        ) : null}
+      </div>
+      <Tabs label={`Einstellungen ${x.name}`} items={[
+        { to: base, label: 'Überblick', end: true, badge: open }, { to: `${base}/team`, label: 'Team' }, { to: `${base}/rechte`, label: 'UHD-Rechte' },
+        { to: `${base}/zeiten`, label: 'Zeiten & Fristen' }, { to: `${base}/hinweis`, label: 'Hinweis' }, { to: `${base}/inhalte`, label: 'Lösungen & Vorlagen' },
+      ]} />
+      <Routes>
+        <Route index element={<SiteSummary x={x} team={team.length} reload={reload} activeCount={d.items.filter((i) => i.active).length} werkbankUrl={d.werkbankUrl} />} />
+        <Route path="team" element={<SiteTeam key={x.id} x={x} accounts={d.accounts} reload={reload} />} />
+        <Route path="rechte" element={<SiteRights items={[x]} reload={reload} />} />
+        <Route path="zeiten" element={<SlaAdmin key={x.id} site={x} />} />
+        <Route path="hinweis" element={<AnnouncementAdmin key={x.id} site={x} />} />
+        <Route path="inhalte" element={<div className="stack" key={x.id}><SolutionsAdmin site={x} /><ReplyTemplatesAdmin site={x} /></div>} />
+        <Route path="*" element={<Navigate to={base} replace />} />
+      </Routes>
     </div>
   );
 }
 
-function SiteList({ items, uhd, reload }: { items: SiteRow[]; uhd: (id: string) => number; reload: () => void }) {
+function SiteSummary({ x, team, activeCount, werkbankUrl, reload }: { x: SiteRow; team: number; activeCount: number; werkbankUrl: string | null; reload: () => void }) {
   const s = useSaver();
-  const [edit, setEdit] = useState<{ site: SiteRow | null; name: string } | null>(null);
-  const [del, setDel] = useState<SiteRow | null>(null);
-  const [open, setOpen] = useState<SiteRow | null>(null);
-  const setSeesAll = (x: SiteRow, seesAll: boolean) => void s.save(() => api.put(`/api/admin/sites/${x.id}`, { name: x.name, active: x.active, seesAll }),
-    seesAll ? `${x.name} sieht jetzt alle Dienststellen ein` : `${x.name} sieht nur noch sich selbst`, () => { setOpen(null); reload(); });
-  const activeCount = items.filter((x) => x.active).length;
-  const move = (i: number, by: number) => {
-    const ids = items.map((x) => x.id);
-    [ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!];
-    void s.save(() => api.put('/api/admin/sites/order', { ids }), 'Reihenfolge gespeichert', reload);
-  };
-  const saveEdit = () => {
-    if (!edit) return;
-    const name = edit.name.trim();
-    void s.save(
-      () => (edit.site ? api.put(`/api/admin/sites/${edit.site.id}`, { name, active: edit.site.active, seesAll: edit.site.sees_all }) : api.post('/api/admin/sites', { name })),
-      edit.site ? 'Dienststelle umbenannt' : `Dienststelle „${name}“ angelegt`, () => { setEdit(null); reload(); });
-  };
-  const lastActive = (x: SiteRow) => x.active && activeCount === 1;
+  const base = `${BASE}/${x.id}`;
   return (
-    <section className="card stack" aria-labelledby="sites-title">
-      <div className="row between wrap">
-        <h3 id="sites-title" className="title-l row gap-sm"><Icon name="building" /> Dienststellen</h3>
-        <button className="btn filled small" onClick={() => { s.setError(null); setEdit({ site: null, name: '' }); }}><Icon name="add" size={18} /> Dienststelle hinzufügen</button>
-      </div>
-      <p className="body-m muted">Mitarbeitende wählen die Dienststelle beim Antrag. Tickets, Konten, Zeiten und Fristen sehen dann nur UHD und Administration dieser Dienststelle, außerdem alle, deren Dienststelle die anderen einsieht.</p>
-      {!edit && !del && !open ? <ErrorBanner error={s.error} /> : null}
-      <div className="table-wrap"><table className="data">
-        <thead><tr><th>Dienststelle</th><th>Offene Tickets</th><th>UHD und Admins</th><th>Mitarbeitende</th><th>Beim Antrag wählbar</th><th>Sieht alle anderen</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
-        <tbody>{items.map((x, i) => (
-          <tr key={x.id}>
-            <td><strong>{x.name}</strong></td>
-            <td><Link to={`/support?site=${x.id}`} aria-label={`Warteschlange ${x.name}: ${x.open_tickets} offen`}>{x.open_tickets}</Link></td>
-            <td>{uhd(x.id) || <span className="chip tone-warning">keine</span>}</td>
-            <td>{x.people}</td>
-            <td><input type="checkbox" className="switch" role="switch" checked={x.active} disabled={s.busy || lastActive(x)} aria-label={`${x.name} beim Antrag wählbar`}
-              title={lastActive(x) ? 'Mindestens eine Dienststelle muss wählbar bleiben' : undefined}
-              onChange={(e) => { const active = e.target.checked; void s.save(() => api.put(`/api/admin/sites/${x.id}`, { name: x.name, active, seesAll: x.sees_all }), active ? `${x.name} ist wieder wählbar` : `${x.name} ist nicht mehr wählbar`, reload); }} /></td>
-            <td><input type="checkbox" className="switch" role="switch" checked={x.sees_all} disabled={s.busy} aria-label={`${x.name} sieht alle anderen Dienststellen`}
-              onChange={(e) => { s.setError(null); if (e.target.checked) setOpen(x); else setSeesAll(x, false); }} /></td>
-            <td><div className="row site-actions">
-              <button className="icon-btn" disabled={s.busy || i === 0} onClick={() => move(i, -1)} aria-label={`${x.name} nach oben`} title="Nach oben"><Icon name="arrow_up" size={18} /></button>
-              <button className="icon-btn" disabled={s.busy || i === items.length - 1} onClick={() => move(i, 1)} aria-label={`${x.name} nach unten`} title="Nach unten"><Icon name="arrow_down" size={18} /></button>
-              <button className="icon-btn" disabled={s.busy} onClick={() => { s.setError(null); setEdit({ site: x, name: x.name }); }} aria-label={`${x.name} umbenennen`} title="Umbenennen"><Icon name="edit" size={18} /></button>
-              <button className="icon-btn danger-text" disabled={s.busy || x.tickets > 0 || lastActive(x)} onClick={() => { s.setError(null); setDel(x); }} aria-label={`${x.name} löschen`}
-                title={x.tickets > 0 ? 'Hat Tickets. Nehmen Sie die Dienststelle stattdessen aus der Auswahl.' : lastActive(x) ? 'Mindestens eine Dienststelle muss wählbar bleiben' : 'Löschen'}><Icon name="delete" size={18} /></button>
-            </div></td>
-          </tr>
-        ))}</tbody>
-      </table></div>
-
-      <Dialog open={!!edit} title={edit?.site ? 'Dienststelle umbenennen' : 'Dienststelle hinzufügen'} onClose={() => setEdit(null)}
-        actions={<>
-          <button className="btn text" onClick={() => setEdit(null)}>Abbrechen</button>
-          <button className="btn filled" disabled={s.busy || !edit?.name.trim() || edit.name.trim() === edit.site?.name} onClick={saveEdit}>{edit?.site ? 'Speichern' : 'Anlegen'}</button>
-        </>}>
-        <ErrorBanner error={s.error} />
-        <div className="field">
-          <label htmlFor="site-name">Name</label>
-          <input id="site-name" className="input" maxLength={60} value={edit?.name ?? ''} onChange={(e) => setEdit((c) => c && { ...c, name: e.target.value })}
-            onKeyDown={(e) => { if (e.key === 'Enter' && edit?.name.trim() && !s.busy) { e.preventDefault(); saveEdit(); } }} />
+    <div className="stack">
+      <SiteNumbers x={x} />
+      <ErrorBanner error={s.error} />
+      <div className="admin-cols">
+        <div className="stack">
+          <section className="card stack" aria-labelledby="setup-title">
+            <h4 id="setup-title" className="title-l row gap-sm"><Icon name="check" /> Einrichtung</h4>
+            <ul className="site-steps">
+              {setupSteps(x, team).map((t) => (
+                <li key={t.key}>
+                  <span className={t.done ? 'ok' : 'todo'}><Icon name={t.done ? 'check' : 'warning'} size={20} title={t.done ? 'erledigt' : 'offen'} /></span>
+                  <span><strong>{t.title}</strong><span className="body-s muted">{t.detail}</span></span>
+                  <span className="row gap-sm">
+                    {t.confirm ? <button className="btn text small" disabled={s.busy} aria-label={`${t.title}: Startwerte passen`}
+                      onClick={() => void s.save(() => api.post(`/api/admin/sites/${x.id}/confirm`, { part: t.confirm }), `${t.title} übernommen`, reload)}>Passt so</button> : null}
+                    <Link className="btn tonal small" to={`${base}/${t.tab}`} aria-label={`${t.title}: ${t.done ? 'Ändern' : t.action}`}>{t.done ? 'Ändern' : t.action}</Link>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card stack" aria-labelledby="own-title">
+            <h4 id="own-title" className="title-l row gap-sm"><Icon name="lightbulb" /> Nur für {x.name}</h4>
+            <dl className="kv">
+              <div className="kv-row"><dt>Mitarbeitende</dt><dd>{x.people}</dd></div>
+              <div className="kv-row"><dt>Lösungen und Vorlagen</dt><dd><Link to={`${base}/inhalte`}>{x.solutions} {x.solutions === 1 ? 'Lösung' : 'Lösungen'}, {x.templates} {x.templates === 1 ? 'Vorlage' : 'Vorlagen'}</Link></dd></div>
+              <div className="kv-row"><dt>Links</dt><dd><Link to="/links">{x.links}</Link></dd></div>
+              <div className="kv-row"><dt>Statistik</dt><dd><Link to={`/statistik?site=${x.id}`}>Auswertung öffnen</Link></dd></div>
+              {werkbankUrl ? <div className="kv-row"><dt>Lager</dt><dd><a href={werkbankUrl} target="_blank" rel="noopener noreferrer">In der Werkbank verwalten</a></dd></div> : null}
+            </dl>
+            <p className="body-s muted">Dazu kommen die Lösungen, Vorlagen und Links, die für alle Dienststellen gelten.</p>
+          </section>
         </div>
-        <p className="body-m muted">{edit?.site ? 'Der neue Name gilt sofort auch für vorhandene Tickets.'
-          : 'Mit der Dienststelle entstehen Ticket-Warteschlange, UHD-Rolle, Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Ordnen Sie danach Konten zu und passen Sie Zeiten und Rechte an. Die neue Dienststelle sieht nur sich selbst.'}</p>
-      </Dialog>
-      <Dialog open={!!del} title="Dienststelle löschen?" onClose={() => setDel(null)}
+        <SiteBasics key={x.id} x={x} lastActive={x.active && activeCount === 1} reload={reload} />
+      </div>
+    </div>
+  );
+}
+
+/** Name, Auswahl beim Antrag, Einsicht in die übrigen, Löschen */
+function SiteBasics({ x, lastActive, reload }: { x: SiteRow; lastActive: boolean; reload: () => void }) {
+  const s = useSaver();
+  const navigate = useNavigate();
+  const [name, setName] = useState(x.name);
+  const [ask, setAsk] = useState<'seesAll' | 'delete' | null>(null);
+  const put = (patch: { name?: string; active?: boolean; seesAll?: boolean }, msg: string) =>
+    void s.save(() => api.put(`/api/admin/sites/${x.id}`, { name: x.name, active: x.active, seesAll: x.sees_all, ...patch }), msg, () => { setAsk(null); reload(); });
+  const renamed = name.trim() !== x.name && !!name.trim();
+  const rename = () => { if (renamed && !s.busy) put({ name: name.trim() }, 'Dienststelle umbenannt'); };
+  return (
+    <section className="card stack" aria-labelledby="basics-title">
+      <h4 id="basics-title" className="title-l row gap-sm"><Icon name="building" /> Grunddaten</h4>
+      {ask ? null : <ErrorBanner error={s.error} />}
+      <div className="field"><label htmlFor="site-name">Name</label>
+        <div className="row nowrap">
+          <input id="site-name" className="input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); rename(); } }} />
+          <button className="btn tonal" disabled={s.busy || !renamed} onClick={rename}>Umbenennen</button>
+        </div>
+        <span className="supporting">Der neue Name gilt sofort auch für vorhandene Tickets.</span></div>
+      <label className="site-switch">
+        <span><strong>Beim Antrag wählbar</strong><span className="body-s muted">{lastActive ? 'Mindestens eine Dienststelle muss wählbar bleiben.' : 'Aus: keine neuen Tickets, die vorhandenen bleiben sichtbar.'}</span></span>
+        <input type="checkbox" className="switch" role="switch" aria-label="Beim Antrag wählbar" checked={x.active} disabled={s.busy || lastActive}
+          onChange={(e) => put({ active: e.target.checked }, e.target.checked ? `${x.name} ist wieder wählbar` : `${x.name} ist nicht mehr wählbar`)} />
+      </label>
+      <label className="site-switch">
+        <span><strong>Sieht alle anderen Dienststellen</strong><span className="body-s muted">UHD und Admins sehen und verwalten dann auch die übrigen. Aus: nur sich selbst.</span></span>
+        <input type="checkbox" className="switch" role="switch" aria-label="Sieht alle anderen Dienststellen" checked={x.sees_all} disabled={s.busy}
+          onChange={(e) => { s.setError(null); if (e.target.checked) setAsk('seesAll'); else put({ seesAll: false }, `${x.name} sieht nur noch sich selbst`); }} />
+      </label>
+      <div className="row between wrap">
+        <span className="body-s muted">{x.tickets ? `Löschen geht nur ohne Tickets (${x.tickets} vorhanden). Schalten Sie stattdessen „Beim Antrag wählbar“ aus.` : lastActive ? 'Die letzte wählbare Dienststelle lässt sich nicht löschen.' : 'Hat keine Tickets und lässt sich löschen.'}</span>
+        <button className="btn text danger-text" disabled={s.busy || x.tickets > 0 || lastActive} onClick={() => { s.setError(null); setAsk('delete'); }}><Icon name="delete" size={18} /> Dienststelle löschen</button>
+      </div>
+      <Dialog open={ask === 'delete'} title="Dienststelle löschen?" onClose={() => setAsk(null)}
         actions={<>
-          <button className="btn text" onClick={() => setDel(null)}>Abbrechen</button>
-          <button className="btn danger" disabled={s.busy} onClick={() => del && void s.save(() => api.post(`/api/admin/sites/${del.id}/delete`, {}), 'Dienststelle gelöscht', () => { setDel(null); reload(); })}>Endgültig löschen</button>
+          <button className="btn text" onClick={() => setAsk(null)}>Abbrechen</button>
+          <button className="btn danger" disabled={s.busy} onClick={() => void s.save(() => api.post(`/api/admin/sites/${x.id}/delete`, {}), 'Dienststelle gelöscht', () => navigate(BASE))}>Endgültig löschen</button>
         </>}>
         <ErrorBanner error={s.error} />
-        <p><strong>{del?.name}</strong> hat keine Tickets. Mit gelöscht werden die UHD-Rolle, die Zuordnung der Konten, Servicezeiten, Fristen und Hinweis sowie Lösungen, Vorlagen und Links, die nur für diese Dienststelle gelten.{del?.people ? ` ${del.people === 1 ? 'Eine Person wählt' : `${del.people} Personen wählen`} beim nächsten Aufruf eine neue Dienststelle.` : ''}</p>
+        <p><strong>{x.name}</strong> hat keine Tickets. Mit gelöscht werden die UHD-Rolle, die Zuordnung der Konten, Servicezeiten, Fristen und Hinweis sowie Lösungen, Vorlagen und Links, die nur für diese Dienststelle gelten.{x.people ? ` ${x.people === 1 ? 'Eine Person wählt' : `${x.people} Personen wählen`} beim nächsten Aufruf eine neue Dienststelle.` : ''}</p>
       </Dialog>
-      <Dialog open={!!open} title={`${open?.name ?? ''}: alle Dienststellen einsehen?`} onClose={() => setOpen(null)}
+      <Dialog open={ask === 'seesAll'} title={`${x.name}: alle Dienststellen einsehen?`} onClose={() => setAsk(null)}
         actions={<>
-          <button className="btn text" onClick={() => setOpen(null)}>Abbrechen</button>
-          <button className="btn filled" disabled={s.busy} onClick={() => open && setSeesAll(open, true)}>Einsicht geben</button>
+          <button className="btn text" onClick={() => setAsk(null)}>Abbrechen</button>
+          <button className="btn filled" disabled={s.busy} onClick={() => put({ seesAll: true }, `${x.name} sieht jetzt alle Dienststellen ein`)}>Einsicht geben</button>
         </>}>
         <ErrorBanner error={s.error} />
-        <p>Der UHD von <strong>{open?.name}</strong> sieht und bearbeitet dann die Tickets und Konten aller Dienststellen. Admins dort verwalten das ganze Portal.</p>
+        <p>Der UHD von <strong>{x.name}</strong> sieht und bearbeitet dann die Tickets und Konten aller Dienststellen. Admins dort verwalten das ganze Portal.</p>
       </Dialog>
     </section>
   );
 }
 
+/** Dienststellen eines Kontos speichern und melden, wenn dadurch Tickets frei werden. */
+function useAssign(reload: () => void) {
+  const s = useSaver();
+  const snack = useSnackbar();
+  const assign = (a: Account, siteIds: string[], msg: string) => s.save(async () => {
+    const r = await api.put<{ unassigned: number }>(`/api/admin/uhd-sites/${encodeURIComponent(a.sub)}`, { siteIds });
+    if (r.unassigned) snack(r.unassigned === 1 ? '1 offenes Ticket ist jetzt nicht mehr zugewiesen' : `${r.unassigned} offene Tickets sind jetzt nicht mehr zugewiesen`);
+  }, msg, reload);
+  return { ...s, assign };
+}
+
+function SiteTeam({ x, accounts, reload }: { x: SiteRow; accounts: Account[]; reload: () => void }) {
+  const s = useAssign(reload);
+  const [pick, setPick] = useState('');
+  const team = accounts.filter((a) => a.siteIds.includes(x.id)), others = accounts.filter((a) => !a.siteIds.includes(x.id));
+  const chosen = others.find((a) => a.sub === pick);
+  return (
+    <section className="card stack" aria-labelledby="team-title">
+      <h4 id="team-title" className="title-l row gap-sm"><Icon name="users_group" /> Team</h4>
+      <p className="body-m muted">UHD und Administration von {x.name}. Wer herausgenommen wird, verliert die Zuweisung an offenen Tickets dieser Dienststelle.</p>
+      <ErrorBanner error={s.error} />
+      {team.length ? (
+        <ul className="site-steps">{team.map((a) => (
+          <li key={a.sub}>
+            <Icon name={a.admin ? 'shield_lock' : 'person'} size={20} />
+            <span><strong>{a.name}</strong><span className="body-s muted">{a.admin ? 'Admin' : 'UHD'} · <span className="mono">{a.username}</span>{a.siteIds.length > 1 ? ` · auch an ${a.siteIds.length === 2 ? 'einer weiteren' : `${a.siteIds.length - 1} weiteren`}` : ''}</span></span>
+            <button className="btn text small" disabled={s.busy} aria-label={`${a.name} herausnehmen`} onClick={() => void s.assign(a, a.siteIds.filter((id) => id !== x.id), `${a.name} gehört nicht mehr zu ${x.name}`)}>Herausnehmen</button>
+          </li>
+        ))}</ul>
+      ) : <p className="body-m">Noch niemand zugeordnet.</p>}
+      <div className="row wrap site-pick">
+        <select className="select" aria-label="Konto hinzufügen" value={chosen ? pick : ''} disabled={!others.length} onChange={(e) => setPick(e.target.value)}>
+          <option value="">{others.length ? 'Konto auswählen …' : 'Alle Konten gehören schon dazu'}</option>
+          {others.map((a) => <option key={a.sub} value={a.sub}>{a.name} ({a.admin ? 'Admin' : 'UHD'})</option>)}
+        </select>
+        <button className="btn filled" disabled={s.busy || !chosen} onClick={() => chosen && void s.assign(chosen, [...chosen.siteIds, x.id], `${chosen.name} gehört jetzt zu ${x.name}`)}><Icon name="add" size={18} /> Hinzufügen</button>
+      </div>
+      <p className="body-s muted">Zur Auswahl stehen Konten mit der Rolle UHD oder Admin. Rollen vergeben Sie unter <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>.</p>
+    </section>
+  );
+}
+
+/* =============================================================== Rechte und Konten */
 function SiteRights({ items, reload }: { items: SiteRow[]; reload: () => void }) {
   const s = useSaver();
   const saved = useMemo(() => Object.fromEntries(items.map((x) => [x.id, x.rights])), [items]);
@@ -181,15 +425,8 @@ function SiteRights({ items, reload }: { items: SiteRow[]; reload: () => void })
 }
 
 function SiteAccounts({ items, accounts, reload }: { items: SiteRow[]; accounts: Account[]; reload: () => void }) {
-  const s = useSaver();
-  const snack = useSnackbar();
-  const toggle = (a: Account, id: string) => {
-    const siteIds = a.siteIds.includes(id) ? a.siteIds.filter((x) => x !== id) : [...a.siteIds, id];
-    void s.save(async () => {
-      const r = await api.put<{ unassigned: number }>(`/api/admin/uhd-sites/${encodeURIComponent(a.sub)}`, { siteIds });
-      if (r.unassigned) snack(r.unassigned === 1 ? '1 offenes Ticket ist jetzt nicht mehr zugewiesen' : `${r.unassigned} offene Tickets sind jetzt nicht mehr zugewiesen`);
-    }, `Dienststellen von ${a.name} gespeichert`, reload);
-  };
+  const s = useAssign(reload);
+  const toggle = (a: Account, id: string) => void s.assign(a, a.siteIds.includes(id) ? a.siteIds.filter((x) => x !== id) : [...a.siteIds, id], `Dienststellen von ${a.name} gespeichert`);
   return (
     <section className="card stack" aria-labelledby="acc-title">
       <h3 id="acc-title" className="title-l row gap-sm"><Icon name="users_group" /> Welches Konto gehört wohin?</h3>
