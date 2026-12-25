@@ -5,7 +5,7 @@ import type { ModuleLevels } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
-import { initials, ROLE_LABEL } from '../util/format';
+import { initials, MODULE_ROLE_LABEL, ROLE_LABEL } from '../util/format';
 import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
@@ -117,6 +117,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { me } = useAuth();
+  const { levels } = useModules();
   const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -141,6 +142,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
+                {me.roles.includes('admin') ? null : (['fleet', 'rooms'] as const).filter((m) => levels[m] === 'manage').map((m) => <span key={m} className="chip tone-secondary">{MODULE_ROLE_LABEL[m]}</span>)}
               </div>
             </div>
           </div>

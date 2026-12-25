@@ -70,7 +70,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/35-raeume.png" alt="Räume: Belegung"><br><sub><b>Raumbuchung</b> – Tagesplan, Klick bucht</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Fahrzeuge und Räume"><br><sub><b>Administration</b> – Bereiche abschalten, Zuständige festlegen</sub></td>
+    <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Fahrzeuge und Räume"><br><sub><b>Administration</b> – Fahrzeugbuchung und Raumbuchung abschalten</sub></td>
     <td width="50%"></td>
   </tr>
   <tr>

@@ -1,8 +1,11 @@
+import type { ModuleId } from '../api/types';
+import { MODULE_ROLE_LABEL } from '../util/format';
+
 /** Filter der Konten-Übersicht (Administration → Benutzer & Rollen, Menü „Konten“). */
-export interface UserFilter { role: 'all' | 'user' | 'first-level' | 'admin'; status: 'all' | 'active' | 'locked' | 'inactive' }
+export interface UserFilter { role: 'all' | 'user' | 'first-level' | 'admin' | ModuleId; status: 'all' | 'active' | 'locked' | 'inactive' }
 export const NO_FILTER: UserFilter = { role: 'all', status: 'all' };
 
-export function UserFilters({ value, onChange, idPrefix }: { value: UserFilter; onChange: (f: UserFilter) => void; idPrefix: string }) {
+export function UserFilters({ value, onChange, idPrefix, modules = [] }: { modules?: ModuleId[]; value: UserFilter; onChange: (f: UserFilter) => void; idPrefix: string }) {
   return (
     <>
       <label className="sr-only" htmlFor={`${idPrefix}-role`}>Rolle</label>
@@ -11,6 +14,7 @@ export function UserFilters({ value, onChange, idPrefix }: { value: UserFilter; 
         <option value="user">Mitarbeitende</option>
         <option value="first-level">UHD</option>
         <option value="admin">Administration</option>
+        {modules.map((m) => <option key={m} value={m}>{MODULE_ROLE_LABEL[m]}</option>)}
       </select>
       <label className="sr-only" htmlFor={`${idPrefix}-status`}>Status</label>
       <select id={`${idPrefix}-status`} className="select" value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value as UserFilter['status'] })}>

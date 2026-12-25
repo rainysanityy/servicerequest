@@ -12,6 +12,9 @@ SET search_path = portal;
 CREATE TABLE module_managers (
   module      TEXT NOT NULL CHECK (module IN ('fleet', 'rooms')),
   sub         TEXT NOT NULL,
+  -- Name bei der Vergabe, falls sich die Person noch nie angemeldet hat
+  name        TEXT NOT NULL DEFAULT '',
+  username    TEXT NOT NULL DEFAULT '',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (module, sub)
 );

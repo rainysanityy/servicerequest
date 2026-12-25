@@ -55,7 +55,14 @@ export function requireManager(pool: Db, module: ModuleId) {
   };
 }
 
-/** Benannte Verwaltung des Bereichs; ohne benannte Personen die Administration. */
+/** Konten mit der Rolle Fahrzeug- bzw. Raumverwaltung (vergeben unter Benutzer & Rollen) */
+export async function managersByModule(db: DbClient): Promise<Record<ModuleId, Set<string>>> {
+  const { rows } = await db.query<{ module: ModuleId; sub: string }>('SELECT module, sub FROM module_managers');
+  const of = (m: ModuleId) => new Set(rows.filter((r) => r.module === m).map((r) => r.sub));
+  return { fleet: of('fleet'), rooms: of('rooms') };
+}
+
+/** Wer Meldungen des Bereichs bekommt: Konten mit der Rolle, sonst die Administration. */
 export async function managerSubs(db: DbClient, module: ModuleId): Promise<string[]> {
   const named = (await db.query<{ sub: string }>('SELECT sub FROM module_managers WHERE module = $1', [module])).rows;
   const rows = named.length ? named : (await db.query<{ sub: string }>(`SELECT sub FROM user_profiles WHERE 'admin' = ANY(roles)`)).rows;

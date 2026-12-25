@@ -9,6 +9,7 @@ import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { cleanupDeletedAccount } from '../src/accountCleanup.js';
 import { buildApp } from '../src/app.js';
+import { PORTAL_GROUPS, type KeycloakAdmin } from '../src/keycloakAdmin.js';
 import { collectPersonalData } from '../src/dataExport.js';
 import { pruneModules } from '../src/modules.js';
 
@@ -18,7 +19,8 @@ const ORIGIN = 'https://portal.test';
 const run = randomUUID().slice(0, 8);
 const ROLE = { anna: 'user', ben: 'user', kim: 'user', uhd: 'first-level', admin: 'admin' } as const;
 type Who = keyof typeof ROLE;
-const sub = (w: Who) => `${w}-${run}`;
+const SUB = Object.fromEntries(Object.keys(ROLE).map((w) => [w, randomUUID()])) as Record<Who, string>;
+const sub = (w: Who) => SUB[w];
 const HOUR = 3_600_000;
 /** volle Stunden ab jetzt */
 const at = (hours: number) => new Date(Math.ceil(Date.now() / HOUR) * HOUR + hours * HOUR).toISOString();
@@ -38,6 +40,7 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     const res = await raw(...a);
     return { status: res.statusCode, body: res.json() as Record<string, any> };
   };
+  const grant = (role: 'fleet' | 'rooms', granted: boolean, who: Who = 'kim') => call('admin', 'PUT', `/api/admin/users/${sub(who)}/module-role`, { role, granted });
   const bell = async (who: Who) => (await call(who, 'GET', '/api/notifications')).body['items'] as { kind: string; message: string }[];
   const vehicle = (over: object = {}) => ({ plate: `T ${randomUUID().slice(0, 8)}`, name: `Testkombi ${run}`, type: 'kombi', fuel: 'Diesel', seats: 5, km: 1000, ...over });
   const newVehicle = async (over: object = {}) => (await call('kim', 'POST', '/api/fleet/vehicles', vehicle(over))).body['id'] as string;
@@ -50,21 +53,27 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject(sub(who)).setIssuer(ISS).setAudience('portal-api')
       .setIssuedAt().setExpirationTime('5m').sign(privateKey);
     pool = new pg.Pool({ max: 4 });
+    const user = (id: string) => ({ id, username: id, enabled: true });
+    const kc = {
+      groupMemberIds: async (g: string) => new Set(g === PORTAL_GROUPS.admin ? [sub('admin')] : g === PORTAL_GROUPS['first-level'] ? [sub('uhd')] : []),
+      getUser: async (id: string) => user(id), credentials: async () => [{ type: 'otp' }],
+      searchUsers: async (_q: string, first: number) => ({ users: first ? [] : Object.values(SUB).map(user), total: Object.keys(SUB).length }),
+    } as unknown as KeycloakAdmin;
     app = await buildApp({
-      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
+      kc, pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000,
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
     for (const w of Object.keys(ROLE) as Who[]) await call(w, 'GET', '/api/me');
-    for (const m of ['fleet', 'rooms']) {
+    for (const m of ['fleet', 'rooms'] as const) {
       await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
-      expect((await call('admin', 'POST', `/api/admin/modules/${m}/managers`, { sub: sub('kim') })).status).toBe(200);
+      expect((await grant(m, true)).status).toBe(200);
     }
   });
   afterAll(async () => {
-    for (const m of ['fleet', 'rooms']) {
+    for (const m of ['fleet', 'rooms'] as const) {
       await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
-      await call('admin', 'POST', `/api/admin/modules/${m}/managers/delete`, { sub: sub('kim') });
+      await grant(m, false);
     }
     await app?.close();
     await pool?.end();
@@ -77,7 +86,7 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     for (const w of ['anna', 'kim', 'uhd'] as const) {
       expect((await call(w, 'GET', '/api/admin/modules')).status).toBe(403);
       expect((await call(w, 'PUT', '/api/admin/modules/fleet', { enabled: false })).status).toBe(403);
-      expect((await call(w, 'POST', '/api/admin/modules/fleet/managers', { sub: sub(w) })).status).toBe(403);
+      expect((await call(w, 'PUT', `/api/admin/users/${sub(w)}/module-role`, { role: 'fleet', granted: true })).status).toBe(403);
     }
     for (const w of ['anna', 'uhd'] as const) {
       expect((await call(w, 'GET', '/api/fleet/manage')).status).toBe(403);
@@ -85,7 +94,6 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
       expect((await call(w, 'GET', '/api/rooms/requests')).status).toBe(403);
       expect((await call(w, 'POST', '/api/rooms/list', { name: 'X', seats: 4 })).status).toBe(403);
     }
-    expect((await call('admin', 'GET', `/api/admin/modules/people?q=anna ${run}`)).body['items']).toHaveLength(1);
   });
 
   it('Fahrauftrag von der Anfrage bis zur Rückgabe', async () => {
@@ -237,6 +245,23 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     for (const m of ['fleet', 'rooms']) await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
     expect((await call('anna', 'GET', '/api/fleet/mine')).body['items'].some((x: { id: string; status: string }) => x.id === id && x.status === 'planned')).toBe(true);
     expect((await bell('anna')).some((n) => n.kind === 'fleet_approved')).toBe(true);
+  });
+
+  it('Rollen Fahrzeug- und Raumverwaltung: einzeln, zusätzlich zur Portal-Rolle, ohne weitere Rechte', async () => {
+    const list = async (role: string) => (await call('admin', 'GET', `/api/admin/users?role=${role}`)).body;
+    expect((await grant('rooms', true, 'uhd')).body).toMatchObject({ changed: true });
+    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual({ fleet: 'use', rooms: 'manage' });
+    expect((await list('rooms'))['items'].map((u: { id: string }) => u.id).sort()).toEqual([sub('kim'), sub('uhd')].sort());
+    expect((await list('fleet'))['items']).toMatchObject([{ id: sub('kim'), role: 'user', moduleRoles: ['fleet', 'rooms'] }]);
+    for (const url of ['/api/admin/users', '/api/support/users', '/api/support/tickets']) expect((await call('kim', 'GET', url)).status).toBe(403);
+    // ausgeschalteter Bereich: Rolle weder sichtbar noch vergebbar, danach wieder da
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { enabled: false });
+    expect((await list('first-level'))['items']).toMatchObject([{ id: sub('uhd'), moduleRoles: [] }]);
+    expect((await grant('rooms', false, 'uhd')).status).toBe(404);
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { enabled: true });
+    expect((await call('uhd', 'GET', '/api/modules')).body['rooms']).toBe('manage');
+    expect((await grant('rooms', false, 'uhd')).status).toBe(200);
+    expect((await call('uhd', 'GET', '/api/modules')).body['rooms']).toBe('use');
   });
 
   it('Auskunft, Kontolöschung und Aufbewahrungsfrist', async () => {

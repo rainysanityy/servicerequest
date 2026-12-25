@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
-import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, Paged, Priority, Solution } from '../api/types';
+import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, ModuleId, Paged, Priority, Solution } from '../api/types';
+import { useModules } from '../components/Modules';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
-import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
+import { fmtDate, fmtDateTime, fmtRelative, MODULE_ROLE_LABEL, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
@@ -1096,7 +1097,7 @@ interface RolesInfo {
 type PortalRole = 'user' | 'first-level' | 'admin';
 interface KcUserRow {
   id: string; username: string; name: string; email: string | null; emailVerified: boolean;
-  enabled: boolean; createdAt: string | null; role: PortalRole;
+  enabled: boolean; createdAt: string | null; role: PortalRole; moduleRoles: ModuleId[];
   /** Zwei-Faktor eingerichtet? null = nicht geprüft (Mitarbeitende) */
   otp: boolean | null;
   /** Einrichtung des zweiten Faktors beim nächsten Login angefordert */
@@ -1227,7 +1228,14 @@ function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => v
   );
 }
 
+const MODULE_ROLES: { id: ModuleId; icon: string; text: string }[] = [
+  { id: 'fleet', icon: 'car', text: 'Verwaltet die Fahrzeugbuchung: Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren.' },
+  { id: 'rooms', icon: 'door', text: 'Verwaltet die Raumbuchung: Räume anlegen, Anfragen bestätigen, alle Buchungen sehen und ändern.' },
+];
+
 function UsersAdmin() {
+  const { levels } = useModules();
+  const moduleRoles = MODULE_ROLES.filter((m) => levels[m.id] !== 'off');
   const { me } = useAuth();
   const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
@@ -1240,7 +1248,7 @@ function UsersAdmin() {
     () => (enabled ? api.get<Paged<KcUserRow> & { counts: Record<string, number>; missingOtp?: MissingOtp[]; inactivity?: { lockAfterDays: number; deleteAfterDays: number } }>('/api/admin/users', { q: applied, page, pageSize: 20, role: filter.role, status: filter.status }) : Promise.resolve(null)),
     [applied, page, enabled, filter],
   );
-  const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; enable?: boolean } | null>(null);
+  const [pending, setPending] = useState<{ user: KcUserRow; role?: PortalRole; module?: ModuleId; enable?: boolean } | null>(null);
   const [reason, setReason] = useState('');
   const [access, setAccess] = useState<KcUserRow | null>(null);
   const [del, setDel] = useState<KcUserRow | null>(null);
@@ -1256,10 +1264,12 @@ function UsersAdmin() {
     if (!pending) return;
     const p = pending;
     void s.save(
-      () => (p.role
+      () => (p.module
+        ? api.put(`/api/admin/users/${p.user.id}/module-role`, { role: p.module, granted: !!p.enable, reason })
+        : p.role
         ? api.put(`/api/admin/users/${p.user.id}/role`, { role: p.role, reason })
         : api.put(`/api/admin/users/${p.user.id}/enabled`, { enabled: !!p.enable, reason })),
-      p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
+      p.module ? `${p.user.name}: ${MODULE_ROLE_LABEL[p.module]} ${p.enable ? 'vergeben' : 'entzogen'}` : p.role ? `Rolle von ${p.user.name} geändert` : p.enable ? `${p.user.name} entsperrt` : `${p.user.name} gesperrt`,
       () => { setPending(null); setReason(''); list.reload(); info.reload(); },
     );
   };
@@ -1279,6 +1289,19 @@ function UsersAdmin() {
           </div>
         ))}
       </div>
+      {moduleRoles.length ? (
+        <div className={`grid ${moduleRoles.length > 1 ? 'cols-2' : ''}`}>
+          {moduleRoles.map((m) => (
+            <div key={m.id} className="card stack">
+              <span className="row between">
+                <span className="title-l row"><span className="avatar tone-secondary"><Icon name={m.icon} size={20} /></span>{MODULE_ROLE_LABEL[m.id]}</span>
+                {list.data ? <span className="chip tone-primary">{list.data.counts[m.id] ?? 0}</span> : null}
+              </span>
+              <span className="body-m muted">{m.text} Zusätzlich zur Rolle im Portal; die Administration darf das immer.</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {status.data && !enabled ? (
         <div className="banner tone-neutral" role="status"><Icon name="info" />
@@ -1294,7 +1317,7 @@ function UsersAdmin() {
               <label htmlFor="u-search" className="sr-only">Benutzer suchen</label>
               <input id="u-search" className="input" type="search" placeholder="Name, Benutzername oder E-Mail" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <UserFilters idPrefix="u-search" value={filter} onChange={(f) => { setPage(1); setFilter(f); }} />
+            <UserFilters idPrefix="u-search" modules={moduleRoles.map((m) => m.id)} value={filter} onChange={(f) => { setPage(1); setFilter(f); }} />
             <button className="icon-btn" aria-label="Aktualisieren" onClick={list.reload}><Icon name="refresh" /></button>
           </div>
           <ErrorBanner error={list.error ?? s.error} />
@@ -1367,6 +1390,19 @@ function UsersAdmin() {
                           </button>
                         ))}
                       </div>
+                      {moduleRoles.length ? (
+                        <div className="extra-roles" role="group" aria-label={`Zusätzliche Rollen für ${u.name}`}>
+                          {moduleRoles.map((m) => {
+                            const has = u.moduleRoles.includes(m.id);
+                            return (
+                              <button key={m.id} type="button" className="chip-toggle" aria-pressed={has} disabled={s.busy}
+                                onClick={() => { setReason(''); setPending({ user: u, module: m.id, enable: !has }); }}>
+                                <Icon name={has ? 'check' : 'add'} size={16} />{MODULE_ROLE_LABEL[m.id]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       <div className="row-actions">
@@ -1416,7 +1452,7 @@ function UsersAdmin() {
 
       {del ? <DeleteAccountDialog user={del} onClose={() => setDel(null)} onDeleted={() => { setDel(null); list.reload(); info.reload(); }} /> : null}
 
-      <Dialog open={!!pending} title={pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
+      <Dialog open={!!pending} title={pending?.module ? (pending.enable ? 'Rolle vergeben' : 'Rolle entziehen') : pending?.role ? 'Rolle ändern' : pending?.enable ? 'Konto entsperren' : 'Konto sperren'} onClose={() => setPending(null)}
         actions={<>
           <button className="btn text" onClick={() => setPending(null)}>Abbrechen</button>
           <button className={`btn ${pending?.enable === false || pending?.role === 'user' ? 'danger' : 'filled'}`} disabled={s.busy} onClick={confirm}>Bestätigen</button>
@@ -1425,11 +1461,15 @@ function UsersAdmin() {
           <>
             <ErrorBanner error={s.error} />
             <p>
-              {pending.role
+              {pending.module
+                ? <><strong>{pending.user.name}</strong> {pending.enable ? 'erhält' : 'verliert'} die Rolle <strong>{MODULE_ROLE_LABEL[pending.module]}</strong>.</>
+                : pending.role
                 ? <><strong>{pending.user.name}</strong>: {ROLE_LABEL[pending.user.role]} → <strong>{ROLE_LABEL[pending.role]}</strong></>
                 : <><strong>{pending.user.name}</strong> wird {pending.enable ? 'entsperrt' : 'gesperrt'}.</>}
             </p>
-            {(pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
+            {pending.module
+              ? <p className="body-m muted">{pending.enable ? MODULE_ROLES.find((m) => m.id === pending.module)!.text : 'Eigene Buchungen bleiben möglich.'} Wirkt sofort.</p>
+              : (pending.role && ROLE_OPTIONS.findIndex((r) => r.value === pending.role) < ROLE_OPTIONS.findIndex((r) => r.value === pending.user.role)) || pending.enable === false
               ? <p className="body-m muted">Bestehende Sitzungen der Person werden sofort beendet.</p>
               : pending.role === 'admin' || pending.role === 'first-level'
                 ? <p className="body-m muted">Hat die Person noch keinen zweiten Faktor eingerichtet, wird sie sofort abgemeldet und muss ihn bei der nächsten Anmeldung einrichten (KeePass am Dienstrechner oder Aegis am Diensthandy). Sonst wird die neue Rolle bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten wirksam.</p>
@@ -1524,7 +1564,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
     { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
     { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
-    { to: '/admin/bereiche', label: 'Buchungen', icon: 'car', desc: 'Fahrzeugbuchung und Raumbuchung ein- oder ausschalten und Zuständige festlegen.' },
+    { to: '/admin/bereiche', label: 'Buchungen', icon: 'car', desc: 'Fahrzeugbuchung und Raumbuchung ein- oder ausschalten.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },

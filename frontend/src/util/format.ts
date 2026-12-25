@@ -29,6 +29,8 @@ export const ROLE_LABEL: Record<string, string> = {
   admin: 'Administration',
   system: 'System',
 };
+/** Zusatzrollen der Buchungsbereiche */
+export const MODULE_ROLE_LABEL = { fleet: 'Fahrzeugverwaltung', rooms: 'Raumverwaltung' } as const;
 
 export function initials(name: string): string {
   return name
