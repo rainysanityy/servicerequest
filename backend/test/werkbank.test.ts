@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { parsePkcs12 } from '../src/pkcs12.js';
 import { syncTlsFromWerkbank } from '../src/routes/werkbank.js';
-import { siteSender, type WerkbankClient } from '../src/werkbank.js';
+import { siteSender, WerkbankClient } from '../src/werkbank.js';
 
 const audit: unknown[] = [];
 const pool = { query: async (_s: string, p: unknown[]) => { audit.push(p); return { rows: [], rowCount: 1 }; } } as unknown as pg.Pool;
@@ -58,6 +58,11 @@ describe('Dienststellen an die Werkbank', () => {
     const send = siteSender(db, { sendSites: async () => { if (++calls === 1) throw new Error('weg'); return { changed: 0 }; } }, { ...quiet, warn: (o) => warned.push(o) });
     await send(); await send();
     expect([calls, warned]).toEqual([2, [{ err: 'weg' }]]);
+  });
+  it('fragt kein Lager ab, solange die Werkbank keine Dienststellen angenommen hat', async () => {
+    // Eine ältere Werkbank ignoriert siteId und zeigte jeder Dienststelle das Lager des Hauptstandorts
+    const wb = new WerkbankClient({ baseUrl: 'https://wb.invalid', tokenUrl: 'https://kc.invalid', clientId: 'x', clientSecret: 'x' });
+    for (const p of [wb.stock('s1'), wb.devices('s1', 'a'), wb.issued('s1', 'SR-1')]) await expect(p).rejects.toMatchObject({ code: 'site_unknown' });
   });
   it('ohne Kopplung passiert nichts', async () => { await expect(siteSender(null as unknown as pg.Pool, null, quiet)()).resolves.toBeUndefined(); });
 });

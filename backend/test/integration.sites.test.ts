@@ -11,6 +11,7 @@ import { buildApp } from '../src/app.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../src/keycloakAdmin.js';
 import { runFrequentJobs } from '../src/scheduler.js';
 import type { UhdRights } from '../src/siteAccess.js';
+import { HttpError } from '../src/util.js';
 import type { WerkbankClient } from '../src/werkbank.js';
 
 const enabled = process.env['INTEGRATION_PG'] === '1';
@@ -27,6 +28,8 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   let pool: pg.Pool;
   let sign: (u: U) => Promise<string>;
   let haupt: string, neben: string, item: string;
+  let unknownSite = '';
+  const issuedFrom: string[] = [];
   let callNo = 0;
   const groups = new Map<string, Set<string>>(Object.values(PORTAL_GROUPS).map((g) => [g, new Set<string>()]));
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
@@ -64,8 +67,11 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       effectiveAdminIds: async () => new Set([ada.sub, 'x']),
     } as unknown as KeycloakAdmin;
     const werkbank = {
-      o: {}, stock: async () => [], devices: async () => [], issued: async () => ({ ticket: [], person: [] }),
-      issue: async () => ({ duplicate: false, movement: { serial_no: 'SN1', quantity: -1 } }),
+      o: {}, sendSites: async () => ({ changed: 0 }),
+      stock: async (site: string) => { if (site === unknownSite) throw new HttpError(404, 'x', 'site_unknown'); return [{ id: 'a', name: `Artikel ${site}` }]; },
+      devices: async (site: string) => [{ id: site }],
+      issued: async (site: string) => ({ ticket: [], person: [{ article_name: site }] }),
+      issue: async (b: { siteId: string }) => { issuedFrom.push(b.siteId); return { duplicate: false, movement: { serial_no: 'SN1', quantity: -1 } }; },
     } as unknown as WerkbankClient;
     app = await buildApp({
       pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, kc, werkbank,
@@ -212,6 +218,29 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     expect((await call(ada, 'GET', '/api/admin/sites')).body['openWithoutSite']).toBeGreaterThan(0);
     expect((await call(ada, 'POST', `/api/support/tickets/${id}/site`, { siteId: haupt, version: 1 })).status).toBe(200);
     expect((await call(hugo, 'GET', `/api/tickets/${id}`)).status).toBe(200);
+  });
+
+  it('Lager: jede Dienststelle nur ihres, im Ticket das der Dienststelle', async () => {
+    const names = async (u: U, q = '') => (await call(u, 'GET', `/api/support/stock${q}`)).body['sites'].map((s: { name: string }) => s.name) as string[];
+    expect(await names(nele)).toEqual([`Neben ${run}`]);
+    expect(await names(nele, `?siteId=${haupt}`)).toEqual([]);
+    expect(await names(ada)).toEqual(expect.arrayContaining([`Haupt ${run}`, `Neben ${run}`]));
+    expect(await names(ada, `?siteId=${neben}`)).toEqual([`Neben ${run}`]);
+    const article = randomUUID();
+    expect((await call(nele, 'GET', `/api/support/stock/${article}/devices?siteId=${neben}`)).status).toBe(200);
+    expect((await call(nele, 'GET', `/api/support/stock/${article}/devices?siteId=${haupt}`)).status).toBe(404);
+
+    const t = await create(neben, 'Lager');
+    expect((await call(ada, 'GET', `/api/support/tickets/${t.id}/stock`)).body['person'][0].article_name).toBe(neben);
+    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, { articleId: article, person: 'X' })).status).toBe(201);
+    expect(issuedFrom).toEqual([neben]);
+    // ohne Dienststelle ist kein Lager zuständig
+    await pool.query('UPDATE tickets SET site_id = NULL WHERE id = $1', [t.id]);
+    expect((await call(ada, 'POST', `/api/support/tickets/${t.id}/stock-issue`, { articleId: article, person: 'X' })).body['error']).toBe('site_required');
+    expect((await call(ada, 'GET', `/api/support/tickets/${t.id}/stock`)).body['enabled']).toBe(false);
+    unknownSite = neben;
+    expect((await call(nele, 'GET', '/api/support/stock')).body['sites'][0]).toMatchObject({ articles: [], error: expect.stringContaining('noch nicht') });
+    unknownSite = '';
   });
 
   it('Rechte gelten je Dienststellen-Rolle und sofort', async () => {

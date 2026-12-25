@@ -408,7 +408,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 
 | Funktion | Ablauf |
 |---|---|
-| Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager der Werkbank leer oder unter Mindestbestand sind. |
+| Lagerhinweis | In der Support-Übersicht und im Ticket sieht der UHD, welche Artikel im Lager seiner Dienststelle leer oder unter Mindestbestand sind. Das Portal fragt je Dienststelle ab und zeigt erst etwas an, wenn die Werkbank die Liste der Dienststellen angenommen hat; bei Updates deshalb zuerst die Werkbank aktualisieren. |
 | Ausbuchen aus dem Ticket | Im Ticket *Aus dem Lager ausgeben*: Artikel, Gerät (Seriennummer) bzw. Menge und Person wählen. Die Werkbank bucht mit Ticketnummer aus; im Ticket steht eine interne Notiz. Wiederholte Anfragen werden nicht doppelt gebucht. Geht das Gerät an die antragstellende Person, übergibt das Portal deren Keycloak-ID (sub) und Anmeldenamen, damit die Werkbank es der Person zuordnet. |
 | Lager im Ticket | Karte *Lager*: Ausgaben und Rückgaben zu diesem Ticket und die Geräte/Transponder, die die antragstellende Person gerade hat (Abruf `GET /api/integration/stock/issued` mit Ticketnummer und sub, nur lesend). |
 | Dienststellen | Das Portal schickt Namen, Aktivstatus und Reihenfolge seiner Dienststellen an die Werkbank (`POST /api/integration/sites`), keine Personen: nach jeder Änderung, beim Start und alle 15 Minuten. Fehler stehen nur im Log (`werkbank sites failed`). Dienststellen, die nur die Werkbank nutzen, legt man dort an; sie bleiben unverändert. |

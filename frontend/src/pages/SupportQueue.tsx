@@ -29,8 +29,6 @@ export default function SupportQueue() {
   const { me, hasRole } = useAuth();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
-  // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt)
-  const stock = useStock(may(me, 'stock'));
   const view = (['open', 'all', 'final'].includes(get('view')) ? get('view') : 'open') as View;
   const page = Math.max(1, Number(get('page')) || 1);
   const [q, setQ] = useState(get('q'));
@@ -53,6 +51,8 @@ export default function SupportQueue() {
   const homeQueue = !isAdmin && seesAll && me.sites.length === 1 ? me.sites[0]!.id : '';
   const site = get('site') || homeQueue;
   const siteParam = site === 'all' ? undefined : site || undefined;
+  // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt), für die gewählte Dienststelle oder alle
+  const stock = useStock(may(me, 'stock'), siteParam);
   const stats = useApi(() => api.get<Stats>('/api/support/stats', { site: siteParam }), [params.toString()]);
   const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
     : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.sites })), [isAdmin, seesAll]);

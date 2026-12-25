@@ -35,6 +35,8 @@ export interface StockArticle { id: string; category: string; manufacturer: stri
 export interface StockDevice { id: string; serial_no: string; asset_tag: string; warranty_until: string | null }
 
 export class WerkbankClient {
+  /** Hat diese Werkbank die Dienststellen angenommen? Eine ältere kennt siteId nicht und lieferte jedem dasselbe Lager. */
+  private hasSites = false;
   private token: { value: string; exp: number } | null = null;
   private readonly ca?: Buffer;
   constructor(readonly o: WerkbankOptions) {
@@ -70,6 +72,11 @@ export class WerkbankClient {
     return data.access_token;
   }
 
+  private async forSite<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    if (!this.hasSites) throw new HttpError(404, 'Die Werkbank kennt diese Dienststelle noch nicht', 'site_unknown');
+    return this.call<T>(method, path, body);
+  }
+
   private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     if (!path.startsWith('/api/integration/')) throw new Error('Ungültiger Pfad');
     let res;
@@ -91,19 +98,27 @@ export class WerkbankClient {
     return data as T;
   }
 
-  stock() { return this.call<StockArticle[]>('GET', '/api/integration/stock'); }
-  devices(articleId: string) { return this.call<StockDevice[]>('GET', `/api/integration/stock/${encodeURIComponent(articleId)}/devices`); }
-  issue(b: { ref: string; ticket: string; person: string; personSub?: string; personUsername?: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
-    return this.call<{ duplicate: boolean; movement: { id: number; serial_no: string; quantity: number } }>('POST', '/api/integration/stock/issue', b);
+  /**
+   * Lager je Dienststelle. Fehler der Werkbank: 404 site_unknown (Dienststelle dort noch nicht angekommen, siehe
+   * siteSender), 409 stock_site (Artikel gehört zum Lager einer anderen Dienststelle).
+   */
+  stock(siteId: string) { return this.forSite<StockArticle[]>('GET', `/api/integration/stock?siteId=${encodeURIComponent(siteId)}`); }
+  devices(siteId: string, articleId: string) { return this.forSite<StockDevice[]>('GET', `/api/integration/stock/${encodeURIComponent(articleId)}/devices?siteId=${encodeURIComponent(siteId)}`); }
+  issue(b: { siteId: string; ref: string; ticket: string; person: string; personSub?: string; personUsername?: string; actor: string; articleId: string; deviceId?: string; quantity?: number; note?: string }) {
+    return this.forSite<{ duplicate: boolean; movement: { id: number; serial_no: string; quantity: number } }>('POST', '/api/integration/stock/issue', b);
   }
-  /** Was zu einem Ticket ausgegeben wurde und was die Person (Keycloak-sub) gerade aus dem Lager hat */
-  issued(ticket: string, sub?: string) {
-    const q = new URLSearchParams({ ticket });
+  /** Was aus dem Lager der Dienststelle zu einem Ticket ausgegeben wurde und was die Person (Keycloak-sub) gerade daraus hat */
+  issued(siteId: string, ticket: string, sub?: string) {
+    const q = new URLSearchParams({ siteId, ticket });
     if (sub) q.set('sub', sub);
-    return this.call<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
+    return this.forSite<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
   /** Vollständige Liste in Reihenfolge; Fehlendes schaltet die Werkbank nur inaktiv, reine Werkbank-Dienststellen bleiben */
-  sendSites(sites: { id: string; name: string; active: boolean }[]) { return this.call<{ changed: number }>('POST', '/api/integration/sites', { sites }); }
+  async sendSites(sites: { id: string; name: string; active: boolean }[]) {
+    const r = await this.call<{ changed: number }>('POST', '/api/integration/sites', { sites });
+    this.hasSites = true;
+    return r;
+  }
   certMeta(target: string) { return this.call<{ sha256: string | null; notAfter: string | null; name: string }>('GET', `/api/integration/certs/${encodeURIComponent(target)}`); }
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
 }
