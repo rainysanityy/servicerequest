@@ -1120,6 +1120,8 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 /* ---------------- Katalog: je Antrag eine Kachel, Symbol und Farbe aus der Kategorie ---------------- */
 .cat-all { margin: -4px 0 -8px -12px; }
 .cat-tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.cat-section > h2 { margin: 24px 0 0; }
+.cat-section > h2 + .cat-tiles { margin-top: 12px; }
 .cat-tiles > li { display: flex; min-width: 0; }
 .cat-tile { flex: 1; min-width: 0; display: flex; gap: 14px; padding: 16px; color: var(--md-sys-color-on-surface); text-decoration: none; transition: border-color .15s, background-color .15s; }
 .cat-tile:hover, .cat-tile:focus-visible { border-color: var(--md-sys-color-primary); }

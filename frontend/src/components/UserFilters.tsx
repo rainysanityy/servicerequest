@@ -1,5 +1,5 @@
 import type { ModuleId } from '../api/types';
-import { MODULE_ROLE_LABEL } from '../util/format';
+import { AREAS } from '../util/modules';
 
 /** Filter der Konten-Übersicht (Administration → Benutzer & Rollen, Menü „Konten“). */
 export interface UserFilter { role: 'all' | 'user' | 'first-level' | 'admin' | ModuleId; status: 'all' | 'active' | 'locked' | 'inactive' }
@@ -14,7 +14,7 @@ export function UserFilters({ value, onChange, idPrefix, modules = [] }: { modul
         <option value="user">Mitarbeitende</option>
         <option value="first-level">UHD</option>
         <option value="admin">Administration</option>
-        {modules.map((m) => <option key={m} value={m}>{MODULE_ROLE_LABEL[m]}</option>)}
+        {AREAS.filter((a) => modules.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.role}</option>)}
       </select>
       <label className="sr-only" htmlFor={`${idPrefix}-status`}>Status</label>
       <select id={`${idPrefix}-status`} className="select" value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value as UserFilter['status'] })}>

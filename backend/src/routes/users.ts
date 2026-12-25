@@ -9,7 +9,7 @@ import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
 import { cleanupDeletedAccount } from '../accountCleanup.js';
 import { adminsOnHold, releaseAdminHold } from '../adminHold.js';
-import { enabledModules, managersByModule, MODULES, type ModuleId } from '../modules.js';
+import { enabledModules, isModule, managersByModule, MODULES, type ModuleId } from '../modules.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -41,7 +41,7 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
     inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
   }
   const hit = all.filter((u) =>
-    (q.role === 'all' || (q.role === 'fleet' || q.role === 'rooms' ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
+    (q.role === 'all' || (isModule(q.role) ? !!managers?.[q.role].has(u.id) : roleFromGroups(u.id, admins, uhd) === q.role))
     && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
   return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
