@@ -14,7 +14,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Anwendungskontrolle, Köderdatei, Geheimnisse mit TPM:** `harden.sh --nur-sicherheit` richtet fapolicyd (zuerst im Beobachtungsmodus), eine Köderdatei mit Alarm und den Befehl `geheimnisse` ein; `verify.sh` prüft alle drei.
 
 ### Dokumentation
-- **Alle Dokumente auf dem aktuellen Stand:** Handbücher 1.6, Sicherheitskonzept 1.10, Datenschutzkonzept 1.8, Betriebskonzept 1.8, Installationsanleitung 1.7, README, Architekturbild und Screenshots. Neu beschrieben sind die Kopplung mit der Admin-Werkbank und der zentrale Log-Server; Reste von Fedora und Docker sind ersetzt.
+- **Alle Dokumente auf dem aktuellen Stand:** Handbücher 1.7, Sicherheitskonzept 1.11, Datenschutzkonzept 1.9, Betriebskonzept 1.10, Installationsanleitung 1.7, README, Architekturbild und Screenshots. Neu beschrieben sind die Kopplung mit der Admin-Werkbank, der zentrale Log-Server und die Trennung nach Dienststellen; Reste von Fedora und Docker sind ersetzt.
 
 ### Behoben
 - **Kurze Keycloak-Störung wirft niemanden mehr aus der Seite.** Eingaben bleiben erhalten, ein Hinweis erscheint, die Anmeldung wird mit wachsenden Pausen erneuert. Neu anmelden nur, wenn Keycloak die Sitzung ablehnt. Das Backend meldet unerreichbare Schlüssel als 503 statt als ungültiges Token.
