@@ -83,7 +83,7 @@ interface FeedbackRow {
 }
 const MOOD: Record<Mood, { label: string; tone: string; icon: string }> = {
   good: { label: 'Gut', tone: 'tone-success', icon: 'check' },
-  neutral: { label: 'Geht so', tone: 'tone-neutral', icon: 'info' },
+  neutral: { label: 'Geht so', tone: 'tone-warning', icon: 'info' },
   bad: { label: 'Hat gestört', tone: 'tone-error', icon: 'warning' },
 };
 
@@ -105,7 +105,7 @@ export function PortalFeedbackAdmin() {
       </div>
       <p className="body-m muted">Rückmeldungen über den Knopf <em>Feedback</em> in der Seitenleiste. Neue Einträge melden sich in der Glocke. Erledigtes wird nach 365 Tagen gelöscht.</p>
       {c ? <div className="row wrap body-m">
-        <span className="chip tone-success">Gut: {c.good}</span><span className="chip tone-neutral">Geht so: {c.neutral}</span><span className="chip tone-error">Hat gestört: {c.bad}</span>
+        <span className="chip tone-success">Gut: {c.good}</span><span className="chip tone-warning">Geht so: {c.neutral}</span><span className="chip tone-error">Hat gestört: {c.bad}</span>
       </div> : null}
       <ErrorBanner error={list.error ?? s.error} />
       {list.loading ? <ListSkeleton /> : list.data && list.data.items.length > 0 ? (
