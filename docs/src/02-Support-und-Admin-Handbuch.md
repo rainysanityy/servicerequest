@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.7"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"

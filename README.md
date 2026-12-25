@@ -66,7 +66,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
     <td width="50%"><img src="docs/screenshots/32-admin-dokumente.png" alt="Admin: Dokumente"><br><sub><b>Administration</b> – Handbücher und Konzepte als PDF</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/34-admin-standorte.png" alt="Admin: Dienststellen und UHD-Rechte"><br><sub><b>Dienststellen</b> – eigener UHD je Dienststelle, Rechte je UHD-Rolle</sub></td>
+    <td width="50%"><img src="docs/screenshots/34-admin-standorte.png" alt="Admin: Übersicht der Dienststellen"><br><sub><b>Dienststellen</b> – offene Tickets, Team und Einrichtung auf einen Blick</sub></td>
     <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
   </tr>
 </table>

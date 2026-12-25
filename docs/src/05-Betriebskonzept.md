@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.10"
+version: "1.11"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -514,3 +514,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.8 | Dezember 2026 | Zentraler Log-Server, Netz und Pfad der Werkbank-Kopplung, weitere `.env`-Variablen (`BACKUP_MODE`, `WERKBANK_*` u. a.), hochgeladenes Zertifikat im Backup; Reste von Docker (slirp4netns, Logdateien, Compose-Befehle) ersetzt |
 | 1.9 | Dezember 2026 | Admin-Zugriff nach Dienststellen: Fehlerbild und Wiederherstellung |
 | 1.10 | Dezember 2026 | Grafana: Zugang nur mit Sicht auf alle Dienststellen, vom Portal geprüft; Sitzungen 8 Stunden; Sichten je Dienststelle (Migration 025) |
+| 1.11 | Dezember 2026 | Dienststellen und Lager je Dienststelle bei der Kopplung mit der Admin-Werkbank (Werkbank zuerst aktualisieren), neue Pfade unter *Admin → Dienststellen* |
