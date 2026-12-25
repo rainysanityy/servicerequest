@@ -134,11 +134,10 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     expect((await push(`/${randomUUID()}`, { name: 'x', active: true, actor })).status).toBe(404);
 
     // Löschen: nicht, wenn sie alle einsieht oder Tickets hat; zweimal löschen ist kein Fehler
-    await pool.query('UPDATE sites SET sees_all = TRUE WHERE id = $1', [id]);
-    expect((await push(`/${id}/delete`, { actor })).body['error']).toBe('site_sees_all');
-    await pool.query('UPDATE sites SET sees_all = FALSE WHERE id = $1', [id]);
-    await create(haupt, 'Belegt');
-    expect((await push(`/${haupt}/delete`, { actor })).body['error']).toBe('site_in_use');
+    const main = (await pool.query<{ id: string }>('SELECT id FROM sites WHERE sees_all')).rows[0]!.id;
+    expect((await push(`/${main}/delete`, { actor })).body['error']).toBe('site_sees_all');
+    await create(neben, 'Belegt');
+    expect((await push(`/${neben}/delete`, { actor })).body['error']).toBe('site_in_use');
     expect((await push(`/${id}/delete`, { actor })).status).toBe(200);
     expect(await row()).toBeUndefined();
     expect((await push(`/${id}/delete`, { actor })).status).toBe(200);
