@@ -222,15 +222,15 @@
 
 /* ---------------- Statistiken: Farbreihen passend zum Standard-Design ----------------
    Kategorisch geprüft (Farbfehlsichtigkeit, Helligkeit) mit Indigo als erster Reihe; Mengen als Indigo-Abstufung. */
-:root[data-look='prism'] .viz {
+:root[data-look='prism'] .viz-page {
   --c1: #4f46e5; --c2: #14b8a6; --c3: #ea580c; --c4: #9333ea; --c5: #65a30d; --c6: #0ea5e9; --c7: #db2777; --c8: #f59e0b;
-  --o1: #c7d2fe; --o2: #818cf8; --o3: #4f46e5; --o4: #312e81;
+  --o1: #a3b0fb; --o2: #7480f3; --o3: #4f46e5; --o4: #312e81;
   --viz-grid: color-mix(in srgb, var(--md-sys-color-outline-variant) 80%, transparent);
   --viz-good: #16a34a; --viz-warning: #d97706; --viz-critical: #dc2626;
 }
-:root[data-look='prism'][data-theme='dark'] .viz {
+:root[data-look='prism'][data-theme='dark'] .viz-page {
   --c1: #818cf8; --c2: #0d9488; --c3: #ea580c; --c4: #a855f7; --c5: #65a30d; --c6: #0ea5e9; --c7: #ec4899; --c8: #d97706;
-  --o1: #312e81; --o2: #4f46e5; --o3: #818cf8; --o4: #c7d2fe;
+  --o1: #3f3ab8; --o2: #6366f1; --o3: #9aa5fb; --o4: #d5dcfe;
   --viz-good: #22c55e; --viz-warning: #f59e0b; --viz-critical: #f87171;
 }
 :root[data-look='prism'] .viz-hbar { border-radius: 4px; }
