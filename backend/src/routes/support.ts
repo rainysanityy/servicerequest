@@ -115,8 +115,8 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     const { rows } = await pool.query(
       `SELECT p.sub, p.display_name, p.email,
               CASE WHEN 'admin' = ANY(p.roles)
-                     OR EXISTS (SELECT 1 FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = p.sub AND s.sees_all) THEN NULL
-                   ELSE ARRAY(SELECT us.site_id FROM user_sites us WHERE us.sub = p.sub) END AS site_ids
+                     OR EXISTS (SELECT 1 FROM staff_sites s WHERE s.sub = p.sub AND s.sees_all) THEN NULL
+                   ELSE ARRAY(SELECT s.site_id FROM staff_sites s WHERE s.sub = p.sub UNION SELECT unnest(s.also) FROM staff_sites s WHERE s.sub = p.sub) END AS site_ids
          FROM user_profiles p
         WHERE p.roles && ARRAY['first-level','admin']::text[]
           AND ($1::uuid[] IS NULL OR p.sub = $2

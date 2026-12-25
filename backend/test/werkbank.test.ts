@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { parsePkcs12 } from '../src/pkcs12.js';
 import { syncTlsFromWerkbank } from '../src/routes/werkbank.js';
+import { HttpError } from '../src/util.js';
 import { siteSender, WerkbankClient } from '../src/werkbank.js';
 
 const audit: unknown[] = [];
@@ -46,7 +47,7 @@ describe('Dienststellen an die Werkbank', () => {
   const quiet = { info: () => undefined, warn: () => undefined };
   it('liest die Liste je Aufruf frisch und sendet der Reihe nach', async () => {
     let n = 0;
-    const db = { query: async () => ({ rows: [{ id: 'a', name: `Stand ${++n}`, active: true }] }) } as unknown as pg.Pool;
+    const db = { query: async (sql: string) => ({ rows: sql.startsWith('SELECT id, name') ? [{ id: 'a', name: `Stand ${++n}`, active: true }] : [] }) } as unknown as pg.Pool;
     const got: string[] = [];
     const send = siteSender(db, { sendSites: async (s) => { if (!got.length) await new Promise((r) => setTimeout(r, 20)); got.push(s[0]!.name); return { changed: 1 }; } }, quiet);
     await Promise.all([send(), send()]);
@@ -63,6 +64,16 @@ describe('Dienststellen an die Werkbank', () => {
     // Eine ältere Werkbank ignoriert siteId und zeigte jeder Dienststelle das Lager des Hauptstandorts
     const wb = new WerkbankClient({ baseUrl: 'https://wb.invalid', tokenUrl: 'https://kc.invalid', clientId: 'x', clientSecret: 'x' });
     for (const p of [wb.stock('s1'), wb.devices('s1', 'a'), wb.issued('s1', 'SR-1')]) await expect(p).rejects.toMatchObject({ code: 'site_unknown' });
+  });
+  it('ältere Werkbank ohne views: Liste noch einmal ohne, andere Fehler nicht wiederholen', async () => {
+    const wb = new WerkbankClient({ baseUrl: 'https://wb.invalid', tokenUrl: 'https://kc.invalid', clientId: 'x', clientSecret: 'x' });
+    const bodies: object[] = []; let status = 400;
+    Object.assign(wb, { call: async (_m: string, _p: string, body: object) => { bodies.push(body); if ('views' in body) throw new HttpError(status, 'x'); return { changed: 1 }; } });
+    const views = [{ sub: 'u', sites: ['a'] }];
+    expect(await wb.sendSites([], views)).toEqual({ changed: 1 });
+    expect(bodies).toEqual([{ sites: [], views }, { sites: [] }]);
+    status = 502;
+    await expect(wb.sendSites([], views)).rejects.toMatchObject({ statusCode: 502 });
   });
   it('ohne Kopplung passiert nichts', async () => { await expect(siteSender(null as unknown as pg.Pool, null, quiet)()).resolves.toBeUndefined(); });
 });

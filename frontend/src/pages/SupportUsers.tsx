@@ -78,7 +78,7 @@ export default function SupportUsers() {
               return (
                 <tr key={u.id}>
                   <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
-                    <span className="body-s muted">{u.email ?? '–'}{me.seesAllSites && u.homeSite ? ` · ${u.homeSite}` : ''}</span></td>
+                    <span className="body-s muted">{u.email ?? '–'}{(me.seesAllSites || me.viewSites.length > 1) && u.homeSite ? ` · ${u.homeSite}` : ''}</span></td>
                   <td className="mono">{u.username}</td>
                   <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
                   <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>

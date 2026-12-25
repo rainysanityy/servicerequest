@@ -12,6 +12,7 @@
 import { request } from 'node:https';
 import { readFileSync } from 'node:fs';
 import type pg from 'pg';
+import type { DbClient } from './db.js';
 import { HttpError } from './util.js';
 
 /** Technische Ursache für das Log (nicht für die Oberfläche), z. B. TLS- oder DNS-Fehler. */
@@ -114,8 +115,13 @@ export class WerkbankClient {
     return this.forSite<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
   /** Vollständige Liste in Reihenfolge; Fehlendes schaltet die Werkbank nur inaktiv, reine Werkbank-Dienststellen bleiben */
-  async sendSites(sites: { id: string; name: string; active: boolean }[]) {
-    const r = await this.call<{ changed: number }>('POST', '/api/integration/sites', { sites });
+  async sendSites(sites: { id: string; name: string; active: boolean }[], views: ViewLimit[]) {
+    const send = (body: object) => this.call<{ changed: number }>('POST', '/api/integration/sites', body);
+    // Eine ältere Werkbank lehnt views ab (400). Die Liste braucht sie trotzdem, sonst gäbe es im Portal kein Lager.
+    const r = await send({ sites, views }).catch((e: unknown) => {
+      if (e instanceof HttpError && e.statusCode === 400) return send({ sites });
+      throw e;
+    });
     this.hasSites = true;
     return r;
   }
@@ -123,8 +129,17 @@ export class WerkbankClient {
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
 }
 
+/** Beschränktes Konto (Keycloak-sub) und die Dienststellen, die es neben den eigenen sieht */
+export interface ViewLimit { sub: string; sites: string[] }
+/** Alle beschränkten Konten; wer fehlt, ist nicht beschränkt. */
+export async function viewLimits(db: DbClient): Promise<ViewLimit[]> {
+  return (await db.query<ViewLimit>(
+    `SELECT l.sub, ARRAY(SELECT v.site_id FROM user_site_views v JOIN sites s ON s.id = v.site_id WHERE v.sub = l.sub ORDER BY s.sort_order) AS sites
+       FROM user_view_limits l ORDER BY l.sub`)).rows;
+}
+
 /**
- * Schickt die Dienststellen an die Werkbank: nach jeder Änderung, beim Start und regelmäßig (holt Ausfälle nach).
+ * Schickt die Dienststellen und die beschränkten Konten an die Werkbank: nach jeder Änderung, beim Start und regelmäßig (holt Ausfälle nach).
  * Aufrufe laufen nacheinander und lesen die Liste jeweils frisch, damit nie ein alter Stand zuletzt ankommt.
  * Ein Fehler steht nur im Log: Dienststellen lassen sich auch ohne erreichbare Werkbank verwalten.
  */
@@ -134,7 +149,7 @@ export function siteSender(pool: pg.Pool, wb: Pick<WerkbankClient, 'sendSites'> 
   const run = async () => {
     try {
       const { rows } = await pool.query<{ id: string; name: string; active: boolean }>('SELECT id, name, active FROM sites ORDER BY sort_order, lower(name)');
-      const r = await wb.sendSites(rows);
+      const r = await wb.sendSites(rows, await viewLimits(pool));
       if (r.changed) log.info({ changed: r.changed }, 'werkbank sites sent');
     } catch (err) { log.warn({ err: errorDetail(err) }, 'werkbank sites failed'); }
   };

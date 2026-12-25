@@ -112,19 +112,19 @@ async function syncProfile(pool: pg.Pool, user: AuthUser): Promise<void> {
 
 /**
  * Wirksame Rollen eines Admin-Kontos nach seinen Dienststellen (user_sites):
- *  - eine davon sieht alle ein (sites.sees_all): Administration des ganzen Portals
- *  - nur andere: Administration dieser Dienststellen
+ *  - eine davon sieht alle ein und das Konto ist nicht beschränkt (staff_sites.sees_all): Administration des ganzen Portals
+ *  - sonst: Administration der eigenen Dienststellen
  *  - keine: UHD-Konto ohne Dienststelle, bis jemand es zuordnet. Ausnahme: Solange noch niemand das ganze Portal
  *    verwaltet (Neuinstallation, Werksreset), bleibt es bei der vollen Administration, sonst käme niemand hinein.
  */
 export async function effectiveRoles(db: DbClient, sub: string, roles: Role[]): Promise<Role[]> {
   if (!roles.includes('admin')) return roles;
   const { rows } = await db.query<{ sees_all: boolean }>(
-    'SELECT s.sees_all FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = $1', [sub]);
+    'SELECT sees_all FROM staff_sites WHERE sub = $1', [sub]);
   if (rows.some((r) => r.sees_all)) return roles;
   if (rows.length) return ['site-admin', 'first-level', 'user'];
   const other = await db.query(
-    `SELECT 1 FROM user_profiles p JOIN user_sites us ON us.sub = p.sub JOIN sites s ON s.id = us.site_id AND s.sees_all
+    `SELECT 1 FROM user_profiles p JOIN staff_sites s ON s.sub = p.sub AND s.sees_all
       WHERE 'admin' = ANY(p.roles) LIMIT 1`);
   return other.rowCount ? ['first-level', 'user'] : roles;
 }
