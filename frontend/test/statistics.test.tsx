@@ -23,7 +23,7 @@ const support = {
   slaByPriority: [{ code: 'low', resolved: 0, sla_pct: null, median_first_response_h: 3 }, { code: 'high', resolved: 6, sla_pct: 33.3, median_first_response_h: null }],
   unassigned: 8, overdue: 1, waitingForUser: 1, feedback: { n: 1, avg: null, dist: null, responseRate: null },
 };
-const show = (stats: object) => { mockApi({ 'GET /api/stats': { days: 30, site: 'a', siteName: 'Nebenstandort', sites: [{ id: 'a', name: 'Nebenstandort' }], hidden: false, ...stats } }); renderRoute('/statistik', '/statistik', <Statistics />); };
+const show = (stats: object, at = '/statistik') => { mockApi({ 'GET /api/stats': { days: 30, site: 'a', siteName: 'Nebenstandort', sites: [{ id: 'a', name: 'Nebenstandort' }], hidden: false, ...stats } }); renderRoute('/statistik', at, <Statistics />); };
 
 describe('Statistik', () => {
   it('nennt das SLA-Ziel und sortiert Kategorien nach Dauer', async () => {
@@ -59,6 +59,12 @@ describe('Statistik', () => {
     const urls = vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
     expect(urls.some((u) => u.includes('/api/stats?') && u.includes('site=a'))).toBe(true);
     expect(urls.some((u) => u.includes('/api/forecast?site='))).toBe(true);
+  });
+
+  it('öffnet mit ?site=<ID> gleich diese Dienststelle', async () => {
+    show({ scope: 'user', general }, '/statistik?site=a');
+    expect(await screen.findByText('Nebenstandort')).toBeInTheDocument();
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toContain('site=a');
   });
 
   it('kleine Dienststelle: Leistungswerte sind ausgeblendet statt 0', async () => {

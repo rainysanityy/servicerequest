@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { BarChart, ChartCard, fmtHours, fmtNum, HBarChart, PairedBars, type Rating, ShareList, StatTile, VizSection } from '../components/charts';
@@ -116,7 +117,10 @@ function ExportButton({ days, site }: { days: string; site: string }) {
 export default function Statistics() {
   const { me } = useAuth();
   const [days, setDays] = useState<'7' | '30' | '90' | '365'>('30');
-  const [site, setSite] = useState('all');
+  // Auswahl in der Adresse, damit andere Seiten auf die Statistik einer Dienststelle verweisen können (?site=<ID>)
+  const [params, setParams] = useSearchParams();
+  const site = params.get('site') ?? 'all';
+  const setSite = (v: string) => setParams(v === 'all' ? {} : { site: v }, { replace: true });
   const { data, error, loading } = useApi(() => api.get<Stats>('/api/stats', { days, site }), [days, site]);
   const g = data?.general, s = data?.support, a = data?.admin;
   const { label: rangeLabel, span } = RANGES.find((r) => r.value === days)!;
