@@ -5,7 +5,7 @@ import { effectiveRoles, type Role } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
 import { addEvent } from './ticketService.js';
-import { conflict, HttpError } from './util.js';
+import { conflict, HttpError, notFound } from './util.js';
 
 export const MAX_SITES = 50;
 
@@ -18,16 +18,17 @@ export const nameTaken = (err: unknown): never => {
  * Legt eine Dienststelle mit allem an, was dazugehört. Warteschlange und Auswahl beim Antrag ergeben sich aus dem Eintrag,
  * die UHD-Rolle aus dem Vorgabewert von sites.uhd_rights. Weitere Bestandteile je Dienststelle (z. B. ein eigenes Lager)
  * gehören ebenfalls hierher, damit sie in derselben Transaktion entstehen.
+ * from: von der Werkbank angelegt, mit der Kennung, unter der sie die Dienststelle schon führt.
  */
-export async function createSite(c: pg.PoolClient, req: FastifyRequest, name: string): Promise<string> {
+export async function createSite(c: pg.PoolClient, req: FastifyRequest, name: string, from?: { id: string; actor: string }): Promise<string> {
   await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
   const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM sites')).rows[0]!.n;
   if (n >= MAX_SITES) throw new HttpError(400, `Höchstens ${MAX_SITES} Dienststellen`, 'too_many');
   const first = (await c.query<{ id: string }>('SELECT id FROM sites ORDER BY sort_order, lower(name) LIMIT 1')).rows[0]?.id ?? null;
   const { rows } = await c.query<{ id: string }>(
-    `INSERT INTO sites (name, sort_order, holidays)
-     SELECT $1, coalesce(max(sort_order), 0) + 1, coalesce((SELECT holidays FROM sites WHERE id = $2), TRUE) FROM sites RETURNING id`,
-    [name, first]).catch(nameTaken);
+    `INSERT INTO sites (id, name, sort_order, holidays)
+     SELECT coalesce($3::uuid, gen_random_uuid()), $1, coalesce(max(sort_order), 0) + 1, coalesce((SELECT holidays FROM sites WHERE id = $2), TRUE) FROM sites RETURNING id`,
+    [name, first, from?.id ?? null]).catch(nameTaken);
   const id = rows[0]!.id;
   // Servicezeiten, Schließtage und Fristen der ersten Dienststelle als Startwerte
   await c.query(`INSERT INTO service_hour_ranges (site_id, weekday, open_time, close_time)
@@ -35,8 +36,31 @@ export async function createSite(c: pg.PoolClient, req: FastifyRequest, name: st
   await c.query('INSERT INTO service_closures (site_id, day, label) SELECT $1, day, label FROM service_closures WHERE site_id = $2', [id, first]);
   await c.query(`INSERT INTO sla_policies (site_id, priority, name, response_minutes, resolution_minutes, business_hours_only)
                  SELECT $1, priority, name, response_minutes, resolution_minutes, business_hours_only FROM sla_policies WHERE site_id = $2`, [id, first]);
-  await writeAudit(c, req, { action: 'admin.site.create', entityType: 'site', entityId: id, details: { name } });
+  await writeAudit(c, req, { action: 'admin.site.create', entityType: 'site', entityId: id, details: { name, ...(from ? { source: 'werkbank', actor: from.actor } : {}) } });
   return id;
+}
+
+/** Ohne wählbare Dienststelle könnte niemand einen zuständigen UHD angeben. */
+export async function keepOneActive(c: pg.PoolClient, id: string): Promise<void> {
+  await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
+  const r = await c.query('SELECT 1 FROM sites WHERE active AND id <> $1 LIMIT 1', [id]);
+  if (!r.rowCount) throw new HttpError(422, 'Mindestens eine Dienststelle muss wählbar bleiben', 'last_site');
+}
+
+/**
+ * Löscht eine Dienststelle ohne Tickets. Zeiten, Fristen, Lösungen, Vorlagen und Links gehen mit (ON DELETE CASCADE).
+ * Gibt die Konten zurück, die dort zugeordnet waren: ihre wirksamen Rollen muss der Aufrufer nachziehen (syncAccess).
+ */
+export async function deleteSite(c: pg.PoolClient, id: string): Promise<{ name: string; staff: string[] }> {
+  const s = (await c.query<{ name: string }>('SELECT name FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
+  if (!s) throw notFound();
+  if ((await c.query('SELECT 1 FROM tickets WHERE site_id = $1 LIMIT 1', [id])).rowCount) {
+    throw new HttpError(409, 'Zu dieser Dienststelle gibt es Tickets. Nehmen Sie sie stattdessen aus der Auswahl.', 'site_in_use');
+  }
+  await keepOneActive(c, id);
+  const staff = (await c.query<{ sub: string }>('SELECT sub FROM user_sites WHERE site_id = $1', [id])).rows.map((r) => r.sub);
+  await c.query('DELETE FROM sites WHERE id = $1', [id]);
+  return { name: s.name, staff };
 }
 
 /** Dienststelle eines Eintrags (Lösung, Vorlage, Link) prüfen; null = für alle. */

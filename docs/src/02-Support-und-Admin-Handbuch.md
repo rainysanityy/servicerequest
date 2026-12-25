@@ -641,7 +641,7 @@ Jede Dienststelle hat einen eigenen UHD. Mitarbeitende wählen ihre Dienststelle
 
 Das Lager und Dienststellen, die nur die Werkbank nutzen, verwalten Sie in der Werkbank; bei gekoppelter Werkbank führt ein Link dorthin.
 
-**Neue Dienststelle:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Danach öffnet sich ihre Seite mit den offenen Punkten. Stimmen die Startwerte, genügt **Passt so**; auch Speichern erledigt den Punkt.
+**Neue Dienststelle:** Mit **Dienststelle hinzufügen** genügt ein Name. Dabei entstehen Ticket-Warteschlange, die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten sowie Servicezeiten und SLA-Fristen (Startwerte der ersten Dienststelle). Danach öffnet sich ihre Seite mit den offenen Punkten. Stimmen die Startwerte, genügt **Passt so**; auch Speichern erledigt den Punkt. Ist die Admin-Werkbank gekoppelt, geht das Anlegen auch dort: Sie fragt gleich, ob die Dienststelle ein eigenes Ticketsystem hat, und legt sie bei *Ja* hier mit an.
 
 **Ändern und löschen:** Umbenennen ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Die Reihenfolge ändern Sie mit den Pfeilen auf den Karten. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets; Zeiten, Fristen, Hinweis und die nur für sie angelegten Lösungen, Vorlagen und Links gehen mit. Mindestens eine Dienststelle muss wählbar bleiben, höchstens 50 sind möglich.
 

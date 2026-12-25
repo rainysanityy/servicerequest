@@ -21,6 +21,7 @@ const LABEL: Record<string, string> = {
   'ticket.site': 'Ticket an andere Dienststelle gegeben',
   'admin.user.sites': 'Konto einer Dienststelle zugeordnet',
   'admin.site.create': 'Dienststelle angelegt',
+  'admin.site.push': 'Dienststelle von der Werkbank abgelehnt',
   'admin.site.update': 'Dienststelle geändert',
   'admin.site.confirm': 'Startwerte einer Dienststelle bestätigt',
   'admin.site.rights': 'Rechte einer UHD-Rolle geändert',

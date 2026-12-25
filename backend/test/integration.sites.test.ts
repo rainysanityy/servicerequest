@@ -27,6 +27,8 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   let app: FastifyInstance;
   let pool: pg.Pool;
   let sign: (u: U) => Promise<string>;
+  /** Anfrage der Admin-Werkbank mit dem Token ihres Dienstkontos */
+  let push: (url: string, body: object, azp?: string) => Promise<{ status: number; body: Record<string, any> }>;
   let haupt: string, neben: string, item: string;
   let unknownSite = '';
   const issuedFrom: string[] = [];
@@ -56,6 +58,13 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     sign = (u) => new SignJWT({ azp: 'portal-frontend', preferred_username: u.name, name: u.name, email: u.email, realm_access: { roles: u.roles } })
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject(u.sub).setIssuer(ISS).setAudience('portal-api')
       .setIssuedAt().setExpirationTime('5m').sign(privateKey);
+    push = async (url, body, azp = 'werkbank-admin-api') => {
+      const token = await new SignJWT({ azp, typ: 'Bearer', preferred_username: `service-account-${azp}` })
+        .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject('sa').setIssuer(ISS).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+      const res = await app.inject({ method: 'POST', url: `/api/integration/werkbank/sites${url}`, payload: body,
+        headers: { authorization: `Bearer ${token}`, 'x-forwarded-for': `10.3.0.${callNo++ & 255}` } });
+      return { status: res.statusCode, body: res.json() };
+    };
     pool = new pg.Pool({ max: 4 });
     const kc = {
       groupMemberIds: async (g: string) => new Set(groups.get(g)),
@@ -74,7 +83,7 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
       issue: async (b: { siteId: string }) => { issuedFrom.push(b.siteId); return { duplicate: false, movement: { serial_no: 'SN1', quantity: -1 } }; },
     } as unknown as WerkbankClient;
     app = await buildApp({
-      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, kc, werkbank,
+      pool, publicOrigin: ORIGIN, logLevel: 'warn', rateLimitMax: 10_000, kc, werkbank, werkbankPush: { clientId: 'werkbank-admin-api', allowCidr: '' },
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
@@ -97,6 +106,42 @@ describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
     await pool?.end();
   });
   beforeEach(async () => { await rights(haupt); await rights(neben); });
+
+  it('die Werkbank legt eine Dienststelle mit Ticketsystem an, ändert und löscht sie', async () => {
+    const id = randomUUID(), actor = `max-${run}`;
+    const body = { id, name: `Push ${run}`, active: true, phone: '030 55', startValues: true, actor };
+    const row = async () => (await pool.query('SELECT name, active, phone, hours_checked, sla_checked, sees_all FROM sites WHERE id = $1', [id])).rows[0];
+    // Nur das Dienstkonto der Werkbank, auch keine angemeldete Admin-Person
+    expect((await push('', body, 'portal-frontend')).status).toBe(401);
+    expect((await call(ada, 'POST', '/api/integration/werkbank/sites', body)).status).toBe(401);
+    expect(await row()).toBeUndefined();
+
+    expect((await push('', body)).status).toBe(201);
+    expect(await row()).toEqual({ name: `Push ${run}`, active: true, phone: '030 55', hours_checked: true, sla_checked: true, sees_all: false });
+    expect((await pool.query('SELECT 1 FROM sla_policies WHERE site_id = $1', [id])).rowCount).toBeGreaterThan(0);
+    // Wiederholung nach verlorener Antwort legt nichts doppelt an; ein vergebener Name wird abgelehnt
+    expect((await push('', body)).status).toBe(201);
+    expect((await push('', { ...body, name: 'Anders' })).status).toBe(409);
+    const taken = await push('', { ...body, id: randomUUID() });
+    expect([taken.status, taken.body['message']]).toEqual([409, 'Eine Dienststelle mit diesem Namen gibt es schon.']);
+    const log = (await pool.query(`SELECT details FROM audit_log WHERE action = 'admin.site.create' AND entity_id = $1`, [id])).rows;
+    expect(log.map((l) => l.details)).toEqual([{ name: `Push ${run}`, source: 'werkbank', actor }]);
+
+    expect((await push(`/${id}`, { name: `Push2 ${run}`, active: false, actor })).status).toBe(200);
+    expect(await row()).toMatchObject({ name: `Push2 ${run}`, active: false, phone: '030 55' });
+    expect((await push(`/${id}`, { name: `Haupt ${run}`, active: true, actor })).status).toBe(409);
+    expect((await push(`/${randomUUID()}`, { name: 'x', active: true, actor })).status).toBe(404);
+
+    // Löschen: nicht, wenn sie alle einsieht oder Tickets hat; zweimal löschen ist kein Fehler
+    await pool.query('UPDATE sites SET sees_all = TRUE WHERE id = $1', [id]);
+    expect((await push(`/${id}/delete`, { actor })).body['error']).toBe('site_sees_all');
+    await pool.query('UPDATE sites SET sees_all = FALSE WHERE id = $1', [id]);
+    await create(haupt, 'Belegt');
+    expect((await push(`/${haupt}/delete`, { actor })).body['error']).toBe('site_in_use');
+    expect((await push(`/${id}/delete`, { actor })).status).toBe(200);
+    expect(await row()).toBeUndefined();
+    expect((await push(`/${id}/delete`, { actor })).status).toBe(200);
+  });
 
   it('beim Antrag ist die Dienststelle Pflicht und muss wählbar sein', async () => {
     const sites = (await call(anna, 'GET', '/api/sites')).body['items'] as { id: string; name: string }[];

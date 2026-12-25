@@ -8,7 +8,7 @@ import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
 import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
-import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
+import { assertStillAdmin, createSite, deleteSite, keepOneActive, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
 import { invalidateSchedule } from '../workflow.js';
 import { isActive, type Announcement } from './announcement.js';
@@ -131,13 +131,6 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
     await assertStillAdmin(c, mustUser(req).sub);
   };
 
-  /** Ohne wählbare Dienststelle könnte niemand einen zuständigen UHD angeben. */
-  const keepOneActive = async (c: pg.PoolClient, id: string) => {
-    await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
-    const r = await c.query('SELECT 1 FROM sites WHERE active AND id <> $1 LIMIT 1', [id]);
-    if (!r.rowCount) throw new HttpError(422, 'Mindestens eine Dienststelle muss wählbar bleiben', 'last_site');
-  };
-
   app.put('/api/admin/sites/:id', write, async (req) => {
     const { id } = IdParam.parse(req.params);
     const b = UpdateBody.parse(req.body);
@@ -181,17 +174,9 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc, werkbankUrl, 
   app.post('/api/admin/sites/:id/delete', write, async (req) => {
     const { id } = IdParam.parse(req.params);
     await withTx(pool, async (c) => {
-      const s = (await c.query<{ name: string }>('SELECT name FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (!s) throw notFound();
-      if ((await c.query('SELECT 1 FROM tickets WHERE site_id = $1 LIMIT 1', [id])).rowCount) {
-        throw new HttpError(409, 'Zu dieser Dienststelle gibt es Tickets. Nehmen Sie sie stattdessen aus der Auswahl.', 'site_in_use');
-      }
-      await keepOneActive(c, id);
-      // Zeiten, Fristen, Lösungen, Vorlagen und Links der Dienststelle gehen mit (ON DELETE CASCADE)
-      const staff = (await c.query<{ sub: string }>('SELECT sub FROM user_sites WHERE site_id = $1', [id])).rows.map((r) => r.sub);
-      await c.query('DELETE FROM sites WHERE id = $1', [id]);
+      const { name, staff } = await deleteSite(c, id);
       await scopeChanged(c, req, staff);
-      await writeAudit(c, req, { action: 'admin.site.delete', entityType: 'site', entityId: id, details: { name: s.name } });
+      await writeAudit(c, req, { action: 'admin.site.delete', entityType: 'site', entityId: id, details: { name } });
     });
     invalidateAssistant();
     invalidateSchedule();
