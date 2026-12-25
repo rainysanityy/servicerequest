@@ -8,18 +8,18 @@ export interface Me {
   name: string;
   email: string | null;
   roles: Role[];
-  /** Recht auf die Seite „Links“ */
-  links: LinkLevel;
-  /** Buchungsbereiche */
+  /** Abschaltbare Bereiche */
   modules?: ModuleStates;
 }
+/** Buchungsbereiche */
 export type ModuleId = 'fleet' | 'rooms' | 'appointments';
-/** ausgeschaltet, benutzen oder verwalten */
+/** Alles, was die Administration je Rolle ein- und ausschaltet */
+export type AreaId = ModuleId | 'links' | 'stats' | 'assistant' | 'feedback';
+/** ausgeschaltet, benutzen oder verwalten bzw. bearbeiten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste */
-export type ModuleStates = Record<ModuleId, { level: ModuleLevel; sidebar: boolean }>;
+export type ModuleStates = Record<AreaId, { level: ModuleLevel; sidebar: boolean }>;
 
-export type LinkLevel = 'none' | 'read' | 'write';
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
 /** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */
 export interface LinkCategory { id: string; parent_id: string | null; name: string; color: string }

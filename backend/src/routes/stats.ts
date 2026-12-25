@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import { AUDIT_ACTION_VISIBLE } from '../modules.js';
+import { auditActionVisible, hiddenModules, moduleGate } from '../modules.js';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
@@ -40,6 +40,7 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const support = requireRole(pool, 'first-level', 'admin');
+  const visible = moduleGate(pool, 'stats');
 
   const compute = async (user: AuthUser, days: number): Promise<Record<string, unknown>> => {
     const bucket = days <= 90 ? 'day' : 'week';
@@ -177,7 +178,7 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
              FROM ${BUCKETS}
             ORDER BY b.ts`, [days, bucket]),
         q(`SELECT action AS label, count(*)::int AS value FROM audit_log
-            WHERE ts >= now() - make_interval(days => $1) AND ${AUDIT_ACTION_VISIBLE} GROUP BY action ORDER BY value DESC LIMIT 8`, [days]),
+            WHERE ts >= now() - make_interval(days => $1) AND ${auditActionVisible(2)} GROUP BY action ORDER BY value DESC LIMIT 8`, [days, await hiddenModules(pool, user)]),
       ]);
       const feedbackComments = await q(
         `SELECT t.number, f.rating, f.comment, f.created_at FROM ticket_feedback f JOIN tickets t ON t.id = f.ticket_id
@@ -187,7 +188,7 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return result;
   };
 
-  app.get('/api/stats', { preHandler: anyRole, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+  app.get('/api/stats', { preHandler: [anyRole, visible], config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
     const { days } = Query.parse(req.query);
     return compute(mustUser(req), days);
   });
@@ -197,7 +198,7 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
    * Kennzahlen wie auf der Statistikseite (ohne Freitext) und je Ticket nur strukturierte Merkmale –
    * keine Namen, E-Mail-Adressen, Titel, Beschreibungen, Formularangaben, Nachrichten oder Bearbeitende.
    */
-  app.get('/api/stats/export.xml', { preHandler: support, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.get('/api/stats/export.xml', { preHandler: [support, visible], config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
     const user = mustUser(req);
     const { days, tickets } = ExportQuery.parse(req.query);
     const stats = await compute(user, days);

@@ -28,6 +28,7 @@ const LABEL: Record<string, string> = {
   'admin.pilot.add': 'Zur Pilotgruppe hinzugefügt',
   'admin.pilot.remove': 'Aus Pilotgruppe entfernt',
   'admin.module.switch': 'Bereich ein- oder ausgeschaltet',
+  'admin.module.role': 'Bereich für eine Rolle ein- oder ausgeschaltet',
   'admin.module.sidebar': 'Bereich in der Seitenleiste ein- oder ausgeblendet',
   'admin.user.module_role': 'Zusatzrolle geändert',
   'rooms.room.managers': 'Zuständige eines Raums geändert',

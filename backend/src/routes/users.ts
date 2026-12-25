@@ -9,7 +9,7 @@ import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
 import { cleanupDeletedAccount } from '../accountCleanup.js';
 import { adminsOnHold, releaseAdminHold } from '../adminHold.js';
-import { enabledModules, isRoleModule, managersByModule, ROLE_MODULES, type RoleModule } from '../modules.js';
+import { isRoleModule, loadAreas, managersByModule, ROLE_MODULES, type RoleModule } from '../modules.js';
 
 const ListQuery = z.object({
   q: z.string().max(100).optional(),
@@ -101,13 +101,17 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return kc;
   };
 
-  app.get('/api/admin/users/status', { preHandler: admin }, async () => ({ enabled: kc !== null }));
+  app.get('/api/admin/users/status', { preHandler: admin }, async () => {
+    const { areas } = await loadAreas(pool);
+    // Zusatzrollen, die sich vergeben lassen, auch wenn der Bereich für die Administration selbst aus ist
+    return { enabled: kc !== null, moduleRoles: ROLE_MODULES.filter((m) => areas[m].enabled) };
+  });
 
   app.get('/api/admin/users', { preHandler: admin }, async (req) => {
     const k = need();
     const q = AdminListQuery.parse(req.query);
-    const [admins, uhd, managers, on] = await Promise.all([
-      k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level']), managersByModule(pool), enabledModules(pool)]);
+    const [admins, uhd, managers, { areas }] = await Promise.all([
+      k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level']), managersByModule(pool), loadAreas(pool)]);
     const { users, total } = await listUsers(k, pool, q, admins, uhd, managers);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
     const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: admins });
@@ -137,7 +141,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: held.has(u.id) && admins.has(u.id) ? 'first-level' : roleFromGroups(u.id, admins, uhd),
         // Rollen ausgeschalteter Bereiche bleiben gespeichert, erscheinen aber nicht
-        moduleRoles: ROLE_MODULES.filter((m) => on[m] && managers[m].has(u.id)),
+        moduleRoles: ROLE_MODULES.filter((m) => areas[m].enabled && managers[m].has(u.id)),
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -207,7 +211,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const k = need();
     const { id } = IdParam.parse(req.params);
     const { role, granted, reason } = ModuleRoleBody.parse(req.body);
-    if (!(await enabledModules(pool))[role]) throw notFound();
+    if (!(await loadAreas(pool)).areas[role].enabled) throw notFound();
     const target = await k.getUser(id);
     const name = [target.firstName, target.lastName].filter(Boolean).join(' ') || target.username;
     const r = granted

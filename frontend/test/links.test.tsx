@@ -2,7 +2,6 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Links from '../src/pages/Links';
-import { LinksAccessAdmin } from '../src/pages/AdminLinks';
 import { mockApi, renderRoute } from './helpers';
 
 vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMock);
@@ -49,16 +48,5 @@ describe('Links', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Link löschen?' })).getByRole('button', { name: 'Endgültig löschen' }));
     expect(await screen.findByText('Link gelöscht')).toBeInTheDocument();
-  });
-
-  it('Rechte: UHD auf Ansehen stellen', async () => {
-    const { calls } = mockApi({ 'GET /api/admin/links-access': { user: 'read', 'first-level': 'write' }, 'PUT /api/admin/links-access': { user: 'read', 'first-level': 'read' } });
-    renderRoute('/admin/links', '/admin/links', <LinksAccessAdmin />);
-    const uhd = await screen.findByRole('group', { name: /UHD/ });
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    await userEvent.click(within(uhd).getByRole('button', { name: 'Ansehen' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    expect(await screen.findByText('Rechte gespeichert')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ user: 'read', 'first-level': 'read' });
   });
 });

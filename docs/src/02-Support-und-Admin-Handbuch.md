@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.13"
+version: "1.14"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -29,14 +29,14 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende | ✓ |
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
-| Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte vergeben |
+| Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte festlegen |
 | Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
 | Fahrzeugbuchung verwalten | nur mit Zusatzrolle | nur mit Zusatzrolle | ✓ |
 | Räume verwalten | nur zugewiesene Räume | nur zugewiesene Räume | ✓ |
 | Räume anlegen und Personen zuweisen | – | – | ✓ |
-| Fahrzeugbuchung und Raumbuchung ein- und ausschalten, Zusatzrolle vergeben | – | – | ✓ |
+| Bereiche je Rolle ein- und ausschalten, Zusatzrolle vergeben | – | – | ✓ |
 | Termine beim UHD ansehen und absagen, Zeiten sperren | – | ✓ | ✓ |
-| Terminbuchung einstellen, ein- und ausschalten | – | – | ✓ |
+| Terminbuchung einstellen | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
@@ -221,7 +221,7 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 - **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
 - Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
 
-Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
+Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Bereiche je Rolle** ein. Standard: Alle sehen die Seite, der UHD bearbeitet sie. Mitarbeitende können nie bearbeiten, die Administration immer.
 
 ## Fahrzeugbuchung verwalten (KFZ-Stelle)
 
@@ -262,7 +262,7 @@ Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dü
 **Wann ist eine Zeit frei?** Wenn sie in den Servicezeiten liegt, kein Feier- oder Schließtag ist, nicht gesperrt ist, der Vorlauf eingehalten wird und noch jemand vom UHD da und nicht verplant ist. Mitarbeitende sehen nur *frei* oder *nicht buchbar*. Den Grund, Namen und Fehlzeiten schickt der Server nicht an ihren Browser, und auch die Fehlermeldung ist immer dieselbe.
 
 - **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
-- **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung ausgeschaltet ist.
+- **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung für alle oder für den UHD ausgeschaltet ist.
 - **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sieht nur der UHD. Schon gebuchte Termine bleiben bestehen.
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
@@ -383,23 +383,27 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 | Gruppe | Bereiche |
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
-| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen · Buchungen |
-| **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
+| **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
+| **Konten & Sicherheit** | Benutzer & Rollen · Bereiche je Rolle · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
-## Buchungen ein- und ausschalten
+## Bereiche je Rolle ein- und ausschalten
 
-Unter **Admin → Buchungen** haben Fahrzeugbuchung, Raumbuchung und Terminbuchung je zwei Schalter. Nach der Einrichtung sind alle eingeschaltet.
+Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
 
-- **Eingeschaltet:** Der Bereich ist für alle nutzbar. Er steht im *Katalog* in der Kategorie *Buchungen*. Diese Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
-- **In der Seitenleiste zeigen:** Blendet nur den Menüpunkt bei allen ein oder aus. Ausgeblendet bleibt der Bereich über den Katalog erreichbar.
+- **Schalter je Rolle:** Ausgeschaltet gibt es den Bereich für diese Rolle nicht. Menüpunkt, Katalogeintrag, Kachel auf der Startseite und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*. Änderungen gelten sofort.
+- **Für alle:** Schaltet den Bereich insgesamt aus, auch für Personen mit Zusatzrolle. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
+- **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
+- **Zusatzrolle und Räume:** Wer Fahrzeuge oder einen Raum verwaltet, behält diesen Bereich, auch wenn er für die eigene Rolle aus ist.
+- **Menüpunkt zeigen** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
+- **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
 
-**Ausgeschaltet** sieht den Bereich niemand mehr, auch die Administration nicht: Menüpunkt, Katalogeintrag, Seiten, Zähler und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*, die Statistik zählt den Bereich nicht mit. Die Daten bleiben gespeichert und sind nach dem Einschalten wieder da.
+Nicht schaltbar sind Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich. Die Tabelle bleibt für die Administration immer erreichbar, aussperren können Sie sich damit nicht. Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, der UHD sie aber nicht sieht.
 
-Erhalten bleiben auch ausgeschaltet: diese Einstellungsseite, die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Dieses Handbuch und das Benutzerhandbuch beschreiben die Bereiche unabhängig vom Schalter.
+Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
 
-Fahrzeuge verwalten Personen mit der **Zusatzrolle Fahrzeugverwaltung**. Sie vergeben sie unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirkt sofort und bringt keine weiteren UHD- oder Admin-Rechte mit. Hat niemand die Rolle, gehen Anfragen an die Administration. Ist die Fahrzeugbuchung ausgeschaltet, blendet *Benutzer & Rollen* die Rolle aus; die Vergaben bleiben gespeichert.
+Fahrzeuge verwalten Personen mit der **Zusatzrolle Fahrzeugverwaltung**. Sie vergeben sie unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirkt sofort und bringt keine weiteren UHD- oder Admin-Rechte mit. Hat niemand die Rolle, gehen Anfragen an die Administration. Ist die Fahrzeugbuchung für alle ausgeschaltet, blendet *Benutzer & Rollen* die Rolle aus; die Vergaben bleiben gespeichert.
 
 Für Räume gibt es keine Rolle: Unter **Raumbuchung → Räume verwalten** weisen Sie jedem Raum die Personen zu, die ihn verwalten (Abschnitt *Räume verwalten*).
 
@@ -703,8 +707,8 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `ticket.merge`, `ticket.snooze`, `ticket.unsnooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
-| `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
-| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet |
+| `link.*`, `admin.links.access` | Links und Kategorien geändert, Bearbeiten durch den UHD erlaubt oder entzogen |
+| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich für alle oder für eine Rolle ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet |
 | `appointments.*` | Termine beim UHD gebucht oder storniert, Zeiten gesperrt oder freigegeben, Einstellungen geändert |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |

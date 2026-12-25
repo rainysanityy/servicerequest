@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { requireRole } from '../auth.js';
+import { moduleGate } from '../modules.js';
 import { dayKey } from '../holidays.js';
 import {
   backtest, BASIS_LABEL, comparable, conditionalEta, forecastDaily, hourlyProfile, MIN_SAMPLE, peakSlots, profile, slaRisk,
@@ -98,7 +99,7 @@ export async function forecastRoutes(app: FastifyInstance, { pool }: { pool: pg.
   });
 
   /** Prognosen für die Statistikseite (UHD/Admin). */
-  app.get('/api/forecast', { preHandler: support, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async () => {
+  app.get('/api/forecast', { preHandler: [support, moduleGate(pool, 'stats')], config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async () => {
     const now = new Date();
     const { rows } = await pool.query<{ created_at: Date; category_id: string; category_name: string }>(
       `SELECT t.created_at, t.category_id, c.name AS category_name

@@ -1,17 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { ModuleId, ModuleLevel, ModuleStates } from '../api/types';
+import type { AreaId, ModuleLevel, ModuleStates } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { AREAS } from '../util/modules';
 
 /**
- * Buchungsbereiche lassen sich von der Administration abschalten. Der Stand kommt mit der Anmeldung, danach bei jedem
+ * Bereiche lassen sich von der Administration abschalten, für alle oder je Rolle. Der Stand kommt mit der Anmeldung, danach bei jedem
  * Seitenwechsel mit der Zusammenfassung (AppShell) und sofort, wenn eine Anfrage an einen abgeschalteten Bereich scheitert.
  */
-interface Ctx { level: (id: ModuleId) => ModuleLevel; inSidebar: (id: ModuleId) => boolean; setStates: (s: ModuleStates) => void; refresh: () => void }
+interface Ctx { level: (id: AreaId) => ModuleLevel; inSidebar: (id: AreaId) => boolean; setStates: (s: ModuleStates) => void; refresh: () => void }
 const ModulesCtx = createContext<Ctx>({ level: () => 'off', inSidebar: () => false, setStates: () => undefined, refresh: () => undefined });
 export const useModules = () => useContext(ModulesCtx);
-/** Eingeschaltete Bereiche, auch wenn der Menüpunkt ausgeblendet ist */
+/** Eingeschaltete Buchungsbereiche, auch wenn der Menüpunkt ausgeblendet ist */
 export function useAreas() {
   const { level } = useModules();
   return useMemo(() => AREAS.filter((a) => level(a.id) !== 'off'), [level]);

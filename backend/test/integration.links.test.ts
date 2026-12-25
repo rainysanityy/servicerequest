@@ -28,6 +28,8 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
     return { status: res.statusCode, body: res.json() as Record<string, any> };
   };
   const link = (over: object = {}) => ({ title: `Reisen ${run}`, url: 'https://reisen.example.local/start', ...over });
+  const set = (body: object, who: Who = 'admin') => call(who, 'PUT', '/api/admin/modules/links', body);
+  const level = async (who: Who) => (await call(who, 'GET', '/api/me')).body['modules'].links.level;
   const find = async (id: string) => (await call('admin', 'GET', '/api/links')).body['links'].find((l: { id: string }) => l.id === id);
 
   beforeAll(async () => {
@@ -44,14 +46,15 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
     await app.ready();
   });
   afterAll(async () => {
-    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read', 'first-level': 'write' });
+    await set({ role: 'user', on: true });
+    await set({ uhdEdits: true });
     await app?.close();
     await pool?.end();
   });
 
   it('Standard: Mitarbeitende sehen, UHD und Administration pflegen', async () => {
-    expect((await call('user', 'GET', '/api/me')).body['links']).toBe('read');
-    expect((await call('first-level', 'GET', '/api/me')).body['links']).toBe('write');
+    expect(await level('user')).toBe('use');
+    expect(await level('first-level')).toBe('manage');
     const made = await call('first-level', 'POST', '/api/links', link());
     expect(made.status).toBe(201);
     const id = made.body['id'] as string;
@@ -80,18 +83,17 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
   });
 
   it('Rechte ändert nur die Administration, sie wirken sofort', async () => {
-    for (const r of ['user', 'first-level'] as const) {
-      expect((await call(r, 'GET', '/api/admin/links-access')).status).toBe(403);
-      expect((await call(r, 'PUT', '/api/admin/links-access', { user: 'none', 'first-level': 'write' })).status).toBe(403);
-    }
-    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'write', 'first-level': 'write' })).status).toBe(400);
-    expect((await call('admin', 'PUT', '/api/admin/links-access', { user: 'none', 'first-level': 'read' })).status).toBe(200);
-    expect((await call('user', 'GET', '/api/me')).body['links']).toBe('none');
-    expect((await call('user', 'GET', '/api/links')).status).toBe(403);
+    for (const r of ['user', 'first-level'] as const) expect((await set({ uhdEdits: true }, r)).status).toBe(403);
+    expect((await call('admin', 'PUT', '/api/admin/modules/stats', { uhdEdits: true })).status).toBe(400);
+    expect((await set({ role: 'user', on: false })).body['links'].roles.user).toBe(false);
+    expect((await set({ uhdEdits: false })).body['links'].uhdEdits).toBe(false);
+    expect(await level('user')).toBe('off');
+    expect((await call('user', 'GET', '/api/links')).status).toBe(404);
     expect((await call('first-level', 'GET', '/api/links')).body['canEdit']).toBe(false);
     expect((await call('first-level', 'POST', '/api/links', link())).status).toBe(403);
     expect((await call('admin', 'GET', '/api/links')).body['canEdit']).toBe(true);
-    await call('admin', 'PUT', '/api/admin/links-access', { user: 'read', 'first-level': 'write' });
+    await set({ role: 'user', on: true });
+    await set({ uhdEdits: true });
     expect((await call('first-level', 'GET', '/api/links')).body['canEdit']).toBe(true);
   });
 

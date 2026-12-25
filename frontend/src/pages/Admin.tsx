@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, ModuleId, Paged, Priority, Solution } from '../api/types';
-import { useAreas } from '../components/Modules';
 import { AREAS } from '../util/modules';
 import { Icon } from '../components/Icon';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
@@ -11,7 +10,6 @@ import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '.
 import { useAuth } from '../auth/AuthProvider';
 import { CertificateAdmin } from './AdminCertificate';
 import { SecurityAdmin } from './AdminSecurity';
-import { LinksAccessAdmin } from './AdminLinks';
 import { ModulesAdmin } from './AdminModules';
 import { PilotAdmin, PortalFeedbackAdmin } from './AdminPilot';
 import { GoLiveAdmin, GoLiveHint } from './AdminGoLive';
@@ -1232,9 +1230,9 @@ function DataExportDialog({ user, onClose }: { user: KcUserRow; onClose: () => v
 const extraRole = (id: ModuleId) => AREAS.find((a) => a.id === id)!.role!;
 
 function UsersAdmin() {
-  const moduleRoles = useAreas().flatMap((a) => (a.role ? [{ id: a.id, icon: a.icon, ...a.role }] : []));
   const { me } = useAuth();
-  const status = useApi(() => api.get<{ enabled: boolean }>('/api/admin/users/status'), []);
+  const status = useApi(() => api.get<{ enabled: boolean; moduleRoles?: ModuleId[] }>('/api/admin/users/status'), []);
+  const moduleRoles = AREAS.flatMap((a) => (a.role && status.data?.moduleRoles?.includes(a.id) ? [{ id: a.id, icon: a.icon, ...a.role }] : []));
   const info = useApi(() => api.get<RolesInfo>('/api/admin/roles'), []);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<UserFilter>(NO_FILTER);
@@ -1561,11 +1559,10 @@ const GROUPS: { title: string; items: Section[] }[] = [
     { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
     { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
     { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
-    { to: '/admin/bereiche', label: 'Buchungen', icon: 'car', desc: 'Fahrzeug-, Raum- und Terminbuchung ein- oder ausschalten.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
-    { to: '/admin/links', label: 'Rechte: Links', icon: 'bookmark', desc: 'Wer die Seite „Links“ sehen und bearbeiten darf.' },
+    { to: '/admin/bereiche', label: 'Bereiche je Rolle', icon: 'category', desc: 'Buchungen, Links, Statistik und mehr für jede Rolle einzeln ein- oder ausschalten.' },
     { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
     { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
     { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
@@ -1613,7 +1610,7 @@ export default function Admin() {
           <Route path="loesungen" element={<div className="stack"><SolutionsAdmin /><ReplyTemplatesAdmin /></div>} />
           <Route path="bereiche" element={<ModulesAdmin />} />
           <Route path="rollen" element={<UsersAdmin />} />
-          <Route path="links" element={<LinksAccessAdmin />} />
+          <Route path="links" element={<Navigate to="/admin/bereiche" replace />} />
           <Route path="zertifikat" element={<CertificateAdmin />} />
           <Route path="sicherheit" element={<SecurityAdmin />} />
           <Route path="audit" element={<AuditAdmin />} />

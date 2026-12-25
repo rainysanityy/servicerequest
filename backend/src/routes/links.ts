@@ -1,14 +1,14 @@
 /**
  * Links für Mitarbeitende: gemeinsame Liste mit Kategorien und höchstens einer Ebene Unterkategorien
- * (Aufbau wie die Abteilungs-Links der Admin-Werkbank). Lesen/Bearbeiten je Rolle: siehe linkAccess.ts.
+ * (Aufbau wie die Abteilungs-Links der Admin-Werkbank). Wer sie sieht und bearbeitet: siehe modules.ts.
  */
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { writeAudit } from '../audit.js';
-import { mustUser, requireRole } from '../auth.js';
+import { mustUser } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
-import { getLinkAccess, LinkAccessBody, linkLevel, requireLinks } from '../linkAccess.js';
+import { isManager, moduleGate, requireManager } from '../modules.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 
 const MAX_LINKS = 500;
@@ -62,21 +62,21 @@ async function checkParent(c: DbClient, parentId: string | null, selfId?: string
 }
 
 export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
-  const admin = requireRole(pool, 'admin');
-  const write = { preHandler: requireLinks(pool, 'write'), config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
+  app.addHook('onRequest', moduleGate(pool, 'links'));
+  const write = { preHandler: requireManager(pool, 'links'), config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
   /** Änderungen an der Liste nacheinander ausführen, damit Obergrenzen und die zwei Ebenen auch bei gleichzeitigen Änderungen gelten. */
   const change = <T>(fn: (c: pg.PoolClient) => Promise<T>) => withTx(pool, async (c) => {
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.links'))`);
     return fn(c);
   });
 
-  app.get('/api/links', { preHandler: requireLinks(pool, 'read') }, async (req) => {
-    const [level, links, categories] = await Promise.all([
-      linkLevel(pool, mustUser(req)),
+  app.get('/api/links', async (req) => {
+    const [canEdit, links, categories] = await Promise.all([
+      isManager(pool, 'links', mustUser(req)),
       pool.query('SELECT id, category_id, title, url, note, icon FROM links ORDER BY sort_order, lower(title)'),
       pool.query('SELECT id, parent_id, name, color FROM link_categories ORDER BY sort_order, lower(name)'),
     ]);
-    return { canEdit: level === 'write', links: links.rows, categories: categories.rows };
+    return { canEdit, links: links.rows, categories: categories.rows };
   });
 
   /* ------------------------------------------------------------ Links */
@@ -179,22 +179,5 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
       await writeAudit(c, req, { action: 'link.category.delete', entityType: 'link_category', entityId: id, details: { name: cat.name } });
     });
     return { ok: true };
-  });
-
-  /* ------------------------------------------------------------ Rechte (nur Administration) */
-  app.get('/api/admin/links-access', { preHandler: admin }, async () => getLinkAccess(pool));
-
-  app.put('/api/admin/links-access', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
-    const b = LinkAccessBody.parse(req.body);
-    await withTx(pool, async (c) => {
-      const before = await getLinkAccess(c);
-      for (const role of ['user', 'first-level'] as const) {
-        await c.query(
-          `INSERT INTO portal_settings (key, value) VALUES ($1, $2)
-           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [`links.access.${role}`, b[role]]);
-      }
-      await writeAudit(c, req, { action: 'admin.links.access', entityType: 'settings', entityId: 'links.access', details: { before, after: b } });
-    });
-    return b;
   });
 }

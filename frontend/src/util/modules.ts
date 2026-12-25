@@ -1,4 +1,4 @@
-import type { ModuleId } from '../api/types';
+import type { AreaId, ModuleId } from '../api/types';
 
 interface Area {
   id: ModuleId; title: string; icon: string; to: string; tone: string;
@@ -6,11 +6,11 @@ interface Area {
   desc: string; keywords: string;
   /** Zusatzrolle unter Benutzer & Rollen, falls der Bereich eine hat */
   role?: { name: string; text: string };
-  /** Sonst: wer verwaltet und wo das festgelegt wird (Admin → Buchungen) */
+  /** Sonst: wer verwaltet und wo das festgelegt wird (Admin → Bereiche je Rolle) */
   managed?: { text: string; to: string; label: string };
 }
 
-/** Buchungsbereiche: Seitenleiste, Katalog, Admin → Buchungen und Benutzer & Rollen lesen alle diese Liste. */
+/** Buchungsbereiche: Seitenleiste, Katalog, Admin → Bereiche je Rolle und Benutzer & Rollen lesen alle diese Liste. */
 export const AREAS: Area[] = [
   {
     id: 'fleet', title: 'Fahrzeugbuchung', icon: 'car', to: '/fahrzeuge', tone: 'tone-primary',
@@ -34,3 +34,12 @@ export const AREAS: Area[] = [
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
 export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'calendar_stats' };
+
+/** Alle schaltbaren Bereiche in der Reihenfolge von Admin → Bereiche je Rolle */
+export const SWITCHABLE: { id: AreaId; title: string; icon: string; tone: string; desc: string; /** Buchungsbereich */ booking?: Area }[] = [
+  ...AREAS.map((a) => ({ id: a.id, title: a.title, icon: a.icon, tone: a.tone, desc: a.desc, booking: a })),
+  { id: 'links', title: 'Links', icon: 'bookmark', tone: 'tone-primary', desc: 'Seite mit wichtigen Adressen und Anwendungen.' },
+  { id: 'stats', title: 'Statistik', icon: 'chart', tone: 'tone-tertiary', desc: 'Kennzahlen, Prognosen und XML-Export. Grafana hat eigene Zugriffsrechte.' },
+  { id: 'assistant', title: 'Hilfe-Assistent', icon: 'assistant', tone: 'tone-secondary', desc: 'Suchfeld in der Kopfzeile und runder Knopf mit Anleitungen und Vorschlägen.' },
+  { id: 'feedback', title: 'Feedback zum Portal', icon: 'chat', tone: 'tone-primary', desc: 'Knopf „Feedback“. Eingegangene Rückmeldungen bleiben unter Pilot & Feedback.' },
+];

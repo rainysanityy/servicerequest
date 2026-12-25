@@ -1,41 +1,60 @@
-/** Schalter und Menüpunkte für Fahrzeugbuchung und Raumbuchung (Admin → Buchungen). Bleibt erreichbar, wenn ein Bereich aus ist. Die Rollen dazu vergibt routes/users.ts. */
+/**
+ * Admin → Bereiche je Rolle: Bereiche für alle oder je Rolle ein- und ausschalten. Hängt nur an der Rolle Administration und an
+ * keinem der Schalter, niemand kann sich hier also aussperren. Zusatzrollen vergibt routes/users.ts.
+ */
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { writeAudit } from '../audit.js';
-import { mustUser, requireRole } from '../auth.js';
-import { enabledModules, isRoleModule, moduleStates, MODULES, perModule, sidebarModules } from '../modules.js';
+import { mustUser, requireRole, ROLES } from '../auth.js';
+import { AREAS, isModule, isRoleModule, LINKS_UHD_KEY, loadAreas, moduleStates, perArea, roleKey, type AreaId } from '../modules.js';
+import { HttpError } from '../util.js';
 
-const Body = z.object({ enabled: z.boolean() }).strict().or(z.object({ sidebar: z.boolean() }).strict());
-const Params = z.object({ module: z.enum(MODULES) }).strict();
+const Body = z.object({ enabled: z.boolean() }).strict()
+  .or(z.object({ role: z.enum(ROLES), on: z.boolean() }).strict())
+  .or(z.object({ sidebar: z.boolean() }).strict())
+  .or(z.object({ uhdEdits: z.boolean() }).strict());
+const Params = z.object({ area: z.enum(AREAS) }).strict();
+
+/** Welche Einstellung eine Änderung trifft */
+function target(area: AreaId, b: z.infer<typeof Body>): { key: string; value: string; action: string } {
+  const flag = (on: boolean) => (on ? 'on' : 'off');
+  if ('enabled' in b) return { key: `module.${area}`, value: flag(b.enabled), action: 'admin.module.switch' };
+  if ('role' in b) return { key: roleKey(area, b.role), value: flag(b.on), action: 'admin.module.role' };
+  if ('sidebar' in b && isModule(area)) return { key: `module.${area}.sidebar`, value: flag(b.sidebar), action: 'admin.module.sidebar' };
+  if ('uhdEdits' in b && area === 'links') return { key: LINKS_UHD_KEY, value: b.uhdEdits ? 'write' : 'read', action: 'admin.links.access' };
+  throw new HttpError(400, 'Diese Einstellung gibt es für den Bereich nicht', 'bad_setting');
+}
 
 export async function moduleRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const admin = requireRole(pool, 'admin');
   const write = { preHandler: admin, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
-  /** Aktueller Stand für die Oberfläche; ausgeschaltet und nicht vorhanden sehen für Mitarbeitende gleich aus. */
+  /** Aktueller Stand für die Oberfläche; ausgeschaltet und nicht vorhanden sehen für die Betroffenen gleich aus. */
   app.get('/api/modules', { preHandler: requireRole(pool, 'user', 'first-level', 'admin') }, async (req) => moduleStates(pool, mustUser(req)));
 
   const overview = async () => {
-    const [on, sidebar] = [await enabledModules(pool), await sidebarModules(pool)];
+    const { areas, uhdEditsLinks } = await loadAreas(pool);
     const { rows } = await pool.query<{ module: string; sub: string; name: string; username: string }>(
       `SELECT m.module, m.sub, coalesce(p.display_name, m.name) AS name, coalesce(p.username, m.username) AS username
          FROM module_managers m LEFT JOIN user_profiles p ON p.sub = m.sub ORDER BY lower(coalesce(p.display_name, m.name))`);
-    return perModule((id) => ({
-      enabled: on[id], sidebar: sidebar[id], 
+    return perArea((id) => ({
+      enabled: areas[id].enabled, roles: areas[id].roles,
+      ...(isModule(id) ? { sidebar: areas[id].sidebar } : {}),
+      ...(id === 'links' ? { uhdEdits: uhdEditsLinks } : {}),
       ...(isRoleModule(id) ? { managers: rows.filter((r) => r.module === id).map(({ sub, name, username }) => ({ sub, name, username })) } : {}),
     }));
   };
   app.get('/api/admin/modules', { preHandler: admin }, overview);
 
-  app.put('/api/admin/modules/:module', write, async (req) => {
-    const { module } = Params.parse(req.params);
+  app.put('/api/admin/modules/:area', write, async (req) => {
+    const { area } = Params.parse(req.params);
     const body = Body.parse(req.body);
-    const [key, on] = 'enabled' in body ? [`module.${module}`, body.enabled] : [`module.${module}.sidebar`, body.sidebar];
+    const { key, value, action } = target(area, body);
     await pool.query(
       `INSERT INTO portal_settings (key, value) VALUES ($1, $2)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [key, on ? 'on' : 'off']);
-    await writeAudit(pool, req, { action: 'enabled' in body ? 'admin.module.switch' : 'admin.module.sidebar', entityType: 'settings', entityId: key, details: body });
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [key, value]);
+    await writeAudit(pool, req, { action, entityType: 'settings', entityId: key, details: body });
     return overview();
   });
 }
