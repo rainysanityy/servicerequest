@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { getAccessLock } from './accessLock.js';
 import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from './keycloakAdmin.js';
+import { cleanupDeletedAccount } from './accountCleanup.js';
 
 /**
  * Inaktive Konten: täglich
@@ -81,7 +82,8 @@ export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts
       if (res.locked.length + res.deleted.length >= maxPerRun) { res.capped = true; continue; }
       await kc.deleteUser(u.id);
       await pool.query('DELETE FROM account_lifecycle WHERE sub = $1', [u.id]);
-      await audit('system.account.delete_inactive', u, { idleDays, deleteAfterDays: opts.deleteDays, email: u.email ?? null });
+      const cleanup = await cleanupDeletedAccount(pool, u.id, u.username);
+      await audit('system.account.delete_inactive', u, { idleDays, deleteAfterDays: opts.deleteDays, email: u.email ?? null, cleanup });
       res.deleted.push(u.username);
     }
   }

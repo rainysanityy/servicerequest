@@ -194,8 +194,13 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
 
           {showSupportPanel ? <StockAlert state={stock.data} compact /> : null}
           {showSupportPanel ? detailsCard(true) : null}
-          {showSupportPanel && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} state={stock.data} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
-          {showSupportPanel && stock.data?.enabled ? <TicketStockCard ticketId={t.id} ticketNumber={t.number ?? ""} requesterName={t.requester_name} version={stockVersion} /> : null}
+          {/* am Handy unter den Nachrichten (CSS order): Antworten ist der häufigere Schritt */}
+          {showSupportPanel ? (
+            <div className="stack stock-cards">
+              {showSupportPanel && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} state={stock.data} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
+              {showSupportPanel && stock.data?.enabled ? <TicketStockCard ticketId={t.id} ticketNumber={t.number ?? ""} requesterName={t.requester_name} version={stockVersion} /> : null}
+            </div>
+          ) : null}
           <Conversation comments={comments} events={events} labelOf={labelOf}
             canComment={canComment} canInternalComment={canInternalComment}
             replyHighlight={isRequester && t.status === 'waiting_for_user'}

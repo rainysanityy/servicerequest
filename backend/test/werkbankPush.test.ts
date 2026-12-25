@@ -63,6 +63,9 @@ describe('Zertifikat von der Werkbank (Push)', () => {
     expect((await push(app, body, await tok('portal-frontend'))).statusCode).toBe(401);
     expect((await push(app, body, await tok('werkbank-admin-api', 'https://fremd/realms/x'))).statusCode).toBe(401);
     expect((await push(app, body, await tok(), '10.1.2.3')).statusCode).toBe(403);
+    // Antworten an Unangemeldete verraten weder das erlaubte Netz noch Client oder Aussteller
+    const denied = [await push(app, body), await push(app, body, await tok('portal-frontend')), await push(app, body, await tok(), '10.1.2.3')];
+    for (const r of denied) expect(r.body).not.toMatch(/10\.0\.|werkbank-admin-api|idp\.test|WERKBANK_PUSH/);
     expect(existsSync(join(dir, 'tls.key'))).toBe(false);
 
     const ok = await push(app, body, await tok());

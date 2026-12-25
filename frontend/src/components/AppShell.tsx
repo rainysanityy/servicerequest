@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -56,6 +56,36 @@ function NavItems({ items }: { items: NavEntry[] }) {
         </NavLink>
       ))}
     </>
+  );
+}
+
+/**
+ * Untere Leiste am Handy. UHD und Administration haben mehr Punkte, als nebeneinander passen: Die Leiste lässt sich
+ * dann seitlich schieben, der Rand blendet aus, solange dort noch Punkte folgen, und der aktive Punkt rückt ins Bild.
+ */
+function MobileNav({ items, path }: { items: NavEntry[]; path: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState<'none' | 'left' | 'right' | 'both'>('none');
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4, right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setMore(left && right ? 'both' : left ? 'left' : right ? 'right' : 'none');
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && active) el.scrollLeft = active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2;
+    measure();
+  }, [path, items.length, measure]);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+  return (
+    <nav ref={ref} className="nav-bar" data-more={more} onScroll={measure} aria-label="Hauptnavigation (mobil)">
+      <NavItems items={items} />
+    </nav>
   );
 }
 
@@ -207,9 +237,7 @@ function Shell({ children }: { children: ReactNode }) {
       <Link to="/katalog" className="fab extended fab-mobile" aria-label="Neue Anfrage erstellen">
         <Icon name="add" /> Neue Anfrage
       </Link>
-      <nav className="nav-bar" aria-label="Hauptnavigation (mobil)">
-        <NavItems items={items} />
-      </nav>
+      <MobileNav items={items} path={location.pathname} />
       <Assistant />
       <EasterEgg />
     </div>

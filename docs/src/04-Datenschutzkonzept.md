@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -69,7 +69,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Daten neuer Beschäftigter | Personalnummer, Abteilung, benötigte Hardware, Berechtigungen Mail/Fileservice, Anmerkungen (z. B. Eintrittsdatum) | Eingabe der Führungskraft/Assistenz | Z1, Z3 |
 | Daten Dritter | E-Mail der Freigabeperson bzw. technisch verantwortlichen Person, Benutzerkennung der berechtigten Person bzw. Referenzperson | Eingabe der Person | Z1, Z3 |
 | Kommunikationsdaten | Kommentare, interne Notizen, Verlaufsereignisse | Person / Support | Z2, Z3 |
-| Audit-Daten | Akteur (ID, Name, Rollen), Aktion, Objekt, Ergebnis, Zeitpunkt, Request-ID, IP-Adresse | System | Z3, Z4 |
+| Audit-Daten | Akteur (ID, Name, Rollen), Aktion, Objekt, Ergebnis, Zeitpunkt, Request-ID, IP-Adresse; bei Sperre, Rollenwechsel und Löschung eines Kontos zusätzlich die eingegebene Begründung (Freitext), bei der Löschung außerdem die E-Mail-Adresse des gelöschten Kontos (Nachweis, wessen Konto gelöscht wurde) | System | Z3, Z4 |
+| Links für Mitarbeitende | Titel, Adresse, Notiz, Kategorie – keine personenbezogenen Daten; wer einen Link geändert hat, steht nur im Audit-Log | UHD / Administration | Bedienkomfort |
 | Technische Protokolle | IP-Adresse, Zeit, Pfad (ohne Parameter), Statuscode, User-Agent | Reverse Proxy, Backend | Z4 |
 | Registrierungsdaten | Vorname, Nachname, geschäftliche E-Mail-Adresse, Personalnummer als Anmeldename, Zeitpunkt der Registrierung | betroffene Person (Selbstregistrierung in Keycloak) | Z1, Z4 |
 | Authentisierungsdaten | Login-Ereignisse, Fehlversuche, IP-Adresse, Sitzungen; Passwort-Hash und TOTP-Geheimnis ausschließlich in Keycloak | Keycloak | Z4 |
@@ -158,11 +159,11 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
 | Bewertungskommentar (Zufriedenheit) | mit Anonymisierung des Tickets; die Sternezahl bleibt ohne Personenbezug für die Statistik | Löschung im selben Lauf |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
-| Freischaltung als Abteilungsleitung | solange das Konto besteht; abgelehnte bzw. entzogene Einträge können UHD/Administration jederzeit löschen | Löschung mit dem Konto bzw. manuell |
+| Freischaltung als Abteilungsleitung, Vertretungsregelungen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte bzw. entzogene Freischaltungen können UHD/Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert |
 | Pilotgruppe (Personalnummern) | bis zum Ende des Pilotbetriebs | Entfernen unter *Administration → Pilot & Feedback* |
 | Grafana-Benutzerliste (Name, E-Mail der UHD/Admins) | bis zur Löschung in Grafana | Im Rahmen der quartalsweisen Rezertifizierung ausgeschiedene Konten in Grafana (*Verwaltung → Benutzer*) löschen; ohne Portal-Rolle ist keine Anmeldung mehr möglich |
 | Benutzerprofile (Name, E-Mail, Benutzername) | 3 Jahre nach letzter Anmeldung, sofern keine offenen Tickets | Pseudonymisierung („Ehemalige Person“) im selben Lauf |
-| Audit-Log-Einträge | **365 Tage** (`RETENTION_AUDIT_DAYS`) | Löschung im täglichen Lauf (einzige zulässige Löschung) |
+| Audit-Log-Einträge (einschließlich E-Mail-Adresse und Begründung in den Einträgen zur Kontolöschung) | **365 Tage** (`RETENTION_AUDIT_DAYS`) | Löschung im täglichen Lauf (einzige zulässige Löschung) |
 | IP-Adressen im Audit-Log | **90 Tage** (`RETENTION_IP_DAYS`) | Feld wird geleert |
 | Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung im Portal (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend; gelöscht werden nur vom Lauf selbst gesperrte Konten, Tickets bleiben (Profil wird mit den Ticketfristen pseudonymisiert) |
 | Keycloak-Anmeldeereignisse | 90 Tage | Realm-Einstellung `eventsExpiration` |
@@ -261,3 +262,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.3 | Dezember 2026 | Personalnummer als Anmeldename bei Registrierung (und Vorbelegung in Formularen), Benachrichtigungen durch Nutzende löschbar, Anzeige des 2FA-Status von UHD-/Admin-Konten für Administratoren | DSB (ausstehend) |
 | 1.4 | Dezember 2026 | Datenschutzerklärung im Portal mit Bestätigung der Kenntnisnahme, Grafana (anonymisierte Sichten), Freischaltung von Abteilungsleitungen, Freigabe im Portal, Ticket im Auftrag, Zufriedenheit, Feedback zum Portal, Pilotgruppe, Hilfe-Assistent, Prognosen und XML-Export; zugehörige Fristen | DSB (ausstehend) |
 | 1.5 | Dezember 2026 | Auskunft nach Art. 15 als Datei im Portal (HTML/JSON, Handelnde Dritte nur als Rolle, interne Notizen nur nach Prüfung), Test-Tickets nur mit Kennzeichnung und ohne Benachrichtigungen | DSB (ausstehend) |
+| 1.6 | Dezember 2026 | Löschen eines Kontos entfernt Freischaltung, Vertretungen, Pilot-Eintrag und Benachrichtigungen; Inhalt der Audit-Einträge zur Kontolöschung (E-Mail, Begründung) benannt; Seite *Links* (keine personenbezogenen Daten) | DSB (ausstehend) |

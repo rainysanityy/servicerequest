@@ -1134,4 +1134,14 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 @media (max-width: 840px) {
   .nav-bar { overflow-x: auto; justify-content: safe space-around; }
   .nav-bar .nav-item { flex: 1 0 auto; min-width: 64px; }
+  /* Rand blendet aus, solange dort noch Punkte folgen (data-more setzt MobileNav) */
+  .nav-bar { scrollbar-width: none; }
+  .nav-bar::-webkit-scrollbar { display: none; }
+  .nav-bar::before, .nav-bar::after { content: ''; position: sticky; flex: none; align-self: stretch; width: 48px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+  .nav-bar::before { left: 0; margin-right: -48px; background: linear-gradient(to right, var(--md-sys-color-surface-container) 15%, transparent); }
+  .nav-bar::after { right: 0; margin-left: -48px; background: linear-gradient(to left, var(--md-sys-color-surface-container) 15%, transparent); }
+  .nav-bar[data-more='left']::before, .nav-bar[data-more='both']::before, .nav-bar[data-more='right']::after, .nav-bar[data-more='both']::after { opacity: 1; }
+  /* Ticket (Support): Lager-Karten unter die Nachrichten */
+  .split > .stack > .stock-cards { order: 1; }
 }
+.stock-cards:empty { display: none; }

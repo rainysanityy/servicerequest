@@ -4,7 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+- **Konto löschen räumt im Portal auf** (von Hand und automatisch wegen Inaktivität): Freischaltung als Abteilungsleitung, Vertretungen, Eintrag in der Pilotgruppe und Benachrichtigungen werden entfernt, die Rollen im Profil geleert. Gelöschte Abteilungsleitungen werden damit nicht mehr als Freigabeperson vorgeschlagen, gelöschte oder herabgestufte UHD-Konten stehen nicht mehr in der Zuweisungsliste (ein Rollenwechsel zieht das Profil sofort nach).
+- **Zertifikats-Empfang von der Werkbank:** abgelehnte Anfragen erhalten nur noch eine allgemeine Meldung; erlaubtes Netz, erwarteter Client und Aussteller stehen im Protokoll und im Audit-Log.
+- **Links nur noch mit `https://`.** Bereits gespeicherte `http://`-Links bleiben bestehen, bis sie bearbeitet werden.
+- Sicherheitskonzept 1.8 (R27 Links, R28 Zertifikats-Empfang, Restlaufzeit des Zugriffstokens bei Rechteentzug) und Datenschutzkonzept 1.6 (Aufräumen beim Löschen, Inhalt der Audit-Einträge zur Kontolöschung, Links).
+
 ### Behoben
+- **Handy, UHD und Administration:** Die untere Leiste blendet am Rand aus, solange dort noch Punkte folgen, und rückt den aktiven Punkt ins Bild; im Ticket stehen die Lager-Karten unter den Nachrichten.
 - **Darstellung am Handy:** Kopfzeilen in Karten brechen wieder um (Servicezeiten-Hinweis unter *Admin → SLA & Servicezeiten* lief aus der Karte, die Auswahl *Aktuell/Anträge/Abgelehnt* unter *Konten → Abteilungsleitungen* war abgeschnitten); in Ticketlisten stehen Priorität und Status untereinander, damit Titel und Angaben mehr Platz haben; unter *Mögliche Duplikate* ist der Knopf *Hierhin zusammenführen* wieder ganz lesbar (auch am Desktop).
 
 ### Geändert

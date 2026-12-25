@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { runAccountLifecycle } from '../src/accountLifecycle.js';
+import { cleanupDeletedAccount } from '../src/accountCleanup.js';
 import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from '../src/keycloakAdmin.js';
 
 const enabled = process.env['INTEGRATION_PG'] === '1';
@@ -75,6 +76,30 @@ describe.skipIf(!enabled)('Inaktive Konten sperren und löschen', () => {
     expect(lc(old.id)).toBe('gelöscht');
     expect(lc(fresh.id)).toBe(true);                              // seit Entsperren erst 81 Tage
     expect(lc(admin.id)).toBe(true);
+  });
+
+  it('Löschen räumt Freischaltung, Vertretungen, Pilot-Eintrag, Meldungen und Rollen mit auf', async () => {
+    const lead = `leitung-${run}`, other = `kollegin-${run}`;
+    const mail = (n: string) => `${n}@firma.de`;
+    for (const n of [lead, other]) {
+      await pool.query(`INSERT INTO user_profiles (sub, username, display_name, email, roles) VALUES ($1,$1,$1,$2,'{first-level,user}')`, [n, mail(n)]);
+      await pool.query(`INSERT INTO approver_verifications (sub, state, department) VALUES ($1, 'approved', 'Vertrieb')`, [n]);
+    }
+    await pool.query('INSERT INTO approval_delegations (approver_email, delegate_email, from_date) VALUES ($1, $2, CURRENT_DATE), ($2, $1, CURRENT_DATE)', [mail(lead), mail(other)]);
+    await pool.query('INSERT INTO pilot_users (username) VALUES ($1)', [lead]);
+    const count = async (sql: string, v: string) => (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`, [v])).rows[0]!.n;
+    expect(await count('notifications WHERE recipient_sub = $1', lead)).toBeGreaterThan(0);
+
+    const r = await cleanupDeletedAccount(pool, lead, lead);
+    expect(r).toMatchObject({ approver: true, delegations: 2, pilot: true });
+    expect(await count('approver_verifications WHERE sub = $1', lead)).toBe(0);
+    expect(await count('approval_delegations WHERE approver_email = $1 OR delegate_email = $1', mail(lead))).toBe(0);
+    expect(await count('pilot_users WHERE username = $1', lead)).toBe(0);
+    expect(await count('notifications WHERE recipient_sub = $1', lead)).toBe(0);
+    expect(await count(`user_profiles WHERE sub = $1 AND roles = '{}'`, lead)).toBe(1);
+    // die andere Person behält ihre Freischaltung und ihre Rollen
+    expect(await count(`approver_verifications WHERE sub = $1 AND state = 'approved'`, other)).toBe(1);
+    expect(await count(`user_profiles WHERE sub = $1 AND roles <> '{}'`, other)).toBe(1);
   });
 
   it('manuell gesperrte Konten werden nie gelöscht', async () => {
