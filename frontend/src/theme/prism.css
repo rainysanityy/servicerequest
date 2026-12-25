@@ -172,6 +172,11 @@
 :root[data-look='prism'] .segmented { border-color: var(--prism-line); border-radius: 12px; background: var(--md-sys-color-surface-container-low); padding: 3px; gap: 3px; }
 :root[data-look='prism'] .segmented button { height: 34px; border-right: none; border-radius: 9px; font-weight: 500; }
 :root[data-look='prism'] .segmented button[aria-pressed='true'] { background: var(--prism-card); color: var(--md-sys-color-on-surface); box-shadow: 0 0 0 1px var(--prism-line), 0 1px 2px rgb(0 0 0 / .06); }
+:root[data-look='prism'] .mood-select button[data-mood='good'] { --mood: var(--md-ext-color-success); --mood-bg: var(--md-ext-color-success-container); --mood-on: var(--md-ext-color-on-success-container); }
+:root[data-look='prism'] .mood-select button[data-mood='neutral'] { --mood: var(--md-ext-color-warning); --mood-bg: var(--md-ext-color-warning-container); --mood-on: var(--md-ext-color-on-warning-container); }
+:root[data-look='prism'] .mood-select button[data-mood='bad'] { --mood: var(--md-sys-color-error); --mood-bg: var(--md-sys-color-error-container); --mood-on: var(--md-sys-color-on-error-container); }
+:root[data-look='prism'] .mood-select button > svg { color: var(--mood); }
+:root[data-look='prism'] .mood-select button[aria-pressed='true'] { background: var(--mood-bg); color: var(--mood-on); box-shadow: 0 0 0 1.5px var(--mood); }
 :root[data-look='prism'] .switch:checked { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
 
 /* Tabellen */

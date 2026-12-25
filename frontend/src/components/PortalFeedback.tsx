@@ -56,9 +56,9 @@ export function PortalFeedback({ variant = 'rail' }: { variant?: 'rail' | 'menu'
         </>}>
         <ErrorBanner error={error} />
         <p className="body-m muted">Was funktioniert gut, was stört, was fehlt? Ihre Rückmeldung geht an die Portal-Administration – für Anliegen an den IT-Support stellen Sie bitte eine Anfrage.</p>
-        <div className="segmented" role="group" aria-label="Wie ist Ihr Eindruck?">
+        <div className="segmented mood-select" role="group" aria-label="Wie ist Ihr Eindruck?">
           {MOODS.map((m) => (
-            <button key={m.value} type="button" aria-pressed={mood === m.value} onClick={() => setMood(m.value)}><Icon name={m.icon} size={16} />{m.label}</button>
+            <button key={m.value} type="button" data-mood={m.value} aria-pressed={mood === m.value} onClick={() => setMood(m.value)}><Icon name={m.icon} size={16} />{m.label}</button>
           ))}
         </div>
         <div className="field">
