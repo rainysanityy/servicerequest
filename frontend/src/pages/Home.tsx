@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import type { Category, Paged, TicketListItem } from '../api/types';
+import type { Category, Paged, SiteRef, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
@@ -29,7 +29,7 @@ export default function Home() {
     [isAdmin],
   );
   const hours = useApi(() => api.get<{
-    summary: string; note: string; openNow: boolean; closedToday?: string | null; upcoming?: { date: string; label: string }[];
+    site?: SiteRef; phone?: string; summary: string; note: string; openNow: boolean; closedToday?: string | null; upcoming?: { date: string; label: string }[];
   }>('/api/service-hours'), []);
   const soon = (hours.data?.upcoming ?? []).filter((c) => new Date(`${c.date}T00:00:00`).getTime() - Date.now() < 14 * 86_400_000);
   const recent = useApi(() => api.get<Paged<TicketListItem>>('/api/tickets', { state: 'open', pageSize: 8 }), []);
@@ -132,7 +132,7 @@ export default function Home() {
 
           <section className="card filled stack quick-help" aria-labelledby="help-title">
             <h2 id="help-title" className="title-m row"><Icon name="call" size={20} /> Dringende Störung?</h2>
-            <span className="body-m">Service Desk: <strong>{cfg?.supportPhone ?? '—'}</strong></span>
+            <span className="body-m">Service Desk{me.homeChoices.length > 1 && hours.data?.site ? ` ${hours.data.site.name}` : ''}: <strong>{hours.data?.phone || cfg?.supportPhone || '—'}</strong></span>
             <span className="row body-s">{hours.data?.summary ?? cfg?.supportHours ?? 'Servicezeiten'}
               {hours.data ? <span className={`chip chip-inline ${hours.data.openNow ? 'tone-success' : 'tone-neutral'}`}>{hours.data.openNow ? 'jetzt erreichbar' : hours.data.closedToday ? `heute geschlossen – ${hours.data.closedToday}` : 'derzeit geschlossen'}</span> : null}</span>
             {soon.length ? (

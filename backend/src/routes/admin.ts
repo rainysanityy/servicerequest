@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { requireRole, ROLES } from '../auth.js';
+import { mustUser, requireRole, ROLES } from '../auth.js';
+import { assertManages, contentSql, scopeOf, siteIds } from '../siteAccess.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { invalidateAssistant } from './assistant.js';
 import { FormSchema } from '../formSchema.js';
+import { assertSite } from '../sites.js';
 import { APP_VERSION } from '../config.js';
 import { HttpError, likeEscape, line, notFound, pagination, priority, text, uuid } from '../util.js';
 
@@ -38,6 +40,7 @@ const SlaBody = z.object({
   responseMinutes: z.number().int().min(1).max(525_600),
   resolutionMinutes: z.number().int().min(1).max(525_600),
   businessHoursOnly: z.boolean(),
+  siteId: uuid,
 }).strict().refine((b) => b.resolutionMinutes >= b.responseMinutes, 'Lösungszeit muss ≥ Reaktionszeit sein');
 
 const StatusBody = z.object({
@@ -60,6 +63,7 @@ const SolutionBody = z.object({
   body: text(1, 5000),
   active: z.boolean().default(true),
   selfService: z.boolean().default(false),
+  siteId: uuid.nullable().default(null),   // null = für alle Dienststellen
   keywords: text(0, 500).default(''),
 }).strict();
 
@@ -75,6 +79,8 @@ const AuditQuery = pagination.extend({
 export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const admin = requireRole(pool, 'admin');
   const opts = { preHandler: admin };
+  /** auch für die Administration einzelner Dienststellen; dazu gehört immer assertManages() bzw. ein Filter nach siteIds() */
+  const siteOpts = { preHandler: requireRole(pool, 'admin', 'site-admin') };
 
   // ---------------------------------------------------------------- Kategorien
   app.get('/api/admin/categories', opts, async () =>
@@ -192,21 +198,26 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   });
 
   // ---------------------------------------------------------------------- SLA
-  app.get('/api/admin/sla', opts, async () =>
-    (await pool.query(
-      `SELECT priority, name, response_minutes, resolution_minutes, business_hours_only, updated_at FROM sla_policies
+  app.get('/api/admin/sla', siteOpts, async (req) => {
+    const { siteId } = z.object({ siteId: uuid }).strict().parse(req.query);
+    await assertManages(pool, req, siteId);
+    return (await pool.query(
+      `SELECT priority, name, response_minutes, resolution_minutes, business_hours_only, updated_at FROM sla_policies WHERE site_id = $1
         ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`,
-    )).rows);
+      [siteId])).rows;
+  });
 
-  app.put('/api/admin/sla/:priority', opts, async (req) => {
+  app.put('/api/admin/sla/:priority', siteOpts, async (req) => {
     const p = z.object({ priority }).parse(req.params).priority;
     const b = SlaBody.parse(req.body);
+    await assertManages(pool, req, b.siteId);
     return withTx(pool, async (c) => {
-      await c.query(
+      const { rowCount } = await c.query(
         `UPDATE sla_policies SET name=$2, response_minutes=$3, resolution_minutes=$4, business_hours_only=$5, updated_at=now()
-          WHERE priority=$1`,
-        [p, b.name, b.responseMinutes, b.resolutionMinutes, b.businessHoursOnly],
+          WHERE priority=$1 AND site_id=$6`,
+        [p, b.name, b.responseMinutes, b.resolutionMinutes, b.businessHoursOnly, b.siteId],
       );
+      if (!rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.sla.update', entityType: 'sla', entityId: p, details: b });
       return { ok: true };
     });
@@ -263,15 +274,19 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   });
 
   // -------------------------------------------------------- Standardlösungen
-  app.get('/api/admin/solutions', opts, async () =>
-    (await pool.query('SELECT id, category_id, title, body, active, self_service, keywords, updated_at FROM standard_solutions ORDER BY title')).rows);
+  app.get('/api/admin/solutions', siteOpts, async (req) =>
+    (await pool.query(
+      `SELECT t.id, t.category_id, t.title, t.body, t.active, t.self_service, t.keywords, t.site_id, t.updated_at
+         FROM standard_solutions t WHERE ${contentSql(1)} ORDER BY t.title`, [siteIds(await scopeOf(pool, mustUser(req)))])).rows);
 
-  app.post('/api/admin/solutions', opts, async (req, reply) => {
+  app.post('/api/admin/solutions', siteOpts, async (req, reply) => {
     const b = SolutionBody.parse(req.body);
+    await assertManages(pool, req, b.siteId);
     const row = await withTx(pool, async (c) => {
+      await assertSite(c, b.siteId);
       const { rows } = await c.query<{ id: string }>(
-        'INSERT INTO standard_solutions (category_id, title, body, active, self_service, keywords) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
-        [b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords],
+        'INSERT INTO standard_solutions (category_id, title, body, active, self_service, keywords, site_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+        [b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords, b.siteId],
       );
       await writeAudit(c, req, { action: 'admin.solution.create', entityType: 'solution', entityId: rows[0]!.id, details: { title: b.title } });
       return rows[0];
@@ -280,13 +295,17 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return row;
   });
 
-  app.put('/api/admin/solutions/:id', opts, async (req) => {
+  app.put('/api/admin/solutions/:id', siteOpts, async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const b = SolutionBody.parse(req.body);
+    const before = (await pool.query<{ site_id: string | null }>('SELECT site_id FROM standard_solutions WHERE id = $1', [id])).rows[0];
+    if (!before) throw notFound();
+    await assertManages(pool, req, b.siteId, before.site_id);
     return withTx(pool, async (c) => {
+      await assertSite(c, b.siteId);
       const { rowCount } = await c.query(
-        'UPDATE standard_solutions SET category_id=$2, title=$3, body=$4, active=$5, self_service=$6, keywords=$7, updated_at=now() WHERE id=$1',
-        [id, b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords],
+        'UPDATE standard_solutions SET category_id=$2, title=$3, body=$4, active=$5, self_service=$6, keywords=$7, site_id=$8, updated_at=now() WHERE id=$1',
+        [id, b.categoryId, b.title, b.body, b.active, b.selfService, b.keywords, b.siteId],
       );
       if (!rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.solution.update', entityType: 'solution', entityId: id, details: { title: b.title, active: b.active, selfService: b.selfService } });

@@ -1,7 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '../src/api/types';
+import { HomeSiteGate } from '../src/components/HomeSite';
+import { SnackbarProvider } from '../src/components/ui';
+import Admin from '../src/pages/Admin';
 import { SitesAdmin } from '../src/pages/AdminSites';
 import RequestForm from '../src/pages/RequestForm';
 import SupportQueue from '../src/pages/SupportQueue';
@@ -17,13 +20,14 @@ vi.mock('../src/components/Notifications', () => ({ useNotifications: () => ({ u
 const haupt = { id: 's1', name: 'Hauptstandort' }, neben = { id: 's2', name: 'Nebenstandort' };
 const both = { items: [haupt, neben] };
 const uhd: Me = { ...testUser, sub: 'u-9', name: 'Uwe Hansen', roles: ['user', 'first-level'], links: 'write', sites: [haupt], rights: rights('write') };
-const admin: Me = { ...uhd, roles: ['user', 'first-level', 'admin'], sites: [] };
-const row = (s: typeof haupt, over = {}) => ({ ...s, active: true, tickets: 0, open_tickets: 0, rights: rights('write'), ...over });
+const admin: Me = { ...uhd, roles: ['user', 'first-level', 'admin'], sites: [], seesAllSites: true };
+const siteAdmin: Me = { ...uhd, roles: ['user', 'first-level', 'site-admin'], sites: [neben] };
+const row = (s: typeof haupt, over = {}) => ({ ...s, active: true, sees_all: s.id === 's1', people: 0, tickets: 0, open_tickets: 0, rights: rights('write'), ...over });
 
 beforeEach(() => { auth.me = testUser; });
 
-describe('Administration → Standorte & UHD-Rechte', () => {
-  const info = { items: [row(haupt, { tickets: 4, open_tickets: 3 }), row(neben)], accounts: [{ sub: 'u-9', name: 'Uwe Hansen', username: '61234568', siteIds: ['s1'] }], linksForUsers: 'read', openWithoutSite: 0 };
+describe('Administration → Dienststellen & UHD-Rechte', () => {
+  const info = { items: [row(haupt, { tickets: 4, open_tickets: 3 }), row(neben)], accounts: [{ sub: 'u-9', name: 'Uwe Hansen', username: '61234568', admin: false, siteIds: ['s1'] }], linksForUsers: 'read', openWithoutSite: 0 };
   const open = (routes = {}) => {
     auth.me = admin;
     const api = mockApi({ 'GET /api/admin/sites': info, ...routes });
@@ -31,19 +35,19 @@ describe('Administration → Standorte & UHD-Rechte', () => {
     return api;
   };
 
-  it('legt einen Standort an und warnt, solange ihm ein UHD fehlt', async () => {
+  it('legt eine Dienststelle an und warnt, solange ihr ein UHD fehlt', async () => {
     const { calls } = open({ 'POST /api/admin/sites': { id: 's3' } });
     expect(await screen.findByText(/Ohne UHD: Nebenstandort/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Standort hinzufügen' }));
-    const dialog = screen.getByRole('dialog', { name: 'Standort hinzufügen' });
+    await userEvent.click(screen.getByRole('button', { name: 'Dienststelle hinzufügen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Dienststelle hinzufügen' });
     expect(within(dialog).getByRole('button', { name: 'Anlegen' })).toBeDisabled();
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lager Nord');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
-    expect(await screen.findByText('Standort „Lager Nord“ angelegt')).toBeInTheDocument();
+    expect(await screen.findByText('Dienststelle „Lager Nord“ angelegt')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/admin/sites', body: { name: 'Lager Nord' } });
   });
 
-  it('speichert nur die Rolle des geänderten Standorts', async () => {
+  it('speichert nur die Rolle der geänderten Dienststelle', async () => {
     const { calls } = open({ 'PUT /api/admin/sites/s2/rights': {} });
     const save = await screen.findByRole('button', { name: 'Rechte speichern' });
     expect(save).toBeDisabled();
@@ -53,9 +57,9 @@ describe('Administration → Standorte & UHD-Rechte', () => {
     expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/admin/sites/s2/rights', body: rights('write', { stats: 'none' }) }]);
   });
 
-  it('ordnet Konten zu; Standort mit Tickets ist nicht löschbar', async () => {
+  it('ordnet Konten zu; Dienststelle mit Tickets ist nicht löschbar', async () => {
     const { calls } = open({ 'PUT /api/admin/uhd-sites/u-9': { sites: [], unassigned: 2 } });
-    const group = await screen.findByRole('group', { name: 'Standorte von Uwe Hansen' });
+    const group = await screen.findByRole('group', { name: 'Dienststellen von Uwe Hansen' });
     expect(within(group).getByRole('button', { name: 'Hauptstandort' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(group).getByRole('button', { name: 'Nebenstandort' }));
     expect(await screen.findByText(/2 offene Tickets sind jetzt nicht mehr zugewiesen/)).toBeInTheDocument();
@@ -65,17 +69,82 @@ describe('Administration → Standorte & UHD-Rechte', () => {
   });
 });
 
-describe('Standort im Antrag', () => {
+describe('Einsicht in alle Dienststellen', () => {
+  it('wird erst nach Rückfrage gegeben', async () => {
+    auth.me = admin;
+    const { calls } = mockApi({ 'GET /api/admin/sites': { items: [row(haupt), row(neben)], accounts: [], linksForUsers: 'read', openWithoutSite: 0 }, 'PUT /api/admin/sites/s2': { ok: true } });
+    renderRoute('/admin/standorte', '/admin/standorte', <SitesAdmin />);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Nebenstandort sieht alle anderen Dienststellen' }));
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    await userEvent.click(within(screen.getByRole('dialog', { name: /alle Dienststellen einsehen/ })).getByRole('button', { name: 'Einsicht geben' }));
+    expect(await screen.findByText('Nebenstandort sieht jetzt alle Dienststellen ein')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ name: 'Nebenstandort', active: true, seesAll: true });
+  });
+});
+
+describe('Administration einer Dienststelle', () => {
+  const sla = [{ priority: 'high', name: 'Hoch', response_minutes: 60, resolution_minutes: 480, business_hours_only: true }];
+  const hours = { site: neben, phone: '4711', days: [], note: '', summary: '', openNow: false, holidays: true, closures: [], upcoming: [], closedToday: null };
+
+  it('sieht nur die eigenen Admin-Seiten und speichert für die eigene Dienststelle', async () => {
+    auth.me = siteAdmin;
+    let asked: string | null = null;
+    const { calls } = mockApi({
+      'GET /api/admin/sla': ({ url }: { url: URL }) => { asked = url.searchParams.get('siteId'); return sla; },
+      'GET /api/admin/service-hours': hours, 'PUT /api/admin/service-hours': hours,
+    });
+    renderRoute('/admin/sla', '/admin/*', <Admin />);
+    const nav = await screen.findByRole('navigation', { name: 'Admin-Bereiche' });
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Mitteilungen', 'SLA & Servicezeiten', 'Lösungen & Vorlagen']);
+    const phone = await screen.findByLabelText('Telefon des Service Desks');
+    expect(phone).toHaveValue('4711');
+    expect(asked).toBe('s2');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '0815');
+    await userEvent.click(within(screen.getByRole('region', { name: 'Servicezeiten' })).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Servicezeiten gespeichert')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ siteId: 's2', phone: '0815' });
+    expect(calls.some((c) => c.path === '/api/admin/sites')).toBe(false);
+  });
+
+  it('andere Admin-Seiten führen zurück; Gemeinsames lässt sich nicht ändern', async () => {
+    auth.me = siteAdmin;
+    const sol = { category_id: null, body: 'Text', active: true, self_service: false, keywords: '' };
+    mockApi({ 'GET /api/admin/announcement': { announcement: null, active: false }, 'GET /api/catalog': { categories: [] },
+      'GET /api/admin/solutions': [{ ...sol, id: 'a', title: 'Gemeinsam', site_id: null }, { ...sol, id: 'b', title: 'Eigene', site_id: 's2' }], 'GET /api/admin/reply-templates': { items: [] } });
+    const { unmount } = renderRoute('/admin/audit', '/admin/*', <Admin />);
+    expect(await screen.findByRole('heading', { name: 'Hinweisbanner' })).toBeInTheDocument();
+    unmount();
+    renderRoute('/admin/loesungen', '/admin/*', <Admin />);
+    expect(await screen.findByRole('button', { name: 'Eigene bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gemeinsam bearbeiten' })).toBeNull();
+  });
+});
+
+describe('Eigene Dienststelle', () => {
+  it('wird vor der Nutzung einmal ausgewählt', async () => {
+    const { calls } = mockApi({ 'PUT /api/me/site': { homeSite: neben } });
+    const chosen = vi.fn();
+    render(<SnackbarProvider><HomeSiteGate sites={[haupt, neben]} onChosen={chosen} /></SnackbarProvider>);
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Nebenstandort' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(chosen).toHaveBeenCalledWith(neben));
+    expect(calls).toEqual([{ method: 'PUT', path: '/api/me/site', body: { siteId: 's2' } }]);
+  });
+});
+
+describe('Dienststelle im Antrag', () => {
   const item = { id: 'maus', category_id: 'hw', category_name: 'Hardware', name: 'Maus', description: '', requires_approval: false, allow_group: false, popular: false, default_priority: 'medium', form_schema: { fields: [] } };
   const renderForm = () => renderRoute('/anfrage/maus', '/anfrage/:itemId', <RequestForm />);
   const send = () => userEvent.click(screen.getByRole('button', { name: /Anfrage absenden/ }));
 
-  it('ist bei mehreren Standorten Pflicht und wird mitgesendet', async () => {
+  it('ist bei mehreren Dienststellen Pflicht und wird mitgesendet', async () => {
     const { calls } = mockApi({ 'GET /api/catalog/items/maus': item, 'GET /api/sites': both, 'POST /api/tickets': { id: 't1', number: 'SR-1', visible: true } });
     renderForm();
-    const site = await screen.findByLabelText(/Standort/);
+    const site = await screen.findByLabelText(/Dienststelle/);
     await send();
-    expect(site).toHaveAccessibleDescription('Bitte den Standort wählen');
+    expect(site).toHaveAccessibleDescription('Bitte die Dienststelle wählen');
     expect(site).toHaveFocus();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     await userEvent.selectOptions(site, 's2');
@@ -84,24 +153,37 @@ describe('Standort im Antrag', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ siteId: 's2' });
   });
 
-  it('entfällt bei nur einem Standort', async () => {
+  it('die eigene Dienststelle ist vorausgewählt und änderbar', async () => {
+    auth.me = { ...testUser, homeSite: neben };
+    const { calls } = mockApi({ 'GET /api/catalog/items/maus': item, 'GET /api/sites': both, 'POST /api/tickets': { id: 't1', number: 'SR-1', visible: true } });
+    renderForm();
+    const site = await screen.findByLabelText(/Dienststelle/);
+    await waitFor(() => expect(site).toHaveValue('s2'));
+    await userEvent.selectOptions(site, 's1');
+    await send();
+    expect(await screen.findByTestId('location')).toHaveTextContent('/tickets/t1');
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ siteId: 's1' });
+  });
+
+  it('entfällt bei nur einer Dienststelle', async () => {
     mockApi({ 'GET /api/catalog/items/maus': item });
     renderForm();
     await screen.findByRole('heading', { level: 1, name: 'Maus' });
-    expect(screen.queryByLabelText(/Standort/)).toBeNull();
+    expect(screen.queryByLabelText(/Dienststelle/)).toBeNull();
   });
 
-  it('im Auftrag für einen fremden Standort geht es zurück zur Queue statt ins gesperrte Ticket', async () => {
+  it('im Auftrag für eine fremde Dienststelle geht es zurück zur Queue statt ins gesperrte Ticket', async () => {
     auth.me = uhd;
     mockApi({
       'GET /api/catalog/items/maus': item, 'GET /api/sites': both, 'POST /api/tickets': { id: 't1', number: 'SR-1', visible: false },
-      'GET /api/support/people': { items: [{ sub: 'p1', name: 'Petra Pohl', username: '61234569', email: null }] },
+      'GET /api/support/people': { items: [{ sub: 'p1', name: 'Petra Pohl', username: '61234569', email: null, home_site_id: 's2' }] },
     });
     renderForm();
     await userEvent.click(await screen.findByRole('button', { name: /Für eine andere Person/ }));
     await userEvent.type(screen.getByLabelText(/Name, Personalnummer/), 'Petra');
     await userEvent.click(await screen.findByRole('button', { name: /Petra Pohl/ }));
-    await userEvent.selectOptions(screen.getByLabelText(/Standort/), 's2');
+    // vorausgewählt ist die Dienststelle der anfragenden Person
+    expect(screen.getByLabelText(/Dienststelle/)).toHaveValue('s2');
     await send();
     expect(await screen.findByTestId('location')).toHaveTextContent(/^\/support$/);
     expect(screen.getByText(/liegt jetzt beim UHD Nebenstandort/)).toBeInTheDocument();
@@ -135,12 +217,12 @@ describe('Ticket im Support', () => {
     return api;
   };
 
-  it('Weitergabe an einen fremden Standort führt zurück zur Queue', async () => {
+  it('Weitergabe an eine fremde Dienststelle führt zurück zur Queue', async () => {
     auth.me = uhd;
     const { calls } = open({ stock: 'none', transfer: 'write' }, { 'POST /api/support/tickets/t1/site': { version: 4, visible: false } });
     await userEvent.click(await screen.findByRole('button', { name: 'Weitergeben' }));
-    const dialog = screen.getByRole('dialog', { name: 'An anderen Standort weitergeben' });
-    expect(within(dialog).getByLabelText('Neuer Standort')).toHaveValue('s2');
+    const dialog = screen.getByRole('dialog', { name: 'An andere Dienststelle weitergeben' });
+    expect(within(dialog).getByLabelText('Neue Dienststelle')).toHaveValue('s2');
     expect(within(dialog).getByText(/Sie verlieren den Zugriff/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Weitergeben' }));
     expect(await screen.findByTestId('location')).toHaveTextContent(/^\/support$/);
@@ -155,7 +237,7 @@ describe('Ticket im Support', () => {
     expect(screen.queryByRole('button', { name: 'Weitergeben' })).toBeNull();
   });
 
-  it('eigenes Ticket an einem fremden Standort: keine Bearbeitung', async () => {
+  it('eigenes Ticket an einer fremden Dienststelle: keine Bearbeitung', async () => {
     auth.me = uhd;
     open(null, { 'GET /api/tickets/t1': detail(null, { requester_sub: 'u-9', site_id: 's2', site_name: 'Nebenstandort' }) });
     await screen.findByRole('heading', { level: 1, name: 'Maus defekt' });
@@ -163,20 +245,32 @@ describe('Ticket im Support', () => {
     expect(screen.getByText('Nebenstandort')).toBeInTheDocument();
   });
 
-  it('Queue: Administration filtert nach Standort, UHD ohne Standort bekommt einen Hinweis', async () => {
+  it('Queue: Administration filtert nach Dienststelle, UHD ohne Dienststelle bekommt einen Hinweis', async () => {
     const list = { items: [ticket], total: 1, page: 1, pageSize: 20 };
     auth.me = admin;
     let asked: string | null = null;
     mockApi({ 'GET /api/admin/sites': both, 'GET /api/support/tickets': ({ url }: { url: URL }) => { asked = url.searchParams.get('site'); return list; } });
     const { unmount } = renderRoute('/support', '/support', <SupportQueue />);
-    await userEvent.selectOptions(await screen.findByLabelText('Standort'), 's2');
+    await userEvent.selectOptions(await screen.findByLabelText('Dienststelle'), 's2');
     await waitFor(() => expect(asked).toBe('s2'));
     unmount();
     auth.me = { ...uhd, sites: [], rights: rights('none') };
     mockApi({ 'GET /api/support/tickets': list });
     renderRoute('/support', '/support', <SupportQueue />);
-    expect(await screen.findByText(/gehört noch zu keinem Standort/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Standort')).toBeNull();
+    expect(await screen.findByText(/gehört noch zu keiner Dienststelle/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Dienststelle')).toBeNull();
+  });
+
+  it('Queue: UHD mit Einsicht in alle Dienststellen startet in der eigenen', async () => {
+    auth.me = { ...uhd, seesAllSites: true };
+    const asked: (string | null)[] = [];
+    mockApi({ 'GET /api/sites': both, 'GET /api/support/tickets': ({ url }: { url: URL }) => { asked.push(url.searchParams.get('site')); return { items: [], total: 0, page: 1, pageSize: 20 }; } });
+    renderRoute('/support', '/support', <SupportQueue />);
+    const select = await screen.findByLabelText('Dienststelle');
+    expect(select).toHaveValue('s1');
+    await userEvent.selectOptions(select, 'all');
+    await waitFor(() => expect(asked.at(-1)).toBeNull());
+    expect(asked[0]).toBe('s1');
   });
 
   it('Konten: mit „Ansehen“ kein Zurücksetzen, Abteilungsleitungen ausgeblendet', async () => {

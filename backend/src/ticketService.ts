@@ -41,8 +41,8 @@ export const TICKET_LIST_JOINS = `
   LEFT JOIN sites si ON si.id = t.site_id`;
 
 /**
- * Lädt ein Ticket mit Sperre und prüft die Objektberechtigung (IDOR-Schutz): anfragende Person oder Support des Standorts.
- * actor = Person mit den Rollen, die für dieses Ticket gelten: Wer im UHD eines anderen Standorts arbeitet, ist beim
+ * Lädt ein Ticket mit Sperre und prüft die Objektberechtigung (IDOR-Schutz): anfragende Person oder Support der Dienststelle.
+ * actor = Person mit den Rollen, die für dieses Ticket gelten: Wer im UHD einer anderen Dienststelle arbeitet, ist beim
  * eigenen Ticket nur anfragende Person (keine internen Notizen, keine Statuswechsel des Supports).
  */
 export async function lockTicketForUser(db: DbClient, id: string, user: AuthUser): Promise<TicketRow & { actor: AuthUser }> {
@@ -59,7 +59,7 @@ export async function lockTicketForUser(db: DbClient, id: string, user: AuthUser
   return { ...t, actor: support ? user : { ...user, roles: ['user'] } };
 }
 
-/** Wie lockTicketForUser, aber nur für den Support des Standorts (alle Routen unter /api/support). */
+/** Wie lockTicketForUser, aber nur für den Support der Dienststelle (alle Routen unter /api/support). */
 export async function lockTicketForSupport(db: DbClient, id: string, user: AuthUser): Promise<TicketRow> {
   const { actor, ...t } = await lockTicketForUser(db, id, user);
   if (!hasRole(actor, 'first-level', 'admin')) throw notFound();
@@ -157,7 +157,7 @@ export async function getTicketDetail(db: DbClient, id: string, user: AuthUser) 
     approval,
     canComment: !ticket['is_final'],
     canInternalComment: isSupport,
-    // Bearbeitung durch den UHD des Standorts bzw. die Administration, mit den Rechten der dortigen Rolle
+    // Bearbeitung durch den UHD der Dienststelle bzw. die Administration, mit den Rechten der dortigen Rolle
     support: isSupport ? { stock: levelOf(scope, 'stock', siteId), transfer: levelOf(scope, 'transfer', siteId) } : null,
   };
 }

@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.8"
+version: "1.9"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -460,8 +460,20 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
+| Admin-Konto sieht keinen Admin-Bereich | keiner Dienststelle zugeordnet | Ein anderer Admin ordnet es unter *Admin → Dienststellen & UHD-Rechte* zu. Gibt es keinen mehr: siehe *Admin-Zugriff wiederherstellen* unten |
 | Vorgesetzte/r kann nicht genehmigen | nicht als Abteilungsleitung freigeschaltet | *Konten → Abteilungsleitungen → Anträge* prüfen und freischalten |
 | Speicherplatz knapp | Images, Logs, Backups | `sudo srp-ctl podman image prune`, Backup-Rotation, journald-Limits |
+
+**Admin-Zugriff wiederherstellen:** Nur wenn kein Konto mehr das ganze Portal verwaltet und das Portal die Zuordnung nicht mehr zulässt. Das Konto muss die Keycloak-Rolle `admin` haben und im Portal angemeldet gewesen sein. In der DB-Konsole (siehe *Wichtige Befehle*) mit der eigenen Personalnummer:
+
+```sql
+INSERT INTO portal.user_sites (sub, site_id)
+SELECT p.sub, s.id FROM portal.user_profiles p, portal.sites s
+ WHERE p.username = '<Personalnummer>' AND s.sees_all
+ON CONFLICT DO NOTHING;
+```
+
+Liefert das `INSERT 0 0`, sieht keine Dienststelle mehr alle anderen: vorher `UPDATE portal.sites SET sees_all = true WHERE name = 'Hauptstandort';`. Danach im Portal neu laden und den Vorgang als Change dokumentieren.
 
 # Anhang
 
@@ -499,3 +511,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.6 | Dezember 2026 | Betrieb auf AlmaLinux 10 mit rootless Podman (Quadlet, srp-ctl, Journal), Umzug per umzug-export/-import |
 | 1.7 | Dezember 2026 | Keycloak-Passwörter als Secret-Dateien statt `.env`, Anwendungskontrolle, Honeypot-Datei, Geheimnisse mit TPM |
 | 1.8 | Dezember 2026 | Zentraler Log-Server, Netz und Pfad der Werkbank-Kopplung, weitere `.env`-Variablen (`BACKUP_MODE`, `WERKBANK_*` u. a.), hochgeladenes Zertifikat im Backup; Reste von Docker (slirp4netns, Logdateien, Compose-Befehle) ersetzt |
+| 1.9 | Dezember 2026 | Admin-Zugriff nach Dienststellen: Fehlerbild und Wiederherstellung |

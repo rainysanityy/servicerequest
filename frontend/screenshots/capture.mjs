@@ -20,10 +20,11 @@ const inH = (h) => new Date(now + h * 3600_000).toISOString();
 // ------------------------------------------------------------------ Personen
 const SITES = [{ id: 's1', name: 'Hauptstandort' }, { id: 's2', name: 'Nebenstandort' }];
 const RIGHTS = (level, over = {}) => ({ accounts: level, approvers: level, stats: level, stock: level, onbehalf: level, transfer: level, links: level, ...over });
+const HOME = { homeSite: SITES[0], homeChoices: SITES, chooseSite: false, seesAllSites: false };
 const PERSONAS = {
-  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read', sites: [], rights: RIGHTS('none') },
-  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write') },
-  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'], links: 'write', sites: [], rights: RIGHTS('write') },
+  anna: { sub: 'u-anna', username: 'anna.mueller', name: 'Anna Müller', email: 'anna.mueller@example.com', roles: ['user'], links: 'read', sites: [], rights: RIGHTS('none'), ...HOME },
+  uwe: { sub: 'u-uwe', username: 'uwe.helpdesk', name: 'Uwe Helpdesk', email: 'uwe.helpdesk@example.com', roles: ['user', 'first-level'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write'), ...HOME, seesAllSites: true },
+  alex: { sub: 'u-alex', username: 'alex.admin', name: 'Alex Admin', email: 'alex.admin@example.com', roles: ['user', 'first-level', 'admin'], links: 'write', sites: [SITES[0]], rights: RIGHTS('write'), ...HOME, seesAllSites: true },
 };
 
 // ------------------------------------------------------------------ Stammdaten
@@ -227,9 +228,10 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/sites') return { items: SITES };
   if (p === '/api/admin/sites') return {
     items: [
-      { ...SITES[0], active: true, tickets: 1012, open_tickets: 61, rights: RIGHTS('write') },
-      { ...SITES[1], active: true, tickets: 272, open_tickets: 26, rights: RIGHTS('write', { accounts: 'read', stats: 'none', links: 'read' }) }],
+      { ...SITES[0], active: true, sees_all: true, people: 268, tickets: 1012, open_tickets: 61, rights: RIGHTS('write') },
+      { ...SITES[1], active: true, sees_all: false, people: 131, tickets: 272, open_tickets: 26, rights: RIGHTS('write', { accounts: 'read', stats: 'none', links: 'read' }) }],
     accounts: [
+      { sub: 'u-alex', name: 'Alex Admin', username: 'alex.admin', admin: true, siteIds: ['s1'] },
       { sub: 'u-sara', name: 'Sara Ohm', username: 'sara.ohm', siteIds: ['s1', 's2'] }, { sub: 'u-tarek', name: 'Tarek Aydin', username: 'tarek.aydin', siteIds: ['s2'] },
       { sub: 'u-uwe', name: 'Uwe Helpdesk', username: 'uwe.helpdesk', siteIds: ['s1'] }],
     linksForUsers: 'read', openWithoutSite: 0 };
@@ -301,11 +303,11 @@ function apiResponse(path, persona, method = "GET") {
     ] };
   }
   if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
-    migrations: Array.from({ length: 23 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
+    migrations: Array.from({ length: 24 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
     counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 90 } };
   if (p === '/api/links') {
-    const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note });
-    return { canEdit: persona !== P.anna,
+    const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note, site_id: null, site_name: null, can_edit: persona !== P.anna });
+    return { canEdit: persona !== P.anna, editSites: persona === P.anna ? [] : null,
       categories: [
         { id: 'c1', parent_id: null, name: 'Alltag', color: 'primary' }, { id: 'c2', parent_id: null, name: 'Personal', color: 'success' },
         { id: 'c3', parent_id: null, name: 'IT & Hilfe', color: 'warning' }],
@@ -317,7 +319,7 @@ function apiResponse(path, persona, method = "GET") {
         l('l8', 'c3', 'IT-Wiki', 'https://wiki.example.com', 'book', 'Anleitungen'), l('l9', 'c3', 'Cloud-Ablage', 'https://cloud.example.com', 'cloud')] };
   }
   if (p === '/api/approvers') return { items: [] };
-  if (p === '/api/support/reply-templates') return { items: [{ id: 'r1', title: 'Abholung bereit', body: 'Ihr Gerät liegt zur Abholung bereit.' }] };
+  if (p === '/api/support/reply-templates') return { items: [{ id: 'r1', title: 'Abholung bereit', body: 'Ihr Gerät liegt zur Abholung bereit.', site_id: null }] };
   if (p === '/api/approvers/me') return { verification: null };
   if (p.startsWith('/api/support/tickets/') && p.endsWith('/similar')) return { items: [] };
   if (p === '/api/forecast') return forecastFixture();
@@ -340,7 +342,7 @@ function apiResponse(path, persona, method = "GET") {
     ];
     return { items: rows.map(([id, username, name, role, enabled, verified], i) => ({
       id, username, name, email: `${username}@example.com`, emailVerified: verified, enabled, role,
-      sites: id === 'u-uwe' ? ['Hauptstandort'] : id === 'u-sara' ? ['Hauptstandort', 'Nebenstandort'] : [],
+      sites: id === 'u-uwe' || id === 'u-alex' ? ['Hauptstandort'] : id === 'u-sara' ? ['Hauptstandort', 'Nebenstandort'] : [],
       createdAt: ago(24 * (i + 1) * 9) })), total: 222, page: 1, pageSize: 20, counts: { admin: 2, 'first-level': 6 } };
   }
   if (p === '/api/admin/audit') return audit;

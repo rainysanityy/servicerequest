@@ -1,4 +1,5 @@
-export type Role = 'user' | 'first-level' | 'admin';
+/** site-admin = Administration einzelner Dienststellen, admin = des ganzen Portals */
+export type Role = 'user' | 'first-level' | 'site-admin' | 'admin';
 export type Priority = 'low' | 'medium' | 'high' | 'critical';
 export type ColorRole = 'neutral' | 'primary' | 'secondary' | 'tertiary' | 'success' | 'warning' | 'error';
 
@@ -10,8 +11,14 @@ export interface Me {
   roles: Role[];
   /** Recht auf die Seite „Links“ */
   links: Level;
-  /** Standorte des UHD-Kontos (sonst leer; die Administration sieht alle) */
+  /** Dienststellen, denen das UHD- bzw. Admin-Konto zugeordnet ist */
   sites: SiteRef[];
+  /** UHD oder Administration mit Einsicht in alle Dienststellen */
+  seesAllSites: boolean;
+  /** eigene Dienststelle der Person, einmal gewählt; chooseSite = muss vor der Nutzung gewählt werden */
+  homeSite: SiteRef | null;
+  homeChoices: SiteRef[];
+  chooseSite: boolean;
   /** Rechte der UHD-Rolle(n) */
   rights: Record<RightArea, Level>;
 }
@@ -19,10 +26,15 @@ export interface Me {
 export type Level = 'none' | 'read' | 'write';
 export type RightArea = 'accounts' | 'approvers' | 'stats' | 'stock' | 'onbehalf' | 'transfer' | 'links';
 export interface SiteRef { id: string; name: string }
-export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
+/** site_id null = Link für alle Dienststellen */
+export interface LinkItem {
+  id: string; category_id: string | null; title: string; url: string; note: string; icon: string;
+  site_id: string | null; site_name: string | null; can_edit: boolean;
+}
 /** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */
 export interface LinkCategory { id: string; parent_id: string | null; name: string; color: string }
-export interface LinkList { canEdit: boolean; links: LinkItem[]; categories: LinkCategory[] }
+/** editSites: Dienststellen, für die die Person Links pflegt; null = alle, auch die gemeinsamen */
+export interface LinkList { canEdit: boolean; editSites: string[] | null; links: LinkItem[]; categories: LinkCategory[] }
 
 export interface WhenCond { field: string; equals: string | boolean }
 export interface FieldOption { value: string; label: string }
@@ -141,13 +153,14 @@ export interface TicketDetail {
   approval: Approval | null;
   canComment: boolean;
   canInternalComment: boolean;
-  /** Bearbeitung durch den UHD des Standorts oder die Administration, mit den Rechten der dortigen Rolle; sonst null */
+  /** Bearbeitung durch den UHD der Dienststelle oder die Administration, mit den Rechten der dortigen Rolle; sonst null */
   support: { stock: Level; transfer: Level } | null;
 }
 
-/** site_ids null = alle Standorte (Administration) */
+/** site_ids null = alle Dienststellen (Administration) */
 export interface Agent { sub: string; display_name: string; email: string | null; site_ids: string[] | null }
-export interface Solution { id: string; category_id: string | null; title: string; body: string; active?: boolean; self_service?: boolean; keywords?: string }
+/** site_id null = für alle Dienststellen */
+export interface Solution { id: string; category_id: string | null; site_id: string | null; title: string; body: string; active?: boolean; self_service?: boolean; keywords?: string }
 
 export interface Approval {
   approver_email: string;

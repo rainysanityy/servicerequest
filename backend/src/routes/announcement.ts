@@ -4,14 +4,16 @@ import { z } from 'zod';
 import { DEFAULT_LOCK_MESSAGE, getAccessLock, invalidatePilot, saveAccessLock } from '../accessLock.js';
 import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
-import { withTx } from '../db.js';
-import { text } from '../util.js';
+import { withTx, type DbClient } from '../db.js';
+import { assertManages, contentSites } from '../siteAccess.js';
+import { notFound, text, uuid } from '../util.js';
 
-/** Hinweis-/Wartungsbanner für alle angemeldeten Personen (Administration → Hinweisbanner). */
+/** Hinweisbanner: eines für alle (portal_settings 'announcement') und je Dienststelle eines (sites.announcement). */
 const Body = z.object({
   text: text(0, 500),
   level: z.enum(['info', 'warning', 'critical']).default('info'),
   until: z.string().datetime({ offset: true }).nullable().default(null),
+  siteId: uuid.nullable().default(null),   // null = für alle
 }).strict();
 
 export interface Announcement { text: string; level: 'info' | 'warning' | 'critical'; until: string | null; updatedAt: string }
@@ -25,6 +27,14 @@ async function read(db: pg.Pool | pg.PoolClient): Promise<Announcement | null> {
     const v = JSON.parse(row.value) as Omit<Announcement, 'updatedAt'>;
     return v.text ? { ...v, updatedAt: row.updated_at.toISOString() } : null;
   } catch { return null; }
+}
+
+/** Banner dieser Dienststellen */
+async function readSites(db: DbClient, sites: string[]): Promise<(Announcement & { site: string })[]> {
+  const { rows } = await db.query<{ name: string; announcement: Announcement }>(
+    `SELECT name, announcement FROM sites WHERE announcement IS NOT NULL AND id = ANY($1::uuid[])
+      ORDER BY sort_order, lower(name)`, [sites]);
+  return rows.map((r) => ({ ...r.announcement, site: r.name }));
 }
 
 /** Neuigkeiten (Knopf „Neuigkeiten“): nur Einträge der letzten N Tage anzeigen, 0 = alle. */
@@ -49,6 +59,7 @@ const PilotRemove = z.object({ usernames: z.array(PilotName).min(1).max(300) }).
 export async function announcementRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const admin = requireRole(pool, 'admin');
+  const siteAdmin = requireRole(pool, 'admin', 'site-admin');
   const support = requireRole(pool, 'first-level', 'admin');
 
   /* ------------------------------------------------ Zugangssperre für Mitarbeitende */
@@ -117,8 +128,9 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
     return { removed };
   });
 
-  app.get('/api/announcement', { preHandler: anyRole }, async () => {
+  app.get('/api/announcement', { preHandler: anyRole }, async (req) => {
     const a = await read(pool);
+    const bySite = await readSites(pool, await contentSites(pool, mustUser(req)));
     // nächstes angekündigtes bzw. laufendes Wartungsfenster
     const m = (await pool.query<{ id: string; starts_at: Date; ends_at: Date; message: string; state: string; lock_access: boolean }>(
       `SELECT id, starts_at, ends_at, message, state, lock_access FROM maintenance_windows
@@ -127,28 +139,47 @@ export async function announcementRoutes(app: FastifyInstance, { pool }: { pool:
         ORDER BY starts_at LIMIT 1`)).rows[0];
     return {
       announcement: isActive(a) ? a : null,
+      siteAnnouncements: bySite.filter((x) => isActive(x)),
       maintenance: m ? { id: m.id, startsAt: m.starts_at.toISOString(), endsAt: m.ends_at.toISOString(), message: m.message, active: m.state === 'active', lockAccess: m.lock_access } : null,
       changelogDays: await readChangelogDays(pool),
     };
   });
 
-  app.get('/api/admin/announcement', { preHandler: admin }, async () => {
-    const a = await read(pool);
+  const readFor = async (db: DbClient, siteId: string | null): Promise<Announcement | null> => {
+    if (!siteId) return read(db);
+    const row = (await db.query<{ announcement: Announcement | null }>('SELECT announcement FROM sites WHERE id = $1', [siteId])).rows[0];
+    if (!row) throw notFound();
+    return row.announcement;
+  };
+
+  app.get('/api/admin/announcement', { preHandler: siteAdmin }, async (req) => {
+    const siteId = z.object({ siteId: uuid.optional() }).strict().parse(req.query).siteId ?? null;
+    await assertManages(pool, req, siteId);
+    const a = await readFor(pool, siteId);
     return { announcement: a, active: isActive(a) };
   });
 
-  app.put('/api/admin/announcement', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
-    const body = Body.parse(req.body);
-    const value = JSON.stringify(body.text ? body : { text: '', level: 'info', until: null });
+  app.put('/api/admin/announcement', { preHandler: siteAdmin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const { siteId, ...body } = Body.parse(req.body);
+    await assertManages(pool, req, siteId);
     const a = await withTx(pool, async (c) => {
-      await c.query(
-        `INSERT INTO portal_settings (key, value) VALUES ('announcement', $1)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [value]);
+      let site: string | null = null;
+      if (siteId) {
+        const r = await c.query<{ name: string }>('UPDATE sites SET announcement = $2, updated_at = now() WHERE id = $1 RETURNING name',
+          [siteId, body.text ? JSON.stringify({ ...body, updatedAt: new Date().toISOString() }) : null]);
+        if (!r.rows[0]) throw notFound();
+        site = r.rows[0].name;
+      } else {
+        await c.query(
+          `INSERT INTO portal_settings (key, value) VALUES ('announcement', $1)
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+          [JSON.stringify(body.text ? body : { text: '', level: 'info', until: null })]);
+      }
       await writeAudit(c, req, {
         action: body.text ? 'admin.announcement.update' : 'admin.announcement.clear', entityType: 'settings', entityId: 'announcement',
-        details: body.text ? { level: body.level, until: body.until, length: body.text.length } : {},
+        details: { ...(site ? { site } : {}), ...(body.text ? { level: body.level, until: body.until, length: body.text.length } : {}) },
       });
-      return read(c);
+      return readFor(c, siteId);
     });
     return { announcement: a, active: isActive(a) };
   });

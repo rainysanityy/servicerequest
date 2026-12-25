@@ -1,36 +1,41 @@
-/** Administration → Standorte & UHD-Rechte: Liste der Standorte, Rechte der UHD-Rollen, Zuordnung der Konten. */
-import type { FastifyInstance } from 'fastify';
+/** Administration → Dienststellen & UHD-Rechte: Liste der Dienststellen, Rechte der UHD-Rollen, Zuordnung der Konten. */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { requireRole } from '../auth.js';
+import { mustUser, requireRole } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { PORTAL_GROUPS, type KeycloakAdmin } from '../keycloakAdmin.js';
 import { getLinkAccess } from '../linkAccess.js';
 import { readRights, UhdRightsBody } from '../siteAccess.js';
-import { createSite, MAX_SITES, nameTaken, setUserSites } from '../sites.js';
+import { assertStillAdmin, createSite, MAX_SITES, nameTaken, setUserSites, syncAccess } from '../sites.js';
 import { HttpError, line, notFound, uuid } from '../util.js';
+import { invalidateSchedule } from '../workflow.js';
+import { invalidateAssistant } from './assistant.js';
 
 const IdParam = z.object({ id: uuid }).strict();
 const SubParam = z.object({ sub: z.string().min(1).max(255) }).strict();
 const CreateBody = z.object({ name: line(1, 60) }).strict();
-const UpdateBody = z.object({ name: line(1, 60), active: z.boolean() }).strict();
+const UpdateBody = z.object({ name: line(1, 60), active: z.boolean(), seesAll: z.boolean() }).strict();
 const OrderBody = z.object({ ids: z.array(uuid).min(1).max(MAX_SITES) }).strict();
 const UserSitesBody = z.object({ siteIds: z.array(uuid).max(MAX_SITES) }).strict();
 
-interface UhdAccount { sub: string; name: string; username: string; siteIds: string[] }
+interface StaffAccount { sub: string; name: string; username: string; admin: boolean; siteIds: string[] }
 
-/** UHD-Konten ohne Administration, auch solche, die sich noch nie im Portal angemeldet haben (nur mit Benutzerverwaltung). */
-async function uhdAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<UhdAccount[]> {
-  const known = (await pool.query<{ sub: string; name: string; username: string }>(
-    `SELECT sub, display_name AS name, username FROM user_profiles WHERE 'first-level' = ANY(roles) AND NOT 'admin' = ANY(roles)`)).rows;
+/** UHD- und Admin-Konten, auch solche, die sich noch nie im Portal angemeldet haben (nur mit Benutzerverwaltung). */
+async function staffAccounts(pool: pg.Pool, kc: KeycloakAdmin | null): Promise<StaffAccount[]> {
+  let known = (await pool.query<{ sub: string; name: string; username: string; admin: boolean }>(
+    `SELECT sub, display_name AS name, username, roles && ARRAY['admin','site-admin'] AS admin FROM user_profiles
+      WHERE roles && ARRAY['first-level','admin','site-admin']`)).rows;
   if (kc) {
     try {
       const [uhd, admins] = await Promise.all([kc.groupMemberIds(PORTAL_GROUPS['first-level']), kc.groupMemberIds(PORTAL_GROUPS.admin)]);
+      // Ein Admin-Konto ohne Dienststelle steht im Profil als UHD (effectiveRoles in auth.ts)
+      known = known.map((k) => ({ ...k, admin: k.admin || admins.has(k.sub) }));
       const have = new Set(known.map((k) => k.sub));
-      const missing = [...uhd].filter((id) => !have.has(id) && !admins.has(id)).slice(0, 200);
+      const missing = [...new Set([...uhd, ...admins])].filter((id) => !have.has(id)).slice(0, 200);
       known.push(...(await Promise.all(missing.map((id) => kc.getUser(id)
-        .then((u) => [{ sub: u.id, name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username, username: u.username }])
+        .then((u) => [{ sub: u.id, name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username, username: u.username, admin: admins.has(id) }])
         .catch(() => [])))).flat());
     } catch { /* Keycloak nicht erreichbar: nur die im Portal bekannten Konten */ }
   }
@@ -47,12 +52,13 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
 
   app.get('/api/admin/sites', read, async () => {
     const [sites, accounts, links, open] = await Promise.all([
-      pool.query<{ id: string; name: string; active: boolean; uhd_rights: unknown; tickets: number; open_tickets: number }>(
-        `SELECT s.id, s.name, s.active, s.uhd_rights, count(t.id)::int AS tickets,
+      pool.query<{ id: string; name: string; active: boolean; sees_all: boolean; uhd_rights: unknown; people: number; tickets: number; open_tickets: number }>(
+        `SELECT s.id, s.name, s.active, s.sees_all, s.uhd_rights, count(t.id)::int AS tickets,
+                (SELECT count(*)::int FROM user_profiles p WHERE p.home_site_id = s.id) AS people,
                 (count(t.id) FILTER (WHERE NOT st.is_final))::int AS open_tickets
            FROM sites s LEFT JOIN tickets t ON t.site_id = s.id LEFT JOIN ticket_statuses st ON st.code = t.status
           GROUP BY s.id ORDER BY s.sort_order, lower(s.name)`),
-      uhdAccounts(pool, kc),
+      staffAccounts(pool, kc),
       getLinkAccess(pool),
       pool.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM tickets t JOIN ticket_statuses s ON s.code = t.status WHERE t.site_id IS NULL AND NOT s.is_final`),
@@ -80,11 +86,18 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     return { ok: true };
   });
 
-  /** Ohne wählbaren Standort könnte niemand einen zuständigen UHD angeben. */
+  /** Sicht einer Dienststelle geändert: wirksame Rollen der Konten dort und Zuweisungen nachziehen. */
+  const scopeChanged = async (c: pg.PoolClient, req: FastifyRequest, of: string | string[]) => {
+    const subs = typeof of === 'string' ? (await c.query<{ sub: string }>('SELECT sub FROM user_sites WHERE site_id = $1', [of])).rows.map((r) => r.sub) : of;
+    for (const sub of subs) await syncAccess(c, req, sub);
+    await assertStillAdmin(c, mustUser(req).sub);
+  };
+
+  /** Ohne wählbare Dienststelle könnte niemand einen zuständigen UHD angeben. */
   const keepOneActive = async (c: pg.PoolClient, id: string) => {
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
     const r = await c.query('SELECT 1 FROM sites WHERE active AND id <> $1 LIMIT 1', [id]);
-    if (!r.rowCount) throw new HttpError(422, 'Mindestens ein Standort muss wählbar bleiben', 'last_site');
+    if (!r.rowCount) throw new HttpError(422, 'Mindestens eine Dienststelle muss wählbar bleiben', 'last_site');
   };
 
   app.put('/api/admin/sites/:id', write, async (req) => {
@@ -92,9 +105,10 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     const b = UpdateBody.parse(req.body);
     await withTx(pool, async (c) => {
       if (!b.active) await keepOneActive(c, id);
-      const before = (await c.query<{ name: string; active: boolean }>('SELECT name, active FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      const before = (await c.query<{ name: string; active: boolean; sees_all: boolean }>('SELECT name, active, sees_all FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!before) throw notFound();
-      await c.query('UPDATE sites SET name = $2, active = $3, updated_at = now() WHERE id = $1', [id, b.name, b.active]).catch(nameTaken);
+      await c.query('UPDATE sites SET name = $2, active = $3, sees_all = $4, updated_at = now() WHERE id = $1', [id, b.name, b.active, b.seesAll]).catch(nameTaken);
+      if (before.sees_all !== b.seesAll) await scopeChanged(c, req, id);
       await writeAudit(c, req, { action: 'admin.site.update', entityType: 'site', entityId: id, details: { before, after: b } });
     });
     return { ok: true };
@@ -118,22 +132,28 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       const s = (await c.query<{ name: string }>('SELECT name FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!s) throw notFound();
       if ((await c.query('SELECT 1 FROM tickets WHERE site_id = $1 LIMIT 1', [id])).rowCount) {
-        throw new HttpError(409, 'Zu diesem Standort gibt es Tickets. Nehmen Sie ihn stattdessen aus der Auswahl.', 'site_in_use');
+        throw new HttpError(409, 'Zu dieser Dienststelle gibt es Tickets. Nehmen Sie sie stattdessen aus der Auswahl.', 'site_in_use');
       }
       await keepOneActive(c, id);
+      // Zeiten, Fristen, Lösungen, Vorlagen und Links der Dienststelle gehen mit (ON DELETE CASCADE)
+      const staff = (await c.query<{ sub: string }>('SELECT sub FROM user_sites WHERE site_id = $1', [id])).rows.map((r) => r.sub);
       await c.query('DELETE FROM sites WHERE id = $1', [id]);
+      await scopeChanged(c, req, staff);
       await writeAudit(c, req, { action: 'admin.site.delete', entityType: 'site', entityId: id, details: { name: s.name } });
     });
+    invalidateAssistant();
+    invalidateSchedule();
     return { ok: true };
   });
 
   app.put('/api/admin/uhd-sites/:sub', write, async (req) => {
     const { sub } = SubParam.parse(req.params);
     const { siteIds } = UserSitesBody.parse(req.body);
-    const account = (await uhdAccounts(pool, kc)).find((a) => a.sub === sub);
-    if (!account) throw new HttpError(404, 'Dieses Konto gehört nicht (mehr) zum UHD', 'not_found');
+    const account = (await staffAccounts(pool, kc)).find((a) => a.sub === sub);
+    if (!account) throw new HttpError(404, 'Dieses Konto gehört nicht (mehr) zu UHD oder Administration', 'not_found');
     return withTx(pool, async (c) => {
       const r = await setUserSites(c, req, sub, siteIds);
+      await assertStillAdmin(c, mustUser(req).sub);
       await writeAudit(c, req, { action: 'admin.user.sites', entityType: 'user', entityId: account.username, details: r });
       return r;
     });

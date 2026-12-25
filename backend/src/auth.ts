@@ -4,9 +4,14 @@ import type pg from 'pg';
 import { cleanLine, forbidden, HttpError } from './util.js';
 import { DEFAULT_LOCK_MESSAGE, getAccessLock, isPilotUser } from './accessLock.js';
 import { writeAudit } from './audit.js';
+import type { DbClient } from './db.js';
 
 export const ROLES = ['user', 'first-level', 'admin'] as const;
-export type Role = (typeof ROLES)[number];
+/**
+ * Zusätzlich zu den Keycloak-Rollen vergibt das Portal 'site-admin': Administration einer Dienststelle, die andere nicht
+ * einsehen darf. Solche Konten verlieren hier 'admin', portalweite Routen lehnen sie damit von selbst ab.
+ */
+export type Role = (typeof ROLES)[number] | 'site-admin';
 
 export interface AuthUser {
   sub: string;
@@ -55,7 +60,7 @@ export function remoteJwks(url: string): JWTVerifyGetKey {
 export function extractRoles(payload: JWTPayload): Role[] {
   const realmAccess = payload['realm_access'] as { roles?: unknown } | undefined;
   const raw = Array.isArray(realmAccess?.roles) ? realmAccess.roles : [];
-  const roles = raw.filter((r): r is Role => typeof r === 'string' && (ROLES as readonly string[]).includes(r));
+  const roles = raw.filter((r): r is (typeof ROLES)[number] => typeof r === 'string' && (ROLES as readonly string[]).includes(r));
   // Rollen-Hierarchie: admin ⊃ first-level ⊃ user (Portal-Sicht)
   const set = new Set<Role>(roles);
   if (set.has('admin')) set.add('first-level');
@@ -90,7 +95,8 @@ const PROFILE_SYNC_MS = 5 * 60_000;
 
 async function syncProfile(pool: pg.Pool, user: AuthUser): Promise<void> {
   const now = Date.now();
-  const last = lastProfileSync.get(user.sub);
+  const key = `${user.sub}|${user.roles.join()}`;   // geänderte Rollen sofort übernehmen
+  const last = lastProfileSync.get(key);
   if (last && now - last < PROFILE_SYNC_MS) return;
   await pool.query(
     `INSERT INTO user_profiles (sub, username, display_name, email, roles)
@@ -100,8 +106,27 @@ async function syncProfile(pool: pg.Pool, user: AuthUser): Promise<void> {
            email = EXCLUDED.email, roles = EXCLUDED.roles, last_seen = now()`,
     [user.sub, user.username, user.name, user.email, user.roles],
   );
-  lastProfileSync.set(user.sub, now);
+  lastProfileSync.set(key, now);
   if (lastProfileSync.size > 50_000) lastProfileSync.clear();
+}
+
+/**
+ * Wirksame Rollen eines Admin-Kontos nach seinen Dienststellen (user_sites):
+ *  - eine davon sieht alle ein (sites.sees_all): Administration des ganzen Portals
+ *  - nur andere: Administration dieser Dienststellen
+ *  - keine: UHD-Konto ohne Dienststelle, bis jemand es zuordnet. Ausnahme: Solange noch niemand das ganze Portal
+ *    verwaltet (Neuinstallation, Werksreset), bleibt es bei der vollen Administration, sonst käme niemand hinein.
+ */
+export async function effectiveRoles(db: DbClient, sub: string, roles: Role[]): Promise<Role[]> {
+  if (!roles.includes('admin')) return roles;
+  const { rows } = await db.query<{ sees_all: boolean }>(
+    'SELECT s.sees_all FROM user_sites us JOIN sites s ON s.id = us.site_id WHERE us.sub = $1', [sub]);
+  if (rows.some((r) => r.sees_all)) return roles;
+  if (rows.length) return ['site-admin', 'first-level', 'user'];
+  const other = await db.query(
+    `SELECT 1 FROM user_profiles p JOIN user_sites us ON us.sub = p.sub JOIN sites s ON s.id = us.site_id AND s.sees_all
+      WHERE 'admin' = ANY(p.roles) LIMIT 1`);
+  return other.rowCount ? ['first-level', 'user'] : roles;
 }
 
 /**
@@ -129,6 +154,7 @@ export function registerAuth(app: FastifyInstance, pool: pg.Pool, opts: AuthOpti
       if (err instanceof HttpError && err.statusCode === 503) throw err;
       throw new HttpError(401, 'Ungültiges oder abgelaufenes Token', 'invalid_token');
     }
+    req.user.roles = await effectiveRoles(pool, req.user.sub, req.user.roles);
     if (req.user.roles.length === 0) {
       await writeAudit(pool, req, {
         action: 'auth.denied', entityType: 'route', entityId: req.routeOptions.url ?? req.url, outcome: 'denied',

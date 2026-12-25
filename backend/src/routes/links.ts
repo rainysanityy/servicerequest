@@ -2,13 +2,15 @@
  * Links für Mitarbeitende: gemeinsame Liste mit Kategorien und höchstens einer Ebene Unterkategorien
  * (Aufbau wie die Abteilungs-Links der Admin-Werkbank). Lesen/Bearbeiten je Rolle: siehe linkAccess.ts.
  */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { writeAudit } from '../audit.js';
 import { mustUser, requireRole } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
 import { getLinkAccess, LinkAccessBody, linkLevel, requireLinks } from '../linkAccess.js';
+import { contentSites, contentSql, scopeOf, siteIds } from '../siteAccess.js';
+import { assertSite } from '../sites.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 
 const MAX_LINKS = 500;
@@ -28,6 +30,7 @@ const LinkBody = z.object({
   category_id: uuid.nullable().default(null),
   note: line(0, 200).default(''),
   icon: z.string().regex(/^[a-z0-9_]{0,40}$/).default(''),
+  site_id: uuid.nullable().default(null),   // null = für alle Dienststellen
 }).strict();
 
 const CategoryBody = z.object({
@@ -71,25 +74,49 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
   });
 
   app.get('/api/links', { preHandler: requireLinks(pool, 'read') }, async (req) => {
+    const user = mustUser(req);
+    const scope = await scopeOf(pool, user);
+    const editable = siteIds(scope, 'links', 'write');
+    // UHD und Administration: was ihre Rollen zeigen; Mitarbeitende: die eigene Dienststelle
+    const visible = scope.admin || scope.sites.length ? siteIds(scope, 'links') : await contentSites(pool, user);
     const [level, links, categories] = await Promise.all([
-      linkLevel(pool, mustUser(req)),
-      pool.query('SELECT id, category_id, title, url, note, icon FROM links ORDER BY sort_order, lower(title)'),
+      linkLevel(pool, user),
+      pool.query<{ site_id: string | null }>(
+        `SELECT t.id, t.category_id, t.title, t.url, t.note, t.icon, t.site_id, s.name AS site_name FROM links t LEFT JOIN sites s ON s.id = t.site_id
+          WHERE ${contentSql(1)} ORDER BY t.sort_order, lower(t.title)`, [visible]),
       pool.query('SELECT id, parent_id, name, color FROM link_categories ORDER BY sort_order, lower(name)'),
     ]);
-    return { canEdit: level === 'write', links: links.rows, categories: categories.rows };
+    // editSites: Dienststellen, für die die Person Links pflegt; null = alle und die gemeinsamen
+    return {
+      canEdit: level === 'write', editSites: level === 'write' ? editable : [],
+      links: links.rows.map((l) => ({ ...l, can_edit: level === 'write' && (!editable || (!!l.site_id && editable.includes(l.site_id))) })),
+      categories: categories.rows,
+    };
   });
+
+  /** Eigene Dienststellen darf pflegen, wer dort das Recht hat; Gemeinsames nur, wer es für alle Dienststellen hat. */
+  const assertEditable = async (req: FastifyRequest, ...sites: (string | null)[]) => {
+    const editable = siteIds(await scopeOf(pool, mustUser(req)), 'links', 'write');
+    if (editable && !sites.every((id) => id !== null && editable.includes(id))) {
+      throw new HttpError(403, 'Sie können nur Links Ihrer eigenen Dienststelle pflegen', 'other_site');
+    }
+  };
+  /** Kategorien gelten für alle Dienststellen: anlegen darf jeder mit Bearbeitungsrecht, ändern nur mit dem Recht für alle. */
+  const manage = { ...write, preHandler: [write.preHandler, (req: FastifyRequest) => assertEditable(req, null)] };
 
   /* ------------------------------------------------------------ Links */
   app.post('/api/links', write, async (req, reply) => {
     const b = LinkBody.parse(req.body);
+    await assertEditable(req, b.site_id);
     const id = await change(async (c) => {
+      await assertSite(c, b.site_id);
       await checkCategory(c, b.category_id);
       const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM links')).rows[0]!.n;
       if (n >= MAX_LINKS) throw new HttpError(400, `Höchstens ${MAX_LINKS} Links`, 'too_many');
       const { rows } = await c.query<{ id: string }>(
-        `INSERT INTO links (title, url, category_id, note, icon, sort_order)
-         SELECT $1, $2, $3, $4, $5, coalesce(max(sort_order), 0) + 1 FROM links WHERE category_id IS NOT DISTINCT FROM $3 RETURNING id`,
-        [b.title, b.url, b.category_id, b.note, b.icon]);
+        `INSERT INTO links (title, url, category_id, note, icon, site_id, sort_order)
+         SELECT $1, $2, $3, $4, $5, $6, coalesce(max(sort_order), 0) + 1 FROM links WHERE category_id IS NOT DISTINCT FROM $3 RETURNING id`,
+        [b.title, b.url, b.category_id, b.note, b.icon, b.site_id]);
       await writeAudit(c, req, { action: 'link.create', entityType: 'link', entityId: rows[0]!.id, details: { title: b.title, url: b.url } });
       return rows[0]!.id;
     });
@@ -102,10 +129,12 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
     const b = LinkBody.parse(req.body);
     await change(async (c) => {
       await checkCategory(c, b.category_id);
-      const before = (await c.query<{ title: string; url: string }>('SELECT title, url FROM links WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      const before = (await c.query<{ title: string; url: string; site_id: string | null }>('SELECT title, url, site_id FROM links WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!before) throw notFound();
-      await c.query('UPDATE links SET title = $2, url = $3, category_id = $4, note = $5, icon = $6, updated_at = now() WHERE id = $1',
-        [id, b.title, b.url, b.category_id, b.note, b.icon]);
+      await assertEditable(req, b.site_id, before.site_id);
+      await assertSite(c, b.site_id);
+      await c.query('UPDATE links SET title = $2, url = $3, category_id = $4, note = $5, icon = $6, site_id = $7, updated_at = now() WHERE id = $1',
+        [id, b.title, b.url, b.category_id, b.note, b.icon, b.site_id]);
       await writeAudit(c, req, { action: 'link.update', entityType: 'link', entityId: id, details: { title: b.title, url: b.url, before } });
     });
     return { ok: true };
@@ -114,8 +143,9 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
   app.post('/api/links/:id/delete', write, async (req) => {
     const { id } = IdParams.parse(req.params);
     await change(async (c) => {
-      const { rows } = await c.query<{ title: string; url: string }>('DELETE FROM links WHERE id = $1 RETURNING title, url', [id]);
+      const { rows } = await c.query<{ title: string; url: string; site_id: string | null }>('DELETE FROM links WHERE id = $1 RETURNING title, url, site_id', [id]);
       if (!rows[0]) throw notFound();
+      await assertEditable(req, rows[0].site_id);
       await writeAudit(c, req, { action: 'link.delete', entityType: 'link', entityId: id, details: rows[0] });
     });
     return { ok: true };
@@ -140,7 +170,7 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
   });
 
   /** Reihenfolge einer Ebene: IDs in neuer Reihenfolge */
-  app.put('/api/links/categories/order', write, async (req) => {
+  app.put('/api/links/categories/order', manage, async (req) => {
     const { ids } = z.object({ ids: z.array(uuid).min(1).max(MAX_CATEGORIES) }).strict().parse(req.body);
     await change(async (c) => {
       await c.query(
@@ -151,7 +181,7 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
     return { ok: true };
   });
 
-  app.put('/api/links/categories/:id', write, async (req) => {
+  app.put('/api/links/categories/:id', manage, async (req) => {
     const { id } = IdParams.parse(req.params);
     const b = CategoryBody.parse(req.body);
     await change(async (c) => {
@@ -169,7 +199,7 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
   });
 
   /** Löscht nie einen Link: Links wandern in die Oberkategorie bzw. nach „Ohne Kategorie“ (ON DELETE SET NULL). */
-  app.post('/api/links/categories/:id/delete', write, async (req) => {
+  app.post('/api/links/categories/:id/delete', manage, async (req) => {
     const { id } = IdParams.parse(req.params);
     await change(async (c) => {
       const cat = (await c.query<{ name: string; parent_id: string | null }>('SELECT name, parent_id FROM link_categories WHERE id = $1', [id])).rows[0];
@@ -181,7 +211,7 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
     return { ok: true };
   });
 
-  /* ------------------------------------------------------------ Sicht der Mitarbeitenden (UHD: Rechte je Standort) */
+  /* ------------------------------------------------------------ Sicht der Mitarbeitenden (UHD: Rechte je Dienststelle) */
   app.get('/api/admin/links-access', { preHandler: admin }, async () => getLinkAccess(pool));
 
   app.put('/api/admin/links-access', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {

@@ -1,6 +1,7 @@
-/** Standorte: Anlegen, Zuordnung der Konten und was daran hängt. Zugriffsregel und Rechte: siteAccess.ts. */
+/** Dienststellen: Anlegen, Zuordnung der Konten und was daran hängt. Zugriffsregel und Rechte: siteAccess.ts. */
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
+import { effectiveRoles, type Role } from './auth.js';
 import { writeAudit } from './audit.js';
 import type { DbClient } from './db.js';
 import { addEvent } from './ticketService.js';
@@ -9,40 +10,56 @@ import { conflict, HttpError } from './util.js';
 export const MAX_SITES = 50;
 
 export const nameTaken = (err: unknown): never => {
-  if ((err as { code?: string }).code === '23505') throw conflict('Einen Standort mit diesem Namen gibt es schon.');
+  if ((err as { code?: string }).code === '23505') throw conflict('Eine Dienststelle mit diesem Namen gibt es schon.');
   throw err;
 };
 
 /**
- * Legt einen Standort mit allem an, was dazugehört. Warteschlange und Auswahl beim Antrag ergeben sich aus dem Eintrag,
- * die UHD-Rolle aus dem Vorgabewert von sites.uhd_rights. Weitere Bestandteile je Standort (z. B. ein eigenes Lager)
+ * Legt eine Dienststelle mit allem an, was dazugehört. Warteschlange und Auswahl beim Antrag ergeben sich aus dem Eintrag,
+ * die UHD-Rolle aus dem Vorgabewert von sites.uhd_rights. Weitere Bestandteile je Dienststelle (z. B. ein eigenes Lager)
  * gehören ebenfalls hierher, damit sie in derselben Transaktion entstehen.
  */
 export async function createSite(c: pg.PoolClient, req: FastifyRequest, name: string): Promise<string> {
   await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
   const n = (await c.query<{ n: number }>('SELECT count(*)::int AS n FROM sites')).rows[0]!.n;
-  if (n >= MAX_SITES) throw new HttpError(400, `Höchstens ${MAX_SITES} Standorte`, 'too_many');
+  if (n >= MAX_SITES) throw new HttpError(400, `Höchstens ${MAX_SITES} Dienststellen`, 'too_many');
+  const first = (await c.query<{ id: string }>('SELECT id FROM sites ORDER BY sort_order, lower(name) LIMIT 1')).rows[0]?.id ?? null;
   const { rows } = await c.query<{ id: string }>(
-    'INSERT INTO sites (name, sort_order) SELECT $1, coalesce(max(sort_order), 0) + 1 FROM sites RETURNING id', [name]).catch(nameTaken);
+    `INSERT INTO sites (name, sort_order, holidays)
+     SELECT $1, coalesce(max(sort_order), 0) + 1, coalesce((SELECT holidays FROM sites WHERE id = $2), TRUE) FROM sites RETURNING id`,
+    [name, first]).catch(nameTaken);
   const id = rows[0]!.id;
+  // Servicezeiten, Schließtage und Fristen der ersten Dienststelle als Startwerte
+  await c.query(`INSERT INTO service_hour_ranges (site_id, weekday, open_time, close_time)
+                 SELECT $1, weekday, open_time, close_time FROM service_hour_ranges WHERE site_id = $2`, [id, first]);
+  await c.query('INSERT INTO service_closures (site_id, day, label) SELECT $1, day, label FROM service_closures WHERE site_id = $2', [id, first]);
+  await c.query(`INSERT INTO sla_policies (site_id, priority, name, response_minutes, resolution_minutes, business_hours_only)
+                 SELECT $1, priority, name, response_minutes, resolution_minutes, business_hours_only FROM sla_policies WHERE site_id = $2`, [id, first]);
   await writeAudit(c, req, { action: 'admin.site.create', entityType: 'site', entityId: id, details: { name } });
   return id;
 }
 
-/** Standort eines neuen Tickets prüfen. Bei genau einem wählbaren Standort ist keine Angabe nötig. */
+/** Dienststelle eines Eintrags (Lösung, Vorlage, Link) prüfen; null = für alle. */
+export async function assertSite(c: DbClient, id: string | null): Promise<void> {
+  if (id && !(await c.query('SELECT 1 FROM sites WHERE id = $1', [id])).rowCount) {
+    throw new HttpError(422, 'Diese Dienststelle gibt es nicht (mehr). Bitte neu laden.', 'invalid_site');
+  }
+}
+
+/** Dienststelle eines neuen Tickets prüfen. Bei genau einer wählbaren Dienststelle ist keine Angabe nötig. */
 export async function siteForNewTicket(c: DbClient, siteId: string | undefined): Promise<string | null> {
   const { rows } = await c.query<{ id: string }>('SELECT id FROM sites WHERE active');
   if (!siteId) {
-    if (rows.length > 1) throw new HttpError(422, 'Bitte wählen Sie den Standort', 'site_required');
+    if (rows.length > 1) throw new HttpError(422, 'Bitte wählen Sie die Dienststelle', 'site_required');
     return rows[0]?.id ?? null;
   }
-  if (!rows.some((s) => s.id === siteId)) throw new HttpError(422, 'Dieser Standort steht nicht mehr zur Auswahl. Bitte neu laden.', 'invalid_site');
+  if (!rows.some((s) => s.id === siteId)) throw new HttpError(422, 'Diese Dienststelle steht nicht mehr zur Auswahl. Bitte neu laden.', 'invalid_site');
   return siteId;
 }
 
 /**
  * Hebt Zuweisungen offener Tickets auf, die die bearbeitende Person nicht mehr sieht (Ticket weitergegeben bzw.
- * Person aus dem Standort genommen). Sonst bliebe das Ticket unbemerkt bei jemandem ohne Zugriff liegen.
+ * Person aus der Dienststelle genommen). Sonst bliebe das Ticket unbemerkt bei jemandem ohne Zugriff liegen.
  */
 export async function unassignHidden(c: pg.PoolClient, req: FastifyRequest, of: { ticketId: string } | { sub: string }): Promise<number> {
   const [col, value] = 'ticketId' in of ? ['t.id::text', of.ticketId] : ['t.assignee_sub', of.sub];
@@ -56,11 +73,30 @@ export async function unassignHidden(c: pg.PoolClient, req: FastifyRequest, of: 
   return rows.length;
 }
 
-/** Ersetzt die Standorte eines Kontos. */
+/**
+ * Nach Änderungen an Dienststellen oder Zuordnungen: Die handelnde Person muss das Portal weiter ganz verwalten dürfen.
+ * So bleibt immer mindestens ein solches Konto übrig.
+ */
+export async function assertStillAdmin(c: DbClient, sub: string): Promise<void> {
+  if (!(await effectiveRoles(c, sub, ['admin', 'first-level', 'user'])).includes('admin')) {
+    throw new HttpError(422, 'Damit würden Sie sich selbst den Zugriff auf das ganze Portal nehmen. Ordnen Sie sich zuerst einer Dienststelle zu, die alle anderen einsieht.', 'self_lockout');
+  }
+}
+
+/** Zieht nach, was an den Dienststellen eines Kontos hängt: wirksame Rolle im Profil und Zuweisungen offener Tickets. */
+export async function syncAccess(c: pg.PoolClient, req: FastifyRequest, sub: string): Promise<number> {
+  const p = (await c.query<{ roles: Role[] }>('SELECT roles FROM user_profiles WHERE sub = $1', [sub])).rows[0];
+  if (p?.roles.some((r) => r === 'admin' || r === 'site-admin')) {
+    await c.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1', [sub, await effectiveRoles(c, sub, ['admin', 'first-level', 'user'])]);
+  }
+  return unassignHidden(c, req, { sub });
+}
+
+/** Ersetzt die Dienststellen eines Kontos. */
 export async function setUserSites(c: pg.PoolClient, req: FastifyRequest, sub: string, ids: string[]): Promise<{ sites: string[]; unassigned: number }> {
   const { rows } = await c.query<{ id: string; name: string }>('SELECT id, name FROM sites WHERE id = ANY($1::uuid[]) ORDER BY sort_order', [ids]);
-  if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Einen der Standorte gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
+  if (rows.length !== new Set(ids).size) throw new HttpError(422, 'Eine der Dienststellen gibt es nicht mehr. Bitte neu laden.', 'invalid_site');
   await c.query('DELETE FROM user_sites WHERE sub = $1 AND NOT site_id = ANY($2::uuid[])', [sub, ids]);
   await c.query('INSERT INTO user_sites (sub, site_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [sub, ids]);
-  return { sites: rows.map((r) => r.name), unassigned: await unassignHidden(c, req, { sub }) };
+  return { sites: rows.map((r) => r.name), unassigned: await syncAccess(c, req, sub) };
 }
