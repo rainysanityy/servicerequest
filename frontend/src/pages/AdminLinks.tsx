@@ -20,7 +20,7 @@ export function LinksAccessAdmin() {
   useEffect(() => { if (cur.data) setV(cur.data); }, [cur.data]);
   const dirty = !!v && !!cur.data && (v.user !== cur.data.user || v['first-level'] !== cur.data['first-level']);
   return (
-    <section className="card stack" aria-label="Rechte auf die Seite Links">
+    <section className="card stack admin-narrow" aria-label="Rechte auf die Seite Links">
       <p className="body-m muted mt-0">Gilt für die Seite <Link to="/links">Links</Link>. Änderungen wirken sofort und stehen im Audit-Log; der Menüpunkt erscheint oder verschwindet bei den Betroffenen nach dem Neuladen.</p>
       <ErrorBanner error={cur.error ?? s.error} />
       {cur.loading && !v ? <ListSkeleton rows={2} /> : null}

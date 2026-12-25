@@ -75,7 +75,7 @@ export function SecurityAdmin() {
         </div>
       ) : null}
 
-      {audit.loading && !audit.data ? <ListSkeleton rows={6} /> : groups.map(([cat, list]) => (
+      {audit.loading && !audit.data ? <ListSkeleton rows={6} /> : <div className="audit-groups">{groups.map(([cat, list]) => (
         <section key={cat} className="card stack" aria-label={cat}>
           <h3 className="title-l">{cat}</h3>
           <ul className="audit-list">
@@ -91,7 +91,7 @@ export function SecurityAdmin() {
             ))}
           </ul>
         </section>
-      ))}
+      ))}</div>}
       {audit.data && groups.length === 0 ? <div className="card"><p>Keine Abweichungen.</p></div> : null}
 
       <p className="body-s muted">
