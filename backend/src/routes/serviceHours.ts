@@ -12,10 +12,11 @@ import { invalidateSchedule } from '../workflow.js';
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit im Format HH:MM');
 const Range = z.object({ open: time, close: time }).strict();
+export const SitePhone = z.string().trim().max(60).regex(/^[0-9+ /().,;:A-Za-zÄÖÜäöüß-]*$/, 'Telefonnummer enthält ungültige Zeichen').default('');
 const Body = z.object({
   siteId: uuid,
   /** Service Desk dieser Dienststelle; leer = Nummer aus der Installation */
-  phone: z.string().trim().max(60).regex(/^[0-9+ /().,;:A-Za-zÄÖÜäöüß-]*$/, 'Telefonnummer enthält ungültige Zeichen').default(''),
+  phone: SitePhone,
   days: z.array(z.object({
     weekday: z.number().int().min(1).max(7),
     ranges: z.array(Range).max(4),           // z. B. vormittags und nachmittags (Mittagspause)

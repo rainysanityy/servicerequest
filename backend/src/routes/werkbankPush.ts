@@ -1,5 +1,6 @@
 /**
- * Empfang des TLS-Zertifikats, das die Admin-Werkbank aus ihrem Tresor ausrollt (Push; Standard: AUS).
+ * Was die Admin-Werkbank ans Portal schickt (Push; Standard: AUS): das TLS-Zertifikat aus ihrem Tresor und Dienststellen
+ * mit eigenem Ticketsystem, die dort in einem Schritt angelegt, umbenannt oder wieder ohne Ticketsystem geführt werden.
  *
  * Eingeschaltet mit WERKBANK_PUSH_CLIENT_ID (scripts/werkbank-kopplung.sh setzt „werkbank-admin-api“):
  *  - Anmeldung nur mit Client-Credentials-Token dieses Keycloak-Clients (gleicher Realm, Signatur + Issuer + azp geprüft)
@@ -8,6 +9,10 @@
  *  - Ablage im Volume „tls“; der Proxy prüft mit nginx -t und lädt neu (bei Fehlern bleibt das bisherige Zertifikat)
  * Die Werkbank prüft danach selbst per TLS-Handshake, ob das neue Zertifikat ausgeliefert wird.
  * Schlüssel und Zertifikat stehen nie im Protokoll.
+ *
+ * Dienststellen: Die Werkbank vergibt die Kennung, damit eine Wiederholung nach verlorener Antwort nichts doppelt anlegt.
+ * Konten, Rechte und die Einsicht in andere Dienststellen ändert nur das Portal. Dienststellen, die alle anderen einsehen,
+ * lassen sich von der Werkbank aus nicht löschen (daran hängen die Admins des ganzen Portals).
  */
 import { BlockList, isIPv4, isIPv6 } from 'node:net';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
@@ -17,7 +22,12 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { writeAudit } from '../audit.js';
 import { checkServerCertificate } from '../pkcs12.js';
-import { HttpError } from '../util.js';
+import { withTx } from '../db.js';
+import { createSite, deleteSite, keepOneActive, nameTaken, syncAccess } from '../sites.js';
+import { conflict, HttpError, line, notFound, uuid } from '../util.js';
+import { invalidateSchedule } from '../workflow.js';
+import { invalidateAssistant } from './assistant.js';
+import { SitePhone } from './serviceHours.js';
 import { installTlsFiles } from './tls.js';
 
 export interface WerkbankPushOptions {
@@ -29,6 +39,8 @@ export interface WerkbankPushOptions {
   jwks: JWTVerifyGetKey;
   dir: string;
   hostname: string | null;
+  /** Danach die Liste der Dienststellen an die Werkbank schicken */
+  sendSites: () => Promise<void>;
 }
 
 export const PUSH_PREFIX = '/api/integration/werkbank/';
@@ -38,6 +50,13 @@ const Body = z.object({
   keyPem: z.string().min(100).max(16 * 1024),
   sha256: z.string().max(100).optional(),
 }).strict();
+
+/** Wer in der Werkbank gespeichert hat (Anmeldename), nur fürs Protokoll */
+const Actor = z.string().trim().min(1).max(120);
+const SiteId = z.object({ id: uuid }).strict();
+/** startValues: Servicezeiten und SLA-Fristen der ersten Dienststelle gelten ohne weitere Prüfung */
+const SiteCreate = z.object({ id: uuid, name: line(1, 60), active: z.boolean(), phone: SitePhone, startValues: z.boolean().default(false), actor: Actor }).strict();
+const SiteUpdate = z.object({ name: line(1, 60), active: z.boolean(), actor: Actor }).strict();
 
 export function parseCidrs(list: string): BlockList | null {
   const parts = list.split(',').map((s) => s.trim()).filter(Boolean);
@@ -55,11 +74,11 @@ export function parseCidrs(list: string): BlockList | null {
 export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOptions): Promise<void> {
   const allow = parseCidrs(o.allowCidr);
 
-  const authenticate = async (req: FastifyRequest): Promise<string> => {
+  const authenticate = async (req: FastifyRequest, deny = { action: 'admin.tls.push', entityType: 'tls' }): Promise<string> => {
     if (!o.clientId) throw new HttpError(404, 'Nicht gefunden', 'not_found');
     const ip = req.ip.replace(/^::ffff:/, '');
     if (allow && !allow.check(ip, isIPv4(ip) ? 'ipv4' : 'ipv6')) {
-      await writeAudit(o.pool, req, { action: 'admin.tls.push', entityType: 'tls', outcome: 'denied', details: { reason: 'ip', ip } });
+      await writeAudit(o.pool, req, { ...deny, outcome: 'denied', details: { reason: 'ip', ip } });
       req.log.warn({ ip, allow: o.allowCidr }, 'werkbank push rejected: ip not allowed');
       // Nach außen nur die gesehene Adresse (kennt die Gegenseite ohnehin; hilft bei NAT/Port-Weiterleitung).
       // Das erlaubte Netz steht im Protokoll und im Audit-Log, nicht in der Antwort.
@@ -75,7 +94,7 @@ export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOp
     } catch (err) {
       const why = (err as Error).message;
       req.log.warn({ err: why, issuer: o.issuer, clientId: o.clientId }, 'werkbank push rejected: token');
-      await writeAudit(o.pool, req, { action: 'admin.tls.push', entityType: 'tls', outcome: 'denied', details: { reason: 'token', why: why.slice(0, 200) } });
+      await writeAudit(o.pool, req, { ...deny, outcome: 'denied', details: { reason: 'token', why: why.slice(0, 200) } });
       // Grund, erwarteter Client und Aussteller stehen im Protokoll und im Audit-Log, nicht in der Antwort
       throw new HttpError(401, 'Token der Werkbank abgelehnt – Einzelheiten im Protokoll des Portals', 'push_token');
     }
@@ -100,5 +119,64 @@ export async function werkbankPushRoutes(app: FastifyInstance, o: WerkbankPushOp
     await writeAudit(o.pool, req, { action: 'admin.tls.install', entityType: 'tls', entityId: result.info.fingerprint256.slice(0, 59),
       details: { source: 'werkbank-push', actor, subject: result.info.subject, issuer: result.info.issuer, validTo: result.info.validTo, warnings: result.warnings.length } });
     return { ok: true, fingerprint256: result.info.fingerprint256, warnings: result.warnings };
+  });
+
+  const sites = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
+  const siteAuth = (req: FastifyRequest) => authenticate(req, { action: 'admin.site.push', entityType: 'site' });
+
+  app.post(`${PUSH_PREFIX}sites`, sites, async (req, reply) => {
+    await siteAuth(req);
+    const b = SiteCreate.parse(req.body);
+    await withTx(o.pool, async (c) => {
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
+      const have = (await c.query<{ name: string }>('SELECT name FROM sites WHERE id = $1', [b.id])).rows[0];
+      if (have) {
+        if (have.name !== b.name) throw conflict('Diese Dienststelle gibt es im Portal schon unter einem anderen Namen.');
+        return;
+      }
+      await createSite(c, req, b.name, { id: b.id, actor: b.actor });
+      await c.query('UPDATE sites SET active = $2, phone = $3, hours_checked = $4, sla_checked = $4 WHERE id = $1', [b.id, b.active, b.phone, b.startValues]);
+    });
+    void o.sendSites();
+    reply.code(201);
+    return { id: b.id };
+  });
+
+  app.post(`${PUSH_PREFIX}sites/:id`, sites, async (req) => {
+    await siteAuth(req);
+    const { id } = SiteId.parse(req.params);
+    const b = SiteUpdate.parse(req.body);
+    await withTx(o.pool, async (c) => {
+      if (!b.active) await keepOneActive(c, id);
+      const before = (await c.query<{ name: string; active: boolean }>('SELECT name, active FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      if (!before) throw notFound();
+      await c.query('UPDATE sites SET name = $2, active = $3, updated_at = now() WHERE id = $1', [id, b.name, b.active]).catch(nameTaken);
+      await writeAudit(c, req, { action: 'admin.site.update', entityType: 'site', entityId: id,
+        details: { source: 'werkbank', actor: b.actor, before, after: { name: b.name, active: b.active } } });
+    });
+    void o.sendSites();
+    return { ok: true };
+  });
+
+  app.post(`${PUSH_PREFIX}sites/:id/delete`, sites, async (req) => {
+    await siteAuth(req);
+    const { id } = SiteId.parse(req.params);
+    const { actor } = z.object({ actor: Actor }).strict().parse(req.body);
+    const gone = await withTx(o.pool, async (c) => {
+      const s = (await c.query<{ sees_all: boolean }>('SELECT sees_all FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      // Schon gelöscht (z. B. im Portal oder Antwort verloren): Ziel erreicht
+      if (!s) return true;
+      if (s.sees_all) throw new HttpError(409, 'Diese Dienststelle sieht im Portal alle anderen ein. Löschen lässt sie sich nur dort.', 'site_sees_all');
+      const { name, staff } = await deleteSite(c, id);
+      for (const sub of staff) await syncAccess(c, req, sub);
+      await writeAudit(c, req, { action: 'admin.site.delete', entityType: 'site', entityId: id, details: { name, source: 'werkbank', actor } });
+      return false;
+    });
+    if (!gone) {
+      invalidateAssistant();
+      invalidateSchedule();
+      void o.sendSites();
+    }
+    return { ok: true };
   });
 }

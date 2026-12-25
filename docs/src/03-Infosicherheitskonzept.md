@@ -73,7 +73,7 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | Grafana | Backend | HTTP (Netz `app`), `GET /api/grafana/userinfo` | Token des Clients `grafana` (Signatur, Issuer, `azp`), 60 Anfragen/min; das Portal entscheidet über die Grafana-Rolle |
 | Grafana | Portal-DB | PostgreSQL (Netz `data`) | Rolle `portal_grafana`, nur `SELECT` auf drei anonymisierte Sichten |
 | Backend | Admin-Werkbank (nur bei eingeschalteter Kopplung) | HTTPS, `/api/integration/*` | feste Basis-URL aus `.env`, Prüfung gegen die interne CA, Client-Credentials (`servicerequest-werkbank`), Client-Secret als Datei; die Werkbank lässt nur die IP des Portal-Servers zu |
-| Admin-Werkbank | Backend über den Proxy (nur bei eingeschaltetem Empfang) | HTTPS, `POST /api/integration/werkbank/tls` | Keycloak-Token des Clients `werkbank-admin-api` (Signatur, Issuer, `azp`), optional nur von `WERKBANK_PUSH_ALLOW_CIDR`, höchstens 160 KB, 10 Anfragen/min; ohne Einstellung 404 |
+| Admin-Werkbank | Backend über den Proxy (nur bei eingeschaltetem Empfang) | HTTPS, `POST /api/integration/werkbank/tls` und `…/sites` (Dienststellen anlegen, ändern, ohne Tickets löschen; Audit-Eintrag mit Anmeldename aus der Werkbank) | Keycloak-Token des Clients `werkbank-admin-api` (Signatur, Issuer, `azp`), optional nur von `WERKBANK_PUSH_ALLOW_CIDR`, höchstens 160 KB, 10 Anfragen/min; ohne Einstellung 404 |
 | Server | Zentraler Log-Server (sofern eingerichtet) | Syslog über TLS, Port 6514 | gegenseitige Zertifikatsprüfung, eigene Log-CA, Puffer bis 1 GB bei Ausfall |
 | Admin-Arbeitsplatz | Server | SSH 22 | Public Key, TR-02102-4, Rate-Limit; optional nur Admin-Netz (`ADMIN_CIDR`) |
 
