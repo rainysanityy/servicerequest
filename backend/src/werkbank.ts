@@ -2,6 +2,7 @@
  * Kopplung mit der Admin-Werkbank (standardmäßig AUS: ohne WERKBANK_URL ist alles abgeschaltet).
  *
  *  - Lager: Bestand lesen (Hinweis für den UHD), Gerät oder Menge mit Ticketnummer ausbuchen.
+ *  - Fehlzeiten: Tage, an denen jemand nicht vor Ort ist, für die Terminbuchung beim UHD (absences.ts).
  *  - TLS: Das Portal holt das ihm in der Werkbank zugewiesene Zertifikat ab (Pull) und installiert es
  *    über dieselbe Ablage wie der manuelle Upload (Volume "tls", Proxy prüft mit nginx -t und lädt neu).
  *
@@ -100,9 +101,13 @@ export class WerkbankClient {
     if (sub) q.set('sub', sub);
     return this.call<{ ticket: IssuedTicketLine[]; person: IssuedPersonLine[] }>('GET', `/api/integration/stock/issued?${q.toString()}`);
   }
+  /** Tage, an denen jemand nicht vor Ort ist (für die Terminbuchung); die Werkbank nennt weder Art noch Grund */
+  absences(from: string, to: string) { return this.call<AbsenceEntry[]>('GET', `/api/integration/absences?${new URLSearchParams({ from, to }).toString()}`); }
   certMeta(target: string) { return this.call<{ sha256: string | null; notAfter: string | null; name: string }>('GET', `/api/integration/certs/${encodeURIComponent(target)}`); }
   certFetch(target: string) { return this.call<{ sha256: string; certPem: string; keyPem: string }>('POST', `/api/integration/certs/${encodeURIComponent(target)}/fetch`, {}); }
 }
 
+/** sub = Keycloak-Konto; der Name steht nur bei Einträgen ohne Konto */
+export interface AbsenceEntry { sub: string | null; name: string; from: string; to: string }
 export interface IssuedTicketLine { created_at: string; kind: 'out' | 'return'; article_name: string; serial_no: string; quantity: number; person: string; status_now: string | null; still_out: boolean | null }
 export interface IssuedPersonLine { type: 'device' | 'transponder'; article_name: string; manufacturer: string; serial_no: string; since: string | null; ticket: string }

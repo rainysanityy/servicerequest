@@ -65,7 +65,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
       window.dispatchEvent(new CustomEvent('srp:portal-locked', { detail: data.message ?? '' }));
     }
     // Bereich inzwischen abgeschaltet? ModulesProvider fragt den Stand neu ab.
-    if (res.status === 404 && /^\/api\/(fleet|rooms)\b/.test(path)) window.dispatchEvent(new Event('srp:modules'));
+    if (res.status === 404 && /^\/api\/(fleet|rooms|appointments)\b/.test(path)) window.dispatchEvent(new Event('srp:modules'));
     throw new ApiError(res.status, data.message ?? `Fehler ${res.status}`, data.issues ?? [], data.error ?? null);
   }
   if (res.status === 204) return undefined as T;

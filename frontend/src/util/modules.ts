@@ -24,6 +24,12 @@ export const AREAS: Area[] = [
     keywords: 'raum räume besprechungsraum besprechung meeting konferenz sitzung schulung buchen reservieren',
     managed: { text: 'Wer einen Raum verwaltet, legen Sie bei jedem Raum einzeln fest.', to: '/raeume/verwalten', label: 'Räume verwalten' },
   },
+  {
+    id: 'appointments', title: 'Terminbuchung', icon: 'calendar', to: '/termine', tone: 'tone-secondary',
+    desc: 'Einen Termin vor Ort beim User-Help-Desk buchen.',
+    keywords: 'termin uhd help desk helpdesk support vor ort sprechstunde abholen abgeben vorbeikommen buchen reservieren',
+    managed: { text: 'UHD und Administration sehen alle Termine und sperren Zeiten. Dauer, Vorlauf und Personen stellen Sie in der Terminbuchung ein.', to: '/termine/einstellungen', label: 'Termine einstellen' },
+  },
 ];
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */

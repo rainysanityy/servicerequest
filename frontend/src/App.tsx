@@ -20,6 +20,7 @@ const Links = lazy(() => import('./pages/Links'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 const Fleet = lazy(() => import('./pages/fleet/Fleet'));
 const Rooms = lazy(() => import('./pages/Rooms'));
+const Appointments = lazy(() => import('./pages/Appointments'));
 const PrivacyPage = lazy(() => import('./components/Privacy').then((m) => ({ default: m.PrivacyPage })));
 
 function Forbidden() {
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<TicketDetail />} />
           <Route path="/links" element={<Links />} />
           <Route path="/fahrzeuge/*" element={<IfModule id="fleet"><Fleet /></IfModule>} />
+          <Route path="/termine/*" element={<IfModule id="appointments"><Appointments /></IfModule>} />
           <Route path="/raeume/*" element={<IfModule id="rooms"><Rooms /></IfModule>} />
           <Route path="/statistik" element={<Statistics />} />
           <Route path="/support" element={<RequireRole roles={['first-level', 'admin']}><SupportQueue /></RequireRole>} />

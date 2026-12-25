@@ -21,7 +21,9 @@ const ROLE = { anna: 'user', ben: 'user', kim: 'user', uhd: 'first-level', admin
 type Who = keyof typeof ROLE;
 const SUB = Object.fromEntries(Object.keys(ROLE).map((w) => [w, randomUUID()])) as Record<Who, string>;
 const sub = (w: Who) => SUB[w];
-const states = (fleet: string, rooms: string) => ({ fleet: { level: fleet, sidebar: fleet !== 'off' }, rooms: { level: rooms, sidebar: rooms !== 'off' } });
+const states = (fleet: string, rooms: string, appointments = 'use') => ({
+  fleet: { level: fleet, sidebar: fleet !== 'off' }, rooms: { level: rooms, sidebar: rooms !== 'off' }, appointments: { level: appointments, sidebar: true },
+});
 const HOUR = 3_600_000;
 /** volle Stunden ab jetzt */
 const at = (hours: number) => new Date(Math.ceil(Date.now() / HOUR) * HOUR + hours * HOUR).toISOString();
@@ -82,8 +84,8 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
 
   it('Zuständige bestimmt nur die Administration; der UHD hat keine Sonderrechte', async () => {
     expect((await call('kim', 'GET', '/api/modules')).body).toEqual(states('manage', 'use'));
-    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual(states('use', 'use'));
-    expect((await call('admin', 'GET', '/api/me')).body['modules']).toEqual(states('manage', 'manage'));
+    expect((await call('uhd', 'GET', '/api/modules')).body).toEqual(states('use', 'use', 'manage'));
+    expect((await call('admin', 'GET', '/api/me')).body['modules']).toEqual(states('manage', 'manage', 'manage'));
     for (const w of ['anna', 'kim', 'uhd'] as const) {
       expect((await call(w, 'GET', '/api/admin/modules')).status).toBe(403);
       expect((await call(w, 'PUT', '/api/admin/modules/fleet', { enabled: false })).status).toBe(403);
@@ -246,8 +248,8 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
         ['GET', `/api/fleet/files/${id}`], ['POST', '/api/fleet/vehicles'], ['POST', `/api/fleet/trips/${id}/cancel`],
         ['GET', `/api/rooms?from=${at(1)}&to=${at(2)}`], ['GET', '/api/rooms/mine'], ['GET', '/api/rooms/requests'], ['POST', '/api/rooms/bookings'], ['POST', '/api/rooms/list'],
       ] as const) expect((await call(w, method, url, method === 'POST' ? {} : undefined)).status, `${w} ${method} ${url}`).toBe(404);
-      expect((await call(w, 'GET', '/api/me')).body['modules']).toEqual(states('off', 'off'));
-      expect((await call(w, 'GET', '/api/tickets/summary')).body['modules']).toEqual(states('off', 'off'));
+      expect((await call(w, 'GET', '/api/me')).body['modules']).toEqual(states('off', 'off', w === 'admin' || w === 'uhd' ? 'manage' : 'use'));
+      expect((await call(w, 'GET', '/api/tickets/summary')).body['modules']).toEqual(states('off', 'off', w === 'admin' || w === 'uhd' ? 'manage' : 'use'));
       expect((await bell(w)).filter((n) => /^(fleet|rooms)_/.test(n.kind))).toEqual([]);
     }
     expect(await unread()).toBeLessThan(before);

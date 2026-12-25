@@ -35,6 +35,8 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Räume verwalten | nur zugewiesene Räume | nur zugewiesene Räume | ✓ |
 | Räume anlegen und Personen zuweisen | – | – | ✓ |
 | Fahrzeugbuchung und Raumbuchung ein- und ausschalten, Zusatzrolle vergeben | – | – | ✓ |
+| Termine beim UHD ansehen und absagen, Zeiten sperren | – | ✓ | ✓ |
+| Terminbuchung einstellen, ein- und ausschalten | – | – | ✓ |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
@@ -253,6 +255,22 @@ Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fes
 - **Nur Administration:** Räume anlegen und löschen, Personen im Feld *Verwaltet von* zuweisen. Zuweisungen wirken sofort und stehen im Audit-Log (`rooms.room.managers`).
 - Serientermine gibt es nicht.
 
+## Termine beim UHD
+
+Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dürfen UHD und Administration, eine Zusatzrolle gibt es nicht.
+
+**Wann ist eine Zeit frei?** Wenn sie in den Servicezeiten liegt, kein Feier- oder Schließtag ist, nicht gesperrt ist, der Vorlauf eingehalten wird und noch jemand vom UHD da und nicht verplant ist. Mitarbeitende sehen nur *frei* oder *nicht buchbar*. Den Grund, Namen und Fehlzeiten schickt der Server nicht an ihren Browser, und auch die Fehlermeldung ist immer dieselbe.
+
+- **Kalender des UHD:** alle Termine der Woche mit Person und Anliegen, dazu je Tag, wie viele Personen da sind. Wer fehlt, steht nur in der Werkbank.
+- **Auf der Support-Seite** stehen oben die nächsten sechs Termine der kommenden 14 Tage (am Handy zum Wischen). Ein Klick öffnet den Termin mit Bemerkung und *Absagen*. Die Anzeige bleibt, wenn nur der Menüpunkt *Terminbuchung* ausgeblendet ist, und verschwindet, wenn die Terminbuchung ausgeschaltet ist.
+- **Zeit sperren:** für einzelne Stunden oder Tage, z. B. eine Teamrunde. Die Notiz sieht nur der UHD. Schon gebuchte Termine bleiben bestehen.
+- **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
+- **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
+
+**Einstellungen** (nur Administration, *Terminbuchung → Einstellungen*): Dauer, Termine gleichzeitig, Vorlauf, Tage im Voraus, offene Termine je Person, Ort, Hinweis und wer Termine übernimmt (ohne Auswahl alle UHD-Konten).
+
+**Öffnungszeiten** sind die Servicezeiten unter *Admin → SLA & Servicezeiten*. **Fehlzeiten** kommen aus der Werkbank (*Anwesenheit & Vertretung*): Wer dort als abwesend oder mobil arbeitend eingetragen ist, zählt an dem Tag nicht mit. Fehlzeiten gelten dort für ganze Tage; für einzelne Stunden nutzen Sie *Zeit sperren*. Antwortet die Werkbank nicht, gilt der letzte Stand bis zu 24 Stunden, danach ist nichts mehr buchbar. Ist sie nicht gekoppelt, gelten alle als anwesend.
+
 ## Lager der Admin-Werkbank
 
 Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
@@ -370,9 +388,9 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
-## Fahrzeugbuchung und Raumbuchung ein- und ausschalten
+## Buchungen ein- und ausschalten
 
-Unter **Admin → Buchungen** hat jeder der beiden Bereiche zwei Schalter. Nach der Einrichtung sind beide eingeschaltet.
+Unter **Admin → Buchungen** haben Fahrzeugbuchung, Raumbuchung und Terminbuchung je zwei Schalter. Nach der Einrichtung sind alle eingeschaltet.
 
 - **Eingeschaltet:** Der Bereich ist für alle nutzbar. Er steht im *Katalog* in der Kategorie *Buchungen*. Diese Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **In der Seitenleiste zeigen:** Blendet nur den Menüpunkt bei allen ein oder aus. Ausgeblendet bleibt der Bereich über den Katalog erreichbar.
@@ -384,6 +402,8 @@ Erhalten bleiben auch ausgeschaltet: diese Einstellungsseite, die Einträge im A
 Fahrzeuge verwalten Personen mit der **Zusatzrolle Fahrzeugverwaltung**. Sie vergeben sie unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirkt sofort und bringt keine weiteren UHD- oder Admin-Rechte mit. Hat niemand die Rolle, gehen Anfragen an die Administration. Ist die Fahrzeugbuchung ausgeschaltet, blendet *Benutzer & Rollen* die Rolle aus; die Vergaben bleiben gespeichert.
 
 Für Räume gibt es keine Rolle: Unter **Raumbuchung → Räume verwalten** weisen Sie jedem Raum die Personen zu, die ihn verwalten (Abschnitt *Räume verwalten*).
+
+Termine verwalten UHD und Administration ohne Zusatzrolle (Abschnitt *Termine beim UHD*).
 
 ## Übersicht
 
@@ -685,6 +705,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
 | `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet |
+| `appointments.*` | Termine beim UHD gebucht oder storniert, Zeiten gesperrt oder freigegeben, Einstellungen geändert |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |

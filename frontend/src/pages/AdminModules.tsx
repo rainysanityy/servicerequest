@@ -19,7 +19,7 @@ export function ModulesAdmin() {
     <>
       <ErrorBanner error={cur.error} />
       {cur.loading && !cur.data ? <ListSkeleton rows={2} /> : null}
-      {cur.data ? <div className="grid cols-2">{AREAS.map((a) => <AreaCard key={a.id} area={a} state={cur.data![a.id]} onChange={cur.setData} />)}</div> : null}
+      {cur.data ? <div className="grid cols-3">{AREAS.map((a) => <AreaCard key={a.id} area={a} state={cur.data![a.id]} onChange={cur.setData} />)}</div> : null}
     </>
   );
 }
@@ -33,10 +33,7 @@ function AreaCard({ area, state, onChange }: { area: (typeof AREAS)[number]; sta
   const menu = (sidebar: boolean) => s.save(async () => { onChange(await api.put<State>(url, { sidebar })); refresh(); }, `${area.title} ${sidebar ? 'in der Seitenleiste eingeblendet' : 'aus der Seitenleiste ausgeblendet'}`);
   return (
     <section className="card stack" aria-labelledby={`mod-${area.id}`}>
-      <div className="row between">
-        <h3 id={`mod-${area.id}`} className="title-l row mt-0 mb-0"><Icon name={area.icon} /> {area.title}</h3>
-        <span className={`chip ${state.enabled ? 'tone-success' : 'tone-neutral'}`}>{state.enabled ? 'eingeschaltet' : 'ausgeschaltet'}</span>
-      </div>
+      <h3 id={`mod-${area.id}`} className="title-l row mt-0 mb-0"><Icon name={area.icon} /> {area.title}</h3>
       <p className="body-m muted mt-0 mb-0">{area.desc}</p>
       <ErrorBanner error={s.error} />
       <label className="notif-switch">

@@ -13,7 +13,7 @@ export interface Me {
   /** Buchungsbereiche */
   modules?: ModuleStates;
 }
-export type ModuleId = 'fleet' | 'rooms';
+export type ModuleId = 'fleet' | 'rooms' | 'appointments';
 /** ausgeschaltet, benutzen oder verwalten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste */

@@ -368,6 +368,15 @@ Unter **Meine Buchungen** sehen Sie den Stand, laden Unterlagen nach oder storni
 - Unter **Meine Buchungen** ändern oder stornieren Sie Ihre Termine.
 - Bei fremden Buchungen steht nur *Belegt*. Den Anlass sehen nur Sie und die Personen, die den Raum verwalten.
 
+## Terminbuchung beim UHD
+
+*Terminbuchung* erscheint nur, wenn die Administration den Bereich eingeschaltet hat. Ist er in der Seitenleiste ausgeblendet, finden Sie ihn im Katalog unter *Buchungen*.
+
+1. Unter **Termin buchen** eine freie Zeit anklicken. Umrandete Zeiten sind frei, graue sind nicht buchbar.
+2. Kurz angeben, worum es geht, und **Buchen** anklicken. Der Termin steht sofort fest; Ort und Dauer stehen oben auf der Seite.
+
+Unter **Meine Termine** sehen Sie Ihre Termine und stornieren sie bei Bedarf. Muss der UHD absagen, kommt eine Meldung über die Glocke. Wie viele offene Termine Sie gleichzeitig haben dürfen, legt die Administration fest.
+
 ## Feedback zum Portal
 
 Unten in der Seitenleiste (auf dem Handy im Kontomenü) öffnet **Feedback** ein kleines Fenster: Wählen Sie *Gut*, *Geht so* oder *Hat gestört* und beschreiben Sie kurz, was Ihnen auffällt – etwa einen Antrag, den Sie nicht gefunden haben. Die aktuelle Seite wird mitgeschickt. Mit *Ohne meinen Namen senden* bleibt die Rückmeldung anonym (dann sind keine Rückfragen möglich). Das Feedback geht an die Portal-Administration; für Anliegen an den IT-Support stellen Sie bitte weiterhin eine Anfrage.

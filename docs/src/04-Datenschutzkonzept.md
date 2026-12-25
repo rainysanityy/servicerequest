@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -83,6 +83,8 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Lagerausgabe (nur bei Kopplung mit der Admin-Werkbank) | Name der empfangenden Person, bei Ausgabe an die anfragende Person zusätzlich deren Keycloak-ID und Anmeldename; Ticketnummer, Artikel bzw. Seriennummer, Menge, Notiz, Anmeldename der ausgebenden Person | UHD / Administration | Z1, Z3 |
 | Fahraufträge (abschaltbar) | Fahrer/in (Name, bei eigener Buchung Keycloak-ID), Abteilung, Ziel, Zweck, Zeitraum, Personenzahl, Kilometer- und Tankstand, Bemerkungen, Fahrauftrag als PDF; bei Schäden meldende Person, Beschreibung und Fotos. Der Führerschein wird bei der Ausgabe nur vorgezeigt; das Portal speichert weder Kopie noch Nummer | Eingabe der Person / KFZ-Stelle | Z6 |
 | Raumbuchungen (abschaltbar) | buchende Person (Name, Keycloak-ID), Raum, Zeitraum, Anlass, Personenzahl, Bemerkung | Eingabe der Person | Z6 |
+| Termine beim UHD (abschaltbar) | buchende Person (Name, Keycloak-ID), Zeitraum, Anliegen, Bemerkung, bei Absage Nachricht des UHD | Eingabe der Person / UHD | Z6 |
+| Fehlzeiten des UHD (nur bei Kopplung mit der Admin-Werkbank) | Keycloak-ID oder Name und Tage, an denen die Person nicht vor Ort ist, ohne Art und Grund; nur im Arbeitsspeicher | Admin-Werkbank | Z6 |
 | Zusatzrolle Fahrzeugverwaltung und Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
 | Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
@@ -100,6 +102,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Freigabepersonen (freigeschaltete Abteilungsleitungen und deren Vertretung) | im Menü *Freigaben* die Angaben der zur Freigabe anstehenden Anträge, bei Gruppenanträgen die Liste der Personen; ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein |
 | UHD und Administration (Freischaltungen) | Anträge auf Freischaltung als Abteilungsleitung mit Abteilung und Hinweis, Liste freigeschalteter Abteilungsleitungen |
 | Personen mit der Zusatzrolle *Fahrzeugverwaltung* bzw. mit Zuweisung zu einem Raum, dazu die Administration | alle Fahraufträge, Fahrzeuge, Schäden und Dateien bzw. die Buchungen der zugewiesenen Räume mit Person und Anlass |
+| UHD und Administration (Terminbuchung) | alle Termine beim UHD mit Person und Anliegen; aus den Fehlzeiten nur die Zahl der Anwesenden je Tag |
 | Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung; Standard: aus) | Daten der Lagerausgabe (siehe Datenkategorien); beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-ID ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 | Portal-Administration (Feedback) | Rückmeldungen zum Portal; Name nur, wenn nicht „ohne meinen Namen“ gesendet; Bewertungskommentare zu Tickets |
@@ -120,6 +123,7 @@ Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet te
 | Sicherheitsprotokollierung, Authentisierung (Z4) | Art. 6 Abs. 1 lit. c i. V. m. Art. 32 DSGVO; Art. 6 Abs. 1 lit. f DSGVO | Gewährleistung der Sicherheit der Verarbeitung, Erkennung von Missbrauch |
 | Aggregierte Service-Kennzahlen (Z5) | Art. 6 Abs. 1 lit. f DSGVO | Steuerung des IT-Service; nur aggregiert |
 | Fahraufträge und Raumbuchung (Z6) | Art. 6 Abs. 1 lit. f DSGVO, ggf. Betriebsvereinbarung | Berechtigtes Interesse an geordneter Nutzung, Haftung und Verkehrssicherheit der Dienstfahrzeuge sowie an der Raumplanung |
+| Terminbuchung beim UHD (Z6) | Art. 6 Abs. 1 lit. f DSGVO; für Fehlzeiten der Beschäftigten ggf. Betriebsvereinbarung | Berechtigtes Interesse an planbaren Terminen und deren Besetzung |
 | Feedback zum Portal, Zufriedenheitsbewertung | Art. 6 Abs. 1 lit. f DSGVO | Verbesserung des Portals und des IT-Service; Angabe freiwillig, Feedback auch ohne Namen |
 | Speicherung der Darstellungspräferenz | § 25 Abs. 2 Nr. 2 TDDDG; Art. 6 Abs. 1 lit. f DSGVO | Unbedingt erforderlich für die gewünschte Darstellung |
 
@@ -170,6 +174,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
 | Fahraufträge und Schäden | **3 Jahre** nach Rückgabe, Ablehnung oder Stornierung bzw. nach der Reparatur (`RETENTION_TICKET_DAYS`) | Namen, Ziele, Texte und zugehörige Dateien werden im täglichen Lauf entfernt; Fahrzeug, Zeitraum und Kilometer bleiben. Der Lauf arbeitet auch bei ausgeschaltetem Bereich |
 | Raumbuchungen | **3 Jahre** nach dem Termin (`RETENTION_TICKET_DAYS`) | Löschung im täglichen Lauf |
+| Termine beim UHD, gesperrte Zeiten | **3 Jahre** nach dem Termin (`RETENTION_TICKET_DAYS`) | Löschung im täglichen Lauf |
+| Fehlzeiten des UHD | höchstens 24 Stunden, nur im Arbeitsspeicher | verfällt von selbst, spätestens beim Neustart |
 | Bewertungskommentar (Zufriedenheit) | mit Anonymisierung des Tickets; die Sternezahl bleibt ohne Personenbezug für die Statistik | Löschung im selben Lauf |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
 | Freischaltung als Abteilungsleitung, Vertretungsregelungen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte bzw. entzogene Freischaltungen können UHD/Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert |
@@ -286,3 +292,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.12 | Dezember 2026 | Dienststelle wird schon bei der Registrierung angegeben (Speicherung in Keycloak und im Portal) | DSB (ausstehend) |
 | 1.13 | Dezember 2026 | Trennung nach Dienststellen zurückgestellt (1.8 bis 1.12): UHD und Administration sehen wieder alle Tickets. Bereits gespeicherte Dienststellen liegen ungenutzt in der Datenbank, stehen in der Auskunftsdatei und werden mit dem Konto gelöscht | DSB (ausstehend) |
 | 1.14 | Dezember 2026 | Fahraufträge und Raumbuchung (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen, Dateien zu Fahrzeugen | DSB (ausstehend) |
+| 1.15 | Dezember 2026 | Terminbuchung beim UHD (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen; Fehlzeiten aus der Admin-Werkbank | DSB (ausstehend) |
