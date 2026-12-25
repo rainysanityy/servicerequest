@@ -10,33 +10,43 @@ import { Icon } from './Icon';
 import { ErrorBanner, useApi, useSnackbar } from './ui';
 
 export interface StockArticle { id: string; category: string; manufacturer: string; name: string; serialized: boolean; min_quantity: number; in_stock: number; low: boolean; empty: boolean }
-interface StockState { enabled: boolean; articles: StockArticle[]; error?: string }
+/** Lager einer Dienststelle */
+export interface SiteStock { id: string; name: string; articles: StockArticle[]; error?: string }
+interface StockState { enabled: boolean; sites: SiteStock[] }
 interface StockDevice { id: string; serial_no: string; asset_tag: string }
 
 const title = (a: StockArticle) => (a.manufacturer ? `${a.manufacturer} ${a.name}` : a.name);
 
-export function useStock(enabled: boolean) {
-  return useApi(() => (enabled ? api.get<StockState>('/api/support/stock') : Promise.resolve({ enabled: false, articles: [] } as StockState)), [enabled]);
+/** Lager einer Dienststelle, ohne siteId alle sichtbaren. */
+export function useStock(enabled: boolean, siteId?: string | null) {
+  return useApi(() => (enabled ? api.get<StockState>('/api/support/stock', { siteId: siteId ?? undefined }) : Promise.resolve({ enabled: false, sites: [] } as StockState)), [enabled, siteId]);
 }
 
 export function StockAlert({ state, compact = false }: { state: StockState | null; compact?: boolean }) {
   if (!state?.enabled) return null;
-  if (state.error) return <div className="banner tone-neutral" role="status"><Icon name="warning" /><div>Lager der Werkbank gerade nicht erreichbar.</div></div>;
-  const empty = state.articles.filter((a) => a.empty);
-  const low = state.articles.filter((a) => !a.empty && a.low);
-  if (!empty.length && !low.length) return null;
+  const rows = state.sites.map((s) => ({ s, empty: s.articles.filter((a) => a.empty), low: s.articles.filter((a) => !a.empty && a.low) }))
+    .filter((r) => r.s.error || r.empty.length || r.low.length);
+  if (!rows.length) return null;
+  // Ist die ganze Werkbank nicht erreichbar, genügt die Meldung einmal und ohne Namen
+  const outage = !!rows[0]!.s.error && state.sites.every((s) => s.error === rows[0]!.s.error);
+  if (outage) rows.length = 1;
+  const tone = rows.some((r) => r.empty.length) ? 'tone-error' : rows.some((r) => r.low.length) ? 'tone-warning' : 'tone-neutral';
   return (
-    <div className={`banner ${empty.length ? 'tone-error' : 'tone-warning'}`} role="status"><Icon name="warning" />
-      <div>
-        {empty.length ? <><strong>Nicht mehr auf Lager:</strong> {empty.map(title).join(', ')}.{' '}</> : null}
-        {low.length && !compact ? <><strong>Fast leer:</strong> {low.map((a) => `${title(a)} (${a.in_stock}/${a.min_quantity})`).join(', ')}.</> : null}
-        {compact && low.length ? <>{low.length} weitere Artikel unter Mindestbestand.</> : null}
-      </div>
+    <div className={`banner ${tone}`} role="status"><Icon name="warning" />
+      <div>{rows.map(({ s, empty, low }) => (
+        <div key={s.id}>
+          {state.sites.length > 1 && !outage ? <strong>{s.name}: </strong> : null}
+          {s.error ? s.error : null}
+          {empty.length ? <><strong>Nicht mehr auf Lager:</strong> {empty.map(title).join(', ')}.{' '}</> : null}
+          {low.length && !compact ? <><strong>Fast leer:</strong> {low.map((a) => `${title(a)} (${a.in_stock}/${a.min_quantity})`).join(', ')}.</> : null}
+          {compact && low.length ? <>{low.length}{empty.length ? ' weitere' : ''} Artikel unter Mindestbestand.</> : null}
+        </div>
+      ))}</div>
     </div>
   );
 }
 
-export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { ticketId: string; requesterName: string; state: StockState | null; onIssued: () => void }) {
+export function StockIssueCard({ ticketId, requesterName, stock, onIssued }: { ticketId: string; requesterName: string; stock: SiteStock | undefined; onIssued: () => void }) {
   const snack = useSnackbar();
   const [articleId, setArticleId] = useState('');
   const [deviceId, setDeviceId] = useState('');
@@ -45,9 +55,9 @@ export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { t
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const article = useMemo(() => state?.articles.find((a) => a.id === articleId) ?? null, [state, articleId]);
-  const devices = useApi(() => (article?.serialized ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`) : Promise.resolve([])), [article?.id]);
-  if (!state?.enabled || state.error) return null;
+  const article = useMemo(() => stock?.articles.find((a) => a.id === articleId) ?? null, [stock, articleId]);
+  const devices = useApi(() => (article?.serialized && stock ? api.get<StockDevice[]>(`/api/support/stock/${article.id}/devices`, { siteId: stock.id }) : Promise.resolve([])), [article?.id, stock?.id]);
+  if (!stock || stock.error) return null;
   const submit = async () => {
     setBusy(true); setError(null);
     try {
@@ -61,12 +71,12 @@ export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { t
   };
   return (
     <section className="card stack" aria-label="Aus dem Lager ausgeben">
-      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager ausgeben</strong></div>
+      <div className="row"><Icon name="inventory" /><strong>Aus dem Lager {stock.name} ausgeben</strong></div>
       <ErrorBanner error={error} />
       <div className="field"><label htmlFor="st-art">Artikel</label>
         <select id="st-art" className="select" value={articleId} onChange={(e) => { setArticleId(e.target.value); setDeviceId(''); }}>
           <option value="">Bitte wählen</option>
-          {state.articles.map((a) => <option key={a.id} value={a.id} disabled={a.in_stock === 0}>{title(a)} – {a.in_stock === 0 ? 'nicht auf Lager' : `${a.in_stock} verfügbar`}</option>)}
+          {stock.articles.map((a) => <option key={a.id} value={a.id} disabled={a.in_stock === 0}>{title(a)} – {a.in_stock === 0 ? 'nicht auf Lager' : `${a.in_stock} verfügbar`}</option>)}
         </select></div>
       {article?.serialized ? (
         <div className="field"><label htmlFor="st-dev">Gerät (Seriennummer)</label>
@@ -127,7 +137,7 @@ export function TicketStockCard({ ticketId, ticketNumber, requesterName, version
           ))}
         </div>
       ) : null}
-      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur Geräte, die mit dem Konto der Person verknüpft sind.</p>
+      <p className="body-s muted mt-0">Aus der Admin-Werkbank (Lager → Personen). Nur das Lager dieser Dienststelle und Geräte, die mit dem Konto der Person verknüpft sind.</p>
     </section>
   );
 }

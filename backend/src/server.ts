@@ -150,7 +150,8 @@ await app.listen({ host: '0.0.0.0', port: env.PORT });
 // Kopplung prüfen (einmal nach dem Start): Zeile "werkbank coupling ok" wertet scripts/werkbank-kopplung.sh aus
 if (werkbank) {
   setTimeout(() => {
-    werkbank.stock()
+    pool.query<{ id: string }>('SELECT id FROM sites ORDER BY sort_order LIMIT 1')
+      .then(({ rows }) => werkbank.stock(rows[0]!.id))
       .then((a) => app.log.info({ articles: a.length }, 'werkbank coupling ok'))
       .catch((err) => app.log.warn({ err: errorDetail(err) }, 'werkbank coupling failed'));
   }, 5_000).unref();

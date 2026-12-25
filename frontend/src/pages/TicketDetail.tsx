@@ -52,7 +52,8 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   // Lösungen und Vorlagen: gemeinsame und die der Dienststelle des Tickets
   const forSite = (x: { site_id: string | null }) => !x.site_id || x.site_id === detail.data?.ticket.site_id;
   // Lager der Admin-Werkbank (nur wenn gekoppelt; sonst enabled=false und nichts wird angezeigt)
-  const stock = useStock(!!support && support.stock !== 'none');
+  const siteId = detail.data?.ticket.site_id;
+  const stock = useStock(!!support && support.stock !== 'none' && !!siteId, siteId);
   const [stockVersion, setStockVersion] = useState(0);
 
   // Benachrichtigungen zu diesem Ticket als gelesen markieren; kommt während der Anzeige
@@ -202,7 +203,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
           {/* am Handy unter den Nachrichten (CSS order): Antworten ist der häufigere Schritt */}
           {showSupportPanel ? (
             <div className="stack stock-cards">
-              {support?.stock === 'write' && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} state={stock.data} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
+              {support?.stock === 'write' && !t.is_final ? <StockIssueCard ticketId={t.id} requesterName={t.requester_name} stock={stock.data?.sites[0]} onIssued={() => { stock.reload(); detail.reload(); setStockVersion((v) => v + 1); }} /> : null}
               {showSupportPanel && stock.data?.enabled ? <TicketStockCard ticketId={t.id} ticketNumber={t.number ?? ""} requesterName={t.requester_name} version={stockVersion} /> : null}
             </div>
           ) : null}

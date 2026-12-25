@@ -239,11 +239,13 @@ Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, ste
 
 Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
 
-- **Lagerhinweis:** Über der Support-Queue steht, welche Artikel im Lager leer (rot) oder unter Mindestbestand (gelb) sind. Im Ticket erscheint der Hinweis in Kurzform.
+- **Je Dienststelle:** Jede Dienststelle hat in der Werkbank ein eigenes Lager. Im Ticket gilt das Lager der Ticket-Dienststelle, auch beim Ausgeben. Wer nur seine Dienststelle einsieht, sieht nur deren Lager. Ein altes Ticket ohne Dienststelle zeigt kein Lager, bis Sie es zuordnen.
+- **Lagerhinweis:** Über der Support-Queue steht, welche Artikel im Lager leer (rot) oder unter Mindestbestand (gelb) sind, bei mehreren Dienststellen je Dienststelle. Im Ticket erscheint der Hinweis in Kurzform.
 - **Aus dem Lager ausgeben:** Im offenen Ticket die Karte *Aus dem Lager ausgeben* nutzen: Artikel wählen, bei Geräten die Seriennummer, sonst die Menge, und die Person (vorbelegt mit der antragstellenden Person). *Ausbuchen* bucht in der Werkbank mit der Ticketnummer aus und vermerkt die Ausgabe als interne Notiz im Ticket. Ein versehentlicher Doppelklick bucht nicht doppelt.
 - **Geräte mit der Person verknüpft:** Bleibt im Feld *Ausgegeben an* die antragstellende Person stehen, verknüpft die Werkbank das Gerät mit deren Keycloak-Konto. Es erscheint dann in der Werkbank unter *Lager → Personen*, auch wenn sich der angezeigte Name später ändert. Wird ein anderer Name eingetragen, bucht die Werkbank nur mit diesem Namen.
 - **Karte *Lager* im Ticket:** zeigt, was zu diesem Ticket ausgegeben und schon zurückgegeben wurde, und welche Geräte und Transponder die antragstellende Person gerade aus dem Lager hat (nur Geräte, die mit ihrem Konto verknüpft sind). So fällt beim Austausch oder Austritt sofort auf, was zurückkommen muss.
 - Rückgaben, Korrekturen und Übernahmeprotokolle laufen weiter in der Werkbank (*Lager*, auch gesammelt unter *Lager → Personen*).
+- „Die Werkbank kennt diese Dienststelle noch nicht“: Eine neue Dienststelle ist dort noch nicht angekommen (spätestens nach 15 Minuten) oder die Werkbank ist noch nicht auf dem passenden Stand.
 - Steht dort „Lager der Werkbank gerade nicht erreichbar“, funktioniert das Ticket normal weiter; Ausbuchen dann direkt in der Werkbank.
 
 ## Gleichzeitige Bearbeitung (Konflikte)
@@ -674,7 +676,7 @@ Tickets der eigenen Dienststelle bearbeiten darf jeder UHD, das ist nicht abscha
 **Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Dienststellen und alle Admins zum *Hauptstandort*, damit niemand ausgesperrt ist. **Alle sehen damit zunächst alles.** Die Trennung wirkt, sobald Sie die Konten hier auf ihre Dienststelle eingrenzen. Der *Nebenstandort* erscheint mit offenen Punkten, weil seine Zeiten und Fristen noch Kopien sind.
 :::
 
-Das Portal zeigt das Lager der Werkbank noch nicht je Dienststelle; bis dahin sehen es nur Konten, die alle Dienststellen einsehen. Die Keycloak-Rolle `admin` gilt unverändert auch in der Werkbank: Sie unterscheidet keine Dienststellen. In Grafana kommt nur hinein, wer alle Dienststellen einsehen darf.
+Die Keycloak-Rolle `admin` gilt unverändert auch in der Werkbank: Sie unterscheidet keine Dienststellen. In Grafana kommt nur hinein, wer alle Dienststellen einsehen darf.
 
 ## TLS-Zertifikat austauschen
 

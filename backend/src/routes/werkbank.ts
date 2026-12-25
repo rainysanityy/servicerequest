@@ -22,30 +22,40 @@ const IssueBody = z.object({
   positionId: z.string().uuid().default(() => randomUUID()),
 }).strict();
 
-/** Lager der Werkbank im Portal (Administration; UHD nach Rolle der Dienststelle). Ohne Konfiguration: { enabled: false }. */
+/** Lager der Werkbank im Portal, je Dienststelle getrennt (Administration; UHD nach Rolle der Dienststelle). Ohne Konfiguration: { enabled: false }. */
 export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
   const { pool, wb } = opts;
   const read = requireRight(pool, 'stock', 'read');
   const write = requireRight(pool, 'stock', 'write');
 
-  /**
-   * Das Lager der Werkbank ist noch nicht nach Dienststellen getrennt. Bis dahin sehen es nur Konten, die alle
-   * Dienststellen einsehen; für alle anderen verhält sich das Portal wie ohne Kopplung.
-   */
-  const seesStock = async (req: FastifyRequest) => siteIds(await scopeOf(pool, mustUser(req)), 'stock') === null;
+  /** Meldung für die Oberfläche; eine der Werkbank noch unbekannte Dienststelle ist kein Ausfall. */
+  const problem = (req: FastifyRequest, e: unknown): string => {
+    if (e instanceof HttpError && e.code === 'site_unknown') return 'Die Werkbank kennt diese Dienststelle noch nicht. Der Abgleich läuft alle 15 Minuten.';
+    req.log.warn({ err: errorDetail(e) }, 'werkbank stock failed');
+    return 'Lager der Werkbank gerade nicht erreichbar.';
+  };
 
+  /** Lager je Dienststelle: mit siteId nur dieses, sonst alle, die das Konto ansehen darf. */
   app.get('/api/support/stock', { preHandler: read }, async (req) => {
-    if (!wb || !(await seesStock(req))) return { enabled: false, articles: [] };
-    try { return { enabled: true, articles: await wb.stock() }; }
-    catch (e) {
-      req.log.warn({ err: errorDetail(e) }, 'werkbank stock failed');
-      return { enabled: true, articles: [], error: (e as Error).message };
-    }
+    const { siteId } = z.object({ siteId: z.string().uuid().optional() }).strict().parse(req.query);
+    if (!wb) return { enabled: false, sites: [] };
+    const { rows } = await pool.query<{ id: string; name: string }>(
+      `SELECT id, name FROM sites WHERE ($1::uuid[] IS NULL OR id = ANY($1)) AND (id = $2 OR ($2::uuid IS NULL AND active)) ORDER BY sort_order, lower(name)`,
+      [siteIds(await scopeOf(pool, mustUser(req)), 'stock'), siteId ?? null]);
+    return {
+      enabled: true,
+      sites: await Promise.all(rows.map(async (s) => {
+        try { return { ...s, articles: await wb.stock(s.id) }; } catch (e) { return { ...s, articles: [], error: problem(req, e) }; }
+      })),
+    };
   });
 
   app.get('/api/support/stock/:id/devices', { preHandler: read }, async (req) => {
-    if (!wb || !(await seesStock(req))) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
-    return wb.devices(z.string().uuid().parse((req.params as { id: string }).id));
+    const { siteId } = z.object({ siteId: z.string().uuid() }).strict().parse(req.query);
+    if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
+    const visible = siteIds(await scopeOf(pool, mustUser(req)), 'stock');
+    if (visible && !visible.includes(siteId)) throw new HttpError(404, 'Lager nicht gefunden', 'not_found');
+    return wb.devices(siteId, z.string().uuid().parse((req.params as { id: string }).id));
   });
 
   // Lager im Ticket: was zu diesem Ticket ausgegeben wurde und was die anfragende Person schon hat
@@ -56,18 +66,18 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     const t = rows[0];
     if (!t || !seesSite(await scopeOf(pool, mustUser(req)), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     await assertTicketRight(pool, req, 'stock', 'read', t.site_id);
-    if (!(await seesStock(req))) return { enabled: false, ticket: [], person: [] };
+    // Ticket aus der Zeit vor der Trennung: erst zuordnen, dann ist klar, welches Lager gilt
+    if (!t.site_id) return { enabled: false, ticket: [], person: [] };
     try {
       const sub = /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? t.requester_sub : undefined;
-      return { enabled: true, ...(await wb.issued(t.number, sub)) };
+      return { enabled: true, ...(await wb.issued(t.site_id, t.number, sub)) };
     } catch (e) {
-      req.log.warn({ err: errorDetail(e) }, 'werkbank issued failed');
-      return { enabled: true, ticket: [], person: [], error: (e as Error).message };
+      return { enabled: true, ticket: [], person: [], error: problem(req, e) };
     }
   });
 
   app.post('/api/support/tickets/:id/stock-issue', { preHandler: write, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
-    if (!wb || !(await seesStock(req))) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
+    if (!wb) throw new HttpError(404, 'Werkbank-Kopplung ist nicht eingerichtet', 'not_configured');
     const user = mustUser(req);
     const id = z.string().uuid().parse((req.params as { id: string }).id);
     const b = IssueBody.parse(req.body);
@@ -78,9 +88,10 @@ export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool
     if (!t || !seesSite(await scopeOf(pool, user), t.site_id)) throw new HttpError(404, 'Ticket nicht gefunden', 'not_found');
     await assertTicketRight(pool, req, 'stock', 'write', t.site_id);
     if (t.is_final) throw new HttpError(409, 'Das Ticket ist bereits abgeschlossen', 'conflict');
+    if (!t.site_id) throw new HttpError(409, 'Ordnen Sie das Ticket zuerst einer Dienststelle zu. Ausgegeben wird aus deren Lager.', 'site_required');
     // Geht das Gerät an die anfragende Person, verknüpft die Werkbank es mit deren Keycloak-Konto (Ansicht „Geräte je Person“)
     const toRequester = !!t.display_name && b.person.trim().toLowerCase() === t.display_name.trim().toLowerCase();
-    const r = await wb.issue({ ref: `${t.number}:${b.positionId}`, ticket: t.number, person: b.person, actor: user.username,
+    const r = await wb.issue({ siteId: t.site_id, ref: `${t.number}:${b.positionId}`, ticket: t.number, person: b.person, actor: user.username,
       ...(toRequester && /^[A-Za-z0-9._:@-]{1,64}$/.test(t.requester_sub) ? { personSub: t.requester_sub, personUsername: t.username ?? '' } : {}),
       articleId: b.articleId, deviceId: b.deviceId, quantity: b.quantity, note: b.note });
     const what = r.movement.serial_no ? `Gerät ${r.movement.serial_no}` : `${Math.abs(r.movement.quantity)} Stück`;
