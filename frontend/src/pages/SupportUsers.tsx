@@ -12,7 +12,7 @@ import { ROLE_LABEL } from '../util/format';
 import { may } from '../util/rights';
 
 type PortalRole = 'user' | 'first-level' | 'admin';
-interface Row { id: string; username: string; name: string; email: string | null; enabled: boolean; role: PortalRole }
+interface Row { id: string; username: string; name: string; email: string | null; enabled: boolean; role: PortalRole; homeSite: string | null }
 
 const ROLE_TONE: Record<PortalRole, string> = { user: 'tone-neutral', 'first-level': 'tone-tertiary', admin: 'tone-primary' };
 
@@ -35,7 +35,7 @@ export default function SupportUsers() {
   }, [q]);
 
   const blocked = (u: Row): string | null => {
-    if (!canReset) return 'Die UHD-Rolle Ihres Standorts darf Konten nur ansehen';
+    if (!canReset) return 'Die UHD-Rolle Ihrer Dienststelle darf Konten nur ansehen';
     if (u.id === me.sub) return 'Eigenes Passwort über Ihr Konto ändern';
     if (!isAdmin && u.role !== 'user') return 'Konten von UHD und Administration setzt nur die Administration zurück';
     return null;
@@ -78,7 +78,7 @@ export default function SupportUsers() {
               return (
                 <tr key={u.id}>
                   <td><strong>{u.name}</strong>{u.id === me.sub ? <span className="chip tone-secondary chip-inline">Sie</span> : null}<br />
-                    <span className="body-s muted">{u.email ?? '–'}</span></td>
+                    <span className="body-s muted">{u.email ?? '–'}{me.seesAllSites && u.homeSite ? ` · ${u.homeSite}` : ''}</span></td>
                   <td className="mono">{u.username}</td>
                   <td>{u.enabled ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-error">gesperrt</span>}</td>
                   <td><span className={`chip ${ROLE_TONE[u.role]}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
@@ -102,7 +102,7 @@ export default function SupportUsers() {
         </>
       ) : <EmptyState icon="group" title="Keine Konten gefunden" />}
       </> : null}
-      {!canList && !canApprovers ? <EmptyState icon="lock" title="Kein Zugriff"><p>Die UHD-Rolle Ihres Standorts hat dieses Recht nicht. Die Administration kann es ändern.</p></EmptyState> : null}
+      {!canList && !canApprovers ? <EmptyState icon="lock" title="Kein Zugriff"><p>Die UHD-Rolle Ihrer Dienststelle hat dieses Recht nicht. Die Administration kann es ändern.</p></EmptyState> : null}
 
       {access ? <AccessDialog user={access} onClose={() => setAccess(null)} /> : null}
       {del ? <DeleteAccountDialog user={del} onClose={() => setDel(null)} onDeleted={() => { setDel(null); list.reload(); }} /> : null}

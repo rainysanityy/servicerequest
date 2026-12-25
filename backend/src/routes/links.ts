@@ -211,7 +211,7 @@ export async function linkRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool
     return { ok: true };
   });
 
-  /* ------------------------------------------------------------ Sicht der Mitarbeitenden (UHD: Rechte je Standort) */
+  /* ------------------------------------------------------------ Sicht der Mitarbeitenden (UHD: Rechte je Dienststelle) */
   app.get('/api/admin/links-access', { preHandler: admin }, async () => getLinkAccess(pool));
 
   app.put('/api/admin/links-access', { preHandler: admin, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {

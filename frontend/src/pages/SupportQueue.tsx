@@ -48,9 +48,13 @@ export default function SupportQueue() {
   }, [q]);
 
   const stats = useApi(() => api.get<Stats>('/api/support/stats'), [params.toString()]);
-  // Standort anzeigen und filtern, sobald mehr als einer sichtbar ist (Administration: alle, auch nicht mehr wählbare)
-  const isAdmin = hasRole('admin');
-  const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites') : Promise.resolve({ items: me.sites })), [isAdmin]);
+  // Dienststelle anzeigen und filtern, sobald mehr als eine sichtbar ist (Administration: alle, auch nicht mehr wählbare)
+  const isAdmin = hasRole('admin'), seesAll = me.seesAllSites;
+  // UHD mit Einsicht in alle Dienststellen: zuerst die eigene Warteschlange
+  const homeQueue = !isAdmin && seesAll && me.sites.length === 1 ? me.sites[0]!.id : '';
+  const site = get('site') || homeQueue;
+  const allSites = useApi(() => (isAdmin ? api.get<{ items: SiteRef[] }>('/api/admin/sites')
+    : seesAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: me.sites })), [isAdmin, seesAll]);
   const sites = allSites.data?.items ?? [];
   const showSite = sites.length > 1;
   const agents = useApi(() => api.get<Agent[]>('/api/support/agents'), []);
@@ -60,7 +64,7 @@ export default function SupportQueue() {
   const list = useApi(() => api.get<Paged<TicketListItem>>('/api/support/tickets', {
     view, page, pageSize: 20, q: get('q'), status: get('status'), priority: get('priority'),
     category: get('category'), assignee: get('assignee'), overdue: get('overdue'), sort: get('sort') || 'priority',
-    snoozed: get('snoozed') || undefined, site: get('site') || undefined,
+    snoozed: get('snoozed') || undefined, site: site === 'all' ? undefined : site || undefined,
   }), [params.toString()]);
   const solutions = useApi(() => api.get<Solution[]>('/api/support/solutions').catch(() => [] as Solution[]), []);
 
@@ -100,15 +104,15 @@ export default function SupportQueue() {
         <div>
           <h1 className="headline-l">Support</h1>
           <p className="muted body-m">{stats.data ? `${stats.data.resolved_7d} Tickets in den letzten 7 Tagen gelöst.` : 'Tickets sichten, zuweisen und lösen.'}
-            {!isAdmin && me.sites.length ? ` Standort: ${me.sites.map((x) => x.name).join(', ')}.` : ''}</p>
+            {!isAdmin && me.sites.length ? ` Dienststelle: ${me.sites.map((x) => x.name).join(', ')}.` : ''}</p>
         </div>
         <button className="btn tonal" onClick={() => { stats.reload(); list.reload(); risks.reload(); }}><Icon name="refresh" size={20} /> Aktualisieren</button>
       </div>
 
       <StockAlert state={stock.data} />
-      {!isAdmin && !me.sites.length ? (
+      {!seesAll && !me.sites.length ? (
         <div className="banner tone-warning" role="status"><Icon name="warning" />
-          <div><strong>Ihr Konto gehört noch zu keinem Standort.</strong> Sie sehen nur Tickets, die noch keinem Standort zugeordnet sind. Die Administration kann Ihr Konto unter „Standorte &amp; UHD-Rechte“ zuordnen.</div></div>
+          <div><strong>Ihr Konto gehört noch zu keiner Dienststelle.</strong> Deshalb sehen Sie hier keine Tickets. Die Administration kann Ihr Konto unter „Dienststellen &amp; UHD-Rechte“ zuordnen.</div></div>
       ) : null}
 
       <div className="queue-tiles" role="group" aria-label="Kennzahlen und Schnellfilter">
@@ -135,8 +139,8 @@ export default function SupportQueue() {
           <input id="sq" className="input" type="search" placeholder="Nummer, Titel oder Person" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
         </div>
         {showSite ? (
-          <select className="select small" aria-label="Standort" value={get('site')} onChange={(e) => update({ site: e.target.value || null })}>
-            <option value="">{isAdmin ? 'Alle Standorte' : 'Alle meine Standorte'}</option>
+          <select className="select small" aria-label="Dienststelle" value={site || 'all'} onChange={(e) => update({ site: e.target.value === (homeQueue || 'all') ? null : e.target.value })}>
+            <option value="all">{seesAll ? 'Alle Dienststellen' : 'Alle meine Dienststellen'}</option>
             {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         ) : null}
@@ -176,7 +180,7 @@ export default function SupportQueue() {
           <select className="select" aria-label="Mit Standardlösung lösen" disabled={!selected.size || bulkBusy || !solutions.data?.length} value=""
             onChange={(e) => { if (e.target.value && window.confirm(`${selected.size} Ticket(s) mit dieser Standardlösung lösen? Die Personen erhalten den Text als Nachricht.`)) void runBulk('solution', e.target.value); }}>
             <option value="">Mit Standardlösung lösen …</option>
-            {solutions.data?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            {solutions.data?.map((x) => <option key={x.id} value={x.id}>{x.title}{x.site_id && showSite ? ` (${sites.find((s) => s.id === x.site_id)?.name ?? 'andere Dienststelle'})` : ''}</option>)}
           </select>
           {bulkMsg ? (
             <span className="body-s">{bulkMsg.ok} erledigt{bulkMsg.failed.length ? ` · ${bulkMsg.failed.length} nicht möglich (${bulkMsg.failed.map((f) => `${f.number ?? '?'}: ${f.error}`).join('; ')})` : ''}</span>

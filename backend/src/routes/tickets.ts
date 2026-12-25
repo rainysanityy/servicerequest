@@ -29,7 +29,7 @@ const CreateTicket = z
     beneficiaries: BeneficiariesInput.optional(),
     // Nur UHD/Administration: Ticket im Auftrag einer anderen Person anlegen (z. B. nach einem Anruf)
     onBehalfOf: z.string().min(1).max(255).optional(),
-    // Standort, dessen UHD das Ticket bearbeitet; darf nur fehlen, wenn es keine Auswahl gibt
+    // Dienststelle, deren UHD das Ticket bearbeitet; darf nur fehlen, wenn es keine Auswahl gibt
     siteId: uuid.optional(),
   })
   .strict();
@@ -166,7 +166,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
           ...(group ? { beneficiaryMode: group.mode, beneficiaries: beneficiaryCount } : {}),
         },
       });
-      // im Auftrag für einen anderen Standort angelegt: Die anlegende Person kann das Ticket danach nicht öffnen
+      // im Auftrag für eine andere Dienststelle angelegt: Die anlegende Person kann das Ticket danach nicht öffnen
       return { ...t, visible: !onBehalf || seesSite(scope, siteId) };
     });
     reply.code(201);

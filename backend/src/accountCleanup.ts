@@ -3,7 +3,7 @@ import type { Db } from './db.js';
 /**
  * Nach dem Löschen eines Kontos in Keycloak: alles entfernen, womit die Person im Portal noch handeln
  * oder vorgeschlagen würde – Freischaltung als Abteilungsleitung, Vertretungen (eigene und für andere),
- * Eintrag in der Pilotgruppe, Zuordnung zu Standorten, Benachrichtigungen – und die Rollen im Profil leeren (keine Zuweisung mehr).
+ * Eintrag in der Pilotgruppe, Zuordnung zu Dienststellen, Benachrichtigungen – und die Rollen im Profil leeren (keine Zuweisung mehr).
  * Tickets, Verlauf und Audit-Log bleiben als Nachweis; Name und E-Mail im Profil entfernt der Löschlauf
  * mit den Ticketfristen (apply_retention).
  */

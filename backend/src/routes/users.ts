@@ -145,7 +145,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
         homeSite: homes.get(u.id) ?? null,
-        sites: roleFromGroups(u.id, admins, uhd) === 'first-level' ? siteNames.get(u.id) ?? [] : [],
+        sites: roleFromGroups(u.id, admins, uhd) !== 'user' ? siteNames.get(u.id) ?? [] : [],
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -328,7 +328,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
-  // Administration und UHD mit Recht „Konten“ (Rolle des Standorts). Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
+  // Administration und UHD mit Recht „Konten“ (Rolle der Dienststelle). Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
   // könnte es über das Passwort eines Admin-/UHD-Kontos Rechte erlangen (Rechteausweitung).
   const readAccounts = requireRight(pool, 'accounts', 'read');
   const writeAccounts = requireRight(pool, 'accounts', 'write');

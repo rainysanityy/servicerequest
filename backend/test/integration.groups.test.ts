@@ -37,7 +37,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   let callNo = 1;
   let siteId: string;
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
-    // Standorte sind nicht Gegenstand dieser Tests (siehe integration.sites.test.ts): alle Tickets am selben
+    // Dienststellen sind nicht Gegenstand dieser Tests (siehe integration.sites.test.ts): alle Tickets am selben
     const payload = url === '/api/tickets' && method === 'POST' ? { siteId, ...(body as object) } : body;
     const res = await app.inject({
       method, url, payload: payload as object | undefined,

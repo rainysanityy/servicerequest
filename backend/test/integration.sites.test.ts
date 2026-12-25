@@ -1,6 +1,6 @@
 /**
- * Standorte gegen eine echte PostgreSQL-Datenbank (CI-Job "Datenbank", INTEGRATION_PG=1):
- * Jeder UHD sieht nur die Tickets seiner Standorte, auf allen Wegen; Rechte je UHD-Rolle; Pflege durch die Administration.
+ * Dienststellen gegen eine echte PostgreSQL-Datenbank (CI-Job "Datenbank", INTEGRATION_PG=1):
+ * Jeder UHD sieht nur die Tickets seiner Dienststellen, auf allen Wegen; Rechte je UHD-Rolle; Pflege durch die Administration.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ const mk = (n: string, roles = ['user']): U => ({ sub: randomUUID(), name: `${n}
 const anna = mk('anna'), nina = mk('nina'), hugo = mk('hugo', ['first-level']), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']);
 const FULL: UhdRights = { accounts: 'write', approvers: 'write', stats: 'write', stock: 'write', onbehalf: 'write', transfer: 'write', links: 'write' };
 
-describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
+describe.skipIf(!enabled)('Dienststellen (API + PostgreSQL)', () => {
   let app: FastifyInstance;
   let pool: pg.Pool;
   let sign: (u: U) => Promise<string>;
@@ -73,7 +73,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     });
     await app.ready();
     for (const u of [anna, nina, hugo, nele, otto, ada]) expect((await call(u, 'GET', '/api/me')).status).toBe(200);
-    // eigene Standorte je Testlauf, angelegt wie in der Oberfläche
+    // eigene Dienststellen je Testlauf, angelegt wie in der Oberfläche
     haupt = (await call(ada, 'POST', '/api/admin/sites', { name: `Haupt ${run}` })).body['id'];
     neben = (await call(ada, 'POST', '/api/admin/sites', { name: `Neben ${run}` })).body['id'];
     expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${hugo.sub}`, { siteIds: [haupt] })).status).toBe(200);
@@ -81,7 +81,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(anna, 'PUT', '/api/me/site', { siteId: haupt })).status).toBe(200);
     expect((await call(nina, 'PUT', '/api/me/site', { siteId: neben })).status).toBe(200);
     item = (await pool.query<{ id: string }>(
-      `INSERT INTO catalog_items (category_id, name, form_schema) VALUES ('general', 'Standorttest ${run}', '{"fields":[]}') RETURNING id`)).rows[0]!.id;
+      `INSERT INTO catalog_items (category_id, name, form_schema) VALUES ('general', 'Dienststellentest ${run}', '{"fields":[]}') RETURNING id`)).rows[0]!.id;
   });
   afterAll(async () => {
     // andere Testdateien arbeiten mit Admin-Konten ohne Dienststelle weiter (siehe effectiveRoles)
@@ -92,7 +92,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
   });
   beforeEach(async () => { await rights(haupt); await rights(neben); });
 
-  it('beim Antrag ist der Standort Pflicht und muss wählbar sein', async () => {
+  it('beim Antrag ist die Dienststelle Pflicht und muss wählbar sein', async () => {
     const sites = (await call(anna, 'GET', '/api/sites')).body['items'] as { id: string; name: string }[];
     expect(sites.map((s) => s.name)).toEqual(expect.arrayContaining(['Hauptstandort', 'Nebenstandort', `Haupt ${run}`]));
     const base = { catalogItemId: item, formData: {} };
@@ -100,7 +100,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(anna, 'POST', '/api/tickets', { ...base, siteId: randomUUID() })).body['error']).toBe('invalid_site');
   });
 
-  it('der UHD eines anderen Standorts sieht das Ticket auf keinem Weg', async () => {
+  it('der UHD einer anderen Dienststelle sieht das Ticket auf keinem Weg', async () => {
     const t = await create(haupt, `Einzigartig ${run} Beamer flackert`);
     const twin = await create(neben, `Einzigartig ${run} Beamer flackert`);
     // eigener UHD und Administration
@@ -136,12 +136,12 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(nele, 'POST', `/api/tickets/${t.id}/comments`, { body: 'Hallo' })).status).toBe(404);
     expect((await call(nele, 'POST', `/api/tickets/${t.id}/transition`, { to: 'in_progress', version: v })).status).toBe(404);
     expect((await call(nele, 'POST', '/api/support/tickets/bulk', { ids: [t.id], action: 'priority', priority: 'low' })).body).toMatchObject({ ok: 0, failed: 1 });
-    // Zusammenführen in ein Ticket eines anderen Standorts
+    // Zusammenführen in ein Ticket einer anderen Dienststelle
     expect((await call(hugo, 'POST', `/api/support/tickets/${t.id}/merge`, { targetId: twin.id, version: v })).status).toBe(404);
     expect(await version(t.id)).toBe(v);
   });
 
-  it('Zuweisung nur an den UHD des Standorts oder die Administration', async () => {
+  it('Zuweisung nur an den UHD der Dienststelle oder die Administration', async () => {
     const t = await create(haupt, 'Zuweisung');
     expect((await call(hugo, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: nele.sub, version: 1 })).body['error']).toBe('assignee_other_site');
     expect((await call(hugo, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: anna.sub, version: 1 })).body['error']).toBe('invalid_assignee');
@@ -155,7 +155,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect(agents.some((a) => a.sub === nele.sub)).toBe(false);
   });
 
-  it('eigenes Ticket an einem anderen Standort: nur anfragende Person', async () => {
+  it('eigenes Ticket an einer anderen Dienststelle: nur anfragende Person', async () => {
     const t = await create(neben, 'Hugo braucht Hilfe', {}, hugo);
     await call(nele, 'POST', `/api/tickets/${t.id}/comments`, { body: 'Nur intern', internal: true });
     const d = (await call(hugo, 'GET', `/api/tickets/${t.id}`)).body;
@@ -184,8 +184,8 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect(await kindsFor(nele, t.id)).toEqual([]);
   });
 
-  it('Weitergabe: der neue Standort übernimmt, der alte verliert den Zugriff', async () => {
-    const t = await create(haupt, 'Falscher Standort');
+  it('Weitergabe: die neue Dienststelle übernimmt, die alte verliert den Zugriff', async () => {
+    const t = await create(haupt, 'Falsche Dienststelle');
     await call(hugo, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: hugo.sub, version: 1 });
     const v = await version(t.id);
     expect((await call(anna, 'POST', `/api/support/tickets/${t.id}/site`, { siteId: neben, version: v })).status).toBe(403);
@@ -214,7 +214,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect((await call(hugo, 'GET', `/api/tickets/${id}`)).status).toBe(200);
   });
 
-  it('Rechte gelten je Standort-Rolle und sofort', async () => {
+  it('Rechte gelten je Dienststellen-Rolle und sofort', async () => {
     const mine = await create(haupt, 'Rechte');
     await rights(haupt, { accounts: 'read', approvers: 'none', stats: 'none', stock: 'read', onbehalf: 'none', transfer: 'none', links: 'read' });
     const me = (await call(hugo, 'GET', '/api/me')).body;
@@ -231,7 +231,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
       ['Lager ansehen', 'GET', '/api/support/stock', undefined, 200, 200],
       ['Personensuche', 'GET', '/api/support/people?q=anna', undefined, 403, 200],
       ['Im Auftrag', 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: neben, onBehalfOf: nina.sub }, 403, 201],
-      ['Link anlegen', 'POST', '/api/links', { title: `Standorttest ${run}`, url: 'https://x.example', site_id: neben }, 403, 201],
+      ['Link anlegen', 'POST', '/api/links', { title: `Dienststellentest ${run}`, url: 'https://x.example', site_id: neben }, 403, 201],
     ];
     for (const [name, method, url, body, hugoStatus, neleStatus] of checks) {
       expect((await call(hugo, method, url, body)).status, `${name} (eingeschränkt)`).toBe(hugoStatus);
@@ -247,7 +247,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     const denied = await pool.query(`SELECT details FROM audit_log WHERE action = 'authz.denied' AND actor_sub = $1`, [hugo.sub]);
     expect(denied.rows.map((r) => r.details.required)).toContain('uhd:stats:read');
 
-    // zwei Standorte: allgemeine Rechte höchste Stufe, am Ticket die des Standorts
+    // zwei Dienststellen: allgemeine Rechte höchste Stufe, am Ticket die der Dienststelle
     await call(ada, 'PUT', `/api/admin/uhd-sites/${hugo.sub}`, { siteIds: [haupt, neben] });
     expect((await call(hugo, 'GET', '/api/support/approvers')).status).toBe(200);
     expect((await call(hugo, 'POST', `/api/support/tickets/${mine.id}/site`, { siteId: neben, version: 1 })).status).toBe(403);
@@ -273,7 +273,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect([await offered(anna), await offered(nina)]).toEqual([false, true]);
   });
 
-  it('Statistik und Export zählen nur eigene Standorte', async () => {
+  it('Statistik und Export zählen nur eigene Dienststellen', async () => {
     const open = async (u: U) => (await call(u, 'GET', '/api/stats?days=30')).body['support'].openByStatus.reduce((n: number, s: { value: number }) => n + s.value, 0) as number;
     const exported = async (u: U) => Number(/ tickets="(\d+)"/.exec((await call(u, 'GET', '/api/stats/export.xml?days=30')).text)![1]);
     const queue = async (u: U) => Number((await call(u, 'GET', '/api/support/stats')).body['unassigned']);
@@ -284,7 +284,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect(after.map((r, i) => r.map((v, j) => v - before[i]![j]!))).toEqual([[1, 1, 1], [0, 0, 0], [1, 1, 1]]);
   });
 
-  it('im Auftrag für einen anderen Standort: angelegt, aber nicht einsehbar', async () => {
+  it('im Auftrag für eine andere Dienststelle: angelegt, aber nicht einsehbar', async () => {
     const t = await create(neben, 'Anruf', { onBehalfOf: anna.sub }, hugo);
     expect(t.visible).toBe(false);
     expect((await call(hugo, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
@@ -298,7 +298,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
       expect((await call(u, 'PUT', `/api/admin/sites/${haupt}/rights`, FULL)).status).toBe(403);
       expect((await call(u, 'PUT', `/api/admin/uhd-sites/${hugo.sub}`, { siteIds: [neben] })).status).toBe(403);
     }
-    // neuer Standort: sofort wählbar, mit eigener UHD-Rolle und Warteschlange
+    // neue Dienststelle: sofort wählbar, mit eigener UHD-Rolle und Warteschlange
     const id = (await call(ada, 'POST', '/api/admin/sites', { name: `Neu ${run}` })).body['id'] as string;
     expect((await call(ada, 'POST', '/api/admin/sites', { name: `neu ${run}` })).status).toBe(409);
     const get = async () => (await call(ada, 'GET', '/api/admin/sites')).body;
@@ -306,7 +306,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     expect(await site()).toMatchObject({ active: true, rights: FULL, tickets: 0 });
     await call(ada, 'PUT', `/api/admin/uhd-sites/${otto.sub}`, { siteIds: [id] });
     expect((await get())['accounts'].find((a: { sub: string }) => a.sub === otto.sub).siteIds).toEqual([id]);
-    const t = await create(id, 'Am neuen Standort');
+    const t = await create(id, 'An der neuen Dienststelle');
     expect((await call(otto, 'GET', `/api/support/tickets?site=${id}`)).body['total']).toBe(1);
     expect((await call(hugo, 'GET', `/api/tickets/${t.id}`)).status).toBe(404);
 
@@ -325,7 +325,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
     await call(ada, 'PUT', '/api/admin/sites/order', { ids: ids.reverse() });
   });
 
-  it('Konto aus dem Standort nehmen gibt offene Tickets frei; Rolle UHD bekommt und verliert Standorte', async () => {
+  it('Konto aus der Dienststelle nehmen gibt offene Tickets frei; Rolle UHD bekommt und verliert Dienststellen', async () => {
     const t = await create(haupt, 'Bleibt nicht liegen');
     await call(hugo, 'POST', `/api/support/tickets/${t.id}/assign`, { assigneeSub: hugo.sub, version: 1 });
     expect((await call(ada, 'PUT', `/api/admin/uhd-sites/${hugo.sub}`, { siteIds: [neben] })).body['unassigned']).toBeGreaterThan(0);

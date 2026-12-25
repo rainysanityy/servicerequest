@@ -22,7 +22,7 @@ const IssueBody = z.object({
   positionId: z.string().uuid().default(() => randomUUID()),
 }).strict();
 
-/** Lager der Werkbank im Portal (Administration; UHD nach Rolle des Standorts). Ohne Konfiguration: { enabled: false }. */
+/** Lager der Werkbank im Portal (Administration; UHD nach Rolle der Dienststelle). Ohne Konfiguration: { enabled: false }. */
 export async function werkbankRoutes(app: FastifyInstance, opts: { pool: pg.Pool; wb: WerkbankClient | null }) {
   const { pool, wb } = opts;
   const read = requireRight(pool, 'stock', 'read');

@@ -47,7 +47,7 @@ describe.skipIf(!enabled)('Links (API + PostgreSQL)', () => {
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
-    // UHD-Konto einem eigenen Standort zuordnen; dessen Rolle steuert das Recht auf die Links
+    // UHD-Konto einer eigenen Dienststelle zuordnen; deren Rolle steuert das Recht auf die Links
     site = (await call('admin', 'POST', '/api/admin/sites', { name: `Links ${run}` })).body['id'] as string;
     await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2)', [`first-level-${run}`, site]);
   });

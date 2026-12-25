@@ -35,7 +35,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     }
     return {
       sub: u.sub, username: u.username, name: u.name, email: u.email, roles: u.roles, links: await linkLevel(pool, u),
-      // UHD: eigene Standorte und Rechte (Administration: alle Standorte, daher leer)
+      // UHD: eigene Dienststellen und Rechte (Administration: alle Dienststellen, daher leer)
       sites: scope.sites.map(({ id, name }) => ({ id, name })), rights: rightsOf(scope),
       // feste Dienststelle der Person; chooseSite: vor der Nutzung auswählen
       homeSite: home && { id: home.id, name: home.name }, chooseSite: choices.length > 1 && !choices.some((x) => x.id === home?.id),
@@ -58,7 +58,7 @@ export async function catalogRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     });
   });
 
-  /** Standorte zur Auswahl beim Antrag und bei der Weitergabe. */
+  /** Dienststellen zur Auswahl beim Antrag und bei der Weitergabe. */
   app.get('/api/sites', { preHandler: anyRole }, async () => ({
     items: (await pool.query('SELECT id, name FROM sites WHERE active ORDER BY sort_order, lower(name)')).rows,
   }));

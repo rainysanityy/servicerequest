@@ -41,7 +41,7 @@ const VIA: Record<string, string> = { approver: 'Freigabeperson', support: 'IT-S
 const EVENT: Record<string, string> = {
   created: 'Erstellt', status: 'Status geändert', priority: 'Priorität geändert', assigned: 'Zuständigkeit geändert',
   comment: 'Nachricht', withdrawn: 'Zurückgezogen', solution: 'Lösung', approval: 'Freigabe', beneficiary: 'Personen erledigt',
-  merged: 'Zusammengeführt', snoozed: 'Wiedervorlage', site: 'Standort geändert',
+  merged: 'Zusammengeführt', snoozed: 'Wiedervorlage', site: 'Dienststelle geändert',
 };
 const MOOD: Record<string, string> = { good: 'gut', neutral: 'neutral', bad: 'schlecht' };
 const VERIF: Record<string, string> = { requested: 'beantragt', approved: 'freigeschaltet', rejected: 'abgelehnt', revoked: 'aufgehoben' };

@@ -328,7 +328,7 @@ async function snooze(c: pg.PoolClient, req: FastifyRequest, user: AuthUser, t: 
   return r.rows[0]!.version;
 }
 
-export interface Solution { title: string; body: string; /** null = für alle Standorte */ site_id: string | null }
+export interface Solution { title: string; body: string; /** null = für alle Dienststellen */ site_id: string | null }
 
 /** Standardlösung anwenden (mit Platzhaltern) und auf „Gelöst“ setzen – auch für Sammelaktionen. */
 export async function applySolution(
@@ -336,7 +336,7 @@ export async function applySolution(
   t: TicketRow,
   sol: Solution, solutionId: string,
 ): Promise<number> {
-  if (sol.site_id && sol.site_id !== t.site_id) throw new HttpError(422, 'Diese Lösung gehört zu einem anderen Standort', 'solution_other_site');
+  if (sol.site_id && sol.site_id !== t.site_id) throw new HttpError(422, 'Diese Lösung gehört zu einer anderen Dienststelle', 'solution_other_site');
   const targets = allowedTargets(await loadTransitions(c), t.status, user, false);
   if (!targets.includes('resolved')) throw new HttpError(422, 'Aus dem aktuellen Status kann nicht auf „Gelöst“ gewechselt werden', 'invalid_transition');
   const ctx = (await c.query<{ requester_name: string | null; title: string; due_at: Date | null; item_name: string | null }>(

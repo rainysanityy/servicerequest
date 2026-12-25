@@ -13,8 +13,8 @@ import { uuid } from '../util.js';
 
 /**
  * UHD-Konten sehen zu fremden Tickets nur, was sie persönlich betrifft (Freigabe, Gruppenantrag). Meldungen aus ihrer
- * Support-Arbeit verschwinden, sobald das Ticket an einen anderen Standort geht oder sie den Standort verlassen.
- * $1 = Person, $2 = Standorte (null = keine Einschränkung)
+ * Support-Arbeit verschwinden, sobald das Ticket an eine andere Dienststelle geht oder sie die Dienststelle verlassen.
+ * $1 = Person, $2 = Dienststellen (null = keine Einschränkung)
  */
 const VISIBLE = `(n.ticket_id IS NULL OR t.requester_sub = $1 OR n.kind IN ('approval_requested', 'approval_reminder') OR n.kind LIKE 'beneficiary_%' OR ${siteSql(2)})`;
 const ListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).strict();

@@ -63,7 +63,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const { me } = useAuth();
-  // Standort: bestimmt, welcher UHD das Ticket bekommt. Gibt es nur einen, ist nichts zu wählen.
+  // Dienststelle: bestimmt, welcher UHD das Ticket bekommt. Gibt es nur eine, ist nichts zu wählen.
   const sites = useApi(() => api.get<{ items: SiteRef[] }>('/api/sites'), []);
   const siteList = sites.data?.items ?? [];
   const [siteId, setSiteId] = useState('');
@@ -71,6 +71,9 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   // UHD/Administration: Ticket im Auftrag einer anderen Person (z. B. nach einem Anruf)
   const canOnBehalf = !preview && may(me, 'onbehalf', 'write');
   const [person, setPerson] = useState<Person | null>(null);
+  // Vorauswahl: die eigene Dienststelle, im Auftrag die der anfragenden Person
+  const homeId = (person ? person.home_site_id : me.homeSite?.id) ?? '';
+  useEffect(() => { if (sites.data) setSiteId(sites.data.items.some((x) => x.id === homeId) ? homeId : ''); }, [sites.data, person?.sub, homeId]);
   const subject = person ?? { sub: me.sub, name: me.name, email: me.email, username: me.username };
 
   // Felder mit "prefill" aus dem Profil der anfragenden Person vorbelegen (z. B. E-Mail Antragsteller/in)
@@ -93,7 +96,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
     if (item.requires_approval && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(approver.trim())) {
       errs['__approver'] = 'Bitte die E-Mail-Adresse Ihrer/Ihres Vorgesetzten angeben';
     }
-    if (siteList.length > 1 && !siteId) errs['__site'] = 'Bitte den Standort wählen';
+    if (siteList.length > 1 && !siteId) errs['__site'] = 'Bitte die Dienststelle wählen';
     if (item.allow_group) Object.assign(errs, validateGroup(group));
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
@@ -121,10 +124,10 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         ...(item.allow_group && group.mode !== 'self' ? { beneficiaries: groupPayload(group) } : {}),
         ...(person ? { onBehalfOf: person.sub } : {}),
       });
-      // Im Auftrag für einen anderen Standort: Das Ticket sieht nur noch der UHD dort
+      // Im Auftrag für eine andere Dienststelle: Das Ticket sieht nur noch der UHD dort
       const away = !!person && res.visible === false;
       snack(!person ? `Anfrage ${res.number} wurde erstellt`
-        : away ? `Anfrage ${res.number} für ${person.name} erstellt. Sie liegt jetzt beim UHD ${siteName ?? 'des Standorts'}.` : `Anfrage ${res.number} für ${person.name} erstellt`);
+        : away ? `Anfrage ${res.number} für ${person.name} erstellt. Sie liegt jetzt beim UHD ${siteName ?? 'der Dienststelle'}.` : `Anfrage ${res.number} für ${person.name} erstellt`);
       navigate(away ? '/support' : person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
     } catch (err) {
       setSubmitError(err);
@@ -230,17 +233,17 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   );
 }
 
-/** Standort des Anliegens: Nur der UHD dieses Standorts bekommt das Ticket. */
+/** Dienststelle des Anliegens: Nur der UHD dieser Dienststelle bekommt das Ticket. */
 function SiteField({ sites, value, error, onChange }: { sites: SiteRef[]; value: string; error?: string | undefined; onChange: (v: string) => void }) {
   return (
     <div className={`field ${error ? 'invalid' : ''}`}>
-      <label htmlFor="f-site">Standort<span className="req" aria-hidden="true"> *</span></label>
+      <label htmlFor="f-site">Dienststelle<span className="req" aria-hidden="true"> *</span></label>
       <select id="f-site" className="select" required aria-required value={value} aria-invalid={error ? true : undefined} aria-describedby="f-site-desc"
         onChange={(e) => onChange(e.target.value)}>
         <option value="">Bitte wählen …</option>
         {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
-      <span id="f-site-desc" className="supporting">{error ?? 'Um welchen Standort geht es? Der Service Desk dort bearbeitet Ihre Anfrage.'}</span>
+      <span id="f-site-desc" className="supporting">{error ?? 'Um welche Dienststelle geht es? Der Service Desk dort bearbeitet Ihre Anfrage.'}</span>
     </div>
   );
 }
@@ -271,7 +274,7 @@ function ApproverField({ value, error, onChange }: { value: string; error?: stri
   );
 }
 
-interface Person { sub: string; name: string; username: string; email: string | null }
+interface Person { sub: string; name: string; username: string; email: string | null; home_site_id: string | null }
 
 /** UHD/Administration: Für wen wird das Ticket angelegt? Suche nach vorhandenen Portal-Konten. */
 function OnBehalfPicker({ person, onChange }: { person: Person | null; onChange: (p: Person | null) => void }) {

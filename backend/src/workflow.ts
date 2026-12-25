@@ -76,9 +76,9 @@ export function computeDue(start: Date, minutes: number, businessHoursOnly: bool
 
 export interface ServiceCalendar { schedule: Schedule; closed: Map<string, string>; holidays: boolean }
 const cache = new Map<string, { at: number; cal: ServiceCalendar }>();
-/** Unterabfrage: Standort aus dem Parameter; ohne Angabe (Tickets ohne Standort) gelten die Zeiten des ersten Standorts. */
+/** Unterabfrage: Dienststelle aus dem Parameter; ohne Angabe (Tickets ohne Dienststelle) gelten die Zeiten der ersten Dienststelle. */
 const siteOrFirst = (param: number) => `coalesce($${param}::uuid, (SELECT id FROM sites ORDER BY sort_order, lower(name) LIMIT 1))`;
-/** Servicezeiten, Feiertage und Schließtage eines Standorts aus der Datenbank (60 s zwischengespeichert). */
+/** Servicezeiten, Feiertage und Schließtage einer Dienststelle aus der Datenbank (60 s zwischengespeichert). */
 export async function loadServiceCalendar(db: DbClient, siteId: string | null): Promise<ServiceCalendar> {
   const hit = cache.get(siteId ?? '');
   if (hit && Date.now() - hit.at < 60_000) return hit.cal;
@@ -103,7 +103,7 @@ export async function loadServiceCalendar(db: DbClient, siteId: string | null): 
 }
 export function invalidateSchedule(): void { cache.clear(); }
 
-/** Fristen nach den Regeln des Standorts, zu dem das Ticket gehört. */
+/** Fristen nach den Regeln der Dienststelle, zu der das Ticket gehört. */
 export async function slaFor(db: DbClient, prio: Priority, start: Date, siteId: string | null): Promise<SlaTimes> {
   const { rows } = await db.query<{ response_minutes: number; resolution_minutes: number; business_hours_only: boolean }>(
     `SELECT response_minutes, resolution_minutes, business_hours_only FROM sla_policies WHERE priority = $1 AND site_id = ${siteOrFirst(2)}`,

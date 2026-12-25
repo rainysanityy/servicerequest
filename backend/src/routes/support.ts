@@ -164,7 +164,7 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     });
   });
 
-  // ---- An einen anderen Standort weitergeben ------------------------------
+  // ---- An eine andere Dienststelle weitergeben ------------------------------
   app.post('/api/support/tickets/:id/site', { preHandler: requireRight(pool, 'transfer', 'write') }, async (req) => {
     const user = mustUser(req);
     const { id } = IdParam.parse(req.params);
@@ -178,9 +178,9 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
       const sites = (await c.query<{ id: string; name: string; active: boolean }>(
         'SELECT id, name, active FROM sites WHERE id = $1 OR id = $2', [body.siteId, t.site_id])).rows;
       const from = sites.find((s) => s.id === t.site_id), to = sites.find((s) => s.id === body.siteId);
-      if (!to?.active) throw new HttpError(422, 'Diesen Standort gibt es nicht (mehr). Bitte neu laden.', 'invalid_site');
-      if (to.id === t.site_id) throw new HttpError(422, 'Das Ticket gehört bereits zu diesem Standort', 'same_site');
-      // Fristen nach den Regeln des neuen Standorts; Wiedervorlage aufheben, damit er das Ticket sofort in der Warteschlange hat
+      if (!to?.active) throw new HttpError(422, 'Diese Dienststelle gibt es nicht (mehr). Bitte neu laden.', 'invalid_site');
+      if (to.id === t.site_id) throw new HttpError(422, 'Das Ticket gehört bereits zu dieser Dienststelle', 'same_site');
+      // Fristen nach den Regeln der neuen Dienststelle; Wiedervorlage aufheben, damit sie das Ticket sofort in der Warteschlange hat
       const created = (await c.query<{ created_at: Date }>('SELECT created_at FROM tickets WHERE id = $1', [id])).rows[0]!.created_at;
       const sla = await slaFor(c, t.priority as z.infer<typeof priority>, created, to.id);
       const { rows } = await c.query<{ version: number }>(

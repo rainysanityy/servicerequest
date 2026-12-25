@@ -32,7 +32,7 @@ export const UhdRightsBody = z.object({
   stats: levels,      // Support-Statistik und Prognose; XML-Export
   stock: levels,      // Lager der Werkbank ansehen; aus dem Ticket ausbuchen
   onbehalf: onOff,    // Tickets im Auftrag einer anderen Person anlegen
-  transfer: onOff,    // Tickets an einen anderen Standort weitergeben
+  transfer: onOff,    // Tickets an eine andere Dienststelle weitergeben
   links: levels,      // Seite „Links“ ansehen; bearbeiten
 }).strict();
 export type UhdRights = z.infer<typeof UhdRightsBody>;
@@ -162,7 +162,7 @@ export function requireRight(pool: pg.Pool, area: Area, need: 'read' | 'write') 
   };
 }
 
-/** Wie requireRight, aber mit der Rolle des Standorts, zu dem das Ticket gehört. */
+/** Wie requireRight, aber mit der Rolle der Dienststelle, zu der das Ticket gehört. */
 export async function assertTicketRight(pool: pg.Pool, req: FastifyRequest, area: Area, need: 'read' | 'write', siteId: string | null): Promise<void> {
   if (!allows(levelOf(await scopeOf(pool, mustUser(req)), area, siteId), need)) await deny(pool, req, `uhd:${area}:${need}`);
 }
@@ -173,5 +173,5 @@ export async function assertAssignable(db: DbClient, sub: string, siteId: string
     `SELECT support_sees_site(sub, roles, $2::uuid) AS sees FROM user_profiles WHERE sub = $1 AND roles && ARRAY['first-level','admin']::text[]`,
     [sub, siteId])).rows[0];
   if (!p) throw new HttpError(422, 'Zuweisung nur an Support-Mitarbeitende möglich', 'invalid_assignee');
-  if (!p.sees) throw new HttpError(422, 'Diese Person gehört nicht zum UHD des Standorts', 'assignee_other_site');
+  if (!p.sees) throw new HttpError(422, 'Diese Person gehört nicht zum UHD der Dienststelle', 'assignee_other_site');
 }

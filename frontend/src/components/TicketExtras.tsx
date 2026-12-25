@@ -125,7 +125,8 @@ export function SnoozeControl({ ticketId, version, snoozedUntil, note, onDone }:
 }
 
 /* ================================================================ Antwortvorlagen */
-export interface ReplyTemplate { id: string; title: string; body: string }
+/** site_id null = für alle Dienststellen */
+export interface ReplyTemplate { id: string; title: string; body: string; site_id: string | null }
 export function useReplyTemplates(enabled: boolean) {
   return useApi(() => (enabled ? api.get<{ items: ReplyTemplate[] }>('/api/support/reply-templates').catch(() => ({ items: [] as ReplyTemplate[] })) : Promise.resolve({ items: [] as ReplyTemplate[] })), [enabled]);
 }

@@ -124,7 +124,7 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
     const { q } = Ask.parse(req.query);
     const { articles, items, generalId } = await load(pool);
 
-    // Ticketnummer → Status (nur eigene bzw. für den Support die seiner Standorte; sonst so tun, als gäbe es sie nicht)
+    // Ticketnummer → Status (nur eigene bzw. für den Support die seiner Dienststellen; sonst so tun, als gäbe es sie nicht)
     const num = ticketNumber(q);
     let ticket: TicketStatus | null = null;
     if (num) {

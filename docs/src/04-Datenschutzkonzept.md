@@ -62,7 +62,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Identitätsdaten | Keycloak-Subjekt-ID (`sub`), Benutzername (bei neuen Konten die Personalnummer), Anzeigename, E-Mail, Portal-Rollen, erster/letzter Zugriff | ID-Token/Access-Token (Keycloak) | Z1, Z2, Z4 |
-| Ticketdaten | Ticketnummer, Standort, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
+| Ticketdaten | Ticketnummer, Dienststelle, Kategorie, Katalogeintrag, Titel, Beschreibung, Status, Priorität, Zuweisung, Zeitstempel, SLA-Fristen, Wiedervorlage (Zeitpunkt, Grund), bei Anlage im Auftrag die anlegende Person (UHD/Admin) | Eingabe der Person / Support | Z1, Z5 |
 | Zufriedenheit | 1–5 Sterne, optionaler Kommentar, Zeitpunkt; einmal je Ticket, freiwillig | Eingabe der anfragenden Person | Z5 |
 | Antragsdaten (in jedem Formular) | **Personalnummer**, E-Mail der antragstellenden Person (vorbelegt aus dem Konto), Abteilung | Eingabe der Person | Z1, Z3 |
 | Formulardaten | z. B. benötigte Hardware, Seriennummern, Liegenschaft/Gebäude/Raum/LAN-Dose, Dienstposten, Telefonnummer für Rückfragen, Wunschrufnummer, Postfach bzw. Laufwerk mit Recht (Lesen/Schreiben), Hostname, VM-Spezifikation, Zertifikatsdaten (Art, Anliegen, Servername), Begründung, Anmerkungen | Eingabe der Person | Z1, Z3 |
@@ -89,7 +89,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Empfänger | Umfang |
 |---|---|
 | Anfragende Person | eigene Tickets inkl. öffentlicher Kommentare (keine internen Notizen) |
-| First-Level-Support (`first-level`) | Tickets der eigenen Standorte (und Tickets, die noch keinem Standort zugeordnet sind), interne Notizen, E-Mail der anfragenden Person; Konten, Abteilungsleitungen und Lager nur, soweit die UHD-Rolle des Standorts es erlaubt |
+| First-Level-Support (`first-level`) | Tickets der eigenen Dienststellen (und Tickets, die noch keiner Dienststelle zugeordnet sind), interne Notizen, E-Mail der anfragenden Person; Konten, Abteilungsleitungen und Lager nur, soweit die UHD-Rolle der Dienststelle es erlaubt |
 | Portal-Administration (`admin`) | zusätzlich Audit-Log (inkl. IP-Adressen bis zur Löschfrist), Rollenübersicht |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank/Backups im Rahmen von Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen, UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions-/Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung – keine Ticketnummern, IDs, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die DB-Rolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail der angemeldeten Admins/UHD (Volume `grafana_data`) |
@@ -212,7 +212,7 @@ Die Maßnahmen sind im *Informationssicherheitskonzept* detailliert beschrieben.
 |---|---|
 | **Vertraulichkeit – Zutritt** | Server im gesicherten Rechenzentrum, Zutrittskontrolle, Besucherregelung |
 | **Vertraulichkeit – Zugang** | Single Sign-On (Keycloak), Passwortrichtlinie, MFA für privilegierte Rollen, Brute-Force-Schutz, SSH nur mit Schlüssel (Rate-Limit, optional nur aus dem Admin-Netz), gesperrter Root-Login |
-| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Trennung des UHD nach Standorten mit Rechten je UHD-Rolle, Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
+| **Vertraulichkeit – Zugriff** | RBAC (user / first-level / admin), Trennung des UHD nach Dienststellen mit Rechten je UHD-Rolle, Objektberechtigungen, getrennte Datenbankrollen, Least Privilege für Container und Dienste |
 | **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm |
 | **Pseudonymisierung / Verschlüsselung** | Pseudonyme Benutzer-IDs, TLS 1.2/1.3, LUKS2-verschlüsselte Datenpartition, age-verschlüsselte Backups |
 | **Integrität – Weitergabe** | TLS, HSTS, keine Übermittlung an Dritte |
@@ -270,4 +270,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.5 | Dezember 2026 | Auskunft nach Art. 15 als Datei im Portal (HTML/JSON, Handelnde Dritte nur als Rolle, interne Notizen nur nach Prüfung), Test-Tickets nur mit Kennzeichnung und ohne Benachrichtigungen | DSB (ausstehend) |
 | 1.6 | Dezember 2026 | Löschen eines Kontos entfernt Freischaltung, Vertretungen, Pilot-Eintrag und Benachrichtigungen; Inhalt der Audit-Einträge zur Kontolöschung (E-Mail, Begründung) benannt; Seite *Links* (keine personenbezogenen Daten) | DSB (ausstehend) |
 | 1.7 | Dezember 2026 | Admin-Werkbank und zentraler Log-Server als interne Empfänger, Lagerausgabe und Vertretungen als Datenkategorien, Datenübertragbarkeit über die Auskunftsdatei (JSON), Befristung von Berechtigungen richtiggestellt, Anzeigezustände im Browser | DSB (ausstehend) |
-| 1.8 | Dezember 2026 | Trennung des UHD nach Standorten: Standort als Ticketmerkmal, Zuordnung der UHD-Konten, engerer Empfängerkreis | DSB (ausstehend) |
+| 1.8 | Dezember 2026 | Trennung des UHD nach Dienststellen: Dienststelle als Ticketmerkmal, Zuordnung der UHD-Konten, engerer Empfängerkreis | DSB (ausstehend) |

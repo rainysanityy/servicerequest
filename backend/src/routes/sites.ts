@@ -1,4 +1,4 @@
-/** Administration → Standorte & UHD-Rechte: Liste der Standorte, Rechte der UHD-Rollen, Zuordnung der Konten. */
+/** Administration → Dienststellen & UHD-Rechte: Liste der Dienststellen, Rechte der UHD-Rollen, Zuordnung der Konten. */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -93,11 +93,11 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
     await assertStillAdmin(c, mustUser(req).sub);
   };
 
-  /** Ohne wählbaren Standort könnte niemand einen zuständigen UHD angeben. */
+  /** Ohne wählbare Dienststelle könnte niemand einen zuständigen UHD angeben. */
   const keepOneActive = async (c: pg.PoolClient, id: string) => {
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('portal.sites'))`);
     const r = await c.query('SELECT 1 FROM sites WHERE active AND id <> $1 LIMIT 1', [id]);
-    if (!r.rowCount) throw new HttpError(422, 'Mindestens ein Standort muss wählbar bleiben', 'last_site');
+    if (!r.rowCount) throw new HttpError(422, 'Mindestens eine Dienststelle muss wählbar bleiben', 'last_site');
   };
 
   app.put('/api/admin/sites/:id', write, async (req) => {
@@ -132,7 +132,7 @@ export async function siteRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       const s = (await c.query<{ name: string }>('SELECT name FROM sites WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!s) throw notFound();
       if ((await c.query('SELECT 1 FROM tickets WHERE site_id = $1 LIMIT 1', [id])).rowCount) {
-        throw new HttpError(409, 'Zu diesem Standort gibt es Tickets. Nehmen Sie ihn stattdessen aus der Auswahl.', 'site_in_use');
+        throw new HttpError(409, 'Zu dieser Dienststelle gibt es Tickets. Nehmen Sie sie stattdessen aus der Auswahl.', 'site_in_use');
       }
       await keepOneActive(c, id);
       // Zeiten, Fristen, Lösungen, Vorlagen und Links der Dienststelle gehen mit (ON DELETE CASCADE)
