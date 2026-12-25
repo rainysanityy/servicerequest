@@ -292,14 +292,18 @@ function apiResponse(path, persona, method = "GET") {
   if (p === '/api/stats') return statsFixture(persona);
   if (p === '/api/support/sla-risk') return { items: {} };
   if (p === '/api/admin/documents') {
-    const d = (id, file, title, subtitle, version, classification, audience, mb) => ({ id, file, title, subtitle, version, date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
+    // Version aus der Dokumentquelle, damit das Bild nicht veraltet
+    const src = { benutzerhandbuch: '01-Benutzerhandbuch', 'support-admin': '02-Support-und-Admin-Handbuch', infosicherheit: '03-Infosicherheitskonzept',
+      datenschutz: '04-Datenschutzkonzept', betrieb: '05-Betriebskonzept', installation: '06-Installationsanleitung' };
+    const versionOf = (id) => readFileSync(new URL(`../../docs/src/${src[id]}.md`, import.meta.url), 'utf8').match(/^version: "(.+)"/m)[1];
+    const d = (id, file, title, subtitle, classification, audience, mb) => ({ id, file, title, subtitle, version: versionOf(id), date: 'Dezember 2026', classification, audience, available: true, size: Math.round(mb * 1048576) });
     return { items: [
-      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', '1.6', 'Intern', 'Alle Mitarbeitenden', 2.1),
-      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', '1.6', 'Intern', 'UHD, Administration', 3.4),
-      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', '1.10', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
-      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', '1.8', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
-      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', '1.8', 'Intern', 'Betrieb, IT-Leitung', 1.1),
-      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', '1.7', 'Intern', 'Betrieb', 1.0),
+      d('benutzerhandbuch', 'Benutzerhandbuch.pdf', 'Benutzerhandbuch', 'IT-Service-Request-Portal – Anleitung für Mitarbeitende', 'Intern', 'Alle Mitarbeitenden', 2.1),
+      d('support-admin', 'Support-und-Admin-Handbuch.pdf', 'Support- und Admin-Handbuch', 'IT-Service-Request-Portal – Bearbeitung und Administration', 'Intern', 'UHD, Administration', 3.4),
+      d('infosicherheit', 'Infosicherheitskonzept.pdf', 'Informationssicherheitskonzept', 'IT-Service-Request-Portal – Schutzbedarf und Maßnahmen', 'Intern', 'ISB, IT-Leitung, Betrieb', 1.2),
+      d('datenschutz', 'Datenschutzkonzept.pdf', 'Datenschutzkonzept', 'IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG', 'Intern', 'Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat', 0.9),
+      d('betrieb', 'Betriebskonzept.pdf', 'Betriebskonzept', 'IT-Service-Request-Portal – Betrieb, Updates, Backup', 'Intern', 'Betrieb, IT-Leitung', 1.1),
+      d('installation', 'Installationsanleitung.pdf', 'Installationsanleitung', 'IT-Service-Request-Portal – Einrichtung auf AlmaLinux 10', 'Intern', 'Betrieb', 1.0),
     ] };
   }
   if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
@@ -412,6 +416,7 @@ async function shot(context, path, name, prepare) {
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     }
   }
+  await page.evaluate(() => { if (document.activeElement?.id === 'main') document.activeElement.blur(); }); // Fokusrahmen der ganzen Seite nicht mit aufnehmen
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}.png` });
