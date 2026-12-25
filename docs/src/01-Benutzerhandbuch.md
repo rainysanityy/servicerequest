@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -178,6 +178,7 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 2. Der Katalog zeigt alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
 3. Wählen Sie den passenden **Katalogeintrag**. Der Hinweis **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss.
 4. Füllen Sie das Formular aus:
+    * **Standort** – um welchen Standort es geht. Ihre Anfrage bearbeitet der Service Desk dieses Standorts; andere Standorte sehen sie nicht. Gibt es nur einen Standort, entfällt das Feld.
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.
     * Bei **Freigabe erforderlich**: die **E-Mail-Adresse Ihrer/Ihres Vorgesetzten** (dienstlich, nicht Ihre eigene).

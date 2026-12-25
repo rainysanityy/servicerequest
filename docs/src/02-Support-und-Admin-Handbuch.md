@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.5"
+version: "1.6"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -21,20 +21,24 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Funktion | `user` | `first-level` | `admin` |
 |---|:-:|:-:|:-:|
 | Katalog nutzen, Requests erstellen, eigene Tickets | ✓ | ✓ | ✓ |
-| Support-Queue, alle Tickets einsehen | – | ✓ | ✓ |
+| Support-Queue, Tickets einsehen | – | eigene Standorte | alle |
 | Tickets annehmen/zuweisen, Priorität, Status | – | ✓ | ✓ |
 | Interne Notizen, Standardlösungen anwenden | – | ✓ | ✓ |
-| Tickets im Auftrag anlegen, Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
-| Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ (nicht sich selbst) | ✓ (auch sich selbst) |
-| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende | ✓ |
+| Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
+| Tickets im Auftrag anlegen, an einen anderen Standort weitergeben | – | ✓ * | ✓ |
+| Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ * (nicht sich selbst) | ✓ (auch sich selbst) |
+| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende * | ✓ |
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
-| XML-Export, Prognosen in der Statistik | – | ✓ | ✓ |
-| Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte vergeben |
+| Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ * | ✓ |
+| Seite *Links* | ansehen | bearbeiten * | bearbeiten, Rechte vergeben |
 | Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Status, Workflow, SLA, Standardlösungen pflegen | – | – | ✓ |
+| Standorte und Rechte der UHD-Rollen | – | – | ✓ |
 | Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ✓ |
 | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ✓ |
+
+\* Standard. Die Administration kann diese Rechte je Standort einschränken (*Admin → Standorte & UHD-Rechte*, siehe Teil B).
 
 Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
 
@@ -49,6 +53,8 @@ Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/
 ## Aufbau der Support-Queue
 
 Den Arbeitsbereich öffnen Sie über **Support** in der Navigation.
+
+**Nur eigene Standorte:** Sie sehen die Tickets der Standorte, denen Ihr Konto zugeordnet ist; sie stehen unter der Überschrift. Das gilt überall: Liste, Suche, Kennzahlen, Benachrichtigungen, Duplikate, Hilfe-Assistent und Support-Statistik. Gehören Sie zu mehreren Standorten, zeigt jede Zeile den Standort, und Sie können danach filtern. Tickets **ohne Standort** (aus der Zeit vor der Trennung) sieht jeder UHD, bis sie zugeordnet sind. Eigene Anfragen an einem anderen Standort sehen Sie wie alle anderen unter *Meine Tickets*, ohne Bearbeitung und interne Notizen.
 
 **Kennzahlen = Schnellfilter (oben):** Jede Kachel zeigt eine Zahl und filtert per Klick die Liste darunter; ein zweiter Klick hebt den Filter auf. Kacheln mit 0 sind grau.
 
@@ -150,13 +156,19 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 
 Ruft jemand an oder schreibt eine Mail, legen Sie das Ticket direkt für die Person an: Antrag im Katalog öffnen, oben bei **Für wen ist das Ticket?** *Für eine andere Person* wählen und nach Name, Personalnummer oder E-Mail suchen. Gefunden werden Personen, die sich schon einmal im Portal angemeldet haben. Profilfelder (Name, E-Mail, Personalnummer) werden mit den Daten der Person vorbelegt; Freigabe und Gruppenantrag funktionieren wie sonst. Die Person wird anfragende Person, erhält eine Benachrichtigung und sieht im Ticket „hat dieses Ticket für Sie angelegt“. Weil der Kontakt bereits stattgefunden hat, gilt die erste Reaktion als erfolgt. Audit `ticket.create` mit `onBehalfOf`.
 
+Im Antrag wählen Sie auch den **Standort**. Gehört er nicht zu Ihren, landet das Ticket direkt beim UHD dort; Sie kommen dann zurück zur Queue.
+
+### An einen anderen Standort weitergeben
+
+Hat jemand den falschen Standort gewählt, klicken Sie im Ticket unter *Bearbeitung → Standort* auf **Weitergeben** und wählen den neuen Standort. Danach sieht nur noch der UHD dort das Ticket. Eine Zuweisung an Personen ohne Zugriff und eine Wiedervorlage werden aufgehoben. Verlauf und **interne Notizen gehen mit**. Tickets ohne Standort ordnen Sie an derselben Stelle zu (**Zuordnen**). Zuweisen können Sie nur an Personen, die das Ticket sehen dürfen. Audit `ticket.site`.
+
 ### Freigabestatus im Ticket
 
 Wartet ein Ticket auf Freigabe, zeigt der Hinweis oben, ob die Freigabeperson ein Konto hat und **als Abteilungsleitung freigeschaltet** ist. Ist sie es nicht (noch nicht beantragt, beantragt, abgelehnt oder entzogen), ist der Hinweis gelb: Die Person kann dann nicht entscheiden. Schalten Sie sie nach Prüfung unter *Konten* frei, oder holen Sie die Freigabe auf anderem Weg ein.
 
 ### Benachrichtigungen für den Support
 
-Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten) und **Anträge auf Freischaltung als Abteilungsleitung** (UHD und Administration, Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
+Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten des Standorts) und **Anträge auf Freischaltung als Abteilungsleitung** (Administration und UHD mit dem Recht, darüber zu entscheiden; Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
 
 ### Wiedervorlage
 
@@ -214,7 +226,7 @@ Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admi
 - **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
 - Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
 
-Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Rechte: Links** ein. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
+Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Standorte & UHD-Rechte** ein, für den UHD je Standort. Standard: Mitarbeitende *Ansehen*, UHD *Bearbeiten*. Mitarbeitende können nie bearbeiten, die Administration immer.
 
 ## Lager der Admin-Werkbank
 
@@ -242,7 +254,7 @@ Jedes Ticket besitzt eine Versionsnummer. Ändert eine andere Person das Ticket 
 
 ## Statistik für den Support
 
-Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick den Bereich **Support-Betrieb**:
+Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick den Bereich **Support-Betrieb**. Er zählt nur Tickets der eigenen Standorte; der Service-Überblick für alle Mitarbeitenden fasst alle Standorte zusammen. Ob eine UHD-Rolle den Bereich sieht und exportieren darf, legt die Administration fest.
 
 | Grafik | Nutzen |
 |---|---|
@@ -285,7 +297,7 @@ Nach der Anmeldung öffnet sich direkt das Dashboard **Servicerequest – Auswer
 
 Als *offen* gelten Tickets, die noch nicht gelöst sind. Zusammengeführte Duplikate zählen nur unter *Qualität*.
 
-Mit **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
+Mit **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Die Dashboards fassen **alle Standorte** zusammen und kennen die Trennung nach Standorten nicht; jedes UHD-Konto kann sie öffnen. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
 
 ### Prognosen
 
@@ -327,7 +339,7 @@ Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahl
 |---|---|
 | **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
 | **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
-| **Konten & Sicherheit** | Benutzer & Rollen · Rechte: Links · Zertifikat · Sicherheit · Audit-Log |
+| **Konten & Sicherheit** | Benutzer & Rollen · Standorte & UHD-Rechte · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
@@ -515,7 +527,7 @@ Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), T
 
 ## Hilfe-Assistent
 
-Der runde Knopf unten rechts, das **Suchfeld** in der Kopfleiste (mobil die Lupe oder das Benutzermenü) bzw. `Strg`+`K` öffnen den Assistenten. Er stellt sich ausdrücklich als automatischer Assistent vor und ist kein Chat mit dem Service Desk. Er arbeitet **ohne KI-Modell**: Er vergleicht die Eingabe mit Selbsthilfe-Artikeln und Katalogeinträgen – Groß-/Kleinschreibung, Umlaute, Wortendungen, gängige Synonyme (z. B. Kennwort/Passwort, Laptop/Notebook, Kopfhörer/Headset) und Tippfehler werden berücksichtigt. Er zeigt die passende Anleitung („Hat das geholfen?“), bietet den passenden Antrag an (die Eingabe wird unter *Weitere Hinweise* übernommen), nennt bei „dringend“ oder „alle Kollegen“ die Telefonnummer des Service Desks bzw. die Servicezeiten, beantwortet Ticketnummern (nur eigene Tickets, für den Support alle) und „Status meiner Anfragen“ und weist auf eigene offene Anfragen zum selben Thema hin. Findet er nichts, bietet er die allgemeine Anfrage an. Eingaben werden weder gespeichert noch protokolliert.
+Der runde Knopf unten rechts, das **Suchfeld** in der Kopfleiste (mobil die Lupe oder das Benutzermenü) bzw. `Strg`+`K` öffnen den Assistenten. Er stellt sich ausdrücklich als automatischer Assistent vor und ist kein Chat mit dem Service Desk. Er arbeitet **ohne KI-Modell**: Er vergleicht die Eingabe mit Selbsthilfe-Artikeln und Katalogeinträgen – Groß-/Kleinschreibung, Umlaute, Wortendungen, gängige Synonyme (z. B. Kennwort/Passwort, Laptop/Notebook, Kopfhörer/Headset) und Tippfehler werden berücksichtigt. Er zeigt die passende Anleitung („Hat das geholfen?“), bietet den passenden Antrag an (die Eingabe wird unter *Weitere Hinweise* übernommen), nennt bei „dringend“ oder „alle Kollegen“ die Telefonnummer des Service Desks bzw. die Servicezeiten, beantwortet Ticketnummern (nur eigene Tickets, für den Support die seiner Standorte) und „Status meiner Anfragen“ und weist auf eigene offene Anfragen zum selben Thema hin. Findet er nichts, bietet er die allgemeine Anfrage an. Eingaben werden weder gespeichert noch protokolliert.
 
 ## Benutzer & Rollen
 
@@ -530,8 +542,9 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 **Rolle vergeben:**
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
-3. **Bestätigen**.
+2. Beim **UHD** den oder die **Standorte** ankreuzen. Ohne Standort sieht das Konto nur Tickets, die noch keinem Standort zugeordnet sind.
+3. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
+4. **Bestätigen**.
 
 | Änderung | Wirkung |
 |---|---|
@@ -587,6 +600,36 @@ Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nu
 * **Testdaten vor dem Go-live entfernen:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/reset-tickets.sh` – löscht alle Tickets samt Kommentaren und Verlauf, die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Benutzerkonten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert (nur vor dem Go-live). Bestätigung durch Eingabe von `LÖSCHEN`; vorher VM-Snapshot anlegen.
 * **Werkszustand vor dem Go-live:** `./scripts/factory-reset.sh` (als `srp` in `/srv/srp/app`, vorher VM-Snapshot) löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch Admin/UHD) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; anschließend fragt das Skript die Personalnummer, E-Mail und den Namen für das erste Admin-Konto ab.
 
+## Standorte & UHD-Rechte
+
+Jeder Standort hat einen eigenen UHD. Mitarbeitende wählen den Standort beim Antrag, das Ticket sieht dann nur dieser UHD. Die Administration sieht weiterhin alle Tickets. Ausgeliefert werden **Hauptstandort** und **Nebenstandort**.
+
+**Standorte pflegen:** Mit **Standort hinzufügen** genügt ein Name. Dabei entstehen die eigene Ticket-Warteschlange und die UHD-Rolle *UHD &lt;Name&gt;* mit allen Rechten; danach UHD-Konten zuordnen und die Rechte anpassen. Umbenennen und Sortieren ist jederzeit möglich, der neue Name gilt auch für vorhandene Tickets. Ist *Beim Antrag wählbar* aus, kommen keine neuen Tickets hinzu, die vorhandenen bleiben sichtbar. Löschen geht nur ohne Tickets. Mindestens ein Standort muss wählbar bleiben, höchstens 50 sind möglich.
+
+**Rechte je UHD-Rolle:** Die Tabelle zeigt je Standort eine Spalte:
+
+| Bereich | Stufen |
+|---|---|
+| Konten | *Aus* · *Ansehen* · *Bearbeiten* (Passwort und Zwei-Faktor zurücksetzen) |
+| Abteilungsleitungen | *Aus* · *Ansehen* · *Bearbeiten* (freischalten, ablehnen, entziehen) |
+| Support-Statistik | *Aus* · *Ansehen* · *Ansehen + Export* |
+| Lager der Werkbank | *Aus* · *Ansehen* · *Ausbuchen* |
+| Ticket für andere anlegen | *Aus* · *An* |
+| Ticket weitergeben | *Aus* · *An* |
+| Seite *Links* | *Aus* · *Ansehen* · *Bearbeiten* |
+
+Tickets des eigenen Standorts bearbeiten darf jeder UHD, das ist nicht abschaltbar. Rechte gelten sofort, das Portal prüft sie bei jeder Anfrage auf dem Server; Menüpunkte ändern sich bei den Betroffenen nach dem Neuladen. Gehört ein Konto zu mehreren Standorten, zählt das höchste Recht, in einem Ticket das des Ticket-Standorts.
+
+**Konten zuordnen:** Je UHD-Konto die Standorte anklicken. Wird ein Standort herausgenommen, verliert die Person den Zugriff sofort und die Zuweisung an dessen offenen Tickets.
+
+**Hinweise oben auf der Seite:** Standort ohne UHD (Tickets dorthin sieht nur die Administration), UHD-Konto ohne Standort und offene Tickets ohne Standort. Die Go-live-Checkliste prüft ebenfalls, ob jeder Standort einen UHD hat.
+
+::: info
+**Nach dem Update auf diese Version** gehören alle vorhandenen UHD-Konten zu beiden Standorten, damit niemand ausgesperrt ist. Die Trennung wirkt, sobald Sie die Konten hier auf ihren Standort eingrenzen.
+:::
+
+Das Lager der Werkbank und Grafana sind noch nicht nach Standorten getrennt.
+
 ## TLS-Zertifikat austauschen
 
 Unter *Administration → Zertifikat* tauschen Sie das HTTPS-Zertifikat des Portals ohne Serverzugriff und ohne Unterbrechung aus – z. B. bei der jährlichen Erneuerung.
@@ -629,12 +672,13 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `ticket.merge`, `ticket.snooze`, `ticket.unsnooze`, `ticket.create` mit `onBehalfOf` | Duplikat zusammengeführt, Wiedervorlage, Ticket im Auftrag |
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
-| `link.*`, `admin.links.access` | Links und Kategorien geändert, Rechte auf die Seite *Links* |
+| `link.*`, `admin.links.access` | Links und Kategorien geändert, Recht der Mitarbeitenden auf die Seite *Links* |
+| `admin.site.create`, `.update`, `.order`, `.rights`, `.delete`, `admin.user.sites`, `ticket.site` | Standorte und Rechte der UHD-Rollen geändert, Konto zugeordnet, Ticket weitergegeben |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |
 | `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
-| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle, nicht erlaubte E-Mail-Domain |
+| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle oder ohne Recht der UHD-Rolle (`uhd:<Bereich>:<Stufe>`), nicht erlaubte E-Mail-Domain |
 | `admin.audit.verify`, `system.retention` | Integritätsprüfung, Löschlauf |
 
 **Filter:** Aktion (Präfix, z. B. `admin.`), Person, Objekt-ID (z. B. Ticketnummer `SR-001234`), Ergebnis (*Erfolg*, *Verweigert*, *Fehler*).
@@ -684,7 +728,7 @@ Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – au
 
 ## Quartalsweise (Administration)
 
-- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
+- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen) mit Standorten und Rechten der UHD-Rollen (*Standorte & UHD-Rechte*), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
 - [ ] Warnung *Konten ohne Zwei-Faktor* in *Benutzer & Rollen* abarbeiten (2FA anfordern oder Rolle entziehen)
 - [ ] Neu registrierte Konten sichten (wöchentlich); unplausible Konten sperren
 - [ ] Keycloak: inaktive Konten, Admin-Konten, Clients und Redirect-URIs prüfen
