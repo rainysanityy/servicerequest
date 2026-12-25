@@ -225,6 +225,7 @@ describe.skipIf(!enabled)('Standorte (API + PostgreSQL)', () => {
       ['Lager ansehen', 'GET', '/api/support/stock', undefined, 200, 200],
       ['Personensuche', 'GET', '/api/support/people?q=anna', undefined, 403, 200],
       ['Im Auftrag', 'POST', '/api/tickets', { catalogItemId: item, formData: {}, siteId: neben, onBehalfOf: anna.sub }, 403, 201],
+      ['Link anlegen', 'POST', '/api/links', { title: `Standorttest ${run}`, url: 'https://x.example' }, 403, 201],
     ];
     for (const [name, method, url, body, hugoStatus, neleStatus] of checks) {
       expect((await call(hugo, method, url, body)).status, `${name} (eingeschränkt)`).toBe(hugoStatus);
