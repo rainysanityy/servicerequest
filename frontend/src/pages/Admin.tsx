@@ -444,7 +444,7 @@ function CatalogAdmin() {
             {!edit.id && edit.name.startsWith('Kopie von ') ? <div className="banner tone-info"><Icon name="info" /><div>Kopie – wird erst mit „Speichern“ als neuer, inaktiver Eintrag angelegt. Namen anpassen und bei Bedarf aktivieren.</div></div> : null}
             <div className="field"><label htmlFor="i-name">Name</label><input id="i-name" className="input" maxLength={120} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
             <div className="field"><label htmlFor="i-desc">Beschreibung</label><input id="i-desc" className="input" maxLength={1000} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
-            <div className="field"><label htmlFor="i-kw">Suchbegriffe für den Assistenten (optional)</label>
+            <div className="field"><label htmlFor="i-kw">Suchbegriffe für Katalogsuche und Assistent (optional)</label>
               <input id="i-kw" className="input" maxLength={500} value={edit.keywords ?? ''} placeholder="z. B. maus tastatur headset dockingstation"
                 onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} />
               <span className="supporting">Wörter, mit denen Mitarbeitende das Anliegen beschreiben würden – durch Leerzeichen getrennt.</span></div>
