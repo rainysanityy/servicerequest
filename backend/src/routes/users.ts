@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole } from '../auth.js';
+import { effectiveRoles, mustUser, requireRole, type Role } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { KeycloakAdmin, PORTAL_GROUPS, roleFromGroups, temporaryPassword, type KcUser, type PortalRole } from '../keycloakAdmin.js';
 import { withTx } from '../db.js';
-import { requireRight } from '../siteAccess.js';
-import { MAX_SITES, setUserSites } from '../sites.js';
+import { personSql, requireRight, scopeOf, siteIds } from '../siteAccess.js';
+import { MAX_SITES, setUserSites, unassignHidden } from '../sites.js';
 import { HttpError, text, uuid } from '../util.js';
 import { lifecycleInfo } from '../accountLifecycle.js';
 import { collectPersonalData, personalDataHtml } from '../dataExport.js';
@@ -26,9 +26,9 @@ type ListQ = z.infer<typeof ListQuery>;
  * Konten suchen und filtern. Ohne Filter blättert Keycloak selbst; mit Rollen-/Statusfilter werden die
  * Treffer der Suche (max. 5000) geladen, gefiltert und hier seitenweise ausgegeben.
  */
-async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>) {
+async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<string>, uhd: Set<string>, visible: Set<string> | null = null) {
   const search = (q.q ?? '').trim();
-  if (q.role === 'all' && q.status === 'all') return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
+  if (q.role === 'all' && q.status === 'all' && !visible) return k.searchUsers(search, (q.page - 1) * q.pageSize, q.pageSize);
   const all: KcUser[] = [];
   for (let first = 0; first < 5000; first += 200) {
     const { users } = await k.searchUsers(search, first, 200);
@@ -39,15 +39,15 @@ async function listUsers(k: KeycloakAdmin, pool: pg.Pool, q: ListQ, admins: Set<
   if (q.status === 'inactive') {
     inactive = new Set((await pool.query<{ sub: string }>('SELECT sub FROM account_lifecycle WHERE locked_at IS NOT NULL')).rows.map((r) => r.sub));
   }
-  const hit = all.filter((u) =>
-    (q.role === 'all' || roleFromGroups(u.id, admins, uhd) === q.role)
+  const hit = all.filter((u) => (!visible || visible.has(u.id))
+    && (q.role === 'all' || roleFromGroups(u.id, admins, uhd) === q.role)
     && (q.status === 'all' || (q.status === 'active' && u.enabled) || (q.status === 'locked' && !u.enabled)
         || (q.status === 'inactive' && !u.enabled && inactive.has(u.id))));
   return { users: hit.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: hit.length };
 }
 const RoleBody = z.object({
   role: z.enum(['user', 'first-level', 'admin']), reason: text(0, 300).default(''),
-  // Rolle UHD: Standorte, deren Tickets das Konto bearbeitet
+  // UHD und Administration: Dienststellen, zu denen das Konto gehört
   siteIds: z.array(uuid).max(MAX_SITES).optional(),
 }).strict();
 const EnabledBody = z.object({ enabled: z.boolean(), reason: text(0, 300).default('') }).strict();
@@ -103,6 +103,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     return kc;
   };
 
+  /** Von der Person gewählte Dienststelle je Konto */
+  const homeNames = async (users: { id: string }[]) => new Map((await pool.query<{ sub: string; name: string }>(
+    'SELECT p.sub, s.name FROM user_profiles p JOIN sites s ON s.id = p.home_site_id WHERE p.sub = ANY($1)', [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.name]));
+
   app.get('/api/admin/users/status', { preHandler: admin }, async () => ({ enabled: kc !== null }));
 
   app.get('/api/admin/users', { preHandler: admin }, async (req) => {
@@ -127,6 +131,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const siteNames = new Map((await pool.query<{ sub: string; names: string[] }>(
       `SELECT us.sub, array_agg(s.name ORDER BY s.sort_order) AS names FROM user_sites us JOIN sites s ON s.id = us.site_id
         WHERE us.sub = ANY($1) GROUP BY us.sub`, [users.map((u) => u.id)])).rows.map((r) => [r.sub, r.names]));
+    const homes = await homeNames(users);
     return {
       missingOtp,
       inactivity: { lockAfterDays: lifecycle.lockDays, deleteAfterDays: lifecycle.deleteDays },
@@ -139,7 +144,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         enabled: u.enabled,
         createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
         role: roleFromGroups(u.id, admins, uhd),
-        sites: roleFromGroups(u.id, admins, uhd) === 'first-level' ? siteNames.get(u.id) ?? [] : [],
+        homeSite: homes.get(u.id) ?? null,
+        sites: roleFromGroups(u.id, admins, uhd) !== 'user' ? siteNames.get(u.id) ?? [] : [],
         otp: otpPage.get(u.id)?.otp ?? null,
         otpPending: otpPage.get(u.id)?.pending ?? false,
         lockedInactiveAt: life.get(u.id)?.lockedBy === 'inactivity' ? life.get(u.id)!.lockedAt : null,
@@ -192,12 +198,15 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const sessionsRevoked = RANK[body.role] < RANK[current] || otpRequired;
     if (sessionsRevoked) await k.logout(id);
     // Rollen im Profil sofort nachziehen (Zuweisungsliste im Support), nicht erst bei der nächsten Anmeldung
-    await pool.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1',
-      [id, body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user']]);
-
-    // Ohne UHD-Rolle keine Standorte, damit eine spätere Hochstufung nicht alte Zugriffe zurückbringt
-    const ids = body.role === 'user' ? [] : body.role === 'first-level' ? body.siteIds : undefined;
-    const sites = ids ? (await withTx(pool, (c) => setUserSites(c, req, id, ids))).sites : undefined;
+    // Ohne UHD- oder Admin-Rolle keine Dienststellen, damit eine spätere Hochstufung nicht alte Zugriffe zurückbringt
+    const ids = body.role === 'user' ? [] : body.siteIds;
+    const sites = await withTx(pool, async (c) => {
+      const names = ids ? (await setUserSites(c, req, id, ids)).sites : undefined;
+      const roles: Role[] = body.role === 'admin' ? ['admin', 'first-level', 'user'] : body.role === 'first-level' ? ['first-level', 'user'] : ['user'];
+      await c.query('UPDATE user_profiles SET roles = $2 WHERE sub = $1', [id, await effectiveRoles(c, id, roles)]);
+      await unassignHidden(c, req, { sub: id });
+      return names;
+    });
 
     await writeAudit(pool, req, {
       action: 'admin.user.role', entityType: 'user', entityId: target.username,
@@ -319,11 +328,17 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
   });
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
-  // Administration und UHD mit Recht „Konten“ (Rolle des Standorts). Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
+  // Administration und UHD mit Recht „Konten“ (Rolle der Dienststelle). Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
   // könnte es über das Passwort eines Admin-/UHD-Kontos Rechte erlangen (Rechteausweitung).
   const readAccounts = requireRight(pool, 'accounts', 'read');
   const writeAccounts = requireRight(pool, 'accounts', 'write');
-  const guardTarget = async (req: FastifyRequest, id: string) => {
+  /** Konten, deren Person zu den betreuten Dienststellen gehört; null = alle. */
+  const visiblePersons = async (req: FastifyRequest, level: 'read' | 'write'): Promise<Set<string> | null> => {
+    const sites = siteIds(await scopeOf(pool, mustUser(req)), 'accounts', level);
+    if (!sites) return null;
+    return new Set((await pool.query<{ sub: string }>(`SELECT u.sub FROM user_profiles u WHERE ${personSql(1)}`, [sites])).rows.map((r) => r.sub));
+  };
+  const guardTarget = async (req: FastifyRequest, id: string, level: 'read' | 'write') => {
     const k = need();
     const me = mustUser(req);
     const target = await k.getUser(id);
@@ -333,6 +348,11 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_privileged', targetRole: role } });
       throw new HttpError(403, 'Konten von UHD und Administration setzt nur die Administration zurück', 'forbidden');
     }
+    const visible = await visiblePersons(req, level);
+    if (visible && !visible.has(id)) {
+      await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_other_site' } });
+      throw new HttpError(403, 'Dieses Konto betreut der UHD einer anderen Dienststelle', 'other_site');
+    }
     return { k, me, target, role };
   };
 
@@ -340,7 +360,8 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const k = need();
     const q = ListQuery.parse(req.query);
     const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
-    const { users, total } = await listUsers(k, pool, q, admins, uhd);
+    const { users, total } = await listUsers(k, pool, q, admins, uhd, await visiblePersons(req, 'read'));
+    const homes = await homeNames(users);
     return {
       items: users.map((u) => ({
         id: u.id,
@@ -349,6 +370,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
         email: u.email ?? null,
         enabled: u.enabled,
         role: roleFromGroups(u.id, admins, uhd),
+        homeSite: homes.get(u.id) ?? null,
       })),
       total, page: q.page, pageSize: q.pageSize,
     };
@@ -356,7 +378,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
 
   app.get('/api/support/users/:id/credentials', { preHandler: readAccounts }, async (req) => {
     const { id } = IdParam.parse(req.params);
-    const { k } = await guardTarget(req, id);
+    const { k } = await guardTarget(req, id, 'read');
     const creds = await k.credentials(id);
     return { password: creds.some((c) => c.type === 'password'), otp: creds.some((c) => c.type === 'otp') };
   });
@@ -365,7 +387,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Das eigene Passwort ändern Sie über Ihr Konto, nicht über die Verwaltung', 'self_reset');
-    const { k, target } = await guardTarget(req, id);
+    const { k, target } = await guardTarget(req, id, 'write');
     const password = temporaryPassword();
     await k.resetPassword(id, password);
     await k.logout(id);
@@ -381,7 +403,7 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App setzt eine andere berechtigte Person zurück', 'self_reset');
-    const { k, target, role } = await guardTarget(req, id);
+    const { k, target, role } = await guardTarget(req, id, 'write');
     const removed = await k.removeOtp(id);
     // UHD/Admin: Neueinrichtung beim nächsten Login erzwingen (unabhängig vom Login-Flow)
     if (role !== 'user') await k.requireOtpSetup(id);

@@ -26,6 +26,7 @@ export const PRIORITY_LABEL: Record<string, string> = {
 export const ROLE_LABEL: Record<string, string> = {
   user: 'Mitarbeitende',
   'first-level': 'UHD / First-Level-Support',
+  'site-admin': 'Administration der Dienststelle',
   admin: 'Administration',
   system: 'System',
 };

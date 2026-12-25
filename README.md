@@ -139,12 +139,12 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Sammelaktionen**, **Wiedervorlage**, **Duplikate zusammenführen**, **Ticket im Auftrag** anlegen (z. B. nach Anruf)
 - **Kopplung mit der Admin-Werkbank** (optional, Standard: aus): Lagerhinweis, Geräte und Zubehör direkt aus dem Ticket ausgeben, Karte *Lager* im Ticket
 - *Konten*: **Abteilungsleitungen freischalten**, Rolle entziehen, Passwort & 2FA zurücksetzen (Mitarbeitende)
-- **Statistik Support-Betrieb** (weiche Verlaufskurven, Kennzahlen mit Symbolen) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
+- **Statistik Support-Betrieb** (jede Kennzahl mit kurzer Erklärung, Zielwerte für SLA und Zufriedenheit) mit **Prognosen** (Aufkommen, Spitzenzeiten, gefährdete Fristen), **XML-Export** (anonymisiert) und **Grafana-Dashboard** *Servicerequest – Auswertung*
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
-- **Standorte & UHD-Rechte**: Standorte anlegen, UHD-Konten zuordnen, Rechte je UHD-Rolle; Tickets sieht nur der UHD des gewählten Standorts
+- **Dienststellen & UHD-Rechte**: Dienststellen anlegen, UHD-Konten zuordnen, Rechte je UHD-Rolle; Tickets sieht nur der UHD der gewählten Dienststelle
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
 - **TLS-Zertifikat austauschen**: `.p12`/`.pfx` hochladen, Prüfung (Passwort, Schlüsselpaar, Hostname, Laufzeit, Schlüsselstärke nach TR-02102, EKU, Kette), Aktivierung ohne Unterbrechung mit automatischem Rückfall, Ablauf-Ampel, Audit; optional rollt die Admin-Werkbank das Zertifikat selbst aus
@@ -228,12 +228,12 @@ inkl. fehlerhaftem Zertifikat, Backup, Restore und `update.sh` – läuft in der
 | Realm-Rolle | Keycloak-Gruppe | Berechtigungen |
 |---|---|---|
 | `user` | `/Mitarbeitende` | Katalog, Requests erstellen, eigene Tickets einsehen/kommentieren, erneut öffnen, zurückziehen, bewerten |
-| `first-level` | `/IT-UHD` | zusätzlich Support-Queue der eigenen Standorte, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
+| `first-level` | `/IT-UHD` | zusätzlich Support-Queue der eigenen Dienststellen, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
 | `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Benutzer & Rollen, Pilot & Feedback, Zugangssperre, Audit-Log, Sicherheit, Zertifikat, Grafana (bearbeiten) |
 
 **Abteilungsleitung** ist keine Keycloak-Rolle, sondern eine Freischaltung im Portal: Die Person beantragt sie unter *Freigaben*, UHD oder Administration prüfen und schalten frei (Tabelle `approver_verifications`). Erst dann kann sie Freigaben entscheiden und Vertretungen eintragen.
 
-Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404, beim UHD auch Tickets anderer Standorte). Die Oberfläche blendet nur aus.
+Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404, beim UHD auch Tickets anderer Dienststellen). Die Oberfläche blendet nur aus.
 
 ## Sicherheit
 

@@ -128,7 +128,7 @@ export default function Approvals() {
       {list.loading ? <ListSkeleton /> : !list.data?.verified ? null : pending.length === 0 ? (
         <EmptyState icon="verified" title="Keine offenen Freigaben" />
       ) : (
-        <div className="stack">
+        <div className="approval-list">
           {pending.map((t) => {
             const fields = (t.form_schema?.fields ?? []).filter((f) => t.form_data[f.name] !== undefined && t.form_data[f.name] !== '' && t.form_data[f.name] !== null);
             const expanded = open === t.id;

@@ -1,12 +1,13 @@
 /**
- * Standorte und UHD-Rollen (Administration → Standorte & UHD-Rechte).
+ * Dienststellen (im Code: sites) und UHD-Rollen (Administration → Dienststellen & Rechte).
  *
- * Zugriffsregel: Ein UHD-Konto sieht nur Tickets seiner Standorte. Die Administration sieht alles. Tickets ohne
- * Standort (aus der Zeit vor der Trennung) sieht jeder UHD. Gegenstück für die Benachrichtigungen in der Datenbank:
- * support_sees_site() in Migration 023.
+ * Zugriffsregel: UHD- und Admin-Konten gehören zu Dienststellen (user_sites) und sehen nur deren Tickets, Personen und
+ * Einstellungen. Gehört ein Konto zu einer Dienststelle mit sees_all (anfangs die erste), sieht es alle. Tickets und
+ * Personen ohne Dienststelle sieht nur, wer alle sieht. Gegenstück in der Datenbank: support_sees_site() in Migration 024.
+ * Welche Admins das ganze Portal verwalten und welche nur ihre Dienststellen, entscheidet effectiveRoles() in auth.ts.
  *
- * Rechte: Jeder Standort hat eine eigene UHD-Rolle mit einer Stufe je Bereich. Gehört ein Konto zu mehreren
- * Standorten, gilt die höchste Stufe; bei Rechten, die an einem Ticket hängen, die des Ticket-Standorts.
+ * Rechte: Jede Dienststelle hat eine eigene UHD-Rolle mit einer Stufe je Bereich. Gehört ein Konto zu mehreren, gilt die
+ * höchste Stufe; bei Rechten, die an einem Ticket hängen, die der Dienststelle des Tickets oder einer, die alle einsieht.
  */
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
@@ -31,7 +32,7 @@ export const UhdRightsBody = z.object({
   stats: levels,      // Support-Statistik und Prognose; XML-Export
   stock: levels,      // Lager der Werkbank ansehen; aus dem Ticket ausbuchen
   onbehalf: onOff,    // Tickets im Auftrag einer anderen Person anlegen
-  transfer: onOff,    // Tickets an einen anderen Standort weitergeben
+  transfer: onOff,    // Tickets an eine andere Dienststelle weitergeben
   links: levels,      // Seite „Links“ ansehen; bearbeiten
 }).strict();
 export type UhdRights = z.infer<typeof UhdRightsBody>;
@@ -50,18 +51,18 @@ export function readRights(raw: unknown): Record<Area, Level> {
   return out;
 }
 
-export interface SiteRole { id: string; name: string; rights: Record<Area, Level> }
+export interface SiteRole { id: string; name: string; seesAll: boolean; rights: Record<Area, Level> }
 export interface Scope {
   /** UHD oder Administration */
   support: boolean;
-  /** Administration: alle Standorte, alle Rechte */
+  /** Administration des ganzen Portals: alle Dienststellen, alle Rechte */
   admin: boolean;
-  /** Standorte des UHD-Kontos (Administration: leer, siehe admin) */
+  /** Dienststellen des UHD- bzw. Admin-Kontos; admin hat Zugriff auch ohne sie */
   sites: SiteRole[];
 }
 
 const cache = new WeakMap<AuthUser, Promise<Scope>>();
-/** Standorte und Rechte der angemeldeten Person; je Anfrage nur einmal geladen. */
+/** Dienststellen und Rechte der angemeldeten Person; je Anfrage nur einmal geladen. */
 export function scopeOf(db: DbClient, user: AuthUser): Promise<Scope> {
   let s = cache.get(user);
   if (!s) cache.set(user, s = loadScope(db, user));
@@ -69,24 +70,27 @@ export function scopeOf(db: DbClient, user: AuthUser): Promise<Scope> {
 }
 
 async function loadScope(db: DbClient, user: AuthUser): Promise<Scope> {
-  if (hasRole(user, 'admin')) return { support: true, admin: true, sites: [] };
-  if (!hasRole(user, 'first-level')) return { support: false, admin: false, sites: [] };
-  const { rows } = await db.query<{ id: string; name: string; uhd_rights: unknown }>(
-    `SELECT s.id, s.name, s.uhd_rights FROM user_sites us JOIN sites s ON s.id = us.site_id
+  if (!hasRole(user, 'first-level', 'admin')) return { support: false, admin: false, sites: [] };
+  const { rows } = await db.query<{ id: string; name: string; sees_all: boolean; uhd_rights: unknown }>(
+    `SELECT s.id, s.name, s.sees_all, s.uhd_rights FROM user_sites us JOIN sites s ON s.id = us.site_id
       WHERE us.sub = $1 ORDER BY s.sort_order, lower(s.name)`, [user.sub]);
-  return { support: true, admin: false, sites: rows.map((r) => ({ id: r.id, name: r.name, rights: readRights(r.uhd_rights) })) };
+  const isAdmin = hasRole(user, 'admin', 'site-admin');
+  return {
+    support: true, admin: hasRole(user, 'admin'),
+    sites: rows.map((r) => ({ id: r.id, name: r.name, seesAll: r.sees_all, rights: isAdmin ? all('write') : readRights(r.uhd_rights) })),
+  };
 }
 
 /** Darf die Person dieses Ticket als Support bearbeiten? */
 export function seesSite(scope: Scope, siteId: string | null): boolean {
   if (!scope.support) return false;
-  return scope.admin || siteId === null || scope.sites.some((s) => s.id === siteId);
+  return scope.admin || scope.sites.some((s) => s.seesAll || s.id === siteId);
 }
 
-/** Stufe in einem Bereich; mit Standort (Ticket) die der dortigen Rolle, sonst die höchste. */
+/** Stufe in einem Bereich; mit Dienststelle (Ticket) die der dort zuständigen Rollen, sonst die höchste. */
 export function levelOf(scope: Scope, area: Area, siteId: string | null = null): Level {
   if (scope.admin) return 'write';
-  return scope.sites.filter((s) => siteId === null || s.id === siteId)
+  return scope.sites.filter((s) => siteId === null || s.seesAll || s.id === siteId)
     .reduce<Level>((max, s) => (RANK[s.rights[area]] > RANK[max] ? s.rights[area] : max), 'none');
 }
 
@@ -97,17 +101,41 @@ export function rightsOf(scope: Scope): Record<Area, Level> {
 }
 
 /**
- * Sichtbare Standorte als Abfrageparameter: null = alle, sonst Liste der IDs. Mit Bereich nur die Standorte,
- * deren Rolle dort die verlangte Stufe hat.
+ * Sichtbare Dienststellen als Abfrageparameter: null = alle, sonst Liste der IDs. Mit Bereich nur die, deren Rolle dort
+ * die verlangte Stufe hat.
  */
 export function siteIds(scope: Scope, area?: Area, need: 'read' | 'write' = 'read'): string[] | null {
   if (scope.admin) return null;
-  return scope.sites.filter((s) => !area || allows(s.rights[area], need)).map((s) => s.id);
+  const sites = scope.sites.filter((s) => !area || allows(s.rights[area], need));
+  return sites.some((s) => s.seesAll) ? null : sites.map((s) => s.id);
 }
 
-/** SQL-Bedingung zu siteIds(): param ist die Platzhalternummer, alias das Kürzel der Tabelle tickets. */
+/** SQL-Bedingung zu siteIds() für Tickets: param ist die Platzhalternummer, alias das Kürzel der Tabelle. */
 export const siteSql = (param: number, alias = 't') =>
-  `($${param}::uuid[] IS NULL OR ${alias}.site_id IS NULL OR ${alias}.site_id = ANY($${param}::uuid[]))`;
+  `($${param}::uuid[] IS NULL OR ${alias}.site_id = ANY($${param}::uuid[]))`;
+
+/** Wie siteSql, aber für Inhalte (Lösungen, Vorlagen, Links): ohne Dienststelle gelten sie für alle. */
+export const contentSql = (param: number, alias = 't') => `(${alias}.site_id IS NULL OR ${siteSql(param, alias)})`;
+
+/** Feste Dienststelle der Person; null = noch nicht gewählt. */
+export async function homeSite(db: DbClient, sub: string): Promise<{ id: string; name: string; active: boolean } | null> {
+  return (await db.query<{ id: string; name: string; active: boolean }>(
+    'SELECT s.id, s.name, s.active FROM user_profiles p JOIN sites s ON s.id = p.home_site_id WHERE p.sub = $1', [sub])).rows[0] ?? null;
+}
+
+/** Dienststellen, deren Hinweise und Anleitungen die Person bekommt: die eigene, bei UHD und Admins dazu die betreuten. */
+export async function contentSites(db: DbClient, user: AuthUser): Promise<string[]> {
+  const scope = await scopeOf(db, user);
+  const own = scope.sites.map((s) => s.id);
+  // Konto einer abgeschotteten Dienststelle: nur deren Inhalte, auch wenn die Person früher eine andere gewählt hatte
+  if (own.length && siteIds(scope)) return own;
+  const home = await homeSite(db, user.sub);
+  return [...new Set([...(home ? [home.id] : []), ...own])];
+}
+
+/** SQL-Bedingung zu siteIds() für Personen (Tabelle user_profiles). Ohne gewählte Dienststelle: nur, wer alle sieht. */
+export const personSql = (param: number, alias = 'u') =>
+  `($${param}::uuid[] IS NULL OR ${alias}.home_site_id = ANY($${param}::uuid[]))`;
 
 async function deny(pool: pg.Pool, req: FastifyRequest, required: string): Promise<never> {
   await writeAudit(pool, req, {
@@ -115,6 +143,15 @@ async function deny(pool: pg.Pool, req: FastifyRequest, required: string): Promi
     outcome: 'denied', details: { required },
   });
   throw forbidden();
+}
+
+/**
+ * Einstellungen einer Dienststelle ändern: Administration des Portals alles, Administration einer Dienststelle nur deren
+ * Einträge. Gemeinsames (null) ändert nur die Administration des Portals. Vorher: requireRole(pool, 'admin', 'site-admin').
+ */
+export async function assertManages(pool: pg.Pool, req: FastifyRequest, ...sites: (string | null)[]): Promise<void> {
+  const scope = await scopeOf(pool, mustUser(req));
+  if (!scope.admin && !sites.every((id) => id !== null && scope.sites.some((s) => s.id === id))) await deny(pool, req, 'site-admin');
 }
 
 /** preHandler: UHD oder Administration mit der verlangten Stufe im Bereich; protokolliert Ablehnungen wie requireRole. */
@@ -125,7 +162,7 @@ export function requireRight(pool: pg.Pool, area: Area, need: 'read' | 'write') 
   };
 }
 
-/** Wie requireRight, aber mit der Rolle des Standorts, zu dem das Ticket gehört. */
+/** Wie requireRight, aber mit der Rolle der Dienststelle, zu der das Ticket gehört. */
 export async function assertTicketRight(pool: pg.Pool, req: FastifyRequest, area: Area, need: 'read' | 'write', siteId: string | null): Promise<void> {
   if (!allows(levelOf(await scopeOf(pool, mustUser(req)), area, siteId), need)) await deny(pool, req, `uhd:${area}:${need}`);
 }
@@ -136,5 +173,5 @@ export async function assertAssignable(db: DbClient, sub: string, siteId: string
     `SELECT support_sees_site(sub, roles, $2::uuid) AS sees FROM user_profiles WHERE sub = $1 AND roles && ARRAY['first-level','admin']::text[]`,
     [sub, siteId])).rows[0];
   if (!p) throw new HttpError(422, 'Zuweisung nur an Support-Mitarbeitende möglich', 'invalid_assignee');
-  if (!p.sees) throw new HttpError(422, 'Diese Person gehört nicht zum UHD des Standorts', 'assignee_other_site');
+  if (!p.sees) throw new HttpError(422, 'Diese Person gehört nicht zum UHD der Dienststelle', 'assignee_other_site');
 }

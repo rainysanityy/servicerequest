@@ -101,6 +101,8 @@ export function VerificationCard({ waiting, onChange }: { waiting: number; onCha
 
 interface Row extends Verification {
   sub: string; name: string; username: string; email: string | null; roles: string[]; pending_approvals: number;
+  /** eigene Dienststelle der Person */
+  site_name: string | null;
 }
 const STATE: Record<VerificationState, { label: string; tone: string }> = {
   requested: { label: 'beantragt', tone: 'tone-warning' },
@@ -186,7 +188,7 @@ export function ApproverVerifications() {
             return (
               <tr key={r.sub}>
                 <td><strong>{r.name}</strong><br /><span className="body-s muted">{r.email ?? '–'} · <span className="mono">{r.username}</span></span></td>
-                <td>{r.department}{r.note ? <div className="body-s muted">„{r.note}“</div> : null}</td>
+                <td>{r.department}{me.seesAllSites && r.site_name ? <div className="body-s muted">{r.site_name}</div> : null}{r.note ? <div className="body-s muted">„{r.note}“</div> : null}</td>
                 <td>
                   {r.state === 'requested' ? <span className="body-s">{fmtDateTime(r.requested_at)}</span>
                     : r.state === 'approved' ? <span className="body-s">{r.decided_at ? fmtDateTime(r.decided_at) : '–'}{r.decided_by_name ? <><br /><span className="muted">von {r.decided_by_name}</span></> : null}</span>

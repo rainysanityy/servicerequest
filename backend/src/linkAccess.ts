@@ -1,6 +1,6 @@
 /**
- * Rechte auf die Seite „Links“ (Administration → Standorte & UHD-Rechte).
- * Administration darf immer alles; der UHD, was in den Rollen seiner Standorte steht; Mitarbeitende sehen die Liste oder nicht.
+ * Rechte auf die Seite „Links“ (Administration → Dienststellen & UHD-Rechte).
+ * Administration darf immer alles; der UHD, was in den Rollen seiner Dienststellen steht; Mitarbeitende sehen die Liste oder nicht.
  */
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ export async function getLinkAccess(db: DbClient): Promise<LinkAccess> {
 
 export async function linkLevel(db: DbClient, user: AuthUser): Promise<Level> {
   const scope = await scopeOf(db, user);
-  // UHD-Konten ohne Standort haben keine UHD-Rolle und sehen dasselbe wie Mitarbeitende
+  // UHD-Konten ohne Dienststelle haben keine UHD-Rolle und sehen dasselbe wie Mitarbeitende
   return scope.admin || scope.sites.length ? levelOf(scope, 'links') : (await getLinkAccess(db)).user;
 }
 

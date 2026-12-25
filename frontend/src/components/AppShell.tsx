@@ -6,6 +6,7 @@ import { accountUrl, logout } from '../auth/keycloak';
 import { may } from '../util/rights';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
+import { HomeSiteDialog } from './HomeSite';
 import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
@@ -42,7 +43,7 @@ function useNav(): NavEntry[] {
     items.push({ to: '/support', label: 'Support', icon: 'support' });
     if (may(me, 'accounts') || may(me, 'approvers')) items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
   }
-  if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'settings' });
+  if (hasRole('admin', 'site-admin')) items.push({ to: '/admin', label: 'Admin', icon: 'settings' });
   return items;
 }
 
@@ -113,6 +114,7 @@ function UserMenu() {
   const { me } = useAuth();
   const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
+  const [pickSite, setPickSite] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -135,7 +137,7 @@ function UserMenu() {
               <div className="body-s muted">{me.email ?? me.username}</div>
               <div className="row menu-roles">
                 {me.roles.map((r) => <span key={r} className="chip tone-secondary">{ROLE_LABEL[r] ?? r}</span>)}
-                {me.sites.map((x) => <span key={x.id} className="chip tone-neutral"><Icon name="building" size={14} />{x.name}</span>)}
+                {me.sites.map((x) => <span key={x.id} className="chip tone-neutral" title="Zuständig für diese Dienststelle"><Icon name="building" size={14} />{x.name}</span>)}
               </div>
             </div>
           </div>
@@ -151,6 +153,11 @@ function UserMenu() {
             </div>
           </div>
           <hr />
+          {me.homeChoices.length > 1 ? (
+            <button type="button" className="menu-item" role="menuitem" aria-haspopup="dialog" onClick={() => { setOpen(false); setPickSite(true); }}>
+              <Icon name="building" /> <span>Meine Dienststelle<br /><span className="body-s muted">{me.homeSite?.name ?? 'nicht gewählt'}</span></span>
+            </button>
+          ) : null}
           <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">
             <Icon name="assistant" /> Hilfe-Assistent
           </button>
@@ -167,6 +174,7 @@ function UserMenu() {
           </button>
         </div>
       ) : null}
+      {pickSite ? <HomeSiteDialog open onClose={() => setPickSite(false)} /> : null}
     </div>
   );
 }

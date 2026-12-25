@@ -37,7 +37,7 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
   let callNo = 1;
   let siteId: string;
   const call = async (u: U, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => {
-    // Standorte sind nicht Gegenstand dieser Tests (siehe integration.sites.test.ts): alle Tickets am selben
+    // Dienststellen sind nicht Gegenstand dieser Tests (siehe integration.sites.test.ts): alle Tickets am selben
     const payload = url === '/api/tickets' && method === 'POST' ? { siteId, ...(body as object) } : body;
     const res = await app.inject({
       method, url, payload: payload as object | undefined,
@@ -483,6 +483,9 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     const granted = (await notes(ben)).find((n) => n.kind === 'approver_approved');
     expect(granted?.ticket_id).toBeNull();
     expect(granted?.link).toBe('/freigaben');
+    // Vorschläge im Antrag: Abteilungsleitungen der eigenen Dienststelle
+    const site = (await call(anna, 'GET', '/api/sites')).body['items'][0].id as string;
+    for (const u of [anna, ben]) expect((await call(u, 'PUT', '/api/me/site', { siteId: site })).status).toBe(200);
     expect(((await call(anna, 'GET', '/api/approvers')).body['items'] as { email: string }[]).map((i) => i.email)).toContain(ben.email);
     // jetzt darf ben entscheiden
     expect((await call(ben, 'GET', '/api/approvals')).body['pending']).toHaveLength(1);

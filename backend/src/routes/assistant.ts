@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole } from '../auth.js';
+import { mustUser, requireRole, type AuthUser } from '../auth.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
 import { search, similarity, ticketNumber, tokens, urgency, type SearchDoc } from '../search.js';
-import { scopeOf, seesSite, siteIds, siteSql } from '../siteAccess.js';
+import { contentSites, scopeOf, seesSite, siteIds, siteSql } from '../siteAccess.js';
 import { addEvent, primaryRole } from '../ticketService.js';
 import { conflict, HttpError, line, notFound, uuid } from '../util.js';
 import { statusTimestampsSql } from '../workflow.js';
@@ -15,14 +15,14 @@ import { etaFor } from './forecast.js';
  * Assistent ohne KI-Modell und Duplikaterkennung (siehe search.ts).
  * Datenschutz: Eingaben im Assistenten werden weder gespeichert noch protokolliert.
  */
-interface Article { id: string; title: string; body: string; category_id: string | null; category_name: string | null; keywords: string }
+interface Article { id: string; title: string; body: string; category_id: string | null; category_name: string | null; keywords: string; site_id: string | null }
 interface Item { id: string; name: string; description: string; category_id: string; category_name: string; keywords: string; labels: string }
 
 let cache: { at: number; articles: Article[]; items: Item[]; generalId: string | null } | null = null;
 async function load(pool: pg.Pool) {
   if (cache && Date.now() - cache.at < 60_000) return cache;
   const articles = (await pool.query<Article>(
-    `SELECT s.id, s.title, s.body, s.category_id, c.name AS category_name, s.keywords
+    `SELECT s.id, s.title, s.body, s.category_id, c.name AS category_name, s.keywords, s.site_id
        FROM standard_solutions s LEFT JOIN categories c ON c.id = s.category_id
       WHERE s.active AND s.self_service AND (s.category_id IS NULL OR c.active) ORDER BY s.title`)).rows;
   const items = (await pool.query<Item>(
@@ -33,6 +33,11 @@ async function load(pool: pg.Pool) {
   const generalId = items.find((i) => /^allgemeine anfrage/i.test(i.name))?.id ?? items.find((i) => i.category_id === 'general')?.id ?? null;
   cache = { at: Date.now(), articles, items, generalId };
   return cache;
+}
+/** Anleitungen für die Person: gemeinsame und die ihrer Dienststelle. */
+async function articlesFor(pool: pg.Pool, user: AuthUser, articles: Article[]): Promise<Article[]> {
+  const sites = await contentSites(pool, user);
+  return articles.filter((a) => !a.site_id || sites.includes(a.site_id));
 }
 export function invalidateAssistant(): void { cache = null; }
 
@@ -109,8 +114,8 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
   const support = requireRole(pool, 'first-level', 'admin');
 
-  app.get('/api/assistant/articles', { preHandler: anyRole }, async () => {
-    const { articles } = await load(pool);
+  app.get('/api/assistant/articles', { preHandler: anyRole }, async (req) => {
+    const articles = await articlesFor(pool, mustUser(req), (await load(pool)).articles);
     return { items: articles.map(({ id, title, body, category_name }) => ({ id, title, body, category_name })) };
   });
 
@@ -119,7 +124,7 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
     const { q } = Ask.parse(req.query);
     const { articles, items, generalId } = await load(pool);
 
-    // Ticketnummer → Status (nur eigene bzw. für den Support die seiner Standorte; sonst so tun, als gäbe es sie nicht)
+    // Ticketnummer → Status (nur eigene bzw. für den Support die seiner Dienststellen; sonst so tun, als gäbe es sie nicht)
     const num = ticketNumber(q);
     let ticket: TicketStatus | null = null;
     if (num) {
@@ -133,7 +138,7 @@ export async function assistantRoutes(app: FastifyInstance, { pool }: { pool: pg
       ? await ticketStatus(pool, 't.requester_sub = $1 AND NOT s.is_final', [user.sub], 5)
       : [];
     // Statusfragen („Status meiner Anfragen“) sind keine Problembeschreibung – keine Artikel/Anträge vorschlagen
-    const sol = num || statusIntent ? [] : search(q, articleDocs(articles), 3);
+    const sol = num || statusIntent ? [] : search(q, articleDocs(await articlesFor(pool, user, articles)), 3);
     const its = num || statusIntent ? [] : search(q, itemDocs(items), 3);
     return {
       understood: tokens(q),

@@ -6,7 +6,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { api } from '../api/client';
-import type { LinkCategory, LinkItem, LinkList } from '../api/types';
+import type { LinkCategory, LinkItem, LinkList, SiteRef } from '../api/types';
 import { Icon } from '../components/Icon';
 import { TABLER } from '../components/tabler-icons';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
@@ -34,14 +34,14 @@ function colorProps(color: string, key: string): ColorProps {
 }
 
 /** Kachel für einen Link. Keine Favicons von außen (CSP, keine Datenabflüsse). */
-function LinkTile({ l, color: c, onEdit }: { l: LinkItem; color: ColorProps; onEdit?: () => void }) {
+function LinkTile({ l, color: c, siteLabel, onEdit }: { l: LinkItem; color: ColorProps; siteLabel: boolean; onEdit?: (() => void) | undefined }) {
   return (
     <div className={`link-tile ${c.className}`} style={c.style}>
       <a href={l.url} target="_blank" rel="noopener noreferrer" className="link-main" title={`${l.title} – ${l.url}`}>
         <span className="link-badge" aria-hidden="true">{l.icon && TABLER[l.icon] ? <Icon name={l.icon} size={26} /> : (l.title.trim()[0] ?? '?').toUpperCase()}</span>
         <span className="link-text">
           <span className="link-title">{l.title}</span>
-          <span className="link-host">{hostOf(l.url)}</span>
+          <span className="link-host">{hostOf(l.url)}{l.site_name && siteLabel ? ` · ${l.site_name}` : ''}</span>
           {l.note ? <span className="link-note">{l.note}</span> : null}
         </span>
         <span className="link-go" aria-hidden="true"><Icon name="external" size={16} /></span>
@@ -107,12 +107,14 @@ function CategorySelect({ id, value, cats, onChange }: { id: string; value: stri
   );
 }
 
-const EMPTY = { title: '', url: 'https://', category_id: null as string | null, note: '', icon: '' };
+const EMPTY = { title: '', url: 'https://', category_id: null as string | null, note: '', icon: '', siteId: null as string | null };
 
-function LinkDialog({ open, link, preset, picked, cats, onClose, onSaved, onNewCategory }: {
+function LinkDialog({ open, link, preset, picked, cats, sites, shared, onClose, onSaved, onNewCategory }: {
   open: boolean; link: LinkItem | null; preset: string | null; cats: LinkCategory[];
   /** gerade neu angelegte Kategorie, die vorgewählt werden soll (n zählt hoch) */
   picked: { id: string; n: number } | null;
+  /** Dienststellen, für die die Person Links pflegt; shared = auch Links für alle */
+  sites: SiteRef[]; shared: boolean;
   onClose: () => void; onSaved: () => void; onNewCategory: () => void;
 }) {
   const [v, setV] = useState(EMPTY);
@@ -122,7 +124,7 @@ function LinkDialog({ open, link, preset, picked, cats, onClose, onSaved, onNewC
   if (key !== shownFor) {
     setShownFor(key);
     setDel(false);
-    if (open) setV(link ? { title: link.title, url: link.url, category_id: link.category_id, note: link.note, icon: link.icon } : { ...EMPTY, category_id: preset });
+    if (open) setV(link ? { title: link.title, url: link.url, category_id: link.category_id, note: link.note, icon: link.icon, siteId: link.site_id } : { ...EMPTY, category_id: preset, siteId: shared ? null : sites[0]?.id ?? null });
   }
   const [pickSeen, setPickSeen] = useState(picked?.n ?? 0);
   if (picked && picked.n !== pickSeen) { setPickSeen(picked.n); setV({ ...v, category_id: picked.id }); }
@@ -150,13 +152,20 @@ function LinkDialog({ open, link, preset, picked, cats, onClose, onSaved, onNewC
         <div className="field"><label htmlFor="l-note">Notiz</label>
           <input id="l-note" className="input" maxLength={200} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder="z. B. nur im Firmennetz" /></div>
       </div>
+      {sites.length > 1 || (!shared && sites.length) ? (
+        <div className="field"><label htmlFor="l-site">Sichtbar für</label>
+          <select id="l-site" className="select" value={v.siteId ?? ''} onChange={(e) => setV({ ...v, siteId: e.target.value || null })}>
+            {shared ? <option value="">Alle Dienststellen</option> : null}
+            {sites.map((x) => <option key={x.id} value={x.id}>{shared ? `Nur ${x.name}` : x.name}</option>)}
+          </select></div>
+      ) : null}
       <IconPicker value={v.icon} onChange={(icon) => setV({ ...v, icon })} />
-      <p className="body-s muted mt-0">Alle, die die Seite „Links“ sehen dürfen, sehen diesen Eintrag. Änderungen stehen im Audit-Log. Bitte keine Zugangsdaten in Adresse oder Notiz.</p>
+      <p className="body-s muted mt-0">Alle, die die Seite „Links“ {v.siteId ? 'an dieser Dienststelle ' : ''}sehen dürfen, sehen diesen Eintrag. Änderungen stehen im Audit-Log. Bitte keine Zugangsdaten in Adresse oder Notiz.</p>
     </Dialog>
     {/* neben, nicht im Dialog: React reicht dessen close-Ereignis sonst an das äußere Fenster weiter */}
     <ConfirmDelete open={del} title="Link löschen?" busy={busy} error={error} onClose={() => setDel(false)}
       onConfirm={() => link && void save(() => api.post(`/api/links/${link.id}/delete`), 'Link gelöscht', () => { setDel(false); onSaved(); })}>
-      „{link?.title}“ verschwindet für alle.
+      „{link?.title}“ verschwindet für alle{link?.site_name ? ` an der Dienststelle ${link.site_name}` : ''}.
     </ConfirmDelete>
     </>
   );
@@ -274,9 +283,13 @@ function CategoryManager({ open, cats, count, onClose, onEdit, onAdd, reload }: 
 }
 
 export default function Links() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { data, error, loading, reload } = useApi(() => api.get<LinkList>('/api/links'), []);
   const canEdit = data?.canEdit ?? false;
+  // Gemeinsame Links und Kategorien pflegt nur, wer das Recht für alle Dienststellen hat
+  const editAll = canEdit && data?.editSites === null;
+  const allSites = useApi(() => (editAll ? api.get<{ items: SiteRef[] }>('/api/sites') : Promise.resolve({ items: [] as SiteRef[] })), [editAll]);
+  const editSites = editAll ? allSites.data?.items ?? [] : me.sites.filter((s) => data?.editSites?.includes(s.id));
   const links = useMemo(() => data?.links ?? [], [data]);
   const cats = useMemo(() => data?.categories ?? [], [data]);
   const [q, setQ] = useState('');
@@ -307,13 +320,13 @@ export default function Links() {
         <span className="link-group-dot" aria-hidden="true" />{c.name}<span className="link-count">{count}</span>
         {canEdit ? <span className="link-cat-actions">
           <button className="icon-btn" onClick={() => setEdit({ link: null, preset: c.id })} aria-label={`Link in ${c.name} hinzufügen`} title="Link hier hinzufügen"><Icon name="link_plus" size={18} /></button>
-          {!sub ? <button className="icon-btn" onClick={() => setCatEdit({ cat: null, parent: c.id, fromLink: false })} aria-label={`Unterkategorie in ${c.name} anlegen`} title="Unterkategorie anlegen"><Icon name="folder_plus" size={18} /></button> : null}
-          <button className="icon-btn" onClick={() => setCatEdit({ cat: c, parent: null, fromLink: false })} aria-label={`Kategorie ${c.name} bearbeiten`} title="Name, Farbe, Ebene"><Icon name="palette" size={18} /></button>
+          {editAll ? <>{!sub ? <button className="icon-btn" onClick={() => setCatEdit({ cat: null, parent: c.id, fromLink: false })} aria-label={`Unterkategorie in ${c.name} anlegen`} title="Unterkategorie anlegen"><Icon name="folder_plus" size={18} /></button> : null}
+          <button className="icon-btn" onClick={() => setCatEdit({ cat: c, parent: null, fromLink: false })} aria-label={`Kategorie ${c.name} bearbeiten`} title="Name, Farbe, Ebene"><Icon name="palette" size={18} /></button></> : null}
         </span> : null}
       </H>
     );
   };
-  const grid = (items: LinkItem[], color: ColorProps) => <div className="link-grid">{items.map((l) => <LinkTile key={l.id} l={l} color={color} onEdit={canEdit ? () => setEdit({ link: l, preset: null }) : undefined} />)}</div>;
+  const grid = (items: LinkItem[], color: ColorProps) => <div className="link-grid">{items.map((l) => <LinkTile key={l.id} l={l} color={color} siteLabel={canEdit} onEdit={l.can_edit ? () => setEdit({ link: l, preset: null }) : undefined} />)}</div>;
 
   return (
     <>
@@ -324,7 +337,7 @@ export default function Links() {
         </div>
         <div className="row">
           {hasRole('admin') ? <Link className="btn text" to="/admin/standorte"><Icon name="lock" size={20} /> Rechte</Link> : null}
-          {canEdit ? <button className="btn tonal" onClick={() => setManage(true)}><Icon name="category" size={20} /> Kategorien</button> : null}
+          {editAll ? <button className="btn tonal" onClick={() => setManage(true)}><Icon name="category" size={20} /> Kategorien</button> : null}
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Link hinzufügen</button> : null}
         </div>
       </div>
@@ -339,6 +352,7 @@ export default function Links() {
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Ersten Link anlegen</button> : null}
         </EmptyState>
       ) : null}
+      <div className="link-sections">
       {data ? tree(cats).map(({ cat, subs }) => {
         const own = byCat.get(cat.id) ?? [];
         const subItems = subs.map((s) => ({ s, items: byCat.get(s.id) ?? [] }));
@@ -362,16 +376,17 @@ export default function Links() {
           </section>
         );
       }) : null}
-      {term && byCat.size === 0 ? <EmptyState icon="search" title="Keine Links gefunden" /> : null}
       {loose.length ? (
         <section aria-label="Ohne Kategorie" className="link-section">
           <h2 className={`link-group ${colorProps('', '').className}`}><span className="link-group-dot" aria-hidden="true" />Ohne Kategorie<span className="link-count">{loose.length}</span></h2>
           {grid(loose, colorProps('', ''))}
         </section>
       ) : null}
+      </div>
+      {term && byCat.size === 0 ? <EmptyState icon="search" title="Keine Links gefunden" /> : null}
       {canEdit ? <>
         {/* Fenster liegen übereinander: das Kategorie-Fenster öffnet sich über dem Link-Fenster bzw. der Kategorienliste */}
-        <LinkDialog open={edit !== null} link={edit?.link ?? null} preset={edit?.preset ?? null} picked={picked} cats={cats}
+        <LinkDialog open={edit !== null} link={edit?.link ?? null} preset={edit?.preset ?? null} picked={picked} cats={cats} sites={editSites} shared={editAll}
           onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }}
           onNewCategory={() => setCatEdit({ cat: null, parent: null, fromLink: true })} />
         <CategoryManager open={manage} cats={cats} count={(id) => links.filter((l) => l.category_id === id).length} reload={reload} onClose={() => setManage(false)}

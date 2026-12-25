@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { hasRole, mustUser, requireRole } from '../auth.js';
-import { allows, levelOf, requireRight, scopeOf, seesSite } from '../siteAccess.js';
+import { allows, levelOf, requireRight, scopeOf, seesSite, personSql, siteIds } from '../siteAccess.js';
 import { siteForNewTicket } from '../sites.js';
 import { writeAudit } from '../audit.js';
 import { withTx } from '../db.js';
@@ -29,7 +29,7 @@ const CreateTicket = z
     beneficiaries: BeneficiariesInput.optional(),
     // Nur UHD/Administration: Ticket im Auftrag einer anderen Person anlegen (z. B. nach einem Anruf)
     onBehalfOf: z.string().min(1).max(255).optional(),
-    // Standort, dessen UHD das Ticket bearbeitet; darf nur fehlen, wenn es keine Auswahl gibt
+    // Dienststelle, deren UHD das Ticket bearbeitet; darf nur fehlen, wenn es keine Auswahl gibt
     siteId: uuid.optional(),
   })
   .strict();
@@ -94,7 +94,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       let requester = { sub: user.sub, email: user.email, name: user.name || user.username, username: user.username };
       if (onBehalf) {
         const p = (await c.query<{ sub: string; email: string | null; display_name: string; username: string }>(
-          'SELECT sub, email, display_name, username FROM user_profiles WHERE sub = $1', [onBehalf])).rows[0];
+          `SELECT sub, email, display_name, username FROM user_profiles WHERE sub = $1 AND ${personSql(2, 'user_profiles')}`,
+          [onBehalf, siteIds(scope, 'onbehalf', 'write')])).rows[0];
         if (!p) throw new HttpError(422, 'Diese Person hat noch kein Portal-Konto (noch nie angemeldet)', 'person_unknown');
         requester = { sub: p.sub, email: p.email ?? '', name: p.display_name, username: p.username };
       }
@@ -136,7 +137,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
 
       const siteId = await siteForNewTicket(c, body.siteId);
       const now = new Date();
-      const sla = await slaFor(c, prio, now);
+      const sla = await slaFor(c, prio, now, siteId);
       const ins = await c.query<{ id: string; number: string }>(
         `INSERT INTO tickets (requester_sub, category_id, catalog_item_id, title, description, form_data,
                               priority, status, response_due_at, due_at, beneficiary_mode, created_by_sub, first_response_at, site_id)
@@ -165,7 +166,7 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
           ...(group ? { beneficiaryMode: group.mode, beneficiaries: beneficiaryCount } : {}),
         },
       });
-      // im Auftrag für einen anderen Standort angelegt: Die anlegende Person kann das Ticket danach nicht öffnen
+      // im Auftrag für eine andere Dienststelle angelegt: Die anlegende Person kann das Ticket danach nicht öffnen
       return { ...t, visible: !onBehalf || seesSite(scope, siteId) };
     });
     reply.code(201);
@@ -177,10 +178,10 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
     const { q } = PeopleQuery.parse(req.query);
     const like = `%${likeEscape(q)}%`;
     const { rows } = await pool.query(
-      `SELECT sub, display_name AS name, username, lower(email) AS email
+      `SELECT sub, display_name AS name, username, lower(email) AS email, home_site_id
          FROM user_profiles
-        WHERE display_name ILIKE $1 OR username ILIKE $1 OR email ILIKE $1
-        ORDER BY display_name LIMIT 10`, [like]);
+        WHERE (display_name ILIKE $1 OR username ILIKE $1 OR email ILIKE $1) AND ${personSql(2, 'user_profiles')}
+        ORDER BY display_name LIMIT 10`, [like, siteIds(await scopeOf(pool, mustUser(req)), 'onbehalf', 'write')]);
     return { items: rows };
   });
 
@@ -238,7 +239,8 @@ export async function ticketRoutes(app: FastifyInstance, { pool, allowedEmailDom
       [await approverEmailsFor(pool, user.email), user.sub],
     );
     const vr = allows(levelOf(await scopeOf(pool, user), 'approvers'), 'read')
-      ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications WHERE state = 'requested' AND sub <> $1`, [user.sub])).rows[0]?.n ?? '0'
+      ? (await pool.query<{ n: string }>(`SELECT count(*)::text AS n FROM approver_verifications v JOIN user_profiles u ON u.sub = v.sub
+          WHERE v.state = 'requested' AND v.sub <> $1 AND ${personSql(2)}`, [user.sub, siteIds(await scopeOf(pool, user), 'approvers')])).rows[0]?.n ?? '0'
       : undefined;
     return { ...rows[0], approvals_pending: user.email ? ap.rows[0]?.n ?? '0' : '0', ...(vr !== undefined ? { approver_requests: vr } : {}) };
   });

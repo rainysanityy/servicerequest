@@ -82,12 +82,12 @@ export async function goLiveChecks(pool: pg.Pool, kc: KeycloakAdmin | null, opti
     add({ id: 'accounts', title: 'Konten prüfen', status: 'warn', detail: 'Keycloak-Verwaltung nicht angebunden' });
   }
 
-  // ---- Standorte: jeder wählbare Standort braucht jemanden, der die Tickets sieht
+  // ---- Dienststellen: jede wählbare Dienststelle braucht jemanden, der die Tickets sieht
   const noUhd = await q<{ name: string }>(
     `SELECT s.name FROM sites s WHERE s.active AND NOT EXISTS (SELECT 1 FROM user_sites us WHERE us.site_id = s.id) ORDER BY s.sort_order`);
-  add({ id: 'sites', title: 'Jeder Standort hat einen UHD', status: noUhd.length ? 'warn' : 'ok', link: '/admin/standorte',
-    detail: noUhd.length ? `ohne UHD-Konto: ${noUhd.map((s) => s.name).join(', ')}` : 'alle wählbaren Standorte haben UHD-Konten',
-    hint: noUhd.length ? 'UHD-Konten zuordnen; bis dahin sieht nur die Administration die Tickets dieser Standorte' : undefined });
+  add({ id: 'sites', title: 'Jede Dienststelle hat einen UHD', status: noUhd.length ? 'warn' : 'ok', link: '/admin/standorte',
+    detail: noUhd.length ? `ohne UHD-Konto: ${noUhd.map((s) => s.name).join(', ')}` : 'alle wählbaren Dienststellen haben UHD-Konten',
+    hint: noUhd.length ? 'UHD-Konten zuordnen; bis dahin sieht nur die Administration die Tickets dieser Dienststellen' : undefined });
 
   // ---- Inhalte: ausgelieferte Texte angepasst?
   // „unverändert ausgeliefert“ = nie in der Administration gespeichert (kein Audit-Eintrag zur ID)

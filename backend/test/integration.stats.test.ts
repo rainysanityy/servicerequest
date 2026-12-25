@@ -14,7 +14,7 @@ const ISS = 'https://idp.test/realms/itportal';
 const run = randomUUID().slice(0, 8);
 interface U { sub: string; name: string; roles: string[] }
 const mk = (n: string, roles = ['user']): U => ({ sub: randomUUID(), name: `${n}-${run}`, roles });
-const anna = mk('anna'), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']);
+const anna = mk('anna'), nele = mk('nele', ['first-level']), otto = mk('otto', ['first-level']), ada = mk('ada', ['admin']), nora = mk('nora', ['admin']);
 const agents = Array.from({ length: 6 }, (_, i) => mk(`agent${i}`, ['first-level']));
 
 describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => {
@@ -44,18 +44,20 @@ describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => 
     }).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject(u.sub).setIssuer(ISS)
       .setAudience(azp === 'grafana' ? 'account' : 'portal-api').setIssuedAt().setExpirationTime('5m').sign(privateKey);
     pool = new pg.Pool({ max: 4 });
+    const site = async (name: string) => (await pool.query<{ id: string }>('INSERT INTO sites (name, sort_order) VALUES ($1, 900) RETURNING id', [`${name} ${run}`])).rows[0]!.id;
+    gross = await site('Gross');
+    klein = await site('Klein');
+    // ada sieht alles; nele (UHD) und nora (Administration) gehören nur zur kleinen Dienststelle
+    await pool.query('INSERT INTO user_sites (sub, site_id) SELECT $1, id FROM sites WHERE sees_all', [ada.sub]);
+    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $3), ($2, $3)', [nele.sub, nora.sub, klein]);
     app = await buildApp({
       pool, publicOrigin: 'https://portal.test', logLevel: 'warn', rateLimitMax: 10_000,
       auth: { issuer: ISS, audience: 'portal-api', allowedAzp: 'portal-frontend', jwks: createLocalJWKSet({ keys: [jwk] }) },
     });
     await app.ready();
-    for (const u of [anna, nele, otto, ada, ...agents]) expect((await get(u, '/api/me')).status).toBe(200);
-    const site = async (name: string) => (await pool.query<{ id: string }>('INSERT INTO sites (name, sort_order) VALUES ($1, 900) RETURNING id', [`${name} ${run}`])).rows[0]!.id;
+    for (const u of [anna, nele, otto, ada, nora, ...agents]) expect((await get(u, '/api/me')).status).toBe(200);
     // Gelöste Tickets anderer Testdateien aus dem Zeitraum nehmen, sie zählen sonst beim Schutz kleiner Dienststellen mit
     await pool.query(`UPDATE tickets SET resolved_at = resolved_at - interval '60 days' WHERE resolved_at > now() - interval '60 days'`);
-    gross = await site('Gross');
-    klein = await site('Klein');
-    await pool.query('INSERT INTO user_sites (sub, site_id) VALUES ($1, $2)', [nele.sub, klein]);
     for (const a of agents.slice(0, 4)) await ticket(gross, a);
     for (let i = 0; i < 3; i++) await ticket(klein, agents[4]);
     await ticket(gross);
@@ -64,6 +66,8 @@ describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => 
     await ticket(null);
   });
   afterAll(async () => {
+    // andere Testdateien arbeiten mit Admin-Konten ohne Dienststelle
+    await pool?.query('DELETE FROM user_sites');
     await pool?.query(`UPDATE sites SET active = FALSE WHERE id = ANY($1)`, [[gross, klein]]);
     await app?.close();
     await pool?.end();
@@ -81,6 +85,15 @@ describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => 
       }
     }
     expect((await get(nele, '/api/stats?days=30&site=x')).status).toBe(400);
+  });
+
+  it('Administration einer Dienststelle: Katalog und Abschlüsse nur ihrer Tickets, keine Zahlen des Portals', async () => {
+    const s = await stats(nora);
+    expect(s).toMatchObject({ scope: 'admin', site: klein, sites: [{ id: klein }], general: { openNow: 2 } });
+    expect(s['admin'].users).toBeUndefined();
+    expect(s['admin'].topActions).toBeUndefined();
+    expect((await get(nora, `/api/stats?days=30&site=${gross}`)).status).toBe(403);
+    expect((await get(nora, '/api/stats?days=30&site=none')).status).toBe(403);
   });
 
   it('ohne Zuordnung bleibt die Statistik leer', async () => {
@@ -165,7 +178,7 @@ describe.skipIf(!enabled)('Statistik je Dienststelle (API + PostgreSQL)', () => 
   it('Grafana: Rolle nur mit Sicht auf alle Dienststellen, nur mit Token des Grafana-Clients', async () => {
     const info = (u: U, azp = 'grafana') => get(u, '/api/grafana/userinfo', azp);
     expect((await info(ada)).body).toMatchObject({ sub: ada.sub, preferred_username: ada.name, grafana_role: 'Editor' });
-    for (const u of [nele, otto, anna]) expect((await info(u)).body).not.toHaveProperty('grafana_role');
+    for (const u of [nele, nora, otto, anna]) expect((await info(u)).body).not.toHaveProperty('grafana_role');
     expect((await info(ada, 'portal-frontend')).status).toBe(401);
     expect((await get(ada, '/api/me', 'grafana')).status).toBe(401);
     expect((await app.inject({ method: 'GET', url: '/api/grafana/userinfo' })).statusCode).toBe(401);

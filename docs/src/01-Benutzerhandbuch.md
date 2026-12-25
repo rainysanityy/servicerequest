@@ -97,12 +97,17 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 
 **Vertretung bei Abwesenheit:** Die Vertretung muss ebenfalls als Abteilungsleitung freigeschaltet sein. Unter **Freigaben** (oder im Kontomenü oben rechts → *Freigaben & Vertretung*) tragen Sie unter *Vertretung bei Abwesenheit* die dienstliche E-Mail-Adresse Ihrer Vertretung und optional einen Zeitraum ein. In dieser Zeit sieht die Vertretung Ihre offenen und neuen Freigaben (gekennzeichnet „in Vertretung für …“) und kann entscheiden; Sie selbst können weiterhin entscheiden. Nach dem Ende-Datum wird die Vertretung automatisch entfernt, **Vertretung beenden** beendet sie sofort. Im Ticket steht bei der Entscheidung „in Vertretung für …“.
 
+## Dienststelle auswählen
+
+Gibt es mehrere Dienststellen, fragt das Portal bei der ersten Anmeldung einmal: **Zu welcher Dienststelle gehören Sie?** Danach sehen Sie Servicezeiten, Telefonnummer, Hinweise, Anleitungen und Links Ihrer Dienststelle, und in Anträgen ist sie vorausgewählt. Ändern können Sie die Auswahl jederzeit im Benutzermenü unter **Meine Dienststelle**. Vorhandene Tickets bleiben beim bisherigen Service Desk.
+
 ## Abmelden und Konto verwalten
 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 * **Konto & Sicherheit (Keycloak)** – Passwort ändern, Zwei-Faktor-Authentisierung (falls für Sie eingerichtet) verwalten, aktive Sitzungen einsehen.
 * **Darstellung** (Hell, Dunkel, System) – siehe unten.
+* **Meine Dienststelle** – ändern, wenn Sie die Dienststelle wechseln (nur bei mehreren Dienststellen).
 * **Freigaben & Vertretung** – für Abteilungsleitungen.
 * **Abmelden** – beendet die Sitzung im Portal und bei Keycloak.
 
@@ -125,7 +130,7 @@ Die Startseite passt auf einen Bildschirm und zeigt auf einen Blick:
 
 * oben Begrüßung und die Knöpfe **Neue Anfrage** und **Meine Tickets**,
 * **Was auf Sie wartet** – je Rückfrage des Service Desks eine Karte mit Knopf **Antworten**, für Abteilungsleitungen offene Freigaben mit Knopf **Entscheiden**; dazu Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
-* links **Meine offenen Tickets** (die fünf zuletzt aktualisierten) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
+* links **Meine offenen Tickets** (bis zu acht, die zuletzt aktualisierten zuerst) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
 * rechts **Anfrage stellen** mit allen Kategorien als kurze Liste und darunter **Häufig gebraucht** (direkte Links zu oft genutzten Anträgen),
 * darunter die **Telefonnummer des Service Desks** für dringende Störungen mit den **Servicezeiten** („jetzt erreichbar“ bzw. „derzeit geschlossen“, Feier- und Schließtage).
 
@@ -178,7 +183,7 @@ Haben Sie zum selben Thema schon eine offene Anfrage, weist das Formular darauf 
 2. Der Katalog zeigt alle Anträge auf einer Seite, jeden als eigene Kachel mit kurzer Beschreibung. Symbol und Farbe zeigen, was zusammengehört. Mit dem **Suchfeld** finden Sie Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
 3. Wählen Sie den passenden **Katalogeintrag**. Der Hinweis **„Freigabe nötig“** bedeutet, dass Ihre Vorgesetzte bzw. Ihr Vorgesetzter zustimmen muss.
 4. Füllen Sie das Formular aus:
-    * **Standort** – um welchen Standort es geht. Ihre Anfrage bearbeitet der Service Desk dieses Standorts; andere Standorte sehen sie nicht. Gibt es nur einen Standort, entfällt das Feld.
+    * **Dienststelle** – um welche Dienststelle es geht. Ihre eigene ist vorausgewählt; ändern Sie sie, wenn das Anliegen eine andere betrifft. Ihre Anfrage bearbeitet der Service Desk dieser Dienststelle; von anderen Dienststellen sieht sie nur, wer dort für alle zuständig ist. Gibt es nur eine Dienststelle, entfällt das Feld.
     * **Formularfelder** des Katalogeintrags – Pflichtfelder sind mit `*` markiert.
     * **Weitere Hinweise** (optional) – Freitext für zusätzliche Informationen.
     * Bei **Freigabe erforderlich**: die **E-Mail-Adresse Ihrer/Ihres Vorgesetzten** (dienstlich, nicht Ihre eigene).
@@ -347,7 +352,7 @@ Hat der Service Desk ein Ticket **für Sie angelegt** (z. B. nach einem Anruf), 
 
 ## Links
 
-Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
+Unter **Links** in der Navigation stehen Seiten und Anwendungen, die Sie im Alltag brauchen, nach Kategorien sortiert. Ein Klick öffnet den Link in einem neuen Tab. Sie sehen die gemeinsamen Links und die Ihrer Dienststelle. Gepflegt wird die Liste vom IT-Support. Fehlt ein Link, melden Sie es über **Feedback**.
 
 ## Feedback zum Portal
 
@@ -420,12 +425,16 @@ Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Ser
 |---|---|
 | Gelöst | Anzahl gelöster Tickets im Zeitraum |
 | SLA-Erfüllung | Anteil der Tickets, die innerhalb der vereinbarten Lösungszeit gelöst wurden – mit Hinweis *im Ziel* (≥ 90 %), *knapp unter Ziel* oder *unter Ziel* |
-| Ø Lösungszeit, Median Erstreaktion | Wie lange die Lösung bzw. die erste Antwort der IT typischerweise dauert |
+| Ø Lösungszeit | Vom Absenden bis zur Lösung; Nächte und Wochenenden zählen mit |
+| Erste Antwort (Median) | Die Hälfte der Anfragen wurde schneller beantwortet, die andere langsamer |
+| Offene Tickets | Wie viele Tickets gerade offen sind |
 | Gelöste Tickets pro Woche | Säulendiagramm der letzten 12 Wochen |
 | Ø Lösungszeit nach Kategorie | Wie lange z. B. Hardware- oder Berechtigungsanfragen im Mittel dauern |
-| Meine Anfragen nach Status | Verteilung Ihrer eigenen Tickets |
+| Meine Anfragen nach Status | Ihre eigenen Tickets als Liste mit Anzahl und Anteil |
 
-**Bedienung:** Fahren Sie mit der Maus über eine Säule oder Linie, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
+Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafiken steht die wichtigste Aussage. Die Säule der laufenden Woche ist heller, weil die Woche noch nicht zu Ende ist.
+
+**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
 
 ::: info
 Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.

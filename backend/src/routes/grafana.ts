@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { jwtVerify } from 'jose';
 import type pg from 'pg';
-import { extractRoles, type AuthOptions, type AuthUser } from '../auth.js';
+import { effectiveRoles, extractRoles, type AuthOptions, type AuthUser } from '../auth.js';
 import { allows, levelOf, scopeOf, siteIds } from '../siteAccess.js';
 import { HttpError } from '../util.js';
 
@@ -27,7 +27,9 @@ export async function grafanaRoutes(app: FastifyInstance, { pool, auth }: { pool
       throw new HttpError(401, 'Token wurde für einen anderen Client ausgestellt', 'invalid_token');
     }
     const text = (k: string) => (typeof payload[k] === 'string' ? payload[k] : undefined);
-    const user: AuthUser = { sub: payload.sub!, username: text('preferred_username') ?? payload.sub!, name: text('name') ?? '', email: text('email') ?? null, roles: extractRoles({ realm_access: { roles: payload['portal_roles'] } }) };
+    // wirksame Rollen: Die Administration einer abgeschotteten Dienststelle trägt im Token trotzdem „admin“
+    const roles = await effectiveRoles(pool, payload.sub!, extractRoles({ realm_access: { roles: payload['portal_roles'] } }));
+    const user: AuthUser = { sub: payload.sub!, username: text('preferred_username') ?? payload.sub!, name: text('name') ?? '', email: text('email') ?? null, roles };
     const scope = await scopeOf(pool, user);
     const all = scope.support && allows(levelOf(scope, 'stats'), 'read') && siteIds(scope, 'stats') === null;
     return {

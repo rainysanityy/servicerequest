@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
 import { requireRight, scopeOf, siteIds, siteSql } from '../siteAccess.js';
-import { selSql, statsSelection } from '../statsScope.js';
+import { NO_SITE, selSql, statsSelection } from '../statsScope.js';
 import { dayKey } from '../holidays.js';
 import {
   backtest, BASIS_LABEL, comparable, conditionalEta, forecastDaily, hourlyProfile, MIN_SAMPLE, peakSlots, profile, slaRisk,
@@ -113,7 +113,7 @@ export async function forecastRoutes(app: FastifyInstance, { pool }: { pool: pg.
         WHERE t.created_at >= now() - interval '200 days' AND ${selSql(1)} ORDER BY t.created_at`, [sites]);
     const first = (await pool.query<{ first: Date | null }>(`SELECT min(t.created_at) AS first FROM tickets t WHERE ${selSql(1)}`, [sites])).rows[0]?.first ?? null;
     const historyDays = first ? Math.floor((now.getTime() - first.getTime()) / 86_400_000) : 0;
-    const cal = await loadServiceCalendar(pool);
+    const cal = await loadServiceCalendar(pool, sites?.length === 1 && sites[0] !== NO_SITE ? sites[0]! : null);
     const closed = new Set(cal.closed.keys());
 
     const counts = new Map<string, number>();

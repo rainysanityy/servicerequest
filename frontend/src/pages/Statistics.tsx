@@ -143,7 +143,7 @@ export default function Statistics() {
             </select>
           ) : null}
           <Segmented label="Zeitraum" value={days} onChange={setDays} options={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
-          {may(me, 'stats') && data?.sites[0]?.id === 'all' && data.sites[0].name === 'Alle Dienststellen' ? (
+          {may(me, 'stats') && me.seesAllSites ? (
             <a className="btn outlined" href="/grafana/" target="_blank" rel="noopener"
               title="Dashboards in Grafana (Anmeldung mit Ihrem Portal-Konto, nur anonymisierte Kennzahlen)">
               <Icon name="trending" /> In Grafana öffnen

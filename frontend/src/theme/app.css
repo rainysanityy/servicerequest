@@ -81,7 +81,8 @@ a { color: var(--md-sys-color-primary); }
 }
 .top-bar .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 18px; }
 .top-bar .grow { flex: 1; }
-.content { padding: 8px 32px 96px; max-width: 1360px; width: 100%; margin: 0 auto; }
+/* Inhalt beginnt auf allen Seiten direkt neben der Navigation und nutzt die Fensterbreite */
+.content { padding: 8px 32px 96px; max-width: 2100px; width: 100%; margin: 0; }
 
 .nav-bar { display: none; }
 @media (max-width: 840px) {
@@ -178,7 +179,16 @@ a { color: var(--md-sys-color-primary); }
 .grid.cols-3 { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
 .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
-@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+/* Formulare bleiben schmal genug zum Ausfüllen */
+.split:has(> form) { grid-template-columns: minmax(0, 960px) minmax(300px, 420px); }
+@media (max-width: 1100px) { .split, .split:has(> form) { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1700px) {
+  .split:not(:has(> form)) { grid-template-columns: minmax(0, 1fr) 440px; }
+  /* Viele Karten in der Seitenspalte (Support-Ticket): zwei Spalten statt einer langen */
+  .split:has(> aside > :nth-child(3)):not(:has(> form)) { grid-template-columns: minmax(0, 1fr) clamp(680px, 40vw, 820px); }
+  .split:not(:has(> form)) > aside:has(> :nth-child(3)) { display: block; columns: 2; column-gap: 16px; }
+  .split:not(:has(> form)) > aside:has(> :nth-child(3)) > * { break-inside: avoid; margin-bottom: 16px; }
+}
 
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -358,6 +368,7 @@ pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-
 .w-full { width: 100%; }
 .mt-0 { margin-top: 0; }
 .mt-24 { margin-top: 24px; }
+.mt-24 + .banner { margin-top: 12px; }
 .mb-0 { margin-bottom: 0; }
 .gap-sm { gap: 8px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
@@ -371,13 +382,15 @@ pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-
 .toolbar .select { width: auto; min-height: 40px; padding: 8px 12px; border-radius: var(--md-sys-shape-corner-full); }
 .breadcrumb { display: flex; align-items: center; gap: 4px; margin: 8px 0 16px; font-size: 14px; }
 .breadcrumb a { text-decoration: none; }
-.page-head { margin: 16px 0 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.page-head { margin: 8px 0 16px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.page-head > div:first-child { flex: 1 1 0; min-width: min(100%, 420px); }
+.page-head h1 { margin: 0 0 4px; }
+.page-head p { margin: 0; }
 .code-edit { font-family: var(--md-ref-typeface-mono); font-size: 13px; min-height: 320px; }
 .kv-row { display: contents; }
 .pre { white-space: pre-wrap; }
 .list-link { color: inherit; text-decoration: none; padding: 8px; margin: -8px; border-radius: var(--md-sys-shape-corner-large); }
 .list-link:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
-.quick-help { margin-top: 16px; }
 .content > .banner { margin-bottom: 16px; }
 
 .toolbar > .input { width: auto; flex: 1 1 200px; min-height: 40px; padding: 8px 16px; border-radius: var(--md-sys-shape-corner-full); }
@@ -703,6 +716,7 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .select-row > .list-item { flex: 1; min-width: 0; }
 .select-row.selected { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); border-radius: var(--md-sys-shape-corner-large); }
 /* Go-live-Checkliste */
+.approval-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: 16px; align-items: start; }
 .golive-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .golive-list li { display: flex; gap: 12px; align-items: flex-start; }
 .golive-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
@@ -819,8 +833,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 @media (max-width: 600px) { .todo-card { flex-wrap: wrap; } .todo-text strong { white-space: normal; } }
 
 /* ---------------- Administration: gruppierte Bereichsnavigation ---------------- */
-/* Admin nutzt die Fensterbreite: Untermenü direkt an der Hauptnavigation, Inhalt daneben */
-.content:has(> .admin-layout) { max-width: 2100px; margin: 0; }
 .admin-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
 .admin-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 18px; padding-right: 16px; border-right: 1px solid var(--md-sys-color-outline-variant); }
 .admin-nav-title { margin: 0; }
@@ -899,9 +911,16 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .home-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 8px 0 20px; }
 .home-hero h1 { margin: 2px 0 0; }
 .home-hero .hero-actions { margin: 0; }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; margin-top: 8px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; margin-top: 16px; }
 @media (max-width: 1100px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
 .home-side { display: flex; flex-direction: column; gap: 16px; }
+/* Breites Fenster: Tickets, Anfrage stellen und Dringende Störung nebeneinander */
+@media (min-width: 1700px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr) 420px 320px; }
+  .home-side { display: contents; }
+}
+/* Gestapelt nur die ersten fünf Tickets, sonst rückt „Anfrage stellen“ zu weit nach unten */
+@media (max-width: 1100px) { .home-main .list > :nth-child(n + 6) { display: none; } }
 .section-title.compact { margin: 0 0 10px; }
 .section-title.compact h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .section-title .count { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
@@ -951,8 +970,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .viz-privacy { display: flex; align-items: center; gap: 6px; margin: -4px 0 4px; }
 
 /* ---------------- Statistik: Breite, Raster und Grafiken ---------------- */
-/* Wie der Admin-Bereich: Inhalt beginnt an der Hauptnavigation und füllt die Fensterbreite */
-.content:has(> .viz-page) { max-width: 2100px; margin: 0; }
 /* Raster richten sich nach der Breite der Seite, nicht des Fensters (Navigation ein-/ausgeblendet) */
 .viz-page { container: viz-page / inline-size; }
 .viz-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
@@ -1137,6 +1154,10 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 /* Eigene Kategoriefarbe (#rrggbb in --lt-c): hell und dunkel lesbar, weil mit Fläche/Schrift des Themas gemischt */
 .lt-custom    { --lt-bg: color-mix(in srgb, var(--lt-c) 24%, var(--md-sys-color-surface)); --lt-fg: color-mix(in srgb, var(--lt-c) 72%, var(--md-sys-color-on-surface)); }
 .link-section { margin: 0 0 28px; }
+@media (min-width: 1700px) {
+  .link-sections { columns: 2; column-gap: 40px; }
+  .link-section { break-inside: avoid; }
+}
 .link-group .link-cat-actions { margin-left: auto; display: flex; gap: 2px; opacity: .7; }
 .link-group:hover .link-cat-actions, .link-cat-actions:focus-within { opacity: 1; }
 .link-sub { margin: 4px 0 18px 14px; padding-left: 16px; border-left: 3px solid var(--lt-bg); }
@@ -1206,13 +1227,20 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 }
 .stock-cards:empty { display: none; }
 
-/* ---------------- Administration: Standorte & UHD-Rechte ---------------- */
+/* ---------------- Administration: Dienststellen & UHD-Rechte ---------------- */
 .site-actions { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
 .site-actions .icon-btn { width: 36px; height: 36px; flex: none; }
 .plain-fieldset { border: 0; margin: 0; padding: 0; }
 .plain-fieldset .checkbox { min-height: 40px; }
+/* Auswahl der eigenen Dienststelle (Anmeldung, Benutzermenü) */
+.site-choice { display: grid; gap: 8px; max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; }
+.site-choice label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; cursor: pointer; }
+.site-choice label:has(:checked) { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.site-choice label:focus-within { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.site-choice input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--md-sys-color-primary); }
+.site-pick .select { width: auto; min-width: 220px; }
 table.data.rights-table { width: auto; min-width: 100%; }
-/* Der Bereich bleibt beim seitlichen Schieben stehen, wenn es viele Standorte gibt */
+/* Der Bereich bleibt beim seitlichen Schieben stehen, wenn es viele Dienststellen gibt */
 .rights-table th:first-child { position: sticky; left: 0; z-index: 1; width: 320px; min-width: 180px; }
 .rights-table tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; }
 .rights-table tbody th > span { display: block; font-weight: 400; }

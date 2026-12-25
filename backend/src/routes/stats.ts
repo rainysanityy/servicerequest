@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
-import { mustUser, requireRole, type AuthUser } from '../auth.js';
+import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { requireRight } from '../siteAccess.js';
 import { performanceVisible, selSql, statsSelection } from '../statsScope.js';
 import { writeAudit } from '../audit.js';
@@ -52,7 +52,7 @@ export async function statsRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     const isSupport = sel.support, sites = sel.ids;
     const visible = await performanceVisible(pool, sites, days);
     // Administration einer einzelnen Dienststelle: gleiche Auswertung, aber nur für ihre Tickets
-    const isAdmin = isSupport && (user.roles as string[]).some((r) => r === 'admin' || r === 'site-admin');
+    const isAdmin = isSupport && hasRole(user, 'admin', 'site-admin');
     const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as T[];
 
     // ------------------------------------------------------------ allgemein (alle)

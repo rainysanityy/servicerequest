@@ -11,7 +11,7 @@
  */
 import type pg from 'pg';
 import type { AuthUser } from './auth.js';
-import { allows, levelOf, scopeOf, siteIds } from './siteAccess.js';
+import { allows, homeSite, levelOf, scopeOf, siteIds } from './siteAccess.js';
 import { forbidden } from './util.js';
 
 /** Schlüssel für Tickets ohne Dienststelle, siehe stats_site_key() in Migration 025 */
@@ -32,7 +32,7 @@ export interface StatsSel {
 export async function statsSelection(pool: pg.Pool, user: AuthUser, want: string, need: 'read' | 'write' = 'read'): Promise<StatsSel> {
   const access = await scopeOf(pool, user);
   const support = access.support && allows(levelOf(access, 'stats'), need);
-  const allowed = support ? siteIds(access, 'stats', need) : access.support ? siteIds(access) : await homeSite(pool, user.sub);
+  const allowed = support ? siteIds(access, 'stats', need) : access.support ? siteIds(access) : [(await homeSite(pool, user.sub))?.id].filter((id) => id !== undefined);
   const own = (await pool.query<{ id: string; name: string }>(
     'SELECT id, name FROM sites WHERE $1::uuid[] IS NULL OR id = ANY($1) ORDER BY sort_order, lower(name)', [allowed])).rows;
   const legacy = !allowed && !!(await pool.query('SELECT 1 FROM tickets WHERE site_id IS NULL LIMIT 1')).rowCount;
@@ -48,11 +48,6 @@ export async function statsSelection(pool: pg.Pool, user: AuthUser, want: string
   }
   const ids = chosen.id === 'none' ? [NO_SITE] : chosen.id !== 'all' ? [chosen.id] : allowed;
   return { site: chosen.id, name: chosen.name, options, support, ids };
-}
-
-async function homeSite(pool: pg.Pool, sub: string): Promise<string[]> {
-  const id = (await pool.query<{ home_site_id: string | null }>('SELECT home_site_id FROM user_profiles WHERE sub = $1', [sub])).rows[0]?.home_site_id;
-  return id ? [id] : [];
 }
 
 /** SQL-Bedingung zu StatsSel.ids: param ist die Platzhalternummer, alias das Kürzel der Tabelle tickets. */
