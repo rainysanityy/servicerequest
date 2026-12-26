@@ -1,7 +1,6 @@
 /**
  * Abschaltbare Bereiche, insgesamt und je Rolle (Admin → Bereiche je Rolle): die Buchungen Fahrzeuge ("fleet"), Räume ("rooms")
- * und Termine beim UHD ("appointments"), dazu Links, Statistik, Hilfe-Assistent, das Feedback zum
- * Portal und die Wahl des Designs („design“, reine Anzeige: ohne sie gilt das Design Standard).
+ * und Termine beim UHD ("appointments"), dazu Links, Statistik, Hilfe-Assistent und das Feedback zum Portal.
  * Ausgeschaltet gibt es einen Bereich für die Betroffenen nicht: Die API antwortet mit 404, und Glocke, Navigation, Katalog und
  * Statistik lassen ihn weg. Der Schalter (routes/modules.ts) bleibt für die Administration erreichbar, die Daten bleiben gespeichert.
  *
@@ -19,7 +18,7 @@ import { forbidden, HttpError, notFound } from './util.js';
 export const MODULES = ['fleet', 'rooms', 'appointments'] as const;
 export type ModuleId = (typeof MODULES)[number];
 /** Alles, was sich ein- und ausschalten lässt */
-export const AREAS = [...MODULES, 'links', 'stats', 'assistant', 'feedback', 'design'] as const;
+export const AREAS = [...MODULES, 'links', 'stats', 'assistant', 'feedback'] as const;
 export type AreaId = (typeof AREAS)[number];
 export const isModule = (a: string): a is ModuleId => (MODULES as readonly string[]).includes(a);
 /** off = ausgeschaltet, use = benutzen, manage = zusätzlich verwalten bzw. bearbeiten */
