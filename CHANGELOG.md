@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Sicherheit
+- **Anmeldeformulare gebremst:** Der Proxy begrenzt Anmeldung, zweiten Faktor und Registrierung jetzt wirklich auf 10 Anfragen je Minute und Adresse (20 am Stück). Die Regel stand schon in der Konfiguration, griff aber nicht; die Sperre nach Fehlversuchen je Konto galt immer. Token-Erneuerung und Seitenaufrufe zählen nicht mit.
+- **Zugriffsprüfung der API gehärtet:** Anfragepfade müssen genau der Schreibweise der Route entsprechen.
 - **Konto löschen räumt im Portal auf** (von Hand und automatisch wegen Inaktivität): Freischaltung als Abteilungsleitung, Vertretungen, Eintrag in der Pilotgruppe und Benachrichtigungen werden entfernt, die Rollen im Profil geleert. Gelöschte Abteilungsleitungen werden damit nicht mehr als Freigabeperson vorgeschlagen, gelöschte oder herabgestufte UHD-Konten stehen nicht mehr in der Zuweisungsliste (ein Rollenwechsel zieht das Profil sofort nach).
 - **Zertifikats-Empfang von der Werkbank:** abgelehnte Anfragen erhalten nur noch eine allgemeine Meldung; erlaubtes Netz, erwarteter Client und Aussteller stehen im Protokoll und im Audit-Log.
 - **Links nur noch mit `https://`.** Bereits gespeicherte `http://`-Links bleiben bestehen, bis sie bearbeitet werden.
@@ -17,6 +19,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Alle Dokumente auf dem aktuellen Stand:** Benutzerhandbuch 1.9, Support- und Admin-Handbuch 1.12, Sicherheitskonzept 1.15, Datenschutzkonzept 1.13, Betriebskonzept 1.15, Installationsanleitung 1.7, README, Architekturbild und Screenshots. Neu beschrieben sind die Kopplung mit der Admin-Werkbank und der zentrale Log-Server; Reste von Fedora und Docker sind ersetzt.
 
 ### Behoben
+- **Raumbuchung:** Beim Ändern lässt sich der Beginn nicht mehr in die Vergangenheit legen.
+- **Ungültige Zeichen in Suche und Adresse** beantwortet die API mit „Ungültige Anfrage“ statt mit einem internen Fehler.
 - **Kurze Keycloak-Störung wirft niemanden mehr aus der Seite.** Eingaben bleiben erhalten, ein Hinweis erscheint, die Anmeldung wird mit wachsenden Pausen erneuert. Neu anmelden nur, wenn Keycloak die Sitzung ablehnt. Das Backend meldet unerreichbare Schlüssel als 503 statt als ungültiges Token.
 - **Handy, UHD und Administration:** Die untere Leiste blendet am Rand aus, solange dort noch Punkte folgen, und rückt den aktiven Punkt ins Bild; im Ticket stehen die Lager-Karten unter den Nachrichten.
 - **Darstellung am Handy:** Kopfzeilen in Karten brechen wieder um (Servicezeiten-Hinweis unter *Admin → SLA & Servicezeiten* lief aus der Karte, die Auswahl *Aktuell/Anträge/Abgelehnt* unter *Konten → Abteilungsleitungen* war abgeschnitten); in Ticketlisten stehen Priorität und Status untereinander, damit Titel und Angaben mehr Platz haben; unter *Mögliche Duplikate* ist der Knopf *Hierhin zusammenführen* wieder ganz lesbar (auch am Desktop).

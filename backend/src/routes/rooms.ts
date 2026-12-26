@@ -166,6 +166,8 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       const manager = manages(scope, room.id);
       if (!mine && !manager) throw new HttpError(400, 'Fremde Buchungen lassen sich nur in Räume verschieben, die Sie verwalten.', 'bad_room');
       const moved = old.room_id !== b.room_id || +old.starts_at !== +b.starts_at || +old.ends_at !== +b.ends_at;
+      // Wie beim Buchen; eine laufende Buchung behält ihren Beginn und lässt sich weiter ändern
+      if (+old.starts_at !== +b.starts_at && b.starts_at.getTime() < Date.now() - HOUR) throw new HttpError(400, 'Der Beginn liegt in der Vergangenheit.', 'bad_range');
       // Eine neue Zeit oder ein anderer Raum braucht eine neue Freigabe
       const status = manager ? old.status : moved ? (room.needs_approval ? 'requested' : 'confirmed') : old.status;
       await c.query(

@@ -290,6 +290,8 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await call('ben', 'PUT', `/api/rooms/bookings/${a.body['id']}`, book(direct, 6, 7))).status).toBe(404);
     expect((await call('ben', 'POST', `/api/rooms/bookings/${a.body['id']}/cancel`, {})).status).toBe(404);
     expect((await call('anna', 'PUT', `/api/rooms/bookings/${a.body['id']}`, book(direct, 1, 2))).status).toBe(200);
+    // Der Beginn lässt sich nicht in die Vergangenheit legen
+    expect((await call('anna', 'PUT', `/api/rooms/bookings/${a.body['id']}`, book(direct, -48, 2))).body['error']).toBe('bad_range');
 
     const q = await call('anna', 'POST', '/api/rooms/bookings', book(checked, 1, 3));
     expect(q.body['status']).toBe('requested');
