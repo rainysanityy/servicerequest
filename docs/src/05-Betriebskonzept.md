@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.17"
+version: "1.18"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -73,7 +73,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | `/` | Frontend (SPA) | strikte CSP, nur GET/HEAD |
 | `/api/` | Backend | Bearer-Token, Rate Limit 20 r/s je IP, Body ≤ 64 KiB (Dateien zu Fahraufträgen unter `/api/fleet/files` ≤ 12 MB) |
 | `/api/integration/werkbank/tls` | Backend | Zertifikats-Empfang von der Admin-Werkbank, nur POST, ≤ 160 KB; ohne Einstellung 404 |
-| `/auth/realms/itportal/…` | Keycloak | Login/Token-Endpunkte 10 r/min je IP |
+| `/auth/realms/itportal/…` | Keycloak | Anmeldung, zweiter Faktor und Registrierung (`login-actions`) 10 r/min je IP, 20 am Stück; Token-Erneuerung und übrige Seiten 50 r/s |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
 | `/auth/*` (sonstige, z. B. metrics) | gesperrt | 404 |
 | `/grafana/` | Grafana | Anmeldung über Keycloak (Client `grafana`, Zwei-Faktor wie im Portal); Admins = Editor, UHD = Viewer, alle anderen abgewiesen; eigene CSP von Grafana |
@@ -414,7 +414,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 | Lager im Ticket | Karte *Lager*: Ausgaben und Rückgaben zu diesem Ticket und die Geräte/Transponder, die die antragstellende Person gerade hat (Abruf `GET /api/integration/stock/issued` mit Ticketnummer und sub, nur lesend). |
 | TLS-Zertifikat (empfohlen) | Die **Werkbank rollt das Zertifikat selbst aus**: Liegt in ihrem Tresor ein neues Zertifikat für den Portal-Hostnamen, schickt sie es an `POST /api/integration/werkbank/tls`. Das Portal prüft es wie beim manuellen Upload (Schlüssel, Hostname, Laufzeit, Schlüsselstärke, EKU) und legt es ab; der Proxy übernimmt es nach `nginx -t`. Die Werkbank prüft danach per TLS-Handshake und rollt bei Fehlern zurück. Bei Fehlern bleibt das alte Zertifikat aktiv. Alter Weg (Abholung alle 15 Minuten über `WERKBANK_CERT_TARGET`) funktioniert weiter. |
 
-**Sicherheit:** Für Lager ruft nur das Portal die Werkbank auf (Pull). Einzige Gegenrichtung ist der Zertifikats-Push: Er wird nur angenommen mit einem Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`, gleicher Realm, Signatur, Issuer und `azp` geprüft) und nur von `WERKBANK_PUSH_ALLOW_CIDR` (IP der Werkbank); ohne Einstellung antwortet der Pfad mit 404. Das Portal braucht dafür kein ausgehendes Netz. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
+**Sicherheit:** Für Lager ruft nur das Portal die Werkbank auf (Pull). Einzige Gegenrichtung ist der Zertifikats-Push: Er wird nur angenommen mit einem Keycloak-Token des Clients `WERKBANK_PUSH_CLIENT_ID` (`werkbank-admin-api`, gleicher Realm, Signatur, Issuer und `azp` geprüft) und nur von `WERKBANK_PUSH_ALLOW_CIDR` (IP der Werkbank); ohne Einstellung antwortet der Pfad mit 404. Das Portal braucht dafür kein ausgehendes Netz. Anmeldung per Client-Credentials (`servicerequest-werkbank`); das Dienstkonto darf in der Werkbank nur `/api/integration/*`, die Kopplung lässt nur dieses Dienstkonto zu, und die Werkbank lässt diesen Pfad nur von der IP des Portal-Servers zu (`INTEGRATION_ALLOW_CIDR`). Nur das Backend bekommt dafür ein ausgehendes Netz (`docker-compose.werkbank.yml`, eingebunden über `COMPOSE_FILE`); Datenbank und Keycloak bleiben in internen Netzen. Keine Verbindung der Datenbanken. Alle Buchungen und Abrufe stehen in beiden Protokollen.
 
 **Einschalten:**
 
@@ -458,6 +458,7 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `sudo srp-ctl logs migrate`; Secrets prüfen |
 | Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health |
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
+| 429 nur beim Anmelden oder Registrieren, z. B. morgens am Terminalserver | viele Personen mit derselben Adresse, Anmeldelimit 10/min erreicht | kurz warten; dauerhaft Zone `login` in `proxy/nginx.conf` anheben und den Proxy neu bauen (`sudo srp-ctl quadlet-ctl build proxy && sudo srp-ctl quadlet-ctl up proxy`) |
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
 | SELinux-Verweigerung bei Bind-Mount | fehlendes Label | Mount-Option `:Z` prüfen; `ausearch -m avc -ts recent` |
 | Mitarbeitende sehen „Portal vorübergehend gesperrt“ | Zugangssperre oder Wartungsfenster aktiv | *Administration → Zugang & Wartung*: Sperre bzw. Wartung prüfen, ggf. **Zugang freigeben** / **Vorzeitig beenden** |
@@ -510,3 +511,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.15 | Dezember 2026 | Dienststellen zurückgestellt (1.9 bis 1.14, Migration 029), Fehlerbild *Admin arbeitet nach dem Update als UHD* |
 | 1.16 | Dezember 2026 | Fahraufträge und Raumbuchung (Migration 030): Bilder und PDF liegen in der Portal-Datenbank und damit in der täglichen Sicherung, deren Größe entsprechend wächst | Service Owner (ausstehend) |
 | 1.17 | Dezember 2026 | Terminbuchung beim UHD (Migration 032), Abruf der Fehlzeiten aus der Admin-Werkbank | Service Owner (ausstehend) |
+| 1.18 | Dezember 2026 | Anmeldelimit je Adresse (Pfadtabelle, Fehlerbild 429), Dienstkonto der Werkbank-Kopplung | Service Owner (ausstehend) |

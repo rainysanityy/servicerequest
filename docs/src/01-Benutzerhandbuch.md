@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.12"
+version: "1.13"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -16,7 +16,8 @@ Dieses Handbuch richtet sich an alle Mitarbeitenden und beschreibt:
 * die Anmeldung über das zentrale Unternehmenskonto (Keycloak),
 * den Aufbau der Oberfläche und die Darstellung (heller/dunkler Modus),
 * das Erstellen von Anfragen für **Onboarding, Hardware, Neuinstallation, Umzug, LAN-Port, Software, Telefonie, Berechtigungen (Mail/Fileservice) und VPN, virtuelle Maschinen, Zertifikate** und **sonstige IT-Anliegen**,
-* die Verfolgung, Kommentierung und den Abschluss Ihrer Tickets.
+* die Verfolgung, Kommentierung und den Abschluss Ihrer Tickets,
+* das Buchen von **Dienstfahrzeugen, Räumen und Terminen beim UHD**, soweit die Administration diese Bereiche eingeschaltet hat.
 
 ::: tip
 **Kurz gesagt:** Anmelden → „Neue Anfrage“ → passenden Katalogeintrag wählen → Formular ausfüllen → absenden. Den Fortschritt sehen Sie unter **„Meine Tickets“**.
@@ -365,7 +366,7 @@ Unter **Meine Buchungen** sehen Sie den Stand oder stornieren, solange das Fahrz
 
 - **Belegung** zeigt alle Räume als Tages- oder Wochenplan. Ein Klick in eine freie Zeit öffnet die Buchung; Räume lassen sich nach Plätzen und Ausstattung filtern.
 - Die meisten Räume sind sofort gebucht. Manche muss die zuständige Person bestätigen; bis dahin ist die Zeit für Sie vorgemerkt.
-- Unter **Meine Buchungen** ändern oder stornieren Sie Ihre Termine.
+- Unter **Meine Buchungen** ändern oder stornieren Sie Ihre Buchungen. Auf einen vergangenen Zeitpunkt lässt sich der Beginn nicht verlegen; Raum, Ende und Angaben einer laufenden Buchung können Sie weiter ändern.
 - Bei fremden Buchungen steht nur *Belegt*. Den Anlass sehen nur Sie und die Personen, die den Raum verwalten.
 
 ## Terminbuchung beim UHD

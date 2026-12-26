@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.18"
+version: "1.19"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -70,9 +70,8 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | Keycloak | Keycloak-DB | PostgreSQL (Netz `iam-data`) | SCRAM-SHA-256, separates Netz |
 | Proxy | Grafana | HTTP (Netz `app`), Pfad `/grafana/` | Netzsegmentierung; Grafana ohne eigene Anmeldemaske |
 | Grafana | Keycloak | OIDC (Token intern) | Authorization Code + PKCE, Client-Secret, eigener Anmelde-Flow `grafana-zugang` |
-| Grafana | Backend | HTTP (Netz `app`), `GET /api/grafana/userinfo` | Token des Clients `grafana` (Signatur, Issuer, `azp`), 60 Anfragen/min; das Portal entscheidet über die Grafana-Rolle |
 | Grafana | Portal-DB | PostgreSQL (Netz `data`) | Rolle `portal_grafana`, nur `SELECT` auf drei anonymisierte Sichten |
-| Backend | Admin-Werkbank (nur bei eingeschalteter Kopplung) | HTTPS, `/api/integration/*` | feste Basis-URL aus `.env`, Prüfung gegen die interne CA, Client-Credentials (`servicerequest-werkbank`), Client-Secret als Datei; die Werkbank lässt nur die IP des Portal-Servers zu |
+| Backend | Admin-Werkbank (nur bei eingeschalteter Kopplung) | HTTPS, `/api/integration/*` | feste Basis-URL aus `.env`, Prüfung gegen die interne CA, Client-Credentials (`servicerequest-werkbank`), Client-Secret als Datei; die Werkbank lässt nur das Dienstkonto des Portals und nur die IP des Portal-Servers zu |
 | Admin-Werkbank | Backend über den Proxy (nur bei eingeschaltetem Empfang) | HTTPS, `POST /api/integration/werkbank/tls` | Keycloak-Token des Clients `werkbank-admin-api` (Signatur, Issuer, `azp`), optional nur von `WERKBANK_PUSH_ALLOW_CIDR`, höchstens 160 KB, 10 Anfragen/min; ohne Einstellung 404 |
 | Server | Zentraler Log-Server (sofern eingerichtet) | Syslog über TLS, Port 6514 | gegenseitige Zertifikatsprüfung, eigene Log-CA, Puffer bis 1 GB bei Ausfall |
 | Admin-Arbeitsplatz | Server | SSH 22 | Public Key, TR-02102-4, Rate-Limit; optional nur Admin-Netz (`ADMIN_CIDR`) |
@@ -128,7 +127,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R3 | G 0.23 Unbefugtes Eindringen | Ausnutzung von Broken Access Control (IDOR) | Rollenprüfung je Endpunkt, Eigentümerprüfung, 404 statt 403, Tests | gering |
 | R4 | G 0.28 Software-Schwachstellen | SQL-Injection, XSS, Deserialisierung | Parametrisierte Queries, Zod-Validierung (strict), React-Escaping, CSP ohne `unsafe-inline` | gering |
 | R5 | G 0.20 Informationen/Produkte aus unzuverlässiger Quelle | Kompromittierte npm-Abhängigkeit / Container-Image | Lockfiles + `npm ci --ignore-scripts`, `npm audit`, offizielle Basis-Images, distroless, Image-Scan | mittel |
-| R6 | G 0.40 Verhinderung von Diensten | Request-Flut, Login-Brute-Force | nginx `limit_req`/`limit_conn`, API-Rate-Limit, Keycloak Brute-Force-Schutz, Ressourcenlimits | gering |
+| R6 | G 0.40 Verhinderung von Diensten | Request-Flut, Login-Brute-Force | nginx `limit_req`/`limit_conn` (eigenes, strenges Limit für Anmeldung, zweiten Faktor und Registrierung), API-Rate-Limit, Keycloak Brute-Force-Schutz, Ressourcenlimits | gering |
 | R7 | G 0.22 / G 0.46 Manipulation / Integritätsverlust | Nachträgliche Änderung von Audit-Einträgen | Append-only (Trigger + fehlende Rechte), Hash-Kette, Integritätsprüfung, Log-Export an SIEM | gering |
 | R8 | G 0.15 Abhören | Mitschnitt im Netz | TLS 1.2/1.3, HSTS, interne Netze ohne Außenzugang | gering |
 | R9 | G 0.19 Offenlegung schützenswerter Informationen | Tokens/Passwörter in Logs | Log-Redaction (Authorization/Cookie), keine Query-Strings im Proxy-Log, Hinweis „keine Passwörter“ im UI | gering |
@@ -169,7 +168,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Token-Prüfung | Signatur via JWKS, `iss`, `aud=portal-api`, `azp=portal-frontend`, `exp/iat`, Algorithmus-Allowlist, 30 s Toleranz | IA-2, SC-13 |
 | MFA | TOTP verpflichtend für Support/Admin (Browser-Flow `browser-mfa` + Required Action `CONFIGURE_TOTP`), optional für alle. Bei Hochstufung zu UHD/Admin ohne OTP wird die Einrichtung erzwungen und alle Sitzungen beendet; Administratoren sehen Konten ohne zweiten Faktor als Warnung und können die Einrichtung anfordern (Audit `admin.user.require_otp`). Zugelassene Apps: KeePass/KeePassXC (Dienstrechner), Aegis (Diensthandy) | IA-2(1), IA-2(2) |
 | Passwortrichtlinie | ≥ 12 Zeichen, Komplexität, Historie 5, nicht Benutzername/E-Mail; Speicherung mit dem Keycloak-Hashverfahren (Argon2 bzw. PBKDF2) und erhöhten Iterationen | IA-5 |
-| Brute-Force-Schutz | 5 Fehlversuche → progressive Sperre bis 15 min; zusätzlich nginx-Limit 10 req/min auf Login-Endpunkte | AC-7 |
+| Brute-Force-Schutz | 5 Fehlversuche → progressive Sperre bis 15 min; zusätzlich nginx-Limit je Adresse für Anmeldung, zweiten Faktor und Registrierung (`login-actions`): 10 Anfragen/min, bis zu 20 am Stück, danach 429. Token-Erneuerung und Seitenaufrufe laufen unter dem allgemeinen Limit | AC-7 |
 | RBAC | Realm-Rollen `user`, `first-level`, `admin` über Gruppen; Allowlist im Backend; Prüfung **an jedem Endpunkt** | AC-3, AC-6 |
 | Objektberechtigung | Nutzer sehen nur eigene Tickets; fremde IDs liefern 404 | AC-3 |
 | Workflow-Durchsetzung | Statusübergänge aus DB-Tabelle je Rolle, serverseitig geprüft, verweigerte Versuche auditiert | AC-3, AU-2 |
@@ -187,7 +186,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 
 | Risiko | Maßnahme |
 |---|---|
-| A01 Broken Access Control | `requireRole` je Route, IDOR-Schutz, Workflow-Matrix, 404 statt 403 bei fremden Objekten |
+| A01 Broken Access Control | `requireRole` je Route, Verwalterrollen je Bereich serverseitig geprüft, Anfragepfade nur in der Schreibweise der Route (sonst 404), IDOR-Schutz, Workflow-Matrix, 404 statt 403 bei fremden Objekten |
 | A02 Cryptographic Failures | TLS-only, HSTS, keine Secrets im Code, Container-Secrets, verschlüsselte Backups |
 | A03 Injection | Ausschließlich parametrisierte SQL-Statements; Sortierung über Allowlist; LIKE-Escaping; strikte Zod-Schemas |
 | A04 Insecure Design | Least Privilege (DB-Rollen, Container), Defense in Depth, optimistische Sperren gegen Race Conditions |
@@ -206,7 +205,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 * **CSRF:** Die API authentisiert ausschließlich über den `Authorization: Bearer`-Header (keine Cookies) – klassisches CSRF ist damit nicht möglich. Zusätzlich prüft das Backend den `Origin`-Header bei schreibenden Methoden.
 * **Path Traversal:** Die API liest Dateien nur aus festen Listen – die Dokumentation unter *Admin → Dokumente* über eine feste Kennung (kein Pfad aus der Anfrage), das TLS-Zertifikat aus einem eigenen Volume; statische Dateien liefert nginx aus einem festen Verzeichnis, versteckte Dateien sind gesperrt. Dateien nimmt das Portal an zwei Stellen an: Bilder und PDF zu Fahraufträgen (R31) und das TLS-Zertifikat (.p12) für Admins, mit Prüfung vor der Übernahme; auf demselben Prüfweg nimmt das Portal ein Zertifikat der Admin-Werkbank an, wenn der Empfang eingeschaltet ist; Anhänge an Tickets gibt es bewusst nicht.
 * **Fehlerbehandlung:** Einheitliche Fehlerantworten ohne Stacktraces; interne Fehler nur mit Request-ID.
-* **Rate Limiting:** nginx (20 req/s API, 10 req/min Login je IP) und Fastify (300 req/min global, 20 Ticket-Erstellungen/min).
+* **Rate Limiting:** nginx je IP (20 req/s API, 50 req/s Seiten und Token-Erneuerung, 10 req/min Anmeldung, zweiter Faktor und Registrierung) und Fastify (300 req/min global, 20 Ticket-Erstellungen/min).
 
 ## Transport- und Speicherverschlüsselung
 
@@ -346,7 +345,11 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 * Die Sicherheit der Endgeräte und Browser der Nutzenden liegt außerhalb des Geltungsbereichs (XSS auf Endgeräten, Malware).
 * Freigaben durch Vorgesetzte erfolgen im Portal nur durch freigeschaltete Abteilungsleitungen. Ob eine Person die Abteilung tatsächlich leitet, prüfen UHD bzw. Administration organisatorisch (Organigramm, Rückruf) – Restrisiko R2. Ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein und dokumentiert sie.
 * Die Container-Images basieren auf externen Registries; eine interne, signierte Registry wird empfohlen.
-* Das Rate Limiting erfolgt je Quell-IP; bei NAT-Szenarien sind Schwellwerte ggf. anzupassen.
+* Das Rate Limiting erfolgt je Quell-IP; bei NAT oder gemeinsamer Adresse (z. B. Terminalserver) kann das Anmeldelimit auch berechtigte Personen kurz bremsen. Der Wert steht in `proxy/nginx.conf` (Zone `login`).
+* Der UHD darf Kennwort und zweiten Faktor auch bei Personen mit den Rollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter* zurücksetzen (bewusst akzeptiert, Entscheidung vom 26.12.2026). Jede Zurücksetzung steht im Audit-Log (`user.password_reset`, `user.otp_reset`). UHD- und Admin-Konten setzt nur die Administration zurück.
+* Für Fahrzeuganfragen und Raumbuchungen gibt es keine Obergrenze je Person, nur das Rate Limit (60 Anfragen/min). Übermäßige Buchungen sehen und stornieren die zuständigen Verwalter.
+
+**Durchgeführte Prüfung:** Am 26.12.2026 wurde das Portal intern am Quellcode und in einer lokalen Testumgebung auf Sicherheit geprüft; die Korrekturen sind eingearbeitet. Eine externe Prüfung und eine Prüfung am Produktivserver stehen aus.
 
 **Überprüfung:** Dieses Konzept wird jährlich sowie bei wesentlichen Änderungen (Architektur, neue Datenkategorien, Sicherheitsvorfälle) überprüft. Vor Produktivsetzung und danach jährlich wird ein **Penetrationstest** der Webanwendung empfohlen. Die Einhaltung der Serverhärtung wird monatlich mit `verify.sh` nachgewiesen.
 
@@ -370,3 +373,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.16 | Dezember 2026 | Fahraufträge und Raumbuchung mit Datei-Upload (R31, Input-Validierung) | ISB (ausstehend) |
 | 1.17 | Dezember 2026 | Terminbuchung beim UHD, Fehlzeiten aus der Admin-Werkbank (R32) | ISB (ausstehend) |
 | 1.18 | Dezember 2026 | Bereiche je Rolle ein- und ausschaltbar, Verwalterrollen für Fahrzeuge, Räume und Termine | ISB (ausstehend) |
+| 1.19 | Dezember 2026 | Interner Sicherheitstest eingearbeitet: Anmeldelimit, Schreibweise der API-Pfade, Restrisiken zu Kennwörtern von Verwaltern und Buchungsmenge; Schnittstelle Grafana–Backend entfallen | ISB (ausstehend) |

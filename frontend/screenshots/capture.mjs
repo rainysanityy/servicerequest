@@ -298,7 +298,7 @@ function apiResponse(path, persona, method = "GET") {
     ] };
   }
   if (p === '/api/admin/system') return { version: '1.2.0', node: 'v22.12.0', uptimeSeconds: 523_000, database: 'PostgreSQL 17.2',
-    migrations: Array.from({ length: 29 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
+    migrations: Array.from({ length: 33 }, (_, i) => ({ name: `${String(i + 1).padStart(3, '0')}_migration.sql`, applied_at: ago(400 - i * 10) })),
     counts: { tickets: '1284', open_tickets: '87', users: '412', active_items: '24', audit_entries: '18350' }, retention: { ticketDays: 1095, auditDays: 365, ipDays: 90 } };
   if (p === '/api/links') {
     const l = (id, category_id, title, url, icon, note = '') => ({ id, category_id, title, url, icon, note, can_edit: persona !== P.anna });

@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.17"
+version: "1.18"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Betriebsrat"
@@ -49,12 +49,13 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Z3 | Nachvollziehbarkeit von Freigaben und Berechtigungsvergaben (Revisionssicherheit, IT-Compliance) |
 | Z4 | Gewährleistung der Informationssicherheit (Authentisierung, Zugriffskontrolle, Protokollierung, Missbrauchserkennung) |
 | Z5 | Steuerung des IT-Service (SLA-Fristen, aggregierte Kennzahlen **ohne** Personenbezug zu Bearbeitenden) |
-| Z6 | Verwaltung von Dienstfahrzeugen (Buchung, Ausgabe, Rückgabe, Schäden) und Buchung von Besprechungsräumen, sofern der jeweilige Bereich eingeschaltet ist |
+| Z6 | Verwaltung von Dienstfahrzeugen (Buchung, Ausgabe, Rückgabe, Schäden) sowie Buchung von Besprechungsräumen und Terminen beim UHD, sofern der jeweilige Bereich eingeschaltet ist |
 
 ## Betroffene Personen
 
 * Beschäftigte, die Anfragen stellen (inkl. Auszubildende, Leiharbeitnehmende mit Unternehmenskonto),
-* Beschäftigte des IT-Supports und der Portal-Administration,
+* Beschäftigte des IT-Supports (bei der Terminbuchung auch deren Abwesenheitstage) und der Portal-Administration,
+* Fahrerinnen und Fahrer von Dienstfahrzeugen, Personen, die Räume oder Termine buchen oder für die gebucht wird, sowie Fahrzeug-, Raum- und Terminverwalter,
 * in Formularen benannte Dritte: Vorgesetzte bzw. Freigabepersonen (E-Mail; bei Freigabe im Portal zusätzlich Entscheidung, Zeitpunkt, Kommentar – bei der Anonymisierung des Tickets entfernt), Personen, für die Berechtigungen oder Geräte beantragt werden (Personalnummer, Abteilung; bei Gruppenanträgen je Person Name, Personalnummer und/oder dienstliche E-Mail sowie Umsetzungsstand),
 * künftige Beschäftigte, für die vor dem Eintritt ein Onboarding beantragt wird (Personalnummer, Abteilung, benötigte Hardware und Berechtigungen).
 
@@ -86,6 +87,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Termine beim UHD (abschaltbar) | buchende Person (Name, Keycloak-ID; bei Eintrag durch UHD oder Terminverwalter nur der Name), Zeitraum, Anliegen, Bemerkung, bei Absage Nachricht des UHD | Eingabe der Person / UHD | Z6 |
 | Fehlzeiten des UHD (nur bei Kopplung mit der Admin-Werkbank) | Keycloak-ID oder Name und Tage, an denen die Person nicht vor Ort ist, ohne Art und Grund; nur im Arbeitsspeicher | Admin-Werkbank | Z6 |
 | Rollen Fahrzeug-, Raum- und Terminverwalter, Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
+| Einteilung für Termine beim UHD | Keycloak-ID der UHD-Konten, die Termine übernehmen (ohne Auswahl alle) | Administration | Z6 |
 | Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
@@ -138,6 +140,8 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 * Ausschluss der Leistungs- und Verhaltenskontrolle; Auswertungen nur aggregiert auf Team-/Kategorieebene,
 * Zugriff auf das Audit-Log nur durch die Rolle `admin` und nur anlassbezogen (Sicherheitsvorfall, Revision, Betroffenenanfrage),
 * Vier-Augen-Prinzip und Information des Betriebsrats bei personenbezogenen Auswertungen im Verdachtsfall,
+* Nutzung der Fehlzeiten des UHD nur, um buchbare Zeiten zu berechnen; angezeigt wird nur die Zahl der Anwesenden,
+* Fahraufträge (Ziele, Kilometer, Schäden) nur zur Fahrzeugverwaltung, nicht zur Verhaltenskontrolle,
 * Speicherfristen gemäß Kap. 6.
 
 # Datenschutz durch Technikgestaltung (Art. 25 DSGVO)
@@ -170,7 +174,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 |---|---|---|
 | Ticketinhalte (Titel, Beschreibung, Formulardaten) abgeschlossener Tickets | **3 Jahre** nach Abschluss (`RETENTION_TICKET_DAYS=1095`) | Automatische **Anonymisierung** durch täglichen Löschlauf (`apply_retention`) |
 | Begünstigte eines Gruppenantrags (Name, Personalnummer, E-Mail, Hinweis) | mit Anonymisierung des Tickets | Entfernung im selben Lauf (Trigger) |
-| Benachrichtigungen im Portal | gelesen: **30 Tage**, ungelesen: **180 Tage**; bei Anonymisierung des Tickets sofort | Täglicher Löschlauf bzw. Trigger |
+| Benachrichtigungen im Portal | gelesen: **30 Tage**, ungelesen: **180 Tage**; bei Anonymisierung des Tickets sofort | Täglicher Löschlauf bzw. Trigger. Endet eine Verwalterrolle, bleiben bereits zugestellte Meldungen für die Person bis zu dieser Frist lesbar |
 | Kommentare und interne Notizen | mit Anonymisierung des Tickets | Löschung im selben Lauf |
 | Fahraufträge und Schäden | **3 Jahre** nach Rückgabe, Ablehnung oder Stornierung bzw. nach der Reparatur (`RETENTION_TICKET_DAYS`) | Namen, Ziele, Texte und zugehörige Dateien werden im täglichen Lauf entfernt; Fahrzeug, Zeitraum und Kilometer bleiben. Der Lauf arbeitet auch bei ausgeschaltetem Bereich |
 | Raumbuchungen | **3 Jahre** nach dem Termin (`RETENTION_TICKET_DAYS`) | Löschung im täglichen Lauf |
@@ -178,7 +182,7 @@ Das Portal ist objektiv geeignet, Verhalten oder Leistung von Beschäftigten zu 
 | Fehlzeiten des UHD | höchstens 24 Stunden, nur im Arbeitsspeicher | verfällt von selbst, spätestens beim Neustart |
 | Bewertungskommentar (Zufriedenheit) | mit Anonymisierung des Tickets; die Sternezahl bleibt ohne Personenbezug für die Statistik | Löschung im selben Lauf |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
-| Freischaltung als Abteilungsleitung, Vertretungsregelungen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte bzw. entzogene Freischaltungen können UHD/Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert |
+| Freischaltung als Abteilungsleitung, Vertretungsregelungen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte bzw. entzogene Freischaltungen können UHD/Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert, Verwalterrollen entzogen und offene Buchungen storniert |
 | Pilotgruppe (Personalnummern) | bis zum Ende des Pilotbetriebs | Entfernen unter *Administration → Pilot & Feedback* |
 | Grafana-Benutzerliste (Name, E-Mail der UHD/Admins) | bis zur Löschung in Grafana | Im Rahmen der quartalsweisen Rezertifizierung ausgeschiedene Konten in Grafana (*Verwaltung → Benutzer*) löschen; ohne Portal-Rolle ist keine Anmeldung mehr möglich |
 | Benutzerprofile (Name, E-Mail, Benutzername) | 3 Jahre nach letzter Anmeldung, sofern keine offenen Tickets | Pseudonymisierung („Ehemalige Person“) im selben Lauf |
@@ -202,7 +206,7 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 | Recht | Umsetzung |
 |---|---|
 | Information (Art. 13) | Datenschutzhinweis im Intranet und im Benutzerhandbuch (Muster im Anhang) |
-| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets inkl. Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback und Protokolleinträgen – lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Buchungen, die Verwalter nur mit dem Namen einer Person eingetragen haben, sind keinem Konto zugeordnet und stehen nicht in der Datei; sie sind bei Bedarf in Fahraufträgen, Raumbelegung und Terminkalender zu suchen. Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`). |
+| Auskunft (Art. 15) | Die Person sieht ihre Tickets jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets inkl. Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback, Fahraufträgen, Raumbuchungen, Terminen beim UHD, Verwalterrollen und Protokolleinträgen – lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Buchungen, die Verwalter nur mit dem Namen einer Person eingetragen haben, sind keinem Konto zugeordnet und stehen nicht in der Datei; sie sind bei Bedarf in Fahraufträgen, Raumbelegung und Terminkalender zu suchen. Ebenfalls nicht enthalten ist, ob ein UHD-Konto für Termine eingeteilt ist; das steht unter *Terminbuchung → Einstellungen* und ist bei UHD-Beschäftigten von Hand zu ergänzen. Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`). |
 | Berichtigung (Art. 16) | Name/E-Mail im zentralen Verzeichnis bzw. Keycloak; Ticketinhalte über Kommentar oder Korrektur durch Administration |
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung/Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe (Art. 17 Abs. 3 lit. b, e) entgegenstehen |
 | Einschränkung (Art. 18) | Kennzeichnung durch Administration, Ausschluss aus Löschlauf nach Abstimmung mit DSB |
@@ -211,7 +215,7 @@ Die Ausführung des Löschlaufs wird im Audit-Log (`system.retention`) mit Anzah
 
 Anfragen werden über die/den DSB koordiniert und innerhalb **eines Monats** beantwortet (Art. 12 Abs. 3 DSGVO). Die Identität der anfragenden Person wird über das Unternehmenskonto geprüft.
 
-**Information nach Art. 13 im Portal:** Die Datenschutzerklärung (Vorlage: Anhang) erscheint beim ersten Login und nach jeder inhaltlichen Änderung; die Person bestätigt mit „Gelesen und akzeptiert“, dass sie sie zur Kenntnis genommen hat. Das ist **keine Einwilligung** nach Art. 6 Abs. 1 lit. a DSGVO – die Verarbeitung stützt sich auf die oben genannten Rechtsgrundlagen; gespeichert werden nur Version und Zeitpunkt (Nachweis der Information). Die Erklärung ist jederzeit über die Fußzeile der Startseite und – ohne Anmeldung – über die Anmeldeseite abrufbar. Den Text pflegt die Administration in Abstimmung mit der/dem DSB.
+**Information nach Art. 13 im Portal:** Die Datenschutzerklärung (Vorlage: Anhang) erscheint beim ersten Login und nach jeder inhaltlichen Änderung; die Person bestätigt mit „Gelesen und akzeptiert“, dass sie sie zur Kenntnis genommen hat. Das ist **keine Einwilligung** nach Art. 6 Abs. 1 lit. a DSGVO – die Verarbeitung stützt sich auf die oben genannten Rechtsgrundlagen; gespeichert werden nur Version und Zeitpunkt (Nachweis der Information). Die Erklärung ist jederzeit über die Fußzeile der Startseite und – ohne Anmeldung – über die Anmeldeseite abrufbar. Den Text pflegt die Administration in Abstimmung mit der/dem DSB. **Der ausgelieferte Text im Portal nennt Fahrzeug-, Raum- und Terminbuchung noch nicht.** Vor dem Start dieser Bereiche ist er um den Absatz zu Buchungen aus dem Anhang zu ergänzen (*Admin → Mitteilungen → Datenschutzerklärung*, als neue Version).
 
 # Auftragsverarbeitung und Dienstleister
 
@@ -269,7 +273,9 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 >
 > Freiwillig können Sie Ihre Zufriedenheit mit einem gelösten Ticket bewerten und Feedback zum Portal geben – auf Wunsch ohne Namen. Kennzahlen werden nur zusammengefasst ausgewertet.
 >
-> Zugriff haben Sie selbst (eigene Tickets), der IT-Support und die Portal-Administration. Eine Weitergabe an Dritte erfolgt nicht. Eine Leistungs- oder Verhaltenskontrolle findet nicht statt.
+> Wenn Sie über das Portal ein Dienstfahrzeug, einen Raum oder einen Termin beim IT-Support buchen, verarbeiten wir Ihren Namen, den Zeitraum und Ihre Angaben dazu (z. B. Fahrtziel, Anlass oder Anliegen, bei Fahrzeugen auch Kilometerstand und Schäden), um Fahrzeuge, Räume und Termine zu verwalten (Art. 6 Abs. 1 lit. f DSGVO). Andere Mitarbeitende sehen nur, ob etwas frei oder belegt ist. Raumbuchungen und Termine werden drei Jahre nach dem Termin gelöscht, Fahraufträge und Schäden drei Jahre nach Abschluss anonymisiert. *[Nur bei Kopplung mit der Admin-Werkbank:]* Für die Terminplanung nutzen wir von Beschäftigten des IT-Supports die Tage, an denen sie nicht vor Ort sind, ohne Angabe des Grundes.
+>
+> Zugriff haben Sie selbst (eigene Tickets und Buchungen), der IT-Support, die Portal-Administration und bei Buchungen die für Fahrzeuge, Räume oder Termine zuständigen Personen. Eine Weitergabe an Dritte erfolgt nicht. Eine Leistungs- oder Verhaltenskontrolle findet nicht statt.
 >
 > Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Widerspruch sowie Beschwerde bei einer Aufsichtsbehörde. Kontakt: *[Datenschutzbeauftragte/r]*.
 
@@ -295,3 +301,4 @@ Technische Unterstützung: Das Audit-Log ermöglicht die Feststellung, wer wann 
 | 1.15 | Dezember 2026 | Terminbuchung beim UHD (Z6): Datenkategorien, Empfänger, Rechtsgrundlage, Fristen; Fehlzeiten aus der Admin-Werkbank | DSB (ausstehend) |
 | 1.16 | Dezember 2026 | Verwalterrollen für Fahrzeuge, Räume und Termine: Terminverwalter als Empfänger der Terminbuchung | DSB (ausstehend) |
 | 1.17 | Dezember 2026 | Raumbuchungen und Termine, die Verwalter für andere eintragen: nur Name, ohne Keycloak-ID | DSB (ausstehend) |
+| 1.18 | Dezember 2026 | Muster-Datenschutzhinweis um Buchungen ergänzt, Hinweis zur Datenschutzerklärung im Portal; betroffene Personen, Einteilung für UHD-Termine, Grenzen der Auskunftsdatei, Empfehlungen zur Betriebsvereinbarung | DSB (ausstehend) |

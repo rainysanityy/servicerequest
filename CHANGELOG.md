@@ -16,7 +16,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Anwendungskontrolle, Köderdatei, Geheimnisse mit TPM:** `harden.sh --nur-sicherheit` richtet fapolicyd (zuerst im Beobachtungsmodus), eine Köderdatei mit Alarm und den Befehl `geheimnisse` ein; `verify.sh` prüft alle drei.
 
 ### Dokumentation
-- **Alle Dokumente auf dem aktuellen Stand:** Benutzerhandbuch 1.9, Support- und Admin-Handbuch 1.12, Sicherheitskonzept 1.15, Datenschutzkonzept 1.13, Betriebskonzept 1.15, Installationsanleitung 1.7, README, Architekturbild und Screenshots. Neu beschrieben sind die Kopplung mit der Admin-Werkbank und der zentrale Log-Server; Reste von Fedora und Docker sind ersetzt.
+- **Alle Dokumente auf dem aktuellen Stand:** Benutzerhandbuch 1.13, Support- und Admin-Handbuch 1.17, Sicherheitskonzept 1.19, Datenschutzkonzept 1.18, Betriebskonzept 1.18, Installationsanleitung 1.7, README, Go-Live-Checkliste, Architekturbild und Screenshots. Neu beschrieben sind die Kopplung mit der Admin-Werkbank und der zentrale Log-Server; Reste von Fedora und Docker sind ersetzt. Der Muster-Datenschutzhinweis nennt jetzt auch Fahrzeug-, Raum- und Terminbuchung; der Text im Portal ist unter *Admin → Mitteilungen* von Hand zu ergänzen.
 
 ### Behoben
 - **Raumbuchung:** Beim Ändern lässt sich der Beginn nicht mehr in die Vergangenheit legen.

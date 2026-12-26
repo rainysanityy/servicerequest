@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.16"
+version: "1.17"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -26,7 +26,7 @@ Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standa
 | Interne Notizen, Standardlösungen anwenden | – | ✓ | ✓ |
 | Tickets im Auftrag anlegen, Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
 | Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ (nicht sich selbst) | ✓ (auch sich selbst) |
-| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende | ✓ |
+| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende, auch wenn sie eine Verwalterrolle haben | ✓ |
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
 | Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte festlegen |
@@ -250,7 +250,7 @@ Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → *Unterwegs* → *Zu
 Wer einen Raum verwaltet, legt die Administration **bei jedem Raum einzeln** fest. Diese Personen bekommen damit die Rolle **Raumverwalter** und verwalten nur ihre Räume; die Administration verwaltet alle.
 
 - **Anfragen:** Buchungen der eigenen Räume bestätigen oder mit Grund ablehnen. Eine Meldung bekommen nur die Personen, die den Raum verwalten; ist niemand zugewiesen, die Administration.
-- **Belegung:** In den eigenen Räumen Anlass und Person sehen, Buchungen ändern oder stornieren; die Person bekommt eine Meldung. In anderen Räumen steht wie bei allen nur *Belegt*. Fremde Buchungen lassen sich nur in Räume verschieben, die man selbst verwaltet.
+- **Belegung:** In den eigenen Räumen Anlass und Person sehen, Buchungen ändern oder stornieren; die Person bekommt eine Meldung. In anderen Räumen steht wie bei allen nur *Belegt*. Auf einen vergangenen Zeitpunkt lässt sich der Beginn nicht verlegen. Fremde Buchungen lassen sich nur in Räume verschieben, die man selbst verwaltet.
 - **Für andere buchen:** Beim Buchen eines eigenen Raums den Namen unter *Für wen?* eintragen. Die Buchung gilt sofort. Sie ist mit keinem Konto verknüpft: Die Person sieht sie nicht unter *Meine Buchungen* und bekommt keine Meldungen, sagen Sie ihr also selbst Bescheid.
 - **Räume verwalten:** Ort, Plätze, Ausstattung und Hinweis der eigenen Räume pflegen. *Buchungen müssen bestätigt werden* legt fest, ob ein Raum sofort gebucht oder erst angefragt wird; ohne *Buchbar* nimmt er keine neuen Buchungen an.
 - **Sperrzeiten:** Den Raum für die Zeit selbst buchen, zum Beispiel mit dem Anlass *Reinigung*. Eigene Räume sind sofort gebucht.
@@ -440,7 +440,7 @@ Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträ
 
 **Dokumente:** Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhandbuch, Support- und Admin-Handbuch, Informationssicherheits-, Datenschutz- und Betriebskonzept sowie die Installationsanleitung – mit Version und Stand. **Lesen** öffnet das PDF in einem neuen Tab, **Herunterladen** speichert es. Es ist immer genau die Fassung, die mit dem installierten Portal-Stand ausgeliefert wurde; nach `git pull && ./scripts/prod-setup.sh` (bzw. `update.sh`) erscheinen automatisch die neuen Versionen.
 
-**Datenschutzerklärung** (Bereich *Mitteilungen*): Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
+**Datenschutzerklärung** (Bereich *Mitteilungen*): Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Der ausgelieferte Text nennt die Buchungen noch nicht: Nutzen Sie Fahrzeug-, Raum- oder Terminbuchung, ergänzen Sie vor dem Start den Absatz dazu aus dem Anhang des Datenschutzkonzepts. Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
 
 **Neuigkeiten** (Bereich *Mitteilungen*): Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster „Neuigkeiten“ sichtbar bleiben (Standard 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
 
@@ -649,7 +649,9 @@ Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itpo
 Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen mit eingerichteter Zwei-Faktor-Authentisierung. Prüfen Sie bei selbst registrierten Konten vor einer Rollenvergabe, dass E-Mail-Adresse und Person zusammenpassen.
 :::
 
-**DSGVO-Auskunft (Art. 15):** Das **Download-Symbol** in der Zeile der Person erstellt eine Datei mit allen im Portal gespeicherten Daten zu ihr: Konto und Profil, eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Tickets, in denen sie als begünstigte Person steht, Freigaben und Vertretungen, Benachrichtigungen, Feedback und Protokolleinträge.
+**DSGVO-Auskunft (Art. 15):** Das **Download-Symbol** in der Zeile der Person erstellt eine Datei mit allen im Portal gespeicherten Daten zu ihr: Konto und Profil, eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Tickets, in denen sie als begünstigte Person steht, Freigaben und Vertretungen, Benachrichtigungen, Feedback, Fahraufträge, Raumbuchungen, Termine beim UHD, Verwalterrollen und Protokolleinträge.
+
+Nicht enthalten sind Buchungen, die Verwalter nur mit dem Namen der Person eingetragen haben, und ob ein UHD-Konto unter *Terminbuchung → Einstellungen* für Termine eingeteilt ist. Beides bei Bedarf dort nachsehen und ergänzen.
 
 1. **Vorgang / Aktenzeichen** eintragen (Pflicht, steht im Audit-Log als `admin.user.data_export`) – vorher die Identität der anfragenden Person prüfen.
 2. Format wählen: **Lesbare Übersicht (HTML)** für die Person – im Browser öffnen und bei Bedarf als PDF drucken – oder **maschinenlesbar (JSON)**.
@@ -684,7 +686,7 @@ Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nu
 * **Inaktive Konten** werden automatisch behandelt: ohne Anmeldung im Portal nach **90 Tagen gesperrt** (Status „inaktiv gesperrt“) und nach **180 Tagen gelöscht** (Audit: `system.account.lock_inactive`, `system.account.delete_inactive`). Meldet sich jemand nach der Sperre beim Service Desk, genügt **Entsperren** – die Frist beginnt neu. Ausgenommen sind Admin-Konten; manuell gesperrte Konten werden nie automatisch gelöscht. Nach der Einführung gilt für alle bestehenden Konten zunächst die volle Frist. Fristen in `.env` (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus), danach `./scripts/prod-setup.sh`.
 * **Test-Tickets zum Ausprobieren:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/load-test-tickets.sh --list` zeigt die Konten, die sich schon angemeldet haben; `./scripts/load-test-tickets.sh --user <Personalnummer>` legt 16 Tickets in allen Status an (neu, in Bearbeitung inkl. Frist überschritten, Rückfrage, wartet auf Freigabe, gelöst, abgeschlossen, abgelehnt, zurückgezogen) – mit Nachrichten, internen Notizen und offener Freigabe. Optional `--support <Personalnummer>` (bearbeitendes UHD-Konto) und `--approver <E-Mail>` (Freigabeperson). Es entstehen keine Benachrichtigungen. `./scripts/load-test-tickets.sh --remove` löscht alle Test-Tickets wieder (sie sind markiert; echte Tickets bleiben).
 * **Testdaten vor dem Go-live entfernen:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/reset-tickets.sh` – löscht alle Tickets samt Kommentaren und Verlauf, die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Benutzerkonten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert (nur vor dem Go-live). Bestätigung durch Eingabe von `LÖSCHEN`; vorher VM-Snapshot anlegen.
-* **Werkszustand vor dem Go-live:** `./scripts/factory-reset.sh` (als `srp` in `/srv/srp/app`, vorher VM-Snapshot) löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch Admin/UHD) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; anschließend fragt das Skript die Personalnummer, E-Mail und den Namen für das erste Admin-Konto ab.
+* **Werkszustand vor dem Go-live:** `./scripts/factory-reset.sh` (als `srp` in `/srv/srp/app`, vorher VM-Snapshot) löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Fahraufträge, Schäden, Fahrzeugsperren, Raumbuchungen und Termine, die Verwalterrollen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch Admin/UHD) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; anschließend fragt das Skript die Personalnummer, E-Mail und den Namen für das erste Admin-Konto ab.
 
 ## TLS-Zertifikat austauschen
 
@@ -735,7 +737,7 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |
 | `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
-| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle oder ohne Recht der UHD-Rolle (`uhd:<Bereich>:<Stufe>`), nicht erlaubte E-Mail-Domain |
+| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle oder Verwalterrolle, Versuch des UHD, ein UHD- oder Admin-Konto zurückzusetzen, nicht erlaubte E-Mail-Domain |
 | `admin.audit.verify`, `system.retention` | Integritätsprüfung, Löschlauf |
 
 **Filter:** Aktion (Präfix, z. B. `admin.`), Person, Objekt-ID (z. B. Ticketnummer `SR-001234`), Ergebnis (*Erfolg*, *Verweigert*, *Fehler*).

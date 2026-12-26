@@ -71,11 +71,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Bereiche je Rolle"><br><sub><b>Administration</b> – Bereiche je Rolle ein- und ausschalten</sub></td>
-    <td width="50%"></td>
-  </tr>
-  <tr>
     <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
-    <td width="50%"></td>
   </tr>
 </table>
 
@@ -136,7 +132,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 - **Gruppenanträge** für mehrere Personen (bis 200) oder eine ganze Abteilung
 - „Meine Tickets“ mit Filter, Suche, Fortschrittsleiste, **Nachrichten als Chat**, Rückfragen beantworten, „Nicht gelöst – erneut öffnen“ (nur nach Lösung durch den UHD); gelöste Tickets schließen nach 7 Tagen automatisch; **Zufriedenheit** 1–5 Sterne
 - **Statistik** mit allgemeinen Service-Kennzahlen (SLA, Lösungszeiten, Verlauf) und eigenen Anfragen
-- **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch UHD und Administration, Rechte je Rolle einstellbar
+- **Links**: Seiten und Anwendungen für den Alltag als Kacheln nach Kategorien; Pflege im Portal durch die Administration und, wenn erlaubt, den UHD
 - **Fahrzeugbuchung**: freie Dienstfahrzeuge finden und anfragen; die KFZ-Stelle gibt frei, gibt aus, nimmt zurück und führt Bestand, Schäden und Sperren (je Rolle abschaltbar, wie auch Links, Statistik, Hilfe-Assistent und Feedback)
 - **Raumbuchung**: Tages- und Wochenplan, Buchung per Klick, auf Wunsch mit Bestätigung (ebenfalls abschaltbar)
 - **Terminbuchung beim UHD**: Termin vor Ort nach Servicezeiten und Fehlzeiten aus der Admin-Werkbank, ohne Angabe von Gründen (ebenfalls abschaltbar)
@@ -158,6 +154,7 @@ Self-Service-Portal für IT-Anfragen in Unternehmen – **Onboarding, Hardware, 
 
 **Für die Administration**
 - Katalog und Formulare (JSON-Definition mit **Live-Vorschau**, bedingten Feldern `when` inkl. `anyOf`/`allOf`, bedingten Pflichtfeldern `requiredIfAny`, Mindestens-eins-Regel `requireOneOf`, Vorbelegung `prefill` (E-Mail, Name, Personalnummer), serverseitiger Validierung inkl. ReDoS-Schutz), Kategorien
+- **Bereiche je Rolle**: Buchungen, Links, Statistik, Hilfe-Assistent und Feedback je Rolle ein- und ausschalten, Menüpunkte der Seitenleiste je Rolle ausblenden; Zusatzrollen **Fahrzeug-, Raum- und Terminverwalter**
 - Status und Workflow-Matrix je Rolle, SLA-Zeiten, Standardlösungen
 - **Benutzer & Rollen**: Konten suchen, Rollen **Mitarbeitende / UHD / Admin** vergeben, sperren/entsperren – mit Begründung im Audit-Log, sofortigem Sitzungsende bei Rechteentzug und Schutz vor Selbst- bzw. Letzt-Admin-Herabstufung
 - **Statistik komplett** inkl. Top-Katalogeinträge, Abschlüsse, Benutzer-/Rollenentwicklung, verweigerte Zugriffe und Audit-Aktionen (nur aggregiert, keine Auswertung einzelner Bearbeitender)
@@ -245,6 +242,8 @@ inkl. fehlerhaftem Zertifikat, Backup, Restore und `update.sh` – läuft in der
 | `first-level` | `/IT-UHD` | zusätzlich Support-Queue, Zuweisung, Priorität, Status, Rückfragen, interne Notizen, Standardlösungen, Ticket im Auftrag, Abteilungsleitungen freischalten, Grafana (lesen) |
 | `admin` | `/IT-Portal-Admins` | zusätzlich Katalog/Formulare, Workflow, SLA, Standardlösungen, Benutzer & Rollen, Pilot & Feedback, Zugangssperre, Audit-Log, Sicherheit, Zertifikat, Grafana (bearbeiten) |
 
+**Fahrzeugverwalter, Raumverwalter und Terminverwalter** sind Zusatzrollen im Portal (Tabelle `module_managers`), unabhängig von der Realm-Rolle. Sie geben nur Rechte im jeweiligen Buchungsbereich, Raumverwalter nur für ihre zugewiesenen Räume. Die Administration vergibt sie unter *Admin → Benutzer & Rollen*.
+
 **Abteilungsleitung** ist keine Keycloak-Rolle, sondern eine Freischaltung im Portal: Die Person beantragt sie unter *Freigaben*, UHD oder Administration prüfen und schalten frei (Tabelle `approver_verifications`). Erst dann kann sie Freigaben entscheiden und Vertretungen eintragen.
 
 Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; UHD- und Admin-Rollen vergeben Administratoren im Portal unter *Admin → Benutzer & Rollen* (über den Keycloak-Service-Account `portal-admin-api`). Rollen werden **serverseitig an jedem Endpunkt** geprüft; Objektzugriffe zusätzlich auf Eigentümerschaft (fremde Tickets → 404). Die Oberfläche blendet nur aus.
@@ -254,7 +253,7 @@ Neue Konten aus der Selbstregistrierung landen automatisch in `/Mitarbeitende`; 
 | Bereich | Maßnahmen |
 |---|---|
 | Identität | OIDC Authorization Code + PKCE, Tokens nur im Speicher, Access Token 5 min, Refresh-Token-Rotation, Brute-Force-Schutz, MFA für Support/Admin |
-| API | Prüfung von Signatur, `iss`, `aud`, `azp`, `exp`; Zod-Schemas (strict) für alle Eingaben; parametrisierte SQL; Origin-Prüfung; Rate Limiting; optimistische Sperren |
+| API | Prüfung von Signatur, `iss`, `aud`, `azp`, `exp`; Zod-Schemas (strict) für alle Eingaben; parametrisierte SQL; Origin-Prüfung; Rate Limiting (strenger bei Anmeldung und Registrierung); optimistische Sperren |
 | Web | CSP ohne `unsafe-inline`, HSTS, X-Frame-Options, Permissions-Policy, keine externen Ressourcen |
 | Daten | TLS 1.2/1.3, LUKS2 für `/srv`, age-verschlüsselte Backups, DB-Rollen nach Least Privilege |
 | Nachvollziehbarkeit | Append-only Audit-Log (Trigger + Rechte) mit SHA-256-Hash-Kette, Request-ID End-to-End, auditd, journald mit FSS |
@@ -268,7 +267,7 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 
 | Dokument | Zielgruppe |
 |---|---|
-| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Links, Fahrzeugbuchung, Raumbuchung, Statistik |
+| [Benutzerhandbuch](docs/pdf/Benutzerhandbuch.pdf) | Mitarbeitende und Abteilungsleitungen: Login, Anfragen, Tickets, Freigaben, Links, Fahrzeug-, Raum- und Terminbuchung, Statistik |
 | [Support- & Admin-Handbuch](docs/pdf/Support-und-Admin-Handbuch.pdf) | First-Level-Support, Portal-Administration |
 | [Informationssicherheitskonzept](docs/pdf/Infosicherheitskonzept.pdf) | ISB, IT-Leitung, Revision (Schutzbedarf, Risiken, BSI/NIST-Mapping, Incident-Handling) |
 | [Datenschutzkonzept](docs/pdf/Datenschutzkonzept.pdf) | DSB, Betriebsrat (Zwecke, Rechtsgrundlagen, Fristen, TOM, Betroffenenrechte) |

@@ -27,7 +27,9 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | *Administration → Go-live* im Portal: automatische Prüfungen grün bzw. bewertet, organisatorische Punkte abgehakt | Screenshot |
 | ☐ | Servicezeiten, Feier- und Schließtage, SLA-Fristen gepflegt (*Administration → SLA & Servicezeiten*) | – |
 | ☐ | Selbsthilfe-Artikel und Antwortvorlagen an die eigene Umgebung angepasst (Telefonnummern, Programmnamen) | – |
-| ☐ | Datenschutzerklärung mit DSB abgestimmt, Kontakt eingetragen (*Administration → Mitteilungen → Datenschutzerklärung*) | Version im Portal |
+| ☐ | Datenschutzerklärung mit DSB abgestimmt, Kontakt eingetragen, bei Fahrzeug-, Raum- oder Terminbuchung um den Absatz zu Buchungen ergänzt (*Administration → Mitteilungen → Datenschutzerklärung*, Vorlage im Datenschutzkonzept, Anhang) | Version im Portal |
+| ☐ | *Administration → Bereiche je Rolle*: nur gewünschte Bereiche eingeschaltet, nicht genutzte Buchungen für alle aus | Screenshot |
+| ☐ | Bei Kopplung mit der Admin-Werkbank: Werkbank vor dem Portal aktualisiert, Lagerhinweis und Terminbuchung getestet | Testprotokoll |
 | ☐ | Grafana: Anmeldung als UHD und Admin funktioniert, Mitarbeitende werden abgewiesen, Dashboard zeigt Daten | Testprotokoll |
 
 ## 3. Identitäten und Rechte
@@ -43,6 +45,7 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | `ALLOWED_EMAIL_DOMAINS` = eigene Domains; Verfahren zur Sichtung neuer Konten festgelegt | Betriebshandbuch |
 | ☐ | Optional: LDAP/AD-Anbindung statt Selbstregistrierung getestet | – |
 | ☐ | Mindestens zwei Portal-Admins mit Personalnummer und 2FA | *Administration → Go-live* |
+| ☐ | Fahrzeug-, Raum- und Terminverwalter festgelegt (*Administration → Benutzer & Rollen*, Räume unter *Raumbuchung → Räume verwalten*) | Audit `admin.user.module_role`, `rooms.room.managers` |
 | ☐ | Abteilungsleitungen (Freigabepersonen) haben die Freischaltung beantragt und sind nach Prüfung freigeschaltet (*Konten → Abteilungsleitungen*) | Liste *Aktuell* |
 
 ## 4. Betrieb
@@ -62,7 +65,7 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ✓ | Prüfpunkt | Nachweis |
 |---|---|---|
 | ☐ | Informationssicherheitskonzept freigegeben, Restrisiken (u. a. R20 Selbstregistrierung) vom ISB akzeptiert | Unterschrift |
-| ☐ | Datenschutzkonzept freigegeben, Verarbeitungsverzeichnis ergänzt, Betriebsrat beteiligt | Unterschrift |
+| ☐ | Datenschutzkonzept freigegeben, offene Fristen (Log-Server, Lagerausgaben der Werkbank) mit DSB festgelegt, Verarbeitungsverzeichnis ergänzt, Betriebsrat beteiligt | Unterschrift |
 | ☐ | UHD- und Admin-Team geschult (Support- & Admin-Handbuch) | Teilnehmerliste |
 | ☐ | Pilotbetrieb: Pilotgruppe eingetragen, Zugang mit „Pilotgruppe trotz Sperre zulassen“ gesperrt, Feedback ausgewertet | *Pilot & Feedback* |
 | ☐ | Zugang für alle Mitarbeitenden freigegeben (*Administration → Übersicht*) | Audit `admin.access_lock.disable` |
