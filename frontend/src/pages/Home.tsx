@@ -45,14 +45,8 @@ export default function Home() {
   return (
     <>
       <section className="home-hero" aria-labelledby="hero-title">
-        <div>
-          <p className="body-m muted mt-0">{greeting()}, {firstName}</p>
-          <h1 id="hero-title" className="headline-l">Wobei können wir helfen?</h1>
-        </div>
-        <div className="hero-actions">
-          <Link to="/katalog" className="btn filled"><Icon name="add" size={20} /> Neue Anfrage</Link>
-          <Link to="/tickets" className="btn tonal"><Icon name="ticket" size={20} /> Meine Tickets</Link>
-        </div>
+        <p className="body-m muted mt-0">{greeting()}, {firstName}</p>
+        <h1 id="hero-title" className="headline-l">Wobei können wir helfen?</h1>
       </section>
 
       {otpMissing.data && otpMissing.data.items.length > 0 ? (
