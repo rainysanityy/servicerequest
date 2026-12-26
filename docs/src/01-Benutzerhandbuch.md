@@ -547,7 +547,7 @@ Unter **Statistik** sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen**.
 
 Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafiken steht die wichtigste Aussage. Die Säule der laufenden Woche ist heller, weil die Woche noch nicht zu Ende ist.
 
-**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** zeigt jede Grafik ihre Werte als Tabelle (auch für Bildschirmleser geeignet).
+**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Das Symbol **Tabelle** oben rechts in jeder Karte zeigt die Werte der Grafik als Tabelle (auch für Bildschirmleser geeignet).
 
 ::: info
 Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.

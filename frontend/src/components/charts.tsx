@@ -1,11 +1,12 @@
 /**
  * Schlanke, barrierearme SVG/HTML-Diagramme (keine Fremdbibliothek, CSP-konform).
- * Regeln: dünne Marken (Säulen ≤ 40px, 4px gerundetes Datenende, eckig an der Basislinie),
+ * Regeln: dünne Marken (Säulen ≤ 40px, gerundetes Datenende, eckig an der Basislinie),
  * 2px Flächen-Abstand, dezentes Raster, Hover-Tooltip, Legende ab 2 Serien,
  * Kernaussage als Satz über der Grafik (note), laufende Zeiträume heller,
- * Tabellenansicht für jede Grafik. Farben über CSS-Variablen (--series-*, --ord-*).
+ * Tabellenansicht für jede Grafik. Farben über Klassen c1–c8 und o1–o4 (setzen --s, siehe app.css).
+ * Grafiken wachsen mit der Karte, damit nebeneinander stehende Karten unten nicht leer bleiben.
  */
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -16,17 +17,19 @@ export function fmtHours(h: number | null | undefined): string {
   return `${nf.format(h)} h`;
 }
 
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(600);
+/** Größe der Zeichenfläche; `minHeight` ist die Mindesthöhe, in höheren Karten wächst die Grafik mit. */
+function useSize(minHeight: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 600, h: minHeight });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.floor(e!.contentRect.width))));
+    el.style.minHeight = `${minHeight}px`;
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.max(240, Math.floor(e!.contentRect.width)), h: Math.max(minHeight, Math.floor(e!.contentRect.height)) }));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
+  }, [minHeight]);
+  return [ref, size.w, size.h] as const;
 }
 
 /** Achse mit ganzen, runden Schritten (Anzahlen: keine Marken wie 2,5 oder 7,5). */
@@ -54,10 +57,10 @@ function Tip({ x, y, children }: { x: number; y: number; children: ReactNode }) 
 export interface TableSpec { columns: string[]; rows: (string | number)[][] }
 
 /** Abschnitt der Statistikseite: Symbol, Titel und ein Satz zur Einordnung. */
-export function VizSection({ icon, title, desc }: { icon: string; title: string; desc?: string }) {
+export function VizSection({ icon, title, desc, tone = 'c1' }: { icon: string; title: string; desc?: string; tone?: string }) {
   return (
     <header className="viz-section">
-      <span className="viz-section-icon" aria-hidden="true"><Icon name={icon} size={22} /></span>
+      <span className={`viz-section-icon ${tone}`} aria-hidden="true"><Icon name={icon} size={22} /></span>
       <div>
         <h2 className="title-l mt-0 mb-0">{title}</h2>
         {desc ? <p className="body-s muted mt-0 mb-0">{desc}</p> : null}
@@ -66,21 +69,22 @@ export function VizSection({ icon, title, desc }: { icon: string; title: string;
   );
 }
 
-/** `note`: die Kernaussage der Grafik als ein Satz, steht über der Grafik. */
-export function ChartCard({ title, subtitle, note, table, children, icon }: {
-  title: string; subtitle?: string; note?: ReactNode; table: TableSpec; children: ReactNode; icon?: string;
+/** `note`: die Kernaussage der Grafik als ein Satz, steht über der Grafik. `tone`: Farbe des Symbols, passend zur Grafik. */
+export function ChartCard({ title, subtitle, note, table, children, icon, tone = 'c1' }: {
+  title: string; subtitle?: string; note?: ReactNode; table: TableSpec; children: ReactNode; icon?: string; tone?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
     <section className="card viz" aria-label={title}>
       <header className="viz-head">
-        {icon ? <span className="viz-head-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
+        {icon ? <span className={`viz-head-icon ${tone}`} aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
         <div className="viz-head-text">
           <h3 className="title-m mt-0 mb-0">{title}</h3>
           {subtitle ? <p className="body-s muted mt-0 mb-0">{subtitle}</p> : null}
         </div>
-        <button type="button" className="btn text small" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
-          <Icon name={asTable ? 'chart' : 'list'} size={16} />{asTable ? 'Grafik' : 'Tabelle'}
+        <button type="button" className="viz-toggle" aria-label={asTable ? 'Grafik' : 'Tabelle'} title={asTable ? 'Als Grafik anzeigen' : 'Als Tabelle anzeigen'}
+          onClick={() => setAsTable((v) => !v)}>
+          <Icon name={asTable ? 'chart' : 'list'} size={18} />
         </button>
       </header>
       {note ? <p className="viz-note">{note}</p> : null}
@@ -106,9 +110,18 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 
 /** Säule mit gerundetem oberen Ende. */
 const column = (x: number, top: number, w: number, base: number) => {
-  const r = Math.min(4, base - top, w / 2);
+  const r = Math.min(6, base - top, w / 2);
   return `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + w - r} Q${x + w},${top} ${x + w},${top + r} V${base} Z`;
 };
+
+/** Senkrechter Verlauf in der Farbe der Reihe (oben kräftig, unten etwas heller). */
+function Shade({ id, color }: { id: string; color: string }) {
+  return (
+    <linearGradient id={id} className={color} x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" className="viz-shade-a" /><stop offset="1" className="viz-shade-b" />
+    </linearGradient>
+  );
+}
 
 function YAxis({ ticks, x1, x2, y }: { ticks: number[]; x1: number; x2: number; y: (v: number) => number }) {
   return (
@@ -131,10 +144,10 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, la
   /** Gestrichelte Vergleichslinie, z. B. Durchschnitt */
   average?: { value: number; label: string };
 }) {
-  const [ref, w] = useWidth<HTMLDivElement>();
+  const [ref, w, h] = useSize(height), id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const L = 36, R = 8, T = 22, B = 26;
-  const pw = w - L - R, ph = height - T - B;
+  const pw = w - L - R, ph = h - T - B;
   const ticks = countTicks(Math.max(0, ...data.map((d) => Math.max(d.value, d.hi ?? 0))));
   const max = ticks[ticks.length - 1]!;
   const band = pw / Math.max(1, data.length);
@@ -146,15 +159,18 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, la
   const y = (v: number) => T + ph - (v / max) * ph;
   const hv = hover !== null ? data[hover] : undefined;
   return (
-    <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={height} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}${d.partial ? ' (läuft noch)' : ''}`).join(', ')}`}>
+    <div className="viz-chart">
+      <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
+      <svg width={w} height={h} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${d.forecast ? 'erwartet ' : ''}${format(d.value)}${d.partial ? ' (läuft noch)' : ''}`).join(', ')}`}>
+        <defs><Shade id={id} color={color} /></defs>
         <YAxis ticks={ticks} x1={L} x2={w - R} y={y} />
+        {average ? <line x1={L} x2={w - R} y1={y(average.value)} y2={y(average.value)} className="viz-ref" /> : null}
         {data.map((d, i) => {
           const x = L + i * band + (band - bw) / 2;
           return (
             <g key={d.label + i}>
               {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} rx={6} className="viz-hoverband" /> : null}
-              {d.value > 0 ? <path className={`viz-fill ${color}${d.forecast || d.partial ? ' viz-forecast' : ''}`} d={column(x, y(d.value), bw, T + ph)} /> : null}
+              {d.value > 0 ? <path className={`viz-col-mark${d.forecast || d.partial ? ' viz-forecast' : ''}`} fill={`url(#${id})`} d={column(x, y(d.value), bw, T + ph)} /> : null}
               {d.forecast && d.hi !== undefined && d.hi > (d.lo ?? 0) ? (
                 <g className="viz-whisker">
                   <line x1={x + bw / 2} x2={x + bw / 2} y1={y(d.lo ?? 0)} y2={y(d.hi)} />
@@ -168,18 +184,16 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, la
                   <text x={L + i * band + 6} y={13} className="viz-tick">erwartet</text>
                 </g>
               ) : null}
-              {i % every === 0 ? <text x={x + bw / 2} y={height - 8} className="viz-tick" textAnchor="middle">{d.label}</text> : null}
+              {i % every === 0 ? <text x={x + bw / 2} y={h - 8} className="viz-tick" textAnchor="middle">{d.label}</text> : null}
             </g>
           );
         })}
-        {average ? <line x1={L} x2={w - R} y1={y(average.value)} y2={y(average.value)} className="viz-ref" /> : null}
         {caps ? data.map((d, i) => (d.value > 0
           ? <text key={d.label + i} x={L + (i + 0.5) * band} y={y(d.value) - 6} className="viz-cap" textAnchor="middle">{format(d.value)}</text> : null)) : null}
         {data.map((d, i) => (
           <rect key={d.label + i} x={L + i * band} y={T} width={band} height={ph + B} fill="transparent" onMouseEnter={() => setHover(i)} />
         ))}
       </svg>
-      {average ? <p className="viz-refkey"><span aria-hidden="true" />{average.label}: {format(average.value)}</p> : null}
       {hv && hover !== null ? (
         <Tip x={L + hover * band + band / 2} y={y(Math.max(hv.value, hv.hi ?? 0)) - 8}>
           <strong>{hv.forecast ? `etwa ${format(hv.value)}` : format(hv.value)}</strong> · {hv.label}
@@ -188,6 +202,8 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, la
           {hv.note ? <><br />{hv.note}</> : null}
         </Tip>
       ) : null}
+      </div>
+      {average ? <p className="viz-refkey"><span aria-hidden="true" />{average.label}: {format(average.value)}</p> : null}
     </div>
   );
 }
@@ -196,23 +212,24 @@ export function BarChart({ data, color = 'c1', format = fmtNum, height = 240, la
 export function PairedBars({ labels, series, height = 260, label }: {
   labels: string[]; series: { name: string; values: number[]; color: string }[]; height?: number; label: string;
 }) {
-  const [ref, w] = useWidth<HTMLDivElement>();
+  const [ref, w, h] = useSize(height), id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const L = 36, R = 8, T = 12, B = 26;
-  const pw = w - L - R, ph = height - T - B;
+  const pw = w - L - R, ph = h - T - B;
   const ticks = countTicks(Math.max(0, ...series.flatMap((s) => s.values)));
   const max = ticks[ticks.length - 1]!;
   const band = pw / Math.max(1, labels.length);
   const gap = band >= 14 ? 2 : 1;
-  const bw = Math.max(2, Math.min(16, (band * 0.72 - gap * (series.length - 1)) / series.length));
+  const bw = Math.max(2, Math.min(18, (band * 0.72 - gap * (series.length - 1)) / series.length));
   const group = bw * series.length + gap * (series.length - 1);
   const every = Math.max(1, Math.ceil((labels.length * 44) / pw));
   const y = (v: number) => T + ph - (v / max) * ph;
   return (
-    <div className="stack gap-xs">
+    <div className="viz-chart">
       <Legend items={series.map((s) => ({ label: s.name, color: s.color }))} />
       <div ref={ref} className="viz-plot" onMouseLeave={() => setHover(null)}>
-        <svg width={w} height={height} role="img" aria-label={label}>
+        <svg width={w} height={h} role="img" aria-label={label}>
+          <defs>{series.map((s, si) => <Shade key={s.name} id={`${id}${si}`} color={s.color} />)}</defs>
           <YAxis ticks={ticks} x1={L} x2={w - R} y={y} />
           {labels.map((l, i) => {
             const x0 = L + i * band + (band - group) / 2;
@@ -220,8 +237,8 @@ export function PairedBars({ labels, series, height = 260, label }: {
               <g key={l + i}>
                 {hover === i ? <rect x={L + i * band} y={T} width={band} height={ph} rx={6} className="viz-hoverband" /> : null}
                 {series.map((s, si) => ((s.values[i] ?? 0) > 0
-                  ? <path key={s.name} className={`viz-fill ${s.color}`} d={column(x0 + si * (bw + gap), y(s.values[i] ?? 0), bw, T + ph)} /> : null))}
-                {i % every === 0 ? <text x={L + (i + 0.5) * band} y={height - 8} className="viz-tick" textAnchor="middle">{l}</text> : null}
+                  ? <path key={s.name} className="viz-col-mark" fill={`url(#${id}${si})`} d={column(x0 + si * (bw + gap), y(s.values[i] ?? 0), bw, T + ph)} /> : null))}
+                {i % every === 0 ? <text x={L + (i + 0.5) * band} y={h - 8} className="viz-tick" textAnchor="middle">{l}</text> : null}
                 <rect x={L + i * band} y={T} width={band} height={ph + B} fill="transparent" onMouseEnter={() => setHover(i)} />
               </g>
             );
@@ -249,7 +266,8 @@ export function HBarChart({ data, color = 'c1', format = fmtNum, label, max: fix
   const hints = data.some((d) => d.hint), long = data.some((d) => (d.hint?.length ?? 0) > 14);
   return (
     <div className="viz-hwrap">
-      <ul className={`viz-hbars${hints ? ' has-hints' : ''}${long ? ' long-hints' : ''}`} aria-label={label}>
+      <ul className={`viz-hbars${hints ? ' has-hints' : ''}${long ? ' long-hints' : ''}`} aria-label={label}
+        ref={(el) => { if (el) el.style.maxHeight = `${data.length * 68}px`; }}>
         {data.map((d) => (
           <li key={d.label} title={d.title}>
             <span className="viz-hlabel">{d.label}</span>
@@ -273,22 +291,31 @@ function Sized({ prop, value, className }: { prop: 'width' | 'left'; value: numb
   return <span ref={ref} className={className} />;
 }
 
-/* ------------------------------------------------------------------ Anteile: Balken und Liste mit Zahlen */
-export function ShareList({ parts, label, empty = 'Keine Daten im Zeitraum.' }: {
-  parts: { label: string; value: number; color: string }[]; label: string; empty?: string;
+/* ------------------------------------------------------------------ Anteile: Ring mit Summe und Liste mit Zahlen */
+export function ShareList({ parts, label, unit, empty = 'Keine Daten im Zeitraum.' }: {
+  parts: { label: string; value: number; color: string }[]; label: string;
+  /** Steht unter der Summe in der Mitte, Vorgabe „Tickets“ */
+  unit?: string; empty?: string;
 }) {
   const total = parts.reduce((a, p) => a + p.value, 0);
   const [hover, setHover] = useState<string | null>(null);
   if (total === 0) return <p className="muted body-m mt-0 mb-0">{empty}</p>;
-  const shown = parts.filter((p) => p.value > 0);
+  const shown = parts.filter((p) => p.value > 0), active = shown.find((p) => p.label === hover);
+  const R = 58, C = 2 * Math.PI * R, gap = shown.length > 1 ? 3 : 0;
+  let at = 0;
   return (
     <div className="viz-share" onMouseLeave={() => setHover(null)}>
-      {/* Ein einziger Teil ergäbe nur einen vollen Balken ohne Aussage */}
-      {shown.length > 1 ? (
-        <div className="viz-seg" role="img" aria-label={`${label}: ${shown.map((p) => `${p.label} ${p.value}`).join(', ')}`}>
-          {shown.map((p) => <Seg key={p.label} grow={p.value} color={p.color} dim={hover !== null && hover !== p.label} onEnter={() => setHover(p.label)} />)}
-        </div>
-      ) : null}
+      <div className="viz-donut" role="img" aria-label={`${label}: ${shown.map((p) => `${p.label} ${p.value}`).join(', ')}`}>
+        <svg viewBox="0 0 136 136">
+          {shown.map((p) => {
+            const len = (p.value / total) * C, from = at;
+            at += len;
+            return <circle key={p.label} cx="68" cy="68" r={R} transform="rotate(-90 68 68)" className={`viz-arc ${p.color}${active && active !== p ? ' is-dim' : ''}`}
+              strokeDasharray={`${Math.max(2, len - gap)} ${C}`} strokeDashoffset={-from - gap / 2} onMouseEnter={() => setHover(p.label)} />;
+          })}
+        </svg>
+        <span className="viz-donut-mid"><strong>{fmtNum(active?.value ?? total)}</strong><span>{active ? `${Math.round((active.value / total) * 100)} %` : unit ?? (total === 1 ? 'Ticket' : 'Tickets')}</span></span>
+      </div>
       <ul className="viz-sharelist" aria-label={label}>
         {parts.map((p) => (
           <li key={p.label} className={`${p.value === 0 ? 'is-zero' : ''}${hover === p.label ? ' is-hover' : ''}`} onMouseEnter={() => setHover(p.value > 0 ? p.label : null)}>
@@ -302,39 +329,68 @@ export function ShareList({ parts, label, empty = 'Keine Daten im Zeitraum.' }: 
     </div>
   );
 }
-function Seg({ grow, color, onEnter, dim }: { grow: number; color: string; onEnter: () => void; dim: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => { if (ref.current) ref.current.style.flexGrow = String(grow); }, [grow]);
-  return <span ref={ref} className={`viz-seg-part ${color}${dim ? ' is-dim' : ''}`} onMouseEnter={onEnter} />;
-}
 
 /* ------------------------------------------------------------------ Kennzahl */
 export type Rating = 'good' | 'warning' | 'critical';
-/** Kennzahl mit Erklärung. `goal`: Bewertung gegen einen Zielwert, als Balken mit Zielmarke und in Worten. */
-export function StatTile({ label, value, hint, icon, goal }: {
-  label: string; value: string; hint?: string; icon?: string;
+
+/** Ring um das Symbol: Anteil von 0 bis 1, `target` als Zielmarke. */
+function Ring({ value, target, icon }: { value: number; target?: number; icon?: string }) {
+  const R = 25, C = 2 * Math.PI * R, share = Math.max(0, Math.min(1, value));
+  return (
+    <span className="viz-ring" aria-hidden="true">
+      <svg viewBox="0 0 58 58">
+        <circle cx="29" cy="29" r={R} className="viz-ring-track" />
+        {share > 0 ? <circle cx="29" cy="29" r={R} transform="rotate(-90 29 29)" className="viz-ring-fill" strokeDasharray={`${share * C} ${C}`} /> : null}
+        {target !== undefined ? <line x1="29" x2="29" y1="0" y2="8" transform={`rotate(${target * 360} 29 29)`} className="viz-ring-goal" /> : null}
+      </svg>
+      {icon ? <Icon name={icon} size={20} /> : null}
+    </span>
+  );
+}
+
+/** Kleiner Verlauf ohne Achsen; die Zahlen dazu stehen in der Grafik darunter. */
+function Spark({ values }: { values: number[] }) {
+  const id = useId(), W = 92, H = 44, max = Math.max(1, ...values);
+  const pts = values.map((v, i) => [3 + (i / Math.max(1, values.length - 1)) * (W - 8), H - 5 - (v / max) * (H - 10)] as const);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L'), end = pts[pts.length - 1]!;
+  return (
+    <svg className="viz-spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
+      <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className="viz-area-a" /><stop offset="1" className="viz-area-b" /></linearGradient></defs>
+      <path d={`M${line} L${end[0]},${H} L${pts[0]![0]},${H} Z`} fill={`url(#${id})`} />
+      <path d={`M${line}`} className="viz-spark-line" />
+      <circle cx={end[0]} cy={end[1]} r="3.5" className="viz-spark-end" />
+    </svg>
+  );
+}
+
+/**
+ * Kennzahl mit Erklärung. `goal`: Bewertung gegen einen Zielwert, als Ring mit Zielmarke und in Worten.
+ * `share`: Anteil am Ganzen (0–1) als Ring, `trend`: Verlauf als kleine Linie.
+ */
+export function StatTile({ label, value, hint, icon, goal, share, trend, tone = 'c1' }: {
+  label: string; value: string; hint?: string; icon?: string; share?: number; trend?: number[]; tone?: string;
   goal?: { status: Rating; value: number; target: number; max: number; targetLabel: string };
 }) {
+  const [, num = value, unit = ''] = /^((?:± )?[\d.,]+)(.*)$/.exec(value) ?? [];
   return (
-    <div className={`viz-stat${goal ? ` is-${goal.status}` : ''}`}>
-      <span className="viz-stat-top">
-        <span className="label-l muted">{label}</span>
-        {icon ? <span className="viz-stat-icon" aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
-      </span>
-      <span className="viz-stat-value">{value}</span>
-      {hint ? <span className="body-s muted">{hint}</span> : null}
+    <div className={`viz-stat ${goal ? `is-${goal.status}` : tone}`}>
+      <div className="viz-stat-top">
+        <div>
+          <span className="viz-stat-label">{label}</span>
+          <span className="viz-stat-value">{num}{unit ? <small>{unit}</small> : null}</span>
+        </div>
+        {goal ? <Ring value={goal.value / goal.max} target={goal.target / goal.max} icon={icon} />
+          : share !== undefined ? <Ring value={share} icon={icon} />
+            : trend && trend.length > 1 ? <Spark values={trend} />
+              : icon ? <span className="viz-stat-icon" aria-hidden="true"><Icon name={icon} size={22} /></span> : null}
+      </div>
       {goal ? (
-        <>
-          <span className="viz-meter" aria-hidden="true">
-            <Sized prop="width" value={(goal.value / goal.max) * 100} className={`viz-meter-fill ${goal.status}`} />
-            <Sized prop="left" value={(goal.target / goal.max) * 100} className="viz-hmark" />
-          </span>
-          <span className={`viz-status ${goal.status}`}>
-            <Icon name={goal.status === 'good' ? 'check' : 'warning'} size={16} />
-            {goal.status === 'good' ? 'im Ziel' : goal.status === 'warning' ? 'knapp unter Ziel' : 'unter Ziel'} ({goal.targetLabel})
-          </span>
-        </>
+        <span className={`viz-status ${goal.status}`}>
+          <Icon name={goal.status === 'good' ? 'check' : 'warning'} size={16} />
+          {goal.status === 'good' ? 'im Ziel' : goal.status === 'warning' ? 'knapp unter Ziel' : 'unter Ziel'} ({goal.targetLabel})
+        </span>
       ) : null}
+      {hint ? <span className="viz-stat-hint">{hint}</span> : null}
     </div>
   );
 }
