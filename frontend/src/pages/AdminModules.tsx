@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import type { AreaId, Role } from '../api/types';
+import type { AreaId, NavId, Role } from '../api/types';
 import { Confirm } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
 import type { Person } from '../components/PeoplePicker';
 import { ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
-import { SWITCHABLE } from '../util/modules';
+import { NAV, SWITCHABLE } from '../util/modules';
 
 interface AreaState {
   enabled: boolean; roles: Record<Role, boolean>;
@@ -15,7 +15,7 @@ interface AreaState {
   /** nur Links: bearbeitet der UHD die Liste? */ uhdEdits?: boolean;
   /** nur Buchungen: wirkt die Verwalterrolle, und wer hat sie? */ manager?: boolean; managers?: Person[];
 }
-type State = Record<AreaId, AreaState>;
+type State = Record<AreaId, AreaState> & { /** ausgeblendete Menüpunkte */ hiddenNav: Record<Role, NavId[]> };
 type Switchable = (typeof SWITCHABLE)[number];
 const ROLES: Role[] = ['user', 'first-level', 'admin'];
 /** Kurz, damit die Spalten schmal bleiben */
@@ -42,6 +42,9 @@ export function ModulesAdmin() {
   const [ask, setAsk] = useState<Switchable | null>(null);
   const put = (a: Switchable, body: object, done: string) =>
     s.save(async () => { cur.setData(await api.put<State>(`/api/admin/modules/${a.id}`, body)); refresh(); }, `${a.title}: ${done}`);
+  const putNav = (n: (typeof NAV)[number], role: Role, on: boolean) =>
+    s.save(async () => { cur.setData(await api.put<State>(`/api/admin/navigation/${n.id}`, { role, on })); refresh(); },
+      `${n.title}: Menüpunkt für ${LABEL[role]} ${on ? 'eingeblendet' : 'ausgeblendet'}`);
   return (
     <div className="stack">
       <ErrorBanner error={cur.error ?? s.error} />
@@ -89,6 +92,41 @@ export function ModulesAdmin() {
           </tbody>
         </table></div>
       ) : null}
+      {cur.data ? (
+        <section className="stack gap-sm" aria-labelledby="areas-nav">
+          <div>
+            <h3 id="areas-nav" className="title-m mt-0 mb-0">Menüpunkte links</h3>
+            <p className="body-m muted mt-0 mb-0">Blendet nur den Menüpunkt aus. Die Seite selbst bleibt erreichbar, auch über das Kontomenü oben rechts.</p>
+          </div>
+          <div className="table-wrap area-matrix nav-matrix"><table className="data">
+            <thead><tr>
+              <th scope="col">Menüpunkt</th>
+              {ROLES.map((r) => <th key={r} scope="col">{LABEL[r]}</th>)}
+              <th scope="col">Ausgeblendet erreichbar über</th>
+            </tr></thead>
+            <tbody>
+              {NAV.map((n) => (
+                <tr key={n.id}>
+                  <td role="rowheader"><div className="area-name"><Icon name={n.icon} size={20} /><span className="title-m">{n.title}</span></div></td>
+                  {ROLES.map((r) => {
+                    if (n.staff && r === 'user') return <td key={r} data-label={LABEL[r]}><span className="muted" title="Diese Rolle hat die Seite nicht">–</span></td>;
+                    // Ist der ganze Bereich oben aus, gibt es auch keinen Menüpunkt
+                    const area = n.id === 'links' || n.id === 'stats' ? cur.data![n.id] : null;
+                    const gone = !!area && !(area.enabled && area.roles[r]);
+                    return (
+                      <td key={r} data-label={LABEL[r]}>
+                        <input type="checkbox" role="switch" className="switch" aria-label={`Menüpunkt ${n.title} für ${LABEL[r]}`} title={gone ? 'Der Bereich ist oben ausgeschaltet' : undefined}
+                          checked={!cur.data!.hiddenNav[r].includes(n.id)} disabled={s.busy || gone} onChange={(e) => void putNav(n, r, e.target.checked)} />
+                      </td>
+                    );
+                  })}
+                  <td className="nav-way body-s muted">{n.way}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </section>
+      ) : null}
       <section className="card stack" aria-labelledby="areas-how">
         <h3 id="areas-how" className="title-m mt-0 mb-0">So wirken die Schalter</h3>
         <ul className="area-notes body-m">
@@ -96,7 +134,8 @@ export function ModulesAdmin() {
           <li>Es zählt die höchste Rolle einer Person: Für UHD-Mitarbeitende gilt nur die Spalte UHD, für Admins nur die Spalte Administration.</li>
           <li>Fahrzeug-, Raum- und Terminverwalter sind zusätzliche Rollen aus <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>. Für sie zählt in ihrem Bereich die Spalte Verwalter, und ihr Menüpunkt ist immer da.</li>
           <li>Soll ein Bereich nur für Verwalter da sein, schalten Sie Mitarbeitende und UHD aus und lassen Verwalter an.</li>
-          <li>Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich sind immer da. Sie können sich hier also nicht aussperren.</li>
+          <li>Menüpunkte der Buchungen blenden Sie oben unter „Weitere Einstellungen“ ein und aus, alle anderen unter „Menüpunkte links“.</li>
+          <li>Der Menüpunkt Admin bleibt für die Administration immer da. Sie können sich hier also nicht aussperren.</li>
         </ul>
       </section>
       {ask ? (

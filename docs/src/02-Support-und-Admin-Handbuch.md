@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.15"
+version: "1.16"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "First-Level-Support (UHD), Portal-Administration"
@@ -403,9 +403,18 @@ Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, da
 - **Menüpunkt für alle** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Verwalter sehen den Menüpunkt ihres Bereichs immer. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
 
-Nicht schaltbar sind Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich. Die Tabelle bleibt für die Administration immer erreichbar, aussperren können Sie sich damit nicht. Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
+Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich lassen sich nicht abschalten, nur ihr Menüpunkt lässt sich ausblenden (siehe unten). Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
 
 Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
+
+### Menüpunkte links ausblenden
+
+Die zweite Tabelle **Menüpunkte links** blendet Punkte der Seitenleiste je Rolle aus: *Start, Katalog, Meine Tickets, Freigaben, Links, Statistik, Support, Konten* und *Neuigkeiten*. Am Handy gilt dasselbe für die untere Leiste.
+
+- **Nur der Menüpunkt verschwindet.** Rechte ändern sich nicht. Die Seite bleibt erreichbar und steht für die betroffenen Personen im Kontomenü oben rechts, *Konten* auch dort mit der Zahl offener Anträge. Soll es eine Seite für eine Rolle gar nicht geben, schalten Sie *Links* oder *Statistik* in der oberen Tabelle aus.
+- **Freigaben** erscheint in der Seitenleiste nur, wenn etwas zu entscheiden ist. Ausgeblendet weisen weiterhin Startseite und Glocke darauf hin.
+- **Admin** lässt sich nicht ausblenden, damit die Administration immer hierher zurückfindet.
+- Die Menüpunkte der Buchungen stellen Sie in der oberen Tabelle mit *Menüpunkt für alle* ein.
 
 ### Verwalterrollen vergeben
 

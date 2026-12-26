@@ -1,4 +1,4 @@
-import type { AreaId, ModuleId } from '../api/types';
+import type { AreaId, ModuleId, NavId } from '../api/types';
 
 interface Area {
   id: ModuleId; title: string; icon: string; to: string; tone: string;
@@ -39,6 +39,19 @@ export const AREAS: Area[] = [
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
 export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'calendar_stats' };
+
+/** Übrige Punkte der Seitenleiste, von oben nach unten: Seitenleiste, Kontomenü und Admin → Bereiche je Rolle lesen alle diese Liste. */
+export const NAV: { id: NavId; title: string; icon: string; to?: string; /** nur UHD und Administration */ staff?: boolean; /** Weg zur Seite ohne Menüpunkt */ way: string }[] = [
+  { id: 'start', title: 'Start', icon: 'home', to: '/', way: 'Klick auf „IT-Service-Portal“ oben links und Kontomenü' },
+  { id: 'catalog', title: 'Katalog', icon: 'category', to: '/katalog', way: 'Plus-Knopf „Neue Anfrage“ und Kontomenü' },
+  { id: 'tickets', title: 'Meine Tickets', icon: 'ticket', to: '/tickets', way: 'Startseite und Kontomenü' },
+  { id: 'approvals', title: 'Freigaben', icon: 'approvals', to: '/freigaben', way: 'Startseite, Glocke und Kontomenü' },
+  { id: 'links', title: 'Links', icon: 'bookmark', to: '/links', way: 'Kontomenü' },
+  { id: 'stats', title: 'Statistik', icon: 'chart', to: '/statistik', way: 'Kontomenü' },
+  { id: 'support', title: 'Support', icon: 'support', to: '/support', staff: true, way: 'Kontomenü' },
+  { id: 'accounts', title: 'Konten', icon: 'group', to: '/konten', staff: true, way: 'Kontomenü' },
+  { id: 'news', title: 'Neuigkeiten', icon: 'history', way: 'Kontomenü' },
+];
 
 /** Alle schaltbaren Bereiche in der Reihenfolge von Admin → Bereiche je Rolle */
 export const SWITCHABLE: { id: AreaId; title: string; icon: string; tone: string; desc: string; /** Buchungsbereich */ booking?: Area }[] = [

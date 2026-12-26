@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ModuleStates } from '../api/types';
+import type { ModuleStates, NavId } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
+import { NAV } from '../util/modules';
 import { ExpressiveShape, Icon } from './Icon';
 import { PortalFeedback } from './PortalFeedback';
 import { WhatsNew } from './WhatsNew';
@@ -17,14 +18,15 @@ import { NotificationBell, NotificationsProvider, useNotifications } from './Not
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
-function useNav(): NavEntry[] {
+/** Punkte der Seitenleiste; hidden = von der Administration ausgeblendet, diese stehen im Kontomenü */
+function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
   const { hasRole } = useAuth();
   const { pathname } = useLocation();
   // Offene Freigaben (als Vorgesetzte/r) – bei jedem Seitenwechsel aktualisiert
   const [approvals, setApprovals] = useState(0);
   const [approverRequests, setApproverRequests] = useState(0);
   const { unread } = useNotifications();
-  const { level, inSidebar, setStates } = useModules();
+  const { level, inSidebar, navHidden, setStates } = useModules();
   const areas = useAreas();
   useEffect(() => {
     let alive = true;
@@ -33,21 +35,24 @@ function useNav(): NavEntry[] {
       .catch(() => undefined);
     return () => { alive = false; };
   }, [pathname, unread, setStates]);
-  const items: NavEntry[] = [
-    { to: '/', label: 'Start', icon: 'home', end: true },
-    { to: '/katalog', label: 'Katalog', icon: 'category' },
-    { to: '/tickets', label: 'Meine Tickets', icon: 'ticket' },
-  ];
-  if (approvals > 0 || pathname.startsWith('/freigaben')) items.push({ to: '/freigaben', label: 'Freigaben', icon: 'approvals', badge: approvals });
+  const items: NavEntry[] = [], hidden: NavEntry[] = [];
+  const add = (id: NavId, badge?: number) => {
+    const n = NAV.find((x) => x.id === id)!;
+    (navHidden(id) ? hidden : items).push({ to: n.to!, label: n.title, icon: n.icon, end: n.to === '/', badge });
+  };
+  add('start');
+  add('catalog');
+  add('tickets');
+  if (approvals > 0 || pathname.startsWith('/freigaben')) add('approvals', approvals);
   items.push(...areas.filter((a) => inSidebar(a.id)).map((a) => ({ to: a.to, label: a.title, icon: a.icon })));
-  if (level('links') !== 'off') items.push({ to: '/links', label: 'Links', icon: 'bookmark' });
-  if (level('stats') !== 'off') items.push({ to: '/statistik', label: 'Statistik', icon: 'chart' });
+  if (level('links') !== 'off') add('links');
+  if (level('stats') !== 'off') add('stats');
   if (hasRole('first-level', 'admin')) {
-    items.push({ to: '/support', label: 'Support', icon: 'support' });
-    items.push({ to: '/konten', label: 'Konten', icon: 'group', badge: approverRequests });
+    add('support');
+    add('accounts', approverRequests);
   }
   if (hasRole('admin')) items.push({ to: '/admin', label: 'Admin', icon: 'settings' });
-  return items;
+  return { items, hidden };
 }
 
 function NavItems({ items }: { items: NavEntry[] }) {
@@ -113,9 +118,11 @@ function ThemeToggle() {
   );
 }
 
-function UserMenu() {
+function UserMenu({ hidden }: { hidden: NavEntry[] }) {
   const { me } = useAuth();
-  const { level, named } = useModules();
+  const { level, named, navHidden } = useModules();
+  // Freigaben haben unten im Menü ohnehin einen festen Platz
+  const pages = hidden.filter((i) => i.to !== '/freigaben');
   const areas = useAreas();
   const { mode, setMode } = useTheme();
   const [open, setOpen] = useState(false);
@@ -157,12 +164,18 @@ function UserMenu() {
             </div>
           </div>
           <hr />
+          {pages.map((i) => (
+            <Link key={i.to} className="menu-item" role="menuitem" to={i.to} onClick={() => setOpen(false)}>
+              <Icon name={i.icon} /> {i.label}{i.badge ? <span className="chip tone-primary chip-inline" aria-label={`${i.badge} offen`}>{i.badge}</span> : null}
+            </Link>
+          ))}
+          {pages.length ? <hr /> : null}
           {level('assistant') !== 'off' ? (
             <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={openAssistant} aria-haspopup="dialog">
               <Icon name="assistant" /> Hilfe-Assistent
             </button>
           ) : null}
-          <WhatsNew variant="menu" />
+          <WhatsNew variant="menu" always={navHidden('news')} />
           {level('feedback') !== 'off' ? <PortalFeedback variant="menu" /> : null}
           <Link className="menu-item" role="menuitem" to="/freigaben" onClick={() => setOpen(false)}>
             <Icon name="verified" /> Freigaben &amp; Vertretung
@@ -207,8 +220,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const items = useNav();
-  const { level } = useModules();
+  const { items, hidden } = useNav();
+  const { level, navHidden } = useModules();
   const assistant = level('assistant') !== 'off';
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -226,7 +239,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <NavItems items={items} />
         <div className="nav-spacer" />
-        <WhatsNew variant="rail" />
+        {navHidden('news') ? null : <WhatsNew variant="rail" />}
         {level('feedback') !== 'off' ? <PortalFeedback variant="rail" /> : null}
       </nav>
       <div className="main">
@@ -239,7 +252,7 @@ function Shell({ children }: { children: ReactNode }) {
           <span className="grow" />
           <NotificationBell />
           <ThemeToggle />
-          <UserMenu />
+          <UserMenu hidden={hidden} />
         </header>
         <main id="main" ref={mainRef} tabIndex={-1} className="content">
           <AnnouncementBanner />
@@ -249,7 +262,7 @@ function Shell({ children }: { children: ReactNode }) {
       <Link to="/katalog" className="fab extended fab-mobile" aria-label="Neue Anfrage erstellen">
         <Icon name="add" /> Neue Anfrage
       </Link>
-      <MobileNav items={items} path={location.pathname} />
+      {items.length ? <MobileNav items={items} path={location.pathname} /> : null}
       {assistant ? <Assistant /> : null}
       <EasterEgg />
     </div>

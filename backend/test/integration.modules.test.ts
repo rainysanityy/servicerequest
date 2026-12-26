@@ -26,6 +26,7 @@ const states = (fleet: string, rooms: string, appointments = 'use', links = 'use
   // Buchungen stehen ohne Zutun nur im Katalog, außer für ihre Verwalter
   ...Object.fromEntries(Object.entries({ fleet, rooms, appointments }).map(([a, level]) => [a, { level, sidebar: named.includes(a), manager: named.includes(a) }])),
   links: { level: links, sidebar: true, manager: false }, ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])),
+  hiddenNav: [] as string[],
 });
 const HOUR = 3_600_000;
 /** volle Stunden ab jetzt */
@@ -116,6 +117,29 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     await put({ enabled: false });
     expect((await put({ enabled: true })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
     expect((await call('admin', 'PUT', '/api/admin/modules/links', { sidebar: false })).status).toBe(400);
+  });
+
+  it('übrige Menüpunkte je Rolle: nur Anzeige, die Seiten antworten weiter', async () => {
+    const put = (item: string, role: string, on: boolean, who: Who = 'admin') => call(who, 'PUT', `/api/admin/navigation/${item}`, { role, on });
+    const hidden = async (w: Who) => (await call(w, 'GET', '/api/modules')).body['hiddenNav'];
+    expect((await put('links', 'user', false, 'uhd')).status).toBe(403);
+    // Admin lässt sich nicht ausblenden, und Mitarbeitende haben keinen Support
+    expect((await put('admin', 'admin', false)).status).toBe(400);
+    expect((await put('support', 'user', false)).status).toBe(400);
+    expect((await call('admin', 'GET', '/api/admin/modules')).body['hiddenNav']).toEqual({ user: [], 'first-level': [], admin: [] });
+    try {
+      expect((await put('links', 'user', false)).body['hiddenNav']).toEqual({ user: ['links'], 'first-level': [], admin: [] });
+      await put('support', 'first-level', false);
+      expect(await hidden('anna')).toEqual(['links']);
+      expect((await call('anna', 'GET', '/api/me')).body['modules'].hiddenNav).toEqual(['links']);
+      expect(await hidden('uhd')).toEqual(['support']);
+      expect(await hidden('admin')).toEqual([]);
+      expect((await call('anna', 'GET', '/api/links')).status).toBe(200);
+    } finally {
+      await put('links', 'user', true);
+      await put('support', 'first-level', true);
+    }
+    expect(await hidden('anna')).toEqual([]);
   });
 
   it('je Rolle: es zählt die höchste, Zuständige behalten ihren Bereich, der Schalter bleibt erreichbar', async () => {

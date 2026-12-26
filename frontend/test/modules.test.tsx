@@ -5,7 +5,7 @@ import App from '../src/App';
 import { ModulesProvider } from '../src/components/Modules';
 import { ModulesAdmin } from '../src/pages/AdminModules';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
-import type { AreaId, ModuleId, ModuleLevel, ModuleStates, Role } from '../src/api/types';
+import type { AreaId, ModuleId, ModuleLevel, ModuleStates, NavId, Role } from '../src/api/types';
 import { mockApi, renderRoute } from './helpers';
 import { auth, testUser } from './mocks';
 
@@ -15,7 +15,7 @@ vi.mock('../src/auth/AuthProvider', async () => ({ ...(await import('./mocks')).
 type Levels = Record<ModuleId, ModuleLevel> & Partial<Record<AreaId, ModuleLevel>>;
 const REST = { links: 'use', stats: 'use', assistant: 'use', feedback: 'use' } as const;
 const states = (l: Levels, hidden: ModuleId[] = [], named: ModuleId[] = []) =>
-  Object.fromEntries(Object.entries({ ...REST, ...l }).map(([m, level]) => [m, { level, sidebar: level !== 'off' && !hidden.includes(m as ModuleId), manager: named.includes(m as ModuleId) }])) as ModuleStates;
+  Object.fromEntries(Object.entries({ ...REST, ...l }).map(([m, level]) => [m, { level, sidebar: level !== 'off' && !hidden.includes(m as ModuleId), manager: named.includes(m as ModuleId) }])) as unknown as ModuleStates;
 const signIn = (l: Levels, ...roles: Role[]) => { auth.me = { ...testUser, roles: ['user', ...roles], modules: states(l) }; };
 afterEach(() => { auth.me = testUser; });
 const open = (path: string) => renderRoute(path, '*', <ThemeProvider><ModulesProvider><App /></ModulesProvider></ThemeProvider>);
@@ -85,13 +85,34 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   });
 });
 
+describe('Menüpunkte ausblenden', () => {
+  const none = { fleet: 'off', rooms: 'off', appointments: 'off' } as const;
+  it('ausgeblendete Punkte fehlen links und stehen im Kontomenü, Admin bleibt', async () => {
+    signIn(none, 'first-level', 'admin');
+    auth.me = { ...auth.me, modules: { ...states(none), hiddenNav: ['start', 'links', 'support', 'accounts', 'news'] } };
+    mockApi({ 'GET /api/tickets/summary': { approver_requests: '2' } });
+    open('/gibt-es-nicht');
+    await screen.findByText('Seite nicht gefunden');
+    const names = within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getAllByRole('link').map((a) => a.textContent);
+    expect(names).toEqual(['', 'Katalog', 'Meine Tickets', 'Statistik', 'Admin']);
+    expect(screen.queryByRole('button', { name: 'Neuigkeiten' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Benutzermenü/ }));
+    const menu = within(screen.getByRole('menu'));
+    for (const [name, to] of [[/^Start/, '/'], [/^Links/, '/links'], [/^Support/, '/support'], [/^Konten/, '/konten']] as const) expect(menu.getByRole('menuitem', { name })).toHaveAttribute('href', to);
+    expect(await menu.findByLabelText('2 offen')).toBeInTheDocument();
+    expect(menu.queryByRole('menuitem', { name: /^(Katalog|Statistik)/ })).not.toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: /^Neuigkeiten/ })).not.toHaveClass('menu-only-mobile');
+  });
+});
+
 describe('Admin → Bereiche je Rolle', () => {
-  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; sidebar?: boolean; uhdEdits?: boolean; manager?: boolean; managers?: object[] }>;
+  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; sidebar?: boolean; uhdEdits?: boolean; manager?: boolean; managers?: object[] }> & { hiddenNav: Record<Role, NavId[]> };
   /** Server mit Gedächtnis */
   const server = () => {
     const on = () => ({ enabled: true, roles: { user: true, 'first-level': true, admin: true } });
     const booking = () => ({ sidebar: true, manager: true, managers: [] });
-    const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on() };
+    const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on(), hiddenNav: { user: [], 'first-level': [], admin: [] } };
+    const areas = (Object.keys(s) as (keyof S)[]).filter((k): k is AreaId => k !== 'hiddenNav');
     const put = (a: AreaId) => ({ body }: { body: unknown }) => {
       const b = body as { role?: Role | 'manager'; on?: boolean };
       if (b.role === 'manager') s[a].manager = !!b.on; else if (b.role) s[a].roles[b.role] = !!b.on; else Object.assign(s[a], b);
@@ -100,7 +121,12 @@ describe('Admin → Bereiche je Rolle', () => {
     signIn({ fleet: 'manage', rooms: 'manage', appointments: 'manage' }, 'first-level', 'admin');
     return mockApi({
       'GET /api/admin/modules': () => structuredClone(s), 'GET /api/modules': states({ fleet: 'manage', rooms: 'manage', appointments: 'manage' }),
-      ...Object.fromEntries((Object.keys(s) as AreaId[]).map((a) => [`PUT /api/admin/modules/${a}`, put(a)])),
+      ...Object.fromEntries(areas.map((a) => [`PUT /api/admin/modules/${a}`, put(a)])),
+      'PUT /api/admin/navigation/tickets': ({ body }: { body: unknown }) => {
+        const b = body as { role: Role; on: boolean };
+        s.hiddenNav[b.role] = b.on ? [] : ['tickets'];
+        return structuredClone(s);
+      },
     });
   };
   const show = () => renderRoute('/admin/bereiche', '*', <ModulesProvider><ModulesAdmin /></ModulesProvider>);
@@ -139,6 +165,19 @@ describe('Admin → Bereiche je Rolle', () => {
     expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/api/admin/modules/appointments', body: { role: 'manager', on: false } });
     expect(screen.getAllByRole('switch', { name: /für Verwalter$/ })).toHaveLength(3);
     expect(screen.getByText('Terminverwalter: noch niemand.')).toBeInTheDocument();
+  });
+
+  it('blendet einen Menüpunkt für eine Rolle aus', async () => {
+    const { calls } = server();
+    show();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Menüpunkt Meine Tickets für Mitarbeitende' }));
+    await waitFor(() => expect(sw('Menüpunkt Meine Tickets für Mitarbeitende')).not.toBeChecked());
+    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/api/admin/navigation/tickets', body: { role: 'user', on: false } });
+    expect(sw('Menüpunkt Meine Tickets für UHD')).toBeChecked();
+    expect(screen.queryByRole('switch', { name: /Menüpunkt (Admin|Support für Mitarbeitende)/ })).not.toBeInTheDocument();
+    // Ist der Bereich für die Rolle aus, gibt es auch keinen Menüpunkt
+    await userEvent.click(sw('Links für UHD'));
+    await waitFor(() => expect(sw('Menüpunkt Links für UHD')).toBeDisabled());
   });
 
   it('warnt, wenn niemand mehr die Termine sieht', async () => {

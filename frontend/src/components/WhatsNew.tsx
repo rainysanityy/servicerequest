@@ -11,8 +11,8 @@ const read = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { ret
 const write = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* privater Modus */ } };
 
 /** Knopf „Neuigkeiten“ mit Hinweis-Punkt, solange es Neues seit dem letzten Öffnen gibt.
- *  variant="rail": unten in der Seitenleiste; variant="menu": im Kontomenü (mobile Ansicht). */
-export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
+ *  variant="rail": unten in der Seitenleiste; variant="menu": im Kontomenü (mobile Ansicht, mit always auch am Desktop). */
+export function WhatsNew({ variant = 'rail', always }: { variant?: 'rail' | 'menu'; always?: boolean }) {
   const { hasRole } = useAuth();
   const [seen, setSeen] = useState(read);
   const [open, setOpen] = useState(false);
@@ -38,7 +38,7 @@ export function WhatsNew({ variant = 'rail' }: { variant?: 'rail' | 'menu' }) {
           <span>Neuigkeiten</span>
         </button>
       ) : (
-        <button type="button" className="menu-item menu-only-mobile" role="menuitem" onClick={show} aria-haspopup="dialog">
+        <button type="button" className={`menu-item${always ? '' : ' menu-only-mobile'}`} role="menuitem" onClick={show} aria-haspopup="dialog">
           <Icon name="history" /> Neuigkeiten{hasNew ? <span className="new-dot" aria-label="neu" /> : null}
         </button>
       )}

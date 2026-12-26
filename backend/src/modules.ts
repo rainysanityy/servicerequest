@@ -26,6 +26,29 @@ export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar. manager = hat die Verwalterrolle */
 export interface ModuleState { level: ModuleLevel; sidebar: boolean; manager: boolean }
 
+/**
+ * Übrige Punkte der Seitenleiste und die Rollen, die sie haben. Die Administration blendet sie je Rolle aus; das ändert keine Rechte,
+ * die Seiten bleiben über das Kontomenü erreichbar. „Admin“ fehlt mit Absicht, damit sich niemand den Weg zurück nimmt.
+ */
+export const NAV_ITEMS = {
+  start: ROLES, catalog: ROLES, tickets: ROLES, approvals: ROLES, links: ROLES, stats: ROLES,
+  support: ['first-level', 'admin'], accounts: ['first-level', 'admin'], news: ROLES,
+} as const satisfies Record<string, readonly Role[]>;
+export type NavId = keyof typeof NAV_ITEMS;
+export const NAV_IDS = Object.keys(NAV_ITEMS) as [NavId, ...NavId[]];
+export const navKey = (id: NavId, r: Role) => `nav.${id}.role.${r}`;
+
+/** Ausgeblendete Punkte je Rolle. Nur ein ausdrückliches „off“ blendet aus: Es geht um Übersicht, nicht um Rechte. */
+export async function loadHiddenNav(db: DbClient): Promise<Record<Role, NavId[]>> {
+  const { rows } = await db.query<{ key: string }>(`SELECT key FROM portal_settings WHERE value = 'off' AND key LIKE 'nav.%'`);
+  const off = new Set(rows.map((r) => r.key));
+  const of = (r: Role) => NAV_IDS.filter((id) => off.has(navKey(id, r)));
+  return { user: of('user'), 'first-level': of('first-level'), admin: of('admin') };
+}
+
+/** Es zählt die höchste Rolle. */
+const topRole = (user: AuthUser): Role => (hasRole(user, 'admin') ? 'admin' : hasRole(user, 'first-level') ? 'first-level' : 'user');
+
 /** Ein Wert je Bereich */
 export const perArea = <T>(of: (a: AreaId) => T) => Object.fromEntries(AREAS.map((a) => [a, of(a)])) as Record<AreaId, T>;
 
@@ -62,10 +85,11 @@ export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, A
 }
 
 /** Stand für die Oberfläche. Bei ausgeschalteten Bereichen steht nichts über den Menüpunkt darin. */
-export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleState>> {
+export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleState> & { hiddenNav: NavId[] }> {
   const { levels, areas, named } = await access(db, user);
+  const hiddenNav = (await loadHiddenNav(db))[topRole(user)];
   // Wer den Bereich verwaltet, braucht den Menüpunkt für die tägliche Arbeit
-  return perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && (areas[a].sidebar || named(a)), manager: named(a) }));
+  return { ...perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && (areas[a].sidebar || named(a)), manager: named(a) })), hiddenNav };
 }
 
 export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleLevel>> {
@@ -74,7 +98,7 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
 
 async function access(db: DbClient, user: AuthUser) {
   const { areas, uhdEditsLinks } = await loadAreas(db);
-  const role: Role = hasRole(user, 'admin') ? 'admin' : hasRole(user, 'first-level') ? 'first-level' : 'user';
+  const role = topRole(user);
   const held = new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
   const named = (a: AreaId) => areas[a].enabled && areas[a].manager && held.has(a);
   // Termine verwaltet auch der UHD, ohne Verwalterrolle

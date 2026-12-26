@@ -29,7 +29,7 @@ const LABEL: Record<string, string> = {
   'admin.pilot.remove': 'Aus Pilotgruppe entfernt',
   'admin.module.switch': 'Bereich ein- oder ausgeschaltet',
   'admin.module.role': 'Bereich für eine Rolle ein- oder ausgeschaltet',
-  'admin.module.sidebar': 'Bereich in der Seitenleiste ein- oder ausgeblendet',
+  'admin.module.sidebar': 'Menüpunkt ein- oder ausgeblendet',
   'admin.user.module_role': 'Verwalterrolle geändert',
   'rooms.room.managers': 'Zuständige eines Raums geändert',
   'fleet.trip.request': 'Fahrzeug angefragt',
