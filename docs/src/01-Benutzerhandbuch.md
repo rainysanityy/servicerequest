@@ -543,7 +543,7 @@ Unter **Statistik** sehen alle Mitarbeitenden **allgemeine Service-Kennzahlen**.
 | Offene Tickets | Wie viele Tickets gerade noch nicht gelöst sind |
 | Gelöste Tickets pro Woche | Säulendiagramm der letzten 12 Wochen |
 | Ø Lösungszeit nach Kategorie | Wie lange z. B. Hardware- oder Berechtigungsanfragen im Mittel dauern |
-| Meine Anfragen nach Status | Ihre eigenen Tickets als Liste mit Anzahl und Anteil |
+| Meine Anfragen nach Status | Ihre eigenen Tickets als Ring mit der Summe in der Mitte, daneben Anzahl und Anteil je Status |
 
 Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafiken steht die wichtigste Aussage. Die Säule der laufenden Woche ist heller, weil die Woche noch nicht zu Ende ist.
 
