@@ -58,11 +58,6 @@ export const CATEGORY_TONE: Record<string, string> = {
   general: 'tone-neutral',
 };
 
-/** Farbe des Symbols je Kategorie im Design Apple (data-hue, siehe apple.css) */
-export const CATEGORY_HUE: Record<string, string> = {
-  hardware: 'blue', software: 'purple', telephony: 'green', access: 'gray', accounts: 'orange', vm: 'indigo', certificates: 'pink', workplace: 'teal', general: 'blue', buchungen: 'red',
-};
-
 export const CATEGORY_ICON: Record<string, string> = {
   hardware: 'laptop',
   software: 'apps',

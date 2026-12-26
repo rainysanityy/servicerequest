@@ -1544,28 +1544,28 @@ function AuditAdmin() {
 }
 
 /* =============================================================== Rahmen */
-interface Section { to: string; label: string; icon: string; /** Symbolfarbe im Design Apple */ hue: string; desc: string; end?: boolean }
+interface Section { to: string; label: string; icon: string; desc: string; end?: boolean }
 const GROUPS: { title: string; items: Section[] }[] = [
   { title: 'Betrieb', items: [
-    { to: '/admin', label: 'Übersicht', icon: 'dns', hue: 'blue', end: true, desc: 'Kennzahlen und Systemzustand auf einen Blick.' },
-    { to: '/admin/zugang', label: 'Zugang & Wartung', icon: 'lock', hue: 'orange', desc: 'Portal für Mitarbeitende sperren oder eine Wartung planen.' },
-    { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', hue: 'red', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.' },
-    { to: '/admin/golive', label: 'Go-live', icon: 'check', hue: 'green', desc: 'Checkliste vor dem Start für alle.' },
-    { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat', hue: 'purple', desc: 'Pilotgruppe verwalten und Rückmeldungen auswerten.' },
-    { to: '/admin/dokumente', label: 'Dokumente', icon: 'certificate', hue: 'gray', desc: 'Handbücher und Konzepte in der installierten Fassung.' },
+    { to: '/admin', label: 'Übersicht', icon: 'dns', end: true, desc: 'Kennzahlen und Systemzustand auf einen Blick.' },
+    { to: '/admin/zugang', label: 'Zugang & Wartung', icon: 'lock', desc: 'Portal für Mitarbeitende sperren oder eine Wartung planen.' },
+    { to: '/admin/mitteilungen', label: 'Mitteilungen', icon: 'notifications', desc: 'Banner, Neuigkeiten und Datenschutzerklärung.' },
+    { to: '/admin/golive', label: 'Go-live', icon: 'check', desc: 'Checkliste vor dem Start für alle.' },
+    { to: '/admin/pilot', label: 'Pilot & Feedback', icon: 'chat', desc: 'Pilotgruppe verwalten und Rückmeldungen auswerten.' },
+    { to: '/admin/dokumente', label: 'Dokumente', icon: 'certificate', desc: 'Handbücher und Konzepte in der installierten Fassung.' },
   ] },
   { title: 'Service', items: [
-    { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category', hue: 'indigo', desc: 'Kategorien, Anträge und ihre Formularfelder.' },
-    { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', hue: 'teal', desc: 'Status und erlaubte Übergänge je Rolle.' },
-    { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', hue: 'orange', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
-    { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', hue: 'pink', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
+    { to: '/admin/katalog', label: 'Katalog & Formulare', icon: 'category', desc: 'Kategorien, Anträge und ihre Formularfelder.' },
+    { to: '/admin/workflow', label: 'Status & Workflow', icon: 'history', desc: 'Status und erlaubte Übergänge je Rolle.' },
+    { to: '/admin/sla', label: 'SLA & Servicezeiten', icon: 'schedule', desc: 'Fristen je Priorität, Servicezeiten und Schließtage.' },
+    { to: '/admin/loesungen', label: 'Lösungen & Vorlagen', icon: 'lightbulb', desc: 'Standardlösungen, Selbsthilfe und Antwortvorlagen.' },
   ] },
   { title: 'Konten & Sicherheit', items: [
-    { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', hue: 'blue', desc: 'Konten, Rollen und Sperren.' },
-    { to: '/admin/bereiche', label: 'Bereiche je Rolle', icon: 'category', hue: 'purple', desc: 'Buchungen, Links, Statistik und mehr für jede Rolle ein- oder ausschalten, Menüpunkte links ausblenden.' },
-    { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', hue: 'green', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
-    { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', hue: 'gray', desc: 'Sicherheits-Audit von Portal und Server.' },
-    { to: '/admin/audit', label: 'Audit-Log', icon: 'history', hue: 'brown', desc: 'Wer hat wann was geändert.' },
+    { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
+    { to: '/admin/bereiche', label: 'Bereiche je Rolle', icon: 'category', desc: 'Buchungen, Links, Statistik und mehr für jede Rolle ein- oder ausschalten, Menüpunkte links ausblenden.' },
+    { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
+    { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
+    { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },
   ] },
 ];
 const SECTIONS = GROUPS.flatMap((g) => g.items);
@@ -1581,7 +1581,7 @@ export default function Admin() {
         {GROUPS.map((g) => (
           <div key={g.title} className="admin-nav-group">
             <span className="label-m muted">{g.title}</span>
-            {g.items.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="admin-nav-item" data-hue={t.hue}><Icon name={t.icon} size={18} />{t.label}</NavLink>)}
+            {g.items.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className="admin-nav-item"><Icon name={t.icon} size={18} />{t.label}</NavLink>)}
           </div>
         ))}
       </nav>

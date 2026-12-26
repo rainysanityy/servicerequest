@@ -8,7 +8,6 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import './theme/tokens.css';
 import './theme/app.css';
 import './theme/prism.css';
-import './theme/apple.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root fehlt');
