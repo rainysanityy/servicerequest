@@ -121,15 +121,17 @@ server {
     proxy_buffers 4 256k;
     proxy_pass http://srp_keycloak;
   }
-  # Login-/Token-Endpunkte: strenges Rate Limit (Brute-Force-Schutz zusätzlich zu Keycloak)
-  location ~ ^/auth/realms/[a-z0-9-]+/(login-actions/|protocol/openid-connect/(auth|token)) {
+  # Anmelde- und Registrierungsformulare: strenges Rate Limit (Brute-Force-Schutz zusätzlich zu Keycloak).
+  # Token-Erneuerung und stille Anmeldung laufen im Hintergrund und bleiben beim allgemeinen Limit.
+  location ~ ^/auth/realms/[^/]+/login-actions/ {
     include /etc/nginx/snippets/security-headers-idp.conf;
     limit_req zone=login burst=20 nodelay;
     proxy_buffer_size 128k;
     proxy_buffers 4 256k;
     proxy_pass http://srp_keycloak;
   }
-  location ^~ /auth/realms/ {
+  # ohne ^~, sonst prüft nginx die Regel für login-actions darüber nie
+  location /auth/realms/ {
     include /etc/nginx/snippets/security-headers-idp.conf;
     limit_req zone=web burst=100 nodelay;
     proxy_buffer_size 128k;

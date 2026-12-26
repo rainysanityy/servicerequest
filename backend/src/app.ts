@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type pg from 'pg';
 import { ZodError } from 'zod';
+import { requirePlainPath } from './plainPath.js';
 import { registerAuth, type AuthOptions } from './auth.js';
 import { HttpError } from './util.js';
 import { catalogRoutes } from './routes/catalog.js';
@@ -134,6 +135,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       reply.code(status).send({ error: 'bad_request', message: status === 429 ? (err as Error).message : 'Ungültige Anfrage' });
       return;
     }
+    // Zeichen, die PostgreSQL nicht speichern kann (z. B. %00 in der Adresse), sind ein Eingabefehler
+    if (['22021', '22P05'].includes(String((err as { code?: unknown }).code))) {
+      reply.code(400).send({ error: 'bad_request', message: 'Ungültige Anfrage' });
+      return;
+    }
     req.log.error({ err }, 'unhandled error');
     reply.code(500).send({ error: 'internal_error', message: 'Interner Fehler', requestId: req.id });
   });
@@ -156,6 +162,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     }
   });
 
+  requirePlainPath(app);
   registerAuth(app, opts.pool, opts.auth);
 
   await app.register(catalogRoutes, { pool: opts.pool });
