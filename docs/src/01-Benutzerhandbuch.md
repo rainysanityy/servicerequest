@@ -103,7 +103,7 @@ Voraussetzung ist ein Portal-Konto mit genau der angegebenen E-Mail-Adresse und 
 Klicken Sie oben rechts auf Ihr **Initialen-Symbol**. Im Menü finden Sie:
 
 * **Konto & Sicherheit (Keycloak)** – Passwort ändern, Zwei-Faktor-Authentisierung (falls für Sie eingerichtet) verwalten, aktive Sitzungen einsehen.
-* **Darstellung** (Hell, Dunkel, System) – siehe unten.
+* **Darstellung** (Hell, Dunkel, System) und, falls für Sie freigegeben, **Design** (Standard, Apple) – siehe unten.
 * **Freigaben & Vertretung** – für Abteilungsleitungen.
 * **Abmelden** – beendet die Sitzung im Portal und bei Keycloak.
 
@@ -149,6 +149,12 @@ Im Modus **System** folgt das Portal automatisch der Einstellung Ihres Betriebss
 Das Portal ist bewusst ruhig gestaltet: Graustufen mit Indigo als einziger Akzentfarbe, feine Linien, große Radien, die Schrift Inter, Seitenleiste mit Text statt nur Symbolen und hervorgehobene Hinweise, wenn etwas auf Sie wartet; Diagramme nutzen eine darauf abgestimmte, für Farbfehlsichtigkeit geprüfte Farbreihe.
 
 Die Anmeldeseite erscheint im selben Stil (am Desktop links eine kurze Erklärung des Portals, rechts das Formular) und übernimmt Hell/Dunkel aus dem Portal. Die früheren Stile „Material 3“, „Nothing“ und „Omarchy“ sind seit Dezember 2026 entfallen; wer sie genutzt hat, sieht automatisch den Stil Standard.
+
+### Design Apple
+
+Neben *Standard* gibt es das Design **Apple** mit schwebender Seitenleiste, weißen Karten auf leichtem Farbverlauf und farbigen Symbolen. Sie wechseln im Benutzermenü unter **Design**; Inhalte und Funktionen bleiben gleich, *Hell*, *Dunkel* und *System* gelten für beide. Auf der Startseite stehen die Kategorien dann als große Symbole oben und *Häufig gebraucht* als eigene Liste.
+
+Ihre Wahl wird in Ihrem Browser gespeichert. Fehlt die Auswahl **Design**, hat die Administration sie für Ihre Rolle nicht freigegeben, und es gilt *Standard*. Die Anmeldeseite erscheint immer im Design Standard.
 
 ## Barrierefreiheit
 
