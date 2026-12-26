@@ -375,7 +375,6 @@ pre.json { margin: 0; white-space: pre-wrap; font-family: var(--md-ref-typeface-
 .form-grid .span-all { grid-column: 1 / -1; }
 .sticky-side { position: sticky; top: 88px; }
 .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 24px; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .hero .btn.filled { --btn-bg: var(--md-sys-color-primary); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
 .toolbar .search { flex: 1 1 280px; }
@@ -688,8 +687,18 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .assist-launcher-label { display: none; }
   .assist-panel { right: 8px; left: 8px; width: auto; bottom: 88px; height: min(640px, calc(100vh - 110px)); }
 }
-.system-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 32px 0 8px; color: var(--md-sys-color-outline); font-size: 11px; }
-@media (max-width: 840px) { .system-footer { margin-bottom: 140px; } }
+/* Fußzeile am unteren Fensterrand, bei langem Inhalt an dessen Ende; seitlich Platz für den Hilfe-Knopf */
+.content:has(> .system-footer) { flex: 1 0 auto; display: flex; flex-direction: column; padding-bottom: 12px; }
+.system-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: auto 0 0; padding: 8px 56px 0; color: var(--md-sys-color-outline); font-size: 11px; }
+.home-hero + .home-grid { margin-top: 0; }
+.home-grid:has(+ .system-footer) { margin-bottom: 32px; }
+.system-footer > * { min-width: 0; overflow-wrap: anywhere; }
+/* Handy: über der unteren Leiste und links neben dem Knopf „Neue Anfrage“ */
+@media (max-width: 840px) {
+  .content:has(> .system-footer) { padding-bottom: 96px; }
+  .system-footer { justify-content: flex-start; min-height: 56px; align-content: center; padding: 8px 192px 0 0; }
+}
+@media (max-width: 600px) { .system-footer { padding-right: 72px; } }
 @media print { .system-footer { display: none; } }
 .assist-ticket { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--md-sys-color-surface); border-left: 4px solid var(--md-sys-color-primary); }
 .assist-ticket.action { border-left-color: var(--md-ext-color-warning, #b26a00); }
@@ -891,7 +900,6 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
   .assist-launcher { bottom: 164px; }
   .conv-head .segmented { width: 100%; }
   .conv-head .segmented button { flex: 1; justify-content: center; }
-  .hero-actions .btn.large { flex: 1 1 140px; }
 }
 /* Symbole in Hinweisen nicht stauchen */
 .banner > svg { flex: none; }
@@ -910,9 +918,8 @@ code.block { display: block; padding: 8px 12px; margin-top: 4px; border-radius: 
 .tile-icon.small { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
 
 /* ---------------- Startseite kompakt ---------------- */
-.home-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 8px 0 20px; }
+.home-hero { margin: 8px 0 20px; }
 .home-hero h1 { margin: 2px 0 0; }
-.home-hero .hero-actions { margin: 0; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; margin-top: 16px; }
 @media (max-width: 1100px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
 .home-side { display: flex; flex-direction: column; gap: 16px; }
