@@ -20,6 +20,16 @@ export const PORTAL_GROUPS = {
 } as const;
 export type PortalRole = keyof typeof PORTAL_GROUPS;
 
+/**
+ * Gruppen und Rollen, die ein Konto über die reine Rolle "Mitarbeitende" hinausheben – auch außerhalb des
+ * Portals. Keycloak-Realm "itportal" ist von Portal UND Admin-Werkbank gemeinsam genutzt: Ein Konto kann im
+ * Portal nur "Mitarbeitende" sein, aber über eine Werkbank-Gruppe dort Admin. Solche Konten darf der UHD nicht
+ * zurücksetzen (sonst Rechteausweitung ins andere System).
+ */
+export const WERKBANK_GROUP_PREFIX = '/Werkbank-';
+/** Realm-Rollen, die direkt zugewiesen (nicht über eine Portal-Gruppe) ein Konto privilegiert machen. */
+export const PRIVILEGED_REALM_ROLES = ['admin', 'first-level'] as const;
+
 export interface KcUser {
   id: string;
   username: string;
@@ -142,6 +152,37 @@ export class KeycloakAdmin {
       }
     } catch { /* ohne Leserecht auf Rollen: nur die Gruppe zählen */ }
     return ids;
+  }
+
+  /** Gruppenpfade, in denen das Konto Mitglied ist (nur direkte Mitgliedschaften). */
+  async userGroupPaths(id: string): Promise<string[]> {
+    const groups = await this.call<KcGroup[]>('GET', `/users/${encodeURIComponent(id)}/groups?briefRepresentation=false&max=200`);
+    return groups.map((g) => g.path);
+  }
+
+  /** Direkt zugewiesene Realm-Rollen des Kontos (ohne die über Gruppen vererbten). */
+  async userRealmRoles(id: string): Promise<string[]> {
+    const roles = await this.call<{ name: string }[]>('GET', `/users/${encodeURIComponent(id)}/role-mappings/realm`);
+    return roles.map((r) => r.name);
+  }
+
+  /**
+   * Ist das Konto außerhalb der reinen Mitarbeitenden-Rolle privilegiert – über eine Werkbank-Gruppe oder
+   * eine direkt zugewiesene privilegierte Realm-Rolle (admin/first-level ohne die Portal-Gruppe)? Solche Konten
+   * darf nur die Administration zurücksetzen. Lässt sich die Mitgliedschaft nicht lesen, gilt das Konto
+   * vorsorglich als privilegiert (sichere Vorgabe – der UHD wird dann abgewiesen, die Administration nicht).
+   */
+  async elevatedElsewhere(id: string): Promise<{ privileged: boolean; reason: string | null }> {
+    const [paths, roles] = await Promise.all([
+      this.userGroupPaths(id).catch(() => null),
+      this.userRealmRoles(id).catch(() => null),
+    ]);
+    if (paths === null || roles === null) return { privileged: true, reason: 'lookup_failed' };
+    const wb = paths.find((p) => p === WERKBANK_GROUP_PREFIX.slice(0, -1) || p.startsWith(WERKBANK_GROUP_PREFIX));
+    if (wb) return { privileged: true, reason: `group:${wb}` };
+    const role = roles.find((r) => (PRIVILEGED_REALM_ROLES as readonly string[]).includes(r));
+    if (role) return { privileged: true, reason: `role:${role}` };
+    return { privileged: false, reason: null };
   }
 
   async addToGroup(userId: string, path: string): Promise<void> {

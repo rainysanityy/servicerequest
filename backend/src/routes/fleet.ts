@@ -11,7 +11,7 @@ import { writeAudit } from '../audit.js';
 import { mustUser } from '../auth.js';
 import { withTx } from '../db.js';
 import { freeFrom, sniff, type Span } from '../fleetRules.js';
-import { isManager, managerSubs, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
+import { isManager, managerSubs, maxOpenBookings, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
 import { conflict, HttpError, line, notFound, text, uuid } from '../util.js';
 
 const DAY = 86_400_000;
@@ -160,6 +160,14 @@ export async function fleetRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
       checkRange(b.starts_at, b.ends_at);
       if (b.starts_at.getTime() < Date.now() - 5 * 60_000) throw new HttpError(400, 'Die Abholung liegt in der Vergangenheit.', 'bad_range');
       if (b.persons > v.seats) throw new HttpError(400, `Dieses Fahrzeug hat nur ${v.seats} Sitze.`, 'too_many_persons');
+      // Obergrenze offener Buchungen je Person: schützt vor dem Blockieren vieler Fahrzeuge auf einmal.
+      const cap = await maxOpenBookings(c, 'fleet');
+      if (cap > 0) {
+        const own = (await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM fleet_trips WHERE driver_sub = $1 AND ${OPEN_TRIP}`, [user.sub])).rows[0]!.n;
+        if (own >= cap) throw conflict(cap === 1
+          ? 'Sie haben schon eine offene Fahrzeugbuchung. Schließen oder stornieren Sie diese zuerst.'
+          : `Sie haben schon ${own} offene Fahrzeugbuchungen (Höchstzahl ${cap}). Schließen oder stornieren Sie zuerst eine davon.`);
+      }
       // ohne Grund: Fremde Fahrten und Sperren gehen Mitarbeitende nichts an
       if ((await conflicts(c, v.id, b.starts_at, b.ends_at)).length) throw conflict('Das Fahrzeug ist in diesem Zeitraum inzwischen vergeben.');
       const t = (await c.query<{ id: string; number: string }>(

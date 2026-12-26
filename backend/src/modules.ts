@@ -59,6 +59,19 @@ export const roleKey = (a: AreaId, r: Role | 'manager') => `module.${a}.role.${r
 /** 'read' | 'write': ob der UHD Links bearbeitet; die Administration darf es immer, Mitarbeitende nie */
 export const LINKS_UHD_KEY = 'links.access.first-level';
 
+/** Bereiche mit einer Obergrenze offener Buchungen je Person (Termine haben ihre eigene Einstellung). */
+export type CappedModule = 'fleet' | 'rooms';
+export const maxOpenKey = (m: CappedModule) => `module.${m}.max_open`;
+/** Vorgabe der Obergrenze; 0 bedeutet unbegrenzt. */
+export const DEFAULT_MAX_OPEN: Record<CappedModule, number> = { fleet: 3, rooms: 3 };
+
+/** Obergrenze offener Buchungen je Person für einen Bereich; 0 = unbegrenzt. */
+export async function maxOpenBookings(db: DbClient, m: CappedModule): Promise<number> {
+  const raw = (await db.query<{ value: string }>('SELECT value FROM portal_settings WHERE key = $1', [maxOpenKey(m)])).rows[0]?.value;
+  const n = raw === undefined ? DEFAULT_MAX_OPEN[m] : Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : DEFAULT_MAX_OPEN[m];
+}
+
 export interface AreaSettings {
   /** gilt für alle; aus schlägt die Rollen */
   enabled: boolean;
@@ -185,6 +198,34 @@ export async function notifyModule(db: DbClient, module: ModuleId, n: { to: (str
 
 /** SQL-Bedingung: Meldung n gehört zu keinem Bereich, den die Person nicht sieht; $n = hiddenModules(). */
 export const notificationVisible = (n: number) => `(n.module IS NULL OR n.module <> ALL($${n}::text[]))`;
+
+/**
+ * Meldungsarten, die nur Verwaltende etwas angehen: Sie zeigen fremde Buchungen (wer wann welches Fahrzeug bzw.
+ * welchen Raum/Termin möchte). Wird eine Verwalterrolle entzogen, dürfen die bereits erhaltenen Meldungen dieser
+ * Art nicht in der Glocke stehen bleiben.
+ */
+export const MANAGER_NOTIFICATION_KINDS = ['fleet_request', 'fleet_withdrawn', 'rooms_request', 'appointment_booked'] as const;
+
+/**
+ * SQL-Bedingung: Eine Verwalter-Meldung ist nur sichtbar, solange die Person den Bereich gerade verwaltet (bei
+ * Terminen auch als eingetragene Servicekraft). Dadurch verschwinden alte Meldungen, sobald die Verwalterrolle
+ * entzogen ist – die eigenen Buchungs-Meldungen (andere Arten) bleiben erhalten. Parameter: kinds, managed, staff.
+ */
+export const managerKindVisible = (kinds: number, managed: number, staff: number) =>
+  `(n.kind <> ALL($${kinds}::text[]) OR n.module = ANY($${managed}::text[]) OR (n.module = 'appointments' AND $${staff}::boolean))`;
+
+export interface NotificationScope { hidden: ModuleId[]; managed: ModuleId[]; apptStaff: boolean }
+
+/** Sichtbarkeits-Umfang für die Glocke in einem Rutsch: ausgeblendete und verwaltete Bereiche sowie Termin-Servicekraft. */
+export async function notificationScope(db: DbClient, user: AuthUser): Promise<NotificationScope> {
+  const levels = await moduleLevels(db, user);
+  const apptStaff = ((await db.query('SELECT 1 FROM appointment_staff WHERE sub = $1', [user.sub])).rowCount ?? 0) > 0;
+  return {
+    hidden: MODULES.filter((m) => levels[m] === 'off'),
+    managed: MODULES.filter((m) => levels[m] === 'manage'),
+    apptStaff,
+  };
+}
 
 /** SQL-Bedingung für Auswertungen: Protokolleinträge dieser Bereiche nicht mitzählen (das Audit-Log selbst bleibt vollständig); $n = hiddenModules(). */
 export const auditActionVisible = (n: number) => `split_part(audit_log.action, '.', 1) <> ALL($${n}::text[])`;

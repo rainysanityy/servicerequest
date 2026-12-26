@@ -343,7 +343,11 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
 
   // ------------------------------------------------ Zugangsdaten (Passwort, Zwei-Faktor)
   // UHD und Administration. Das UHD darf nur Konten mit Rolle "Mitarbeitende" zurücksetzen – sonst
-  // könnte es über das Passwort eines Admin-/UHD-Kontos Rechte erlangen (Rechteausweitung).
+  // könnte es über das Passwort eines privilegierten Kontos Rechte erlangen (Rechteausweitung).
+  // "Privilegiert" ist nicht nur ein Portal-Admin/-UHD, sondern auch ein Konto, das im gemeinsamen
+  // Keycloak-Realm einer Werkbank-Gruppe angehört (dort Admin/UHD) oder die Rolle admin/first-level
+  // direkt zugewiesen bekommen hat. Buchungsverwalter (Fahrzeug/Raum/Termin) sind davon nicht betroffen:
+  // sie sind reine Mitarbeitende, die Verwalterrolle liegt in der Portal-Datenbank, nicht in Keycloak.
   const support = requireRole(pool, 'first-level', 'admin');
   const guardTarget = async (req: FastifyRequest, id: string) => {
     const k = need();
@@ -351,11 +355,14 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const target = await k.getUser(id);
     const [admins, uhd] = await Promise.all([k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level'])]);
     const role = roleFromGroups(id, admins, uhd);
-    if (!me.roles.includes('admin') && role !== 'user') {
-      await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_privileged', targetRole: role } });
-      throw new HttpError(403, 'Konten von UHD und Administration setzt nur die Administration zurück', 'forbidden');
+    // Für den UHD zusätzlich prüfen, ob das Konto anderswo (Werkbank, direkte Realm-Rolle) privilegiert ist.
+    const elevated = role !== 'user' ? { privileged: true, reason: `portalRole:${role}` } : await k.elevatedElsewhere(id);
+    const privileged = elevated.privileged;
+    if (!me.roles.includes('admin') && privileged) {
+      await writeAudit(pool, req, { action: 'authz.denied', entityType: 'user', entityId: target.username, outcome: 'denied', details: { reason: 'uhd_target_privileged', targetRole: role, elevated: elevated.reason } });
+      throw new HttpError(403, 'Konten mit erweiterten Rechten (Administration, UHD oder Werkbank) setzt nur die Administration zurück', 'forbidden');
     }
-    return { k, me, target, role };
+    return { k, me, target, role, privileged };
   };
 
   app.get('/api/support/users', { preHandler: support }, async (req) => {
@@ -403,10 +410,10 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
     const { id } = IdParam.parse(req.params);
     const body = ResetBody.parse(req.body);
     if (id === mustUser(req).sub) throw new HttpError(422, 'Die eigene Zwei-Faktor-App setzt eine andere berechtigte Person zurück', 'self_reset');
-    const { k, target, role } = await guardTarget(req, id);
+    const { k, target, privileged } = await guardTarget(req, id);
     const removed = await k.removeOtp(id);
-    // UHD/Admin: Neueinrichtung beim nächsten Login erzwingen (unabhängig vom Login-Flow)
-    if (role !== 'user') await k.requireOtpSetup(id);
+    // Privilegierte Konten (UHD/Admin/Werkbank): Neueinrichtung beim nächsten Login erzwingen (unabhängig vom Login-Flow)
+    if (privileged) await k.requireOtpSetup(id);
     if (removed > 0) await k.logout(id);
     await writeAudit(pool, req, {
       action: 'user.otp_reset', entityType: 'user', entityId: target.username,

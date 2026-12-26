@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { mustUser, requireRole } from '../auth.js';
-import { hiddenModules, notificationVisible } from '../modules.js';
+import { MANAGER_NOTIFICATION_KINDS, managerKindVisible, notificationScope, notificationVisible } from '../modules.js';
 import { uuid } from '../util.js';
 
 /**
@@ -31,25 +31,30 @@ const DeleteBody = z
 export async function notificationRoutes(app: FastifyInstance, { pool }: { pool: pg.Pool }) {
   const anyRole = requireRole(pool, 'user', 'first-level', 'admin');
 
+  const kinds = [...MANAGER_NOTIFICATION_KINDS];
+  // Glocken-Sichtbarkeit: ausgeblendete Bereiche UND Verwalter-Meldungen nur für aktuell Verwaltende.
+  const gate = (hidden: number, k: number, managed: number, staff: number) =>
+    `${notificationVisible(hidden)} AND ${managerKindVisible(k, managed, staff)}`;
+
   app.get('/api/notifications', { preHandler: anyRole }, async (req) => {
     const user = mustUser(req);
     const q = ListQuery.parse(req.query);
-    const hidden = await hiddenModules(pool, user);
+    const { hidden, managed, apptStaff } = await notificationScope(pool, user);
     const items = await pool.query(
       `SELECT n.id::text AS id, n.ticket_id, n.kind, n.message, n.created_at, n.read_at, n.link,
               t.number, t.title, p.display_name AS actor_name
          FROM notifications n
          LEFT JOIN tickets t ON t.id = n.ticket_id
          LEFT JOIN user_profiles p ON p.sub = n.actor_sub
-        WHERE n.recipient_sub = $1 AND ${notificationVisible(3)}
+        WHERE n.recipient_sub = $1 AND ${gate(3, 4, 5, 6)}
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT $2`,
-      [user.sub, q.limit, hidden],
+      [user.sub, q.limit, hidden, kinds, managed, apptStaff],
     );
     const unread = await pool.query<{ n: number; tickets: string[] | null }>(
       `SELECT count(*)::int AS n, array_agg(DISTINCT ticket_id::text) AS tickets
-         FROM notifications n WHERE recipient_sub = $1 AND read_at IS NULL AND ${notificationVisible(2)}`,
-      [user.sub, hidden],
+         FROM notifications n WHERE recipient_sub = $1 AND read_at IS NULL AND ${gate(2, 3, 4, 5)}`,
+      [user.sub, hidden, kinds, managed, apptStaff],
     );
     return {
       items: items.rows,
@@ -66,7 +71,8 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
     const body = ReadBody.parse(req.body);
     let res: pg.QueryResult;
     if (body.all) {
-      res = await pool.query(`UPDATE notifications n SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL AND ${notificationVisible(2)}`, [user.sub, await hiddenModules(pool, user)]);
+      const { hidden, managed, apptStaff } = await notificationScope(pool, user);
+      res = await pool.query(`UPDATE notifications n SET read_at = now() WHERE recipient_sub = $1 AND read_at IS NULL AND ${gate(2, 3, 4, 5)}`, [user.sub, hidden, kinds, managed, apptStaff]);
     } else if (body.ticketId) {
       res = await pool.query(
         'UPDATE notifications SET read_at = now() WHERE recipient_sub = $1 AND ticket_id = $2 AND read_at IS NULL',
@@ -88,9 +94,13 @@ export async function notificationRoutes(app: FastifyInstance, { pool }: { pool:
   }, async (req) => {
     const user = mustUser(req);
     const body = DeleteBody.parse(req.body);
-    const res = body.all
-      ? await pool.query(`DELETE FROM notifications n WHERE recipient_sub = $1 AND ${notificationVisible(2)}`, [user.sub, await hiddenModules(pool, user)])
-      : await pool.query('DELETE FROM notifications WHERE recipient_sub = $1 AND id = ANY($2::bigint[])', [user.sub, body.ids]);
+    let res: pg.QueryResult;
+    if (body.all) {
+      const { hidden, managed, apptStaff } = await notificationScope(pool, user);
+      res = await pool.query(`DELETE FROM notifications n WHERE recipient_sub = $1 AND ${gate(2, 3, 4, 5)}`, [user.sub, hidden, kinds, managed, apptStaff]);
+    } else {
+      res = await pool.query('DELETE FROM notifications WHERE recipient_sub = $1 AND id = ANY($2::bigint[])', [user.sub, body.ids]);
+    }
     return { deleted: res.rowCount ?? 0 };
   });
 }
