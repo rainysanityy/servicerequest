@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { Icon } from '../components/Icon';
 import { ErrorBanner, ListSkeleton, useApi } from '../components/ui';
 import { fmtDateTime } from '../util/format';
+import { heapSummary, type HeapState } from '../util/heapHardening';
 
 /* Sicherheits-Audit: Live-Prüfungen des Portals und der stündliche Bericht des Servers. Nur lesend. */
 
@@ -21,6 +22,50 @@ const META: Record<Status, { label: string; tone: string; icon: string; order: n
   ok: { label: 'in Ordnung', tone: 'tone-success', icon: 'check', order: 2 },
   info: { label: 'Information', tone: 'tone-neutral', icon: 'info', order: 3 },
 };
+
+const HEAP: Record<HeapState, { label: string; tone: string }> = {
+  aktiv: { label: 'aktiv', tone: 'tone-success' },
+  teilweise: { label: 'teilweise aktiv', tone: 'tone-warning' },
+  fehlt: { label: 'nicht aktiv', tone: 'tone-error' },
+  unvollstaendig: { label: 'Backend aktiv, Server nicht geprüft', tone: 'tone-warning' },
+  unbekannt: { label: 'nicht prüfbar', tone: 'tone-warning' },
+};
+
+/** Heap-Härtung auf einen Blick, wie in der Admin-Werkbank */
+function HeapPanel({ checks }: { checks: Check[] }) {
+  const heap = heapSummary(checks);
+  if (!heap) return null;
+  return (
+    <section className="card stack heap-panel" aria-label="Heap-Härtung">
+      <div className="row between wrap">
+        <h3 className="title-l">Heap-Härtung (GrapheneOS hardened_malloc)</h3>
+        <span className={`chip ${HEAP[heap.state].tone}`}>
+          {HEAP[heap.state].label}{heap.total > 1 ? ` · ${heap.ok} von ${heap.total}` : ''}{heap.version ? ` · Version ${heap.version}` : ''}
+        </span>
+      </div>
+      <p className="body-m muted">
+        Ersetzt den Speicher-Allokator der Dienste: Speicherfehler wie Use-after-free, Double-free und Heap-Überläufe beenden den Dienst sofort, statt ausnutzbar zu sein.
+        Geprüft wird, ob die Bibliothek im laufenden Prozess geladen ist.
+      </p>
+      {heap.parts.length ? (
+        <ul className="heap-parts" aria-label="Geprüfte Dienste">
+          {heap.parts.map((p) => (
+            <li key={p.name} className={`chip ${META[p.status].tone}`} title={p.detail}>
+              <Icon name={META[p.status].icon} size={16} />{p.name}{p.status === 'ok' ? '' : p.status === 'fail' ? ': nicht aktiv' : p.status === 'warn' ? ': nicht prüfbar' : ': ausgenommen'}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {heap.hostOff ? <p className="body-s muted">Für die Dienste des Servers bewusst abgeschaltet (<span className="mono">HARDENED_MALLOC=no</span>).</p> : null}
+      {!heap.hostChecked ? (
+        <p className="body-s muted">
+          Serverdienste und übrige Container fehlen, weil kein Server-Bericht mit dieser Prüfung vorliegt. Einrichten oder aktualisieren:{' '}
+          <span className="mono">sudo /srv/srp/app/fedora-hardening/scripts/install-security-report.sh</span>
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 export function SecurityAdmin() {
   const audit = useApi(() => api.get<Audit>('/api/admin/security-audit'), []);
@@ -74,6 +119,8 @@ export function SecurityAdmin() {
           <div><strong>{s.fail} Abweichung(en).</strong> Die Hinweise unter den Prüfungen zeigen, was zu tun ist. Die Prüfung ändert selbst nichts.</div>
         </div>
       ) : null}
+
+      {audit.data ? <HeapPanel checks={audit.data.checks} /> : null}
 
       {audit.loading && !audit.data ? <ListSkeleton rows={6} /> : <div className="audit-groups">{groups.map(([cat, list]) => (
         <section key={cat} className="card stack" aria-label={cat}>

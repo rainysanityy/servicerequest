@@ -567,6 +567,8 @@ dialog.dialog:has(.schema-editor) { max-width: min(1200px, 96vw); }
 .audit-item:first-child { border-top: 0; }
 .audit-item .chip { padding: 4px 6px; }
 .audit-item > div { min-width: 0; overflow-wrap: anywhere; }
+.heap-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.heap-panel .chip { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 /* Druckansicht (z. B. Sicherheits-Audit als Nachweis): nur Inhalt, keine Bedienelemente.
    Grid/Flex-Container werden zu Blöcken – Firefox bricht Grid-/Flex-Inhalte sonst nicht sauber
    über Seiten um und schneidet Text an der Seitengrenze ab. */
