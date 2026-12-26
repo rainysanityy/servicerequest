@@ -5,7 +5,7 @@ import type { Category } from '../api/types';
 import { Icon } from '../components/Icon';
 import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, Skeleton, useApi } from '../components/ui';
-import { CATEGORY_HUE, CATEGORY_TONE } from '../util/format';
+import { CATEGORY_TONE } from '../util/format';
 import { BOOKINGS } from '../util/modules';
 
 const matches = (q: string, text: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => text.toLowerCase().includes(t));
@@ -60,13 +60,13 @@ export default function Catalog() {
         <>
           {bookings.length ? (
             <Section title={BOOKINGS.name} heading={!categoryId}>
-              {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={a.tone} hue={a.hue} name={a.title} desc={a.desc} />)}
+              {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={a.tone} name={a.title} desc={a.desc} />)}
             </Section>
           ) : null}
           {categories.length ? (
             <Section title="IT-Anfragen" heading={bookings.length > 0}>
               {categories.flatMap((c) => c.items.map((i) => (
-                <Tile key={i.id} to={`/anfrage/${i.id}`} icon={c.icon} tone={CATEGORY_TONE[c.id] ?? 'tone-primary'} hue={CATEGORY_HUE[c.id]} name={i.name} desc={i.description}>
+                <Tile key={i.id} to={`/anfrage/${i.id}`} icon={c.icon} tone={CATEGORY_TONE[c.id] ?? 'tone-primary'} name={i.name} desc={i.description}>
                   {i.requires_approval ? <span className="cat-tile-appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
                 </Tile>
               )))}
@@ -87,11 +87,11 @@ function Section({ title, heading, children }: { title: string; heading: boolean
   );
 }
 
-function Tile({ to, icon, tone, hue, name, desc, children }: { to: string; icon: string; tone: string; hue?: string; name: string; desc: string; children?: ReactNode }) {
+function Tile({ to, icon, tone, name, desc, children }: { to: string; icon: string; tone: string; name: string; desc: string; children?: ReactNode }) {
   return (
     <li>
       <Link to={to} className="card cat-tile">
-        <span className={`tile-icon ${tone}`} data-hue={hue}><Icon name={icon} size={20} /></span>
+        <span className={`tile-icon ${tone}`}><Icon name={icon} size={20} /></span>
         <span className="cat-tile-text">
           <span className="cat-tile-name">{name}</span>
           <span className="cat-tile-desc">{desc}</span>

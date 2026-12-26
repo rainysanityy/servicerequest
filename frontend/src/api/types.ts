@@ -14,7 +14,7 @@ export interface Me {
 /** Buchungsbereiche */
 export type ModuleId = 'fleet' | 'rooms' | 'appointments';
 /** Alles, was die Administration je Rolle ein- und ausschaltet */
-export type AreaId = ModuleId | 'links' | 'stats' | 'assistant' | 'feedback' | 'design';
+export type AreaId = ModuleId | 'links' | 'stats' | 'assistant' | 'feedback';
 /** ausgeschaltet, benutzen oder verwalten bzw. bearbeiten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste, manager = hat die Verwalterrolle des Bereichs */

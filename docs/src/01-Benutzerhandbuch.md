@@ -16,7 +16,7 @@ Dieses Handbuch richtet sich an alle Mitarbeitenden. Es folgt dem Aufbau des Por
 | Kapitel | Inhalt |
 |---|---|
 | *Anmeldung und Konto* | Anmelden, registrieren, Passwort und zweiter Faktor, abmelden |
-| *Die Oberfläche im Überblick* | Seitenleiste, Kopfzeile, Startseite, Benachrichtigungen, Darstellung und Design |
+| *Die Oberfläche im Überblick* | Seitenleiste, Kopfzeile, Startseite, Benachrichtigungen, Darstellung |
 | *Hilfe-Assistent* | Anleitungen finden und den Stand einer Anfrage abfragen |
 | *Eine Anfrage erstellen* | Katalog, Formulare, Freigabe und Gruppenanträge |
 | *Tickets verfolgen* | Meine Tickets, Rückfragen beantworten, erneut öffnen, bewerten |
@@ -107,7 +107,7 @@ Klicken Sie oben rechts auf den Kreis mit Ihren **Initialen**. Das Kontomenü ze
 | Eintrag | Zweck |
 |---|---|
 | **Darstellung** | Hell, Dunkel oder System (siehe *Heller und dunkler Modus*) |
-| **Design** | Standard oder Apple, falls für Ihre Rolle freigegeben (siehe *Design Apple*) |
+| **Blur-Effekt** | Schalter für die durchscheinenden Flächen (siehe *Blur-Effekt*) |
 | **Freigaben & Vertretung** | Für Abteilungsleitungen (siehe *Freigaben erteilen*) |
 | **Konto & Sicherheit (Keycloak)** | Passwort ändern, zweiten Faktor verwalten, aktive Sitzungen einsehen |
 | **Abmelden** | Beendet die Sitzung im Portal und bei Keycloak |
@@ -180,11 +180,12 @@ Das Portal hat einen **hellen** und einen **dunklen** Modus und kann der **Syste
 Im Modus **System** folgt das Portal Ihrem Betriebssystem, etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-## Design Apple
+## Blur-Effekt
 
-Neben *Standard* gibt es das Design **Apple** mit schwebender Seitenleiste, weißen Karten auf leichtem Farbverlauf und farbigen Symbolen. Sie wechseln im Kontomenü unter **Design**. Inhalte und Funktionen bleiben gleich, *Hell*, *Dunkel* und *System* gelten für beide Designs. Auf der Startseite stehen die Kategorien dann als große Symbole oben und *Häufig gebraucht* als eigene Liste. Die Bilder in diesem Handbuch zeigen das Design Standard.
+Karten, Seitenleiste, Kopfzeile, Menüs und Fenster sind leicht durchscheinend. Was dahinter liegt, erscheint weichgezeichnet. Stört Sie das oder reagiert das Portal auf Ihrem Rechner träge, schalten Sie den **Blur-Effekt** im Kontomenü aus. Alle Flächen sind dann einfarbig, sonst ändert sich nichts.
 
-Ihre Wahl wird in Ihrem Browser gespeichert. Fehlt die Auswahl **Design**, hat die Administration sie für Ihre Rolle nicht freigegeben, und es gilt *Standard*. Die Anmeldeseite erscheint immer im Design Standard.
+* Ihre Wahl wird in Ihrem Browser gespeichert.
+* Ist in Ihrem Betriebssystem *Transparenz reduzieren* eingestellt, ist der Effekt von Anfang an aus.
 
 ## Barrierefreiheit
 

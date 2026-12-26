@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { ModuleStates, NavId } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
-import { useTheme, type Look, type ThemeMode } from '../theme/ThemeProvider';
+import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { NAV } from '../util/modules';
 import { ExpressiveShape, Icon } from './Icon';
@@ -16,7 +16,7 @@ import { EasterEgg } from './EasterEgg';
 import { ModulesProvider, useAreas, useModules } from './Modules';
 import { NotificationBell, NotificationsProvider, useNotifications } from './Notifications';
 
-interface NavEntry { to: string; label: string; short?: string; icon: string; end?: boolean; badge?: number }
+interface NavEntry { to: string; label: string; icon: string; end?: boolean; badge?: number }
 
 /** Punkte der Seitenleiste; hidden = von der Administration ausgeblendet, diese stehen im Kontomenü */
 function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
@@ -38,7 +38,7 @@ function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
   const items: NavEntry[] = [], hidden: NavEntry[] = [];
   const add = (id: NavId, badge?: number) => {
     const n = NAV.find((x) => x.id === id)!;
-    (navHidden(id) ? hidden : items).push({ to: n.to!, label: n.title, short: n.short, icon: n.icon, end: n.to === '/', badge });
+    (navHidden(id) ? hidden : items).push({ to: n.to!, label: n.title, icon: n.icon, end: n.to === '/', badge });
   };
   add('start');
   add('catalog');
@@ -55,14 +55,14 @@ function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
   return { items, hidden };
 }
 
-function NavItems({ items, short }: { items: NavEntry[]; short?: boolean }) {
+function NavItems({ items }: { items: NavEntry[] }) {
   return (
     <>
       {items.map((i) => (
         // NavLink setzt aria-current="page" automatisch
         <NavLink key={i.to} to={i.to} end={i.end} className="nav-item">
           <span className="indicator"><Icon name={i.icon} />{i.badge ? <span className="nav-badge" aria-label={`${i.badge} offen`}>{i.badge}</span> : null}</span>
-          <span>{(short && i.short) || i.label}</span>
+          <span>{i.label}</span>
         </NavLink>
       ))}
     </>
@@ -75,7 +75,6 @@ function NavItems({ items, short }: { items: NavEntry[]; short?: boolean }) {
  */
 function MobileNav({ items, path }: { items: NavEntry[]; path: string }) {
   const ref = useRef<HTMLElement>(null);
-  const { look } = useTheme();
   const [more, setMore] = useState<'none' | 'left' | 'right' | 'both'>('none');
   const measure = useCallback(() => {
     const el = ref.current;
@@ -95,12 +94,11 @@ function MobileNav({ items, path }: { items: NavEntry[]; path: string }) {
   }, [measure]);
   return (
     <nav ref={ref} className="nav-bar" data-more={more} onScroll={measure} aria-label="Hauptnavigation (mobil)">
-      <NavItems items={items} short={look === 'apple'} />
+      <NavItems items={items} />
     </nav>
   );
 }
 
-const LOOKS: { value: Look; label: string }[] = [{ value: 'prism', label: 'Standard' }, { value: 'apple', label: 'Apple' }];
 const MODES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'light', label: 'Hell', icon: 'light' },
   { value: 'dark', label: 'Dunkel', icon: 'dark' },
@@ -126,7 +124,7 @@ function UserMenu({ hidden }: { hidden: NavEntry[] }) {
   // Freigaben haben unten im Menü ohnehin einen festen Platz
   const pages = hidden.filter((i) => i.to !== '/freigaben');
   const areas = useAreas();
-  const { mode, setMode, look, setLook } = useTheme();
+  const { mode, setMode, blur, setBlur } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -164,14 +162,10 @@ function UserMenu({ hidden }: { hidden: NavEntry[] }) {
                 </button>
               ))}
             </div>
-            {level('design') !== 'off' ? (
-              <>
-                <div className="label-m muted">Design</div>
-                <div className="segmented" role="group" aria-label="Design">
-                  {LOOKS.map((l) => <button key={l.value} type="button" aria-pressed={look === l.value} onClick={() => setLook(l.value)}>{l.label}</button>)}
-                </div>
-              </>
-            ) : null}
+            <label className="row between blur-switch">
+              <span className="body-m">Blur-Effekt</span>
+              <input type="checkbox" role="switch" className="switch" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
+            </label>
           </div>
           <hr />
           {pages.map((i) => (
@@ -233,9 +227,6 @@ function Shell({ children }: { children: ReactNode }) {
   const { items, hidden } = useNav();
   const { level, navHidden } = useModules();
   const assistant = level('assistant') !== 'off';
-  const { setLookAllowed } = useTheme();
-  const mayChoose = level('design') !== 'off';
-  useEffect(() => setLookAllowed(mayChoose), [mayChoose, setLookAllowed]);
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {

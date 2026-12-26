@@ -13,7 +13,7 @@ vi.mock('../src/auth/keycloak', async () => (await import('./mocks')).keycloakMo
 vi.mock('../src/auth/AuthProvider', async () => ({ ...(await import('./mocks')).authMock, RequireRole: () => null, logout: () => undefined }));
 
 type Levels = Record<ModuleId, ModuleLevel> & Partial<Record<AreaId, ModuleLevel>>;
-const REST = { links: 'use', stats: 'use', assistant: 'use', feedback: 'use', design: 'use' } as const;
+const REST = { links: 'use', stats: 'use', assistant: 'use', feedback: 'use' } as const;
 const states = (l: Levels, hidden: ModuleId[] = [], named: ModuleId[] = []) =>
   Object.fromEntries(Object.entries({ ...REST, ...l }).map(([m, level]) => [m, { level, sidebar: level !== 'off' && !hidden.includes(m as ModuleId), manager: named.includes(m as ModuleId) }])) as unknown as ModuleStates;
 const signIn = (l: Levels, ...roles: Role[]) => { auth.me = { ...testUser, roles: ['user', ...roles], modules: states(l) }; };
@@ -111,7 +111,7 @@ describe('Admin → Bereiche je Rolle', () => {
   const server = () => {
     const on = () => ({ enabled: true, roles: { user: true, 'first-level': true, admin: true } });
     const booking = () => ({ manager: true, managers: [] });
-    const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on(), design: on(), hiddenNav: { user: [], 'first-level': [], admin: [] } };
+    const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on(), hiddenNav: { user: [], 'first-level': [], admin: [] } };
     const areas = (Object.keys(s) as (keyof S)[]).filter((k): k is AreaId => k !== 'hiddenNav');
     const put = (a: AreaId) => ({ body }: { body: unknown }) => {
       const b = body as { role?: Role | 'manager'; on?: boolean };
@@ -191,40 +191,36 @@ describe('Admin → Bereiche je Rolle', () => {
   });
 });
 
-describe('Design wählen', () => {
+describe('Blur-Effekt', () => {
   const none = { fleet: 'off', rooms: 'off', appointments: 'off' } as const;
-  const design = () => document.documentElement.dataset['design'];
-  const openMenu = async () => userEvent.click(await screen.findByRole('button', { name: /^Benutzermenü/ }));
-  afterEach(() => { localStorage.clear(); delete document.documentElement.dataset['design']; });
+  const blur = () => document.documentElement.dataset['blur'];
+  const toggle = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^Benutzermenü/ }));
+    return screen.getByRole('switch', { name: 'Blur-Effekt' });
+  };
+  afterEach(() => localStorage.clear());
 
-  it('wechselt im Kontomenü und bleibt nach dem Neuladen', async () => {
+  it('ist eingeschaltet, lässt sich im Kontomenü ausschalten und bleibt nach dem Neuladen aus', async () => {
     signIn(none);
     mockApi({});
     const first = open('/gibt-es-nicht');
-    await openMenu();
-    const group = within(screen.getByRole('group', { name: 'Design' }));
-    expect(group.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
-    expect(design()).toBeUndefined();
-    await userEvent.click(group.getByRole('button', { name: 'Apple' }));
-    expect(design()).toBe('apple');
+    const sw = await toggle();
+    expect(sw).toBeChecked();
+    expect(blur()).toBe('on');
+    await userEvent.click(sw);
+    expect(blur()).toBeUndefined();
     first.unmount();
-    delete document.documentElement.dataset['design'];
     open('/gibt-es-nicht');
-    await waitFor(() => expect(design()).toBe('apple'));
+    expect(await toggle()).not.toBeChecked();
+    expect(blur()).toBeUndefined();
   });
 
-  it('ohne Freigabe: keine Auswahl und Standard, die frühere Wahl gilt nach der Freigabe wieder', async () => {
-    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'light', look: 'apple', wanted: 'apple', v: 5 }));
-    signIn({ ...none, design: 'off' });
-    mockApi({});
-    const first = open('/gibt-es-nicht');
-    await openMenu();
-    expect(screen.getByRole('group', { name: 'Farbmodus' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Design' })).not.toBeInTheDocument();
-    expect(design()).toBeUndefined();
-    first.unmount();
+  it('übernimmt den Farbmodus aus dem Eintrag des entfallenen Designs Apple', async () => {
+    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'dark', look: 'apple', wanted: 'apple', v: 5 }));
     signIn(none);
+    mockApi({});
     open('/gibt-es-nicht');
-    await waitFor(() => expect(design()).toBe('apple'));
+    await waitFor(() => expect(document.documentElement.dataset).toMatchObject({ theme: 'dark', look: 'prism' }));
+    expect(document.documentElement.dataset['design']).toBeUndefined();
   });
 });
