@@ -239,12 +239,7 @@
   --o1: #3f3ab8; --o2: #6366f1; --o3: #9aa5fb; --o4: #d5dcfe;
   --viz-good: #22c55e; --viz-warning: #f59e0b; --viz-critical: #f87171;
 }
-:root[data-look='prism'] .viz-hbar { border-radius: 4px; }
-:root[data-look='prism'] .viz-seg { gap: 2px; }
-:root[data-look='prism'] .viz-seg-part { border-radius: 4px; }
-:root[data-look='prism'] .viz-heat-cell { border-radius: 4px; }
 :root[data-look='prism'] .viz-head .title-m { font-size: 15px; }
-:root[data-look='prism'] .viz-stat > :first-child { color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
 
 /* Startseite: Aufgaben und Schnellzugriff */
 :root[data-look='prism'] .todo-card { background: color-mix(in srgb, var(--md-sys-color-primary) 6%, var(--prism-card)); box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary); }
@@ -258,11 +253,7 @@
 
 /* Statistik: Kennzahlen und Karten wie im übrigen Design */
 :root[data-look='prism'] .viz { border-radius: 18px; }
-:root[data-look='prism'] .viz-stat { padding: 16px 18px; gap: 6px; }
-:root[data-look='prism'] .viz-stat-value { font-size: 30px; line-height: 36px; }
-:root[data-look='prism'] .viz-stat .label-l { font-weight: 500; font-size: 13.5px; }
-:root[data-look='prism'] .viz-head .btn.text { --btn-fg: var(--md-sys-color-on-surface-variant); }
-:root[data-look='prism'] .viz-head-icon { background: var(--md-sys-color-surface-container-low); box-shadow: inset 0 0 0 1px var(--prism-line); }
+:root[data-look='prism'] .viz-stat { padding: 16px 20px 18px; gap: 6px; }
 :root[data-look='prism'] .queue-tile { background: var(--prism-card); border-color: var(--prism-line); }
 :root[data-look='prism'] .queue-tile.active { background: color-mix(in srgb, var(--md-sys-color-primary) 6%, var(--prism-card)); border-color: var(--md-sys-color-primary); }
 
@@ -301,7 +292,7 @@
   }
   :root[data-look='prism'][data-blur='on'] body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--blur-wash); pointer-events: none; }
   :root[data-look='prism'][data-blur='on'] .nav-rail { background: var(--blur-side); }
-  :root[data-look='prism'][data-blur='on'] :is(.card.filled, .quick-help, .segmented, .viz-head-icon, table.data th) { background: color-mix(in srgb, var(--md-sys-color-surface-container-low) 50%, transparent); }
+  :root[data-look='prism'][data-blur='on'] :is(.card.filled, .quick-help, .segmented, table.data th) { background: color-mix(in srgb, var(--md-sys-color-surface-container-low) 50%, transparent); }
   :root[data-look='prism'][data-blur='on'] .segmented button[aria-pressed='true'] { background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 88%, transparent); }
   :root[data-look='prism'][data-blur='on'][data-theme='dark'] .segmented button[aria-pressed='true'] { background: rgb(255 255 255 / .12); }
 
@@ -312,7 +303,9 @@
   :root[data-look='prism'][data-blur='on'] .nav-bar { background: color-mix(in srgb, var(--md-sys-color-surface) 80%, transparent); backdrop-filter: var(--blur-filter); }
 
   /* Menüs, Fenster, Assistent */
-  :root[data-look='prism'][data-blur='on'] :is(.menu-pop, dialog.dialog, .assist-panel, .viz-tip) { background: var(--blur-pane); backdrop-filter: blur(32px) saturate(1.8); }
+  :root[data-look='prism'][data-blur='on'] :is(.menu-pop, dialog.dialog, .assist-panel) { background: var(--blur-pane); backdrop-filter: blur(32px) saturate(1.8); }
+  /* Zahlen über Säulen: fast deckend, sonst schwer lesbar */
+  :root[data-look='prism'][data-blur='on'] .viz-tip { background: var(--blur-strip); color: var(--md-sys-color-on-surface); }
   :root[data-look='prism'][data-blur='on'] dialog.dialog::backdrop { background: rgb(15 15 40 / .22); backdrop-filter: blur(8px); }
   :root[data-look='prism'][data-blur='on'][data-theme='dark'] dialog.dialog::backdrop { background: rgb(0 0 0 / .45); }
   /* Titel- und Knopfzeile bleiben fast deckend: darunter läuft der Text des Fensters durch */

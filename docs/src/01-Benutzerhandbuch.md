@@ -462,7 +462,7 @@ Unter **Statistik** in der Navigation sehen alle Mitarbeitenden **allgemeine Ser
 
 Unter jeder Kennzahl steht in einem Satz, was sie bedeutet; über vielen Grafiken steht die wichtigste Aussage. Die Säule der laufenden Woche ist heller, weil die Woche noch nicht zu Ende ist.
 
-**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über **Tabelle** wird jede Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
+**Bedienung:** Fahren Sie mit der Maus über eine Säule oder einen Balken, um den genauen Wert zu sehen. Über das Symbol **Tabelle** oben rechts in jeder Karte wird die Grafik als Tabelle angezeigt (auch für Bildschirmleser geeignet). Die Diagramme passen sich dem hellen bzw. dunklen Modus an.
 
 ::: info
 Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Personen; Kategorien mit weniger als drei Tickets werden nicht angezeigt.

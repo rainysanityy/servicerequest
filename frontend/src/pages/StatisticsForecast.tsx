@@ -29,8 +29,8 @@ const hh = (h: number) => `${String(h).padStart(2, '0')}`;
 export function ForecastSection() {
   const { data: f, error, loading } = useApi(() => api.get<Forecast>('/api/forecast'), []);
 
-  if (loading && !f) return <><VizSection icon="trending" title="Prognosen" /><Skeleton height={280} radius={28} /></>;
-  if (error || !f) return <><VizSection icon="trending" title="Prognosen" /><ErrorBanner error={error} /></>;
+  if (loading && !f) return <><VizSection icon="trending" tone="c4" title="Prognosen" /><Skeleton height={280} radius={28} /></>;
+  if (error || !f) return <><VizSection icon="trending" tone="c4" title="Prognosen" /><ErrorBanner error={error} /></>;
 
   // Stundenbereich: mindestens 7–18 Uhr, erweitert um Stunden mit Eingang
   const active = f.heatmap.cells.flatMap((r) => r.map((v, h) => (v > 0 ? h : -1))).filter((h) => h >= 0);
@@ -45,7 +45,7 @@ export function ForecastSection() {
 
   return (
     <>
-      <VizSection icon="trending" title="Prognosen"
+      <VizSection icon="trending" tone="c4" title="Prognosen"
         desc={`Schätzung aus früheren Wochen und erledigten Vergleichstickets – zur Orientierung, keine Zusage · Stand ${new Date(f.generatedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`} />
       {!f.enough ? (
         <div className="banner tone-info"><Icon name="info" />
@@ -56,10 +56,10 @@ export function ForecastSection() {
         <div className="viz-stats">
           <StatTile icon="calendar_stats" label="Erwartet heute" value={today ? `${fmtNum(today.expected)}` : '–'} 
             hint={today ? `neue Tickets, ${today.closed ? 'Feier-/Schließtag' : `wahrscheinlich ${today.lo} bis ${today.hi}`} · bisher ${f.todaySoFar} eingegangen` : undefined} />
-          <StatTile icon="calendar" label="Erwartet nächste 7 Tage" value={fmtNum(f.week)} hint="neue Tickets insgesamt" />
+          <StatTile icon="calendar" label="Erwartet nächste 7 Tage" value={fmtNum(f.week)} hint="neue Tickets insgesamt" trend={f.daily.slice(0, 7).map((d) => d.expected)} />
           <StatTile icon="target" label="Genauigkeit der Prognose" value={f.backtest ? `± ${fmtNum(f.backtest.mae)}` : '–'}
             hint={f.backtest ? `Tickets pro Tag Abweichung in den letzten ${f.backtest.days} Tagen; eingegangen sind im Schnitt ${fmtNum(f.backtest.meanActual)} pro Tag` : 'noch kein Rückblick möglich'} />
-          <StatTile icon="alarm" label="Frist gefährdet" value={fmtNum(f.atRisk.length)} hint="offene Tickets, die ihre Frist eher verpassen als einhalten" />
+          <StatTile icon="alarm" tone="c7" label="Frist gefährdet" value={fmtNum(f.atRisk.length)} hint="offene Tickets, die ihre Frist eher verpassen als einhalten" />
         </div>
       )}
       {f.enough ? (
@@ -79,7 +79,7 @@ export function ForecastSection() {
         </div>
       ) : null}
       <div className="viz-grid n2">
-        <ChartCard icon="alarm" title="Gefährdete Fristen" subtitle="offene Tickets, die ihre Frist nach bisheriger Erfahrung verpassen könnten"
+        <ChartCard icon="alarm" tone="c7" title="Gefährdete Fristen" subtitle="offene Tickets, die ihre Frist nach bisheriger Erfahrung verpassen könnten"
           note={f.atRisk.length ? 'Die Prozentzahl ist die geschätzte Wahrscheinlichkeit, dass die Frist verpasst wird.' : undefined}
           table={{ columns: ['Ticket', 'Risiko', 'Frist', 'Fällig'], rows: f.atRisk.map((r) => [`${r.number} ${r.title}`, `${Math.round(r.risk * 100)} %`, r.phase === 'response' ? 'Reaktion' : 'Lösung', new Date(r.dueAt).toLocaleString('de-DE')]) }}>
           {f.atRisk.length ? (
