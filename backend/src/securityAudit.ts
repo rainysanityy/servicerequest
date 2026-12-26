@@ -202,6 +202,13 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
   add({ id: 'cfg.origin', category: APP, title: 'Portal-Adresse', status: /^\d+\.\d+\.\d+\.\d+$/.test(host) ? 'info' : 'ok',
     detail: /^\d+\.\d+\.\d+\.\d+$/.test(host) ? `${o.publicOrigin} – vorläufig über IP, DNS-Namen einrichten` : o.publicOrigin });
   add({ id: 'cfg.node', category: APP, title: 'Laufzeit', status: 'info', detail: `Node.js ${process.version}, ${process.env['NODE_ENV'] ?? 'production'}` });
+  const HEAP = 'hardened_malloc: Portal-Backend';
+  await guard(APP, 'app.heap', HEAP, async () => {
+    const active = await heapHardened();
+    add({ id: 'app.heap', category: APP, title: HEAP, status: active ? 'ok' : 'fail',
+      detail: active ? 'im laufenden Prozess geladen' : 'im laufenden Prozess nicht geladen – es gilt der Heap-Schutz der Standardbibliothek',
+      hint: active ? undefined : 'Image neu bauen: scripts/update.sh (die Alpine-Paketquelle muss dabei erreichbar sein)' });
+  });
 
   // ------------------------------------------------------------------ Server (Bericht des Hosts)
   const hostInfo = { available: false, generatedAt: null as string | null, hostname: null as string | null, stale: false };
@@ -233,6 +240,11 @@ export async function runSecurityAudit(pool: pg.Pool, kc: KeycloakAdmin | null, 
 }
 
 // --------------------------------------------------------------------- Hilfsfunktionen
+/** Ist hardened_malloc in diesem Prozess geladen? LD_PRELOAD allein beweist es nicht: fehlt die Bibliothek, startet der Prozess trotzdem. */
+export async function heapHardened(mapsFile = '/proc/self/maps'): Promise<boolean> {
+  return (await readFile(mapsFile, 'utf8')).includes('libhardened_malloc');
+}
+
 function peerCert(host: string, port: number, servername: string): Promise<tls.DetailedPeerCertificate & { bits?: number; modulus?: string }> {
   return new Promise((resolve, reject) => {
     const s = tls.connect({ host, port, servername, rejectUnauthorized: false, timeout: 5000 }, () => {
