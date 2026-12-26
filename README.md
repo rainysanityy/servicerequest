@@ -198,7 +198,7 @@ danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Ke
 
 ### Produktivbetrieb (AlmaLinux 10, rootless Podman)
 
-> Voraussetzungen: AlmaLinux 10 (Fedora Server ≥ 41 übergangsweise), Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der Unternehmens-PKI,
+> Voraussetzungen: Server mit 4 vCPU, 8 GB RAM, 40 GB System- und 100 GB Datenplatte, AlmaLinux 10 (Fedora Server ≥ 41 übergangsweise), Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der Unternehmens-PKI,
 > `age`-Schlüsselpaar für Backups. Vollständige Abnahme: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 > Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key** –
 > `fedora-hardening/scripts/github-zugang.sh`, Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).

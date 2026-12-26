@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.18"
+version: "1.19"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -97,7 +97,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 
 ## Voraussetzungen
 
-* AlmaLinux 10 (Minimal; Fedora ≥ 41 übergangsweise), 4 vCPU, 8 GB RAM, 60 GB SSD (Daten) – Referenzgröße,
+* AlmaLinux 10 (Minimal; Fedora ≥ 41 übergangsweise), 4 vCPU, 8 GB RAM, 40 GB Systemplatte und 100 GB SSD für Daten (`/srv` und `/home`) – Herleitung unter *Kapazität und Performance*; CPU mindestens x86-64-v3 (vSphere-EVC „Haswell“ oder neuer),
 * DNS-Eintrag `PORTAL_HOSTNAME`, TLS-Zertifikat der Unternehmens-PKI (Server-Auth, SAN = Hostname),
 * interne NTP-Server, personalisierte Admin-Konten mit SSH-Schlüssel (optional ein Admin-Netz als CIDR),
 * Zugriff auf Container-Registries (Docker Hub, quay.io, gcr.io) bzw. interne Registry-Spiegel,
@@ -310,9 +310,28 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 | Keycloak | 2 CPU / 1,5 GB | Heap 70 % des Limits |
 | Backend | 1 CPU / 512 MB | Pool 15 DB-Verbindungen |
 | Portal-DB | 1 CPU / 1 GB | `pg_stat_statements` aktiv |
+| Keycloak-DB | 1 CPU / 512 MB | |
 | Proxy | 1 CPU / 256 MB | |
 | Frontend | 0,5 CPU / 128 MB | statische Dateien |
 | Grafana | 1 CPU / 512 MB | Abfragen max. 30 s |
+| **Summe** | 7,5 CPU / rund 4,4 GB | Obergrenzen, die nie alle gleichzeitig erreicht werden |
+
+### Serverausstattung
+
+| Ressource | Empfehlung | Herleitung |
+|---|---|---|
+| CPU | 4 vCPU | *Schätzung:* Lastspitzen entstehen bei Keycloak (Anmeldungen, Start) und beim Bauen der Images. Keycloak nennt als Richtwert 1 vCPU je 15 Kennwort-Anmeldungen pro Sekunde |
+| RAM | 8 GB | Speicherlimits 4,4 GB (aus `docker-compose.yml`), dazu Betriebssystem, Härtungsdienste, Dateicache und das Bauen der Images bei Updates (*Schätzung* 2–3 GB) |
+| Systemplatte | 40 GB | Journal bis 4 GB (`SystemMaxUse`), auditd-Protokolle, bis 1 GB Puffer für den Log-Server, AlmaLinux und Pakete (*Schätzung*) |
+| Datenplatte (`/srv`, `/home`) | 100 GB | Container-Images und Bau-Zwischenstände 15–20 GB (*Schätzung*), Datenbanken, lokale Sicherungen von 30 Tagen |
+
+* **Tickets brauchen kaum Platz:** *Gemessen* mit den Demo-Daten (2.441 Tickets, 8.184 Audit-Einträge): 7 MB Datenbank und gut 1 MB Sicherung, also rund 3 KB je Ticket.
+* **Dateien der Fahrzeugbuchung bestimmen den Bedarf.** Bilder und PDF liegen in der Datenbank und damit in jeder täglichen Sicherung. Bilder verkleinert der Browser auf 1600 Pixel, PDF sind bis 8 MB erlaubt. Faustregel: Dateimenge × 31 für die Sicherungen. 1 GB Dateien belegt so gut 30 GB, die 100 GB reichen bis etwa 2 GB Dateien. Darüber die Platte vergrößern oder `BACKUP_RETENTION_DAYS` senken und die Sicherungen auf dem zentralen Backup-System länger aufbewahren.
+* **Ohne Fahrzeugbuchung** genügen 60 GB für Daten.
+* **Im Betrieb prüfen:** nach dem Pilotbetrieb `sudo srp-ctl podman stats --no-stream`, `df -h /srv` und `du -sh /srv/backup/srp` mit diesen Werten vergleichen. Auf dem Produktivserver ist noch nichts gemessen.
+
+Die Größen aller Server des Verbunds stehen im Betriebskonzept der Admin-Werkbank, Abschnitt *Kapazität und Performance*.
+
 
 Skalierung: Backend und Frontend sind zustandslos und können horizontal skaliert werden (mit Docker `--scale backend=2`; der Proxy verteilt per Container-DNS; unter Podman/Quadlet als zusätzliche Units). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und ein Keycloak-Cluster empfohlen (außerhalb Release 1.0).
 
@@ -512,3 +531,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.16 | Dezember 2026 | Fahraufträge und Raumbuchung (Migration 030): Bilder und PDF liegen in der Portal-Datenbank und damit in der täglichen Sicherung, deren Größe entsprechend wächst | Service Owner (ausstehend) |
 | 1.17 | Dezember 2026 | Terminbuchung beim UHD (Migration 032), Abruf der Fehlzeiten aus der Admin-Werkbank | Service Owner (ausstehend) |
 | 1.18 | Dezember 2026 | Anmeldelimit je Adresse (Pfadtabelle, Fehlerbild 429), Dienstkonto der Werkbank-Kopplung | Service Owner (ausstehend) |
+| 1.19 | Dezember 2026 | Serverausstattung neu hergeleitet: getrennte System- und Datenplatte, 100 GB für Daten wegen der Dateien der Fahrzeugbuchung in den Sicherungen | Service Owner (ausstehend) |

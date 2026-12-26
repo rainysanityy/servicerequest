@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
-version: "1.7"
+version: "1.8"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -32,6 +32,7 @@ Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Fak
 
 | Was | Beispiel |
 |---|---|
+| Server (VM) mit AlmaLinux 10: 4 vCPU, 8 GB RAM, 40 GB Systemplatte, 100 GB SSD für Daten (`/srv` und `/home`; ohne Fahrzeugbuchung genügen 60 GB); CPU mindestens x86-64-v3 (vSphere-EVC „Haswell“ oder neuer) | Herleitung im Betriebskonzept, *Kapazität und Performance* |
 | DNS-Eintrag (A-Record) auf die IP des Servers | `servicedesk.firma.de` |
 | *optional:* TLS-Zertifikat für diesen Namen – kann auch **später** über die Oberfläche eingespielt werden | `portal.p12` |
 | Firmen-E-Mail-Domain(s) für die Selbstregistrierung | `firma.de` |
