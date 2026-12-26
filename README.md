@@ -38,7 +38,7 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
     <td width="50%"><img src="docs/screenshots/04-formular-onboarding.png" alt="Onboarding"><br><sub><b>Onboarding</b> – Hardware und Berechtigungen in einem Antrag</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/27-formular-berechtigungen.png" alt="Berechtigungen Mail und Fileservice"><br><sub><b>Berechtigungen</b> – Postfach und Laufwerk, Lesen oder Schreiben</sub></td>
+    <td width="50%"><img src="docs/screenshots/27-formular-berechtigungen.png" alt="Antrag Berechtigungen mit der Auswahl Für wen ist die Anfrage"><br><sub><b>Gruppenantrag</b> – für mich, mehrere Personen oder eine ganze Abteilung</sub></td>
     <td width="50%"><img src="docs/screenshots/06-formular-telefonie.png" alt="Telefonie"><br><sub><b>Telefonie</b> – Softphone/Hardphone, Wunschnummer erscheint bedingt</sub></td>
   </tr>
   <tr>
@@ -70,6 +70,10 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
     <td width="50%"><img src="docs/screenshots/35-raeume.png" alt="Räume: Belegung"><br><sub><b>Raumbuchung</b> – Tagesplan, Klick bucht</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/37-fahrzeug-buchen.png" alt="Fahrzeug buchen"><br><sub><b>Fahrzeug buchen</b> – Zeitraum wählen, freie Fahrzeuge stehen oben</sub></td>
+    <td width="50%"><img src="docs/screenshots/38-termin-buchen.png" alt="Termin beim UHD buchen"><br><sub><b>Termin beim UHD</b> – freie Zeiten anklicken</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/screenshots/36-admin-bereiche.png" alt="Admin: Bereiche je Rolle"><br><sub><b>Administration</b> – Bereiche je Rolle ein- und ausschalten</sub></td>
     <td width="50%"><img src="docs/screenshots/05-formular-vm.png" alt="Formular Virtuelle Maschine"><br><sub><b>Virtuelle Maschine</b> – Ressourcen frei wählen</sub></td>
   </tr>
@@ -89,8 +93,16 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
     <td width="50%"><img src="docs/screenshots/13-admin-audit.png" alt="Admin: Audit-Log"><br><sub><b>Audit-Log</b> – Filter und Integritätsprüfung (Hash-Kette)</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/16-admin-benutzer-rollen.png" alt="Admin: Benutzer und Rollen"><br><sub><b>Benutzer & Rollen</b> – Mitarbeitende / UHD / Admin vergeben, sperren</sub></td>
+    <td width="50%"><img src="docs/screenshots/16-admin-benutzer-rollen.png" alt="Admin: Benutzer und Rollen"><br><sub><b>Benutzer & Rollen</b> – Konten je Rolle, darunter die Benutzerliste</sub></td>
     <td width="50%"><img src="docs/screenshots/17-registrierung-dunkel.png" alt="Selbstregistrierung in Keycloak"><br><sub><b>Selbstregistrierung</b> – eigenes Keycloak-Theme, ohne Mailserver</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/40-konten.png" alt="Konten"><br><sub><b>Konten</b> – Abteilungsleitungen freischalten, Zugang zurücksetzen</sub></td>
+    <td width="50%"><img src="docs/screenshots/41-termine-kalender.png" alt="Kalender des UHD"><br><sub><b>Kalender des UHD</b> – Termine der Woche, gesperrte Zeiten</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/39-admin-sicherheit.png" alt="Admin: Sicherheit"><br><sub><b>Sicherheit</b> – Sicherheits-Audit und Heap-Härtung</sub></td>
+    <td width="50%"><img src="docs/screenshots/43-admin-go-live.png" alt="Admin: Go-live"><br><sub><b>Go-live</b> – Checkliste mit automatischen Prüfungen</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/19-login-dunkel.png" alt="Keycloak-Login im Darkmode"><br><sub><b>Anmeldung</b> – Keycloak-Theme <code>itportal</code>, Darkmode</sub></td>
@@ -105,7 +117,7 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
   <sub><b>Mobile Ansicht</b> mit Navigationsleiste unten</sub>
 </p>
 
-<sub>Alle Aufnahmen zeigen erfundene Beispieldaten. Die meisten entstehen über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright, <code>frontend/screenshots/capture.mjs</code>): Der Katalog wird direkt aus den Datenbank-Migrationen gelesen, Keycloak und API werden simuliert. Die Bilder der Buchungen, der Konten und des Admin-Bereichs ab Nummer 34 stammen aus einem Testaufbau mit echtem Backend.</sub>
+<sub>Alle Aufnahmen zeigen erfundene Beispieldaten. Sie zeigen denselben erfundenen Tag (Donnerstag, 14.01.2027) und bis auf die als dunkel benannten den hellen Modus. Die Bilder 01–33 und 44 entstehen über den Workflow <a href=".github/workflows/screenshots.yml">Screenshots</a> (Playwright, <code>frontend/screenshots/capture.mjs</code>): Der Katalog wird direkt aus den Datenbank-Migrationen gelesen, Keycloak und API werden simuliert; <code>ONLY=02,14</code> nimmt einzelne Bilder neu auf. Die Bilder 34–43 und 45 (Buchungen, Konten, Sicherheit, Zugang & Wartung, Go-live) stammen aus einem Testaufbau mit echtem Backend.</sub>
 
 ## Funktionen
 
@@ -277,7 +289,7 @@ Schwachstellen bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
 | [Server-Härtung](fedora-hardening/README.md) | IT-Betrieb |
 | [Go-Live-Checkliste](docs/GO-LIVE.md) | Verfahrensverantwortliche, IT-Betrieb |
 
-Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `./docs/build-docs.sh` (benötigt pandoc, Python mit `playwright`, `pypdf`, `pdfplumber` und Chromium/Chrome).
+Die PDFs werden aus den Markdown-Quellen in [`docs/src/`](docs/src/) erzeugt: `./docs/build-docs.sh` (benötigt pandoc, Python mit `playwright`, `pypdf`, `pdfplumber`, `pillow` und Chromium/Chrome; Bilder werden für das PDF verkleinert, die Originale bleiben unverändert).
 
 ## Repository-Struktur
 

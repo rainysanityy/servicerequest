@@ -459,9 +459,11 @@ Sie können sich außerdem bei der Aufsichtsbehörde beschweren (Art. 77 DSGVO):
 
 Die Pflichtangaben bei der Registrierung und in den Formularen benötigen wir, um Ihr Konto einzurichten und Ihre Anfrage zu bearbeiten. Ohne sie können Sie das Portal nicht nutzen oder die Anfrage nicht absenden. Gesetzlich vorgeschrieben ist die Angabe nicht. Bewertungen und Feedback sind freiwillig.
 
+::: keep
 **10. Änderungen dieser Erklärung**
 
 Ändern wir diese Erklärung inhaltlich, legen wir Ihnen die neue Fassung bei der nächsten Anmeldung zur Bestätigung vor. Die aktuelle Fassung finden Sie jederzeit unten auf der Startseite des Portals und auf der Anmeldeseite.
+:::
 
 # Änderungshistorie
 

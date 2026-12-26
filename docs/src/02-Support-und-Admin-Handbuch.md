@@ -95,7 +95,7 @@ Ein Ticket durchläuft sieben Schritte. Nicht jedes Ticket braucht alle: Rückfr
 
 ![Statusmodell (Standard-Workflow)](img/ticket-lebenszyklus.svg)
 
-![Ticket in der Bearbeitung: Nachrichten links, Bearbeitung und Übersicht rechts](../screenshots/10-support-bearbeitung.png)
+![Ticket in der Bearbeitung: links die Angaben zur Anfrage und die Nachrichten, rechts die Bearbeitung](../screenshots/10-support-bearbeitung.png)
 
 ### 1. Sichten und annehmen
 
@@ -309,6 +309,8 @@ Fahrzeuge, Räume und Termine haben eigene Verwalterrollen. Sie werden zusätzli
 
 Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administration. Die Rolle UHD allein genügt nicht.
 
+![Fahrzeugbuchung für die KFZ-Stelle: Übersicht mit überfälliger Rückgabe, offenen Anfragen und Kennzahlen](../screenshots/45-fahrzeuge-uebersicht.png)
+
 | Seite | Zweck |
 |---|---|
 | **Übersicht** | Überfällige Rückgaben, offene Anfragen, wer gerade welches Fahrzeug hat, Prüftermine (HU, UVV) der nächsten 30 Tage |
@@ -318,7 +320,7 @@ Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administr
 | **Schäden** | Melden, mit Fotos belegen, bis zur Reparatur verfolgen |
 | **Sperren** | Fahrzeug für einen Zeitraum oder bis auf Weiteres sperren |
 
-![Fahrzeugbuchung für die KFZ-Stelle: Belegung je Fahrzeug](../screenshots/34-fahrzeuge-belegung.png)
+![Seite Belegung: Fahrten und Sperren je Fahrzeug über zwei Wochen](../screenshots/34-fahrzeuge-belegung.png)
 
 Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → *Unterwegs* → *Zurück*.
 
@@ -354,7 +356,7 @@ Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dü
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
 
-![Kalender des UHD mit den Terminen der Woche](../screenshots/41-termine-kalender.png)
+![Kalender des UHD: Termine der Woche, gesperrte Zeit und Besetzung je Tag](../screenshots/41-termine-kalender.png)
 
 **Einstellungen** (nur Administration, *Terminbuchung → Einstellungen*): Dauer, Termine gleichzeitig, Vorlauf, Tage im Voraus, offene Termine je Person, Ort, Hinweis und wer Termine übernimmt (ohne Auswahl alle UHD-Konten).
 
@@ -547,7 +549,7 @@ Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhan
 
 ## Katalog & Formulare
 
-![Katalog & Formulare: Kategorien und Katalogeinträge](../screenshots/11-admin-katalog.png)
+![Katalog & Formulare: Tabelle der Katalogeinträge mit Vorschau, Kopieren, Bearbeiten und Löschen](../screenshots/11-admin-katalog.png)
 
 ### Kategorien
 
@@ -722,13 +724,15 @@ Der runde Knopf unten rechts, das **Suchfeld** in der Kopfzeile (am Handy die Lu
 
 Unter *Admin → Benutzer & Rollen* verwalten Sie alle Konten des Realms `itportal` direkt im Portal.
 
-![Benutzer & Rollen: Konten suchen, Rollen vergeben, sperren](../screenshots/16-admin-benutzer-rollen.png)
+![Benutzer & Rollen: oben die Rollen mit der Zahl ihrer Konten](../screenshots/16-admin-benutzer-rollen.png)
 
-Drei Karten zeigen die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit zugehöriger Keycloak-Gruppe und Anzahl der Mitglieder. Warnungen weisen auf fehlende oder zu viele Administratoren und auf lange inaktive Admin-Konten hin.
+Oben zeigen drei Karten die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit der zugehörigen Keycloak-Gruppe, darunter je eine Karte die Verwalterrollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter*. Die Zahl rechts nennt die Konten mit dieser Rolle; die Karte *Mitarbeitende* zeigt keine Zahl. Warnungen weisen auf fehlende oder zu viele Administratoren und auf lange inaktive Admin-Konten hin. Darunter folgt die Benutzerliste.
 
 ### Konten suchen und filtern
 
 Die Suche findet Name, Benutzername (Personalnummer) oder E-Mail. Filtern lässt sich nach **Rolle** (Mitarbeitende, UHD, Administration) und **Status** (aktiv, gesperrt, inaktiv gesperrt), auch zusammen mit der Suche; dieselben Filter hat die Seite *Konten*.
+
+![Benutzerliste: Suche und Filter, Hinweis auf fehlende Zwei-Faktor-Einrichtung, je Konto Status, Rolle und Aktionen](../screenshots/44-admin-benutzer-liste.png)
 
 | Spalte | Inhalt |
 |---|---|
@@ -825,7 +829,7 @@ Filtern Sie die Liste nach UHD- und Admin-Konten, lassen Sie die Zuordnung von d
 
 ## Bereiche je Rolle
 
-![Bereiche je Rolle: Schalter je Rolle, darunter die Menüpunkte](../screenshots/36-admin-bereiche.png)
+![Bereiche je Rolle: Schalter je Rolle, Verwalter und Höchstzahl offener Buchungen](../screenshots/36-admin-bereiche.png)
 
 Unter *Admin → Bereiche je Rolle* steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
 

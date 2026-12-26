@@ -39,6 +39,8 @@ div.tip p:first-child, div.info p:first-child, div.warning p:first-child { margi
 blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid #D0BCFF; color: #49454F; background: #F7F2FA; border-radius: 0 12px 12px 0; }
 hr { border: none; border-top: 1px solid #E7E0EC; margin: 18px 0; }
 .pagebreak { page-break-after: always; }
+/* Zusammenhalten: Zwischenüberschrift (fett gesetzter Absatz) und ihr Text bleiben auf einer Seite. */
+.keep { page-break-inside: avoid; }
 /* ---- Inhaltsverzeichnis ---- */
 nav.toc { page-break-after: always; }
 nav.toc .toc-title { font-size: 22pt; font-weight: 600; color: #4F378B; margin: 0 0 18px; }

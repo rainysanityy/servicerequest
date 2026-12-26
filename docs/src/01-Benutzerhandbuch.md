@@ -311,8 +311,6 @@ Eine **Wunschnummer kann nicht garantiert werden**. Ist sie vergeben oder techni
 
 *Schreiben* schließt *Lesen* ein. Für mehrere Postfächer oder Laufwerke stellen Sie je eine Anfrage; so bleibt jede Berechtigung einzeln nachvollziehbar.
 
-![Antrag „Berechtigungen Mail & Fileservice“ mit der Auswahl „Für wen ist die Anfrage?“](../screenshots/27-formular-berechtigungen.png)
-
 ::: info
 Nach dem Prinzip der *minimalen Rechte* beantragen Sie nur, was Sie für Ihre Aufgaben brauchen. VPN-Zugänge sind nur von verwalteten dienstlichen Geräten möglich.
 :::
@@ -327,7 +325,9 @@ Braucht ein ganzes Team denselben Zugriff, z. B. die Abteilung Personal Lesezugr
 | **Mehrere Personen** | Eine Liste bestimmter Personen (bis 200) | Je Person **Name** sowie **Personalnummer** und/oder **dienstliche E-Mail** |
 | **Ganze Abteilung** | Alle Mitglieder einer Abteilung oder eines Teams | **Abteilung**, optional ungefähre Anzahl, ob **künftige Mitglieder** den Zugriff automatisch erhalten sollen, Hinweis |
 
-* **Liste einfügen:** Personen lassen sich aus Excel (Spalten Name, Personalnummer, E-Mail) oder aus einer Outlook-Empfängerzeile („Anna Müller <anna.mueller@dienststelle.example>; …“) übernehmen, eine Person pro Zeile.
+![Antrag „Berechtigungen Mail & Fileservice“, unterer Teil mit der Auswahl „Für wen ist die Anfrage?“](../screenshots/27-formular-berechtigungen.png){width=85%}
+
+* **Liste einfügen:** Personen lassen sich aus Excel (Spalten Name, Personalnummer, E-Mail) oder aus einer Outlook-Empfängerzeile (`Anna Müller <anna.mueller@dienststelle.example>; …`) übernehmen, eine Person pro Zeile.
 * Die **Freigabe** durch Ihre Abteilungsleitung gilt für alle eingetragenen Personen; sie sieht die vollständige Liste.
 * Der Service Desk hakt jede Person einzeln ab. Im Ticket sehen Sie den Fortschritt („12 von 25 umgesetzt“) und erhalten eine Benachrichtigung, sobald alles umgesetzt ist.
 * Eingetragene Personen mit Portal-Konto (gleiche E-Mail-Adresse) werden benachrichtigt und finden die Anfrage unter **Meine Tickets → Für mich beantragt**. Sie sehen dort nur den Stand und ihren eigenen Eintrag, nicht die Angaben der anderen.
