@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.19"
+version: "1.20"
 date: "Dezember 2026"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -20,7 +20,7 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 | Im Geltungsbereich | Nicht im Geltungsbereich |
 |---|---|
 | Portal-Anwendung (Frontend, Backend-API), Datenbank, Reverse Proxy | Endgeräte der Nutzenden (eigenes Client-Konzept) |
-| Keycloak-Instanz für den Realm `itportal` inkl. Datenbank | Unternehmensverzeichnis (AD/LDAP) als ggf. angebundene Quelle |
+| Keycloak-Instanz für den Realm `itportal` inkl. Datenbank | Zentrales Verzeichnis der Organisation (AD/LDAP), falls angebunden |
 | AlmaLinux-10-Server (Host), Container-Laufzeit (rootless Podman, Quadlet) | Netzinfrastruktur außerhalb des Servers (Router, Core-Firewall) |
 | Backups, Protokollierung, Betriebsprozesse des Portals | Nachgelagerte Fachsysteme (Inventar, Lizenz, IAM-Provisionierung) |
 
@@ -48,7 +48,7 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | ID | Zielobjekt | Beschreibung |
 |---|---|---|
 | A1 | Geschäftsprozess *IT-Anfragemanagement* | Beantragung, Freigabe, Bearbeitung von IT-Leistungen |
-| A2 | Informationen | Ticketinhalte, Formularangaben (inkl. Kostenstellen, Berechtigungsanträge), Kommentare, Benutzerprofile, Audit-Log |
+| A2 | Informationen | Ticketinhalte, Formularangaben (inkl. Kostenstellen, Berechtigungsanträge), Nachrichten, Buchungen (Fahraufträge, Räume, Termine), Benutzerprofile, Audit-Log |
 | S1 | Frontend (SPA) | React-Anwendung, ausgeliefert durch nginx (UID 101) |
 | S2 | Backend-API | Node.js/Fastify, distroless, UID 65532 |
 | S3 | Portal-Datenbank | PostgreSQL 17, getrennte Rollen `portal_migrator` / `portal_app` |
@@ -56,7 +56,7 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | S5 | Reverse Proxy | nginx-unprivileged, TLS-Terminierung, Security-Header |
 | S6 | Grafana | Grafana OSS 13 (UID 472) unter `/grafana/`, Anmeldung über Keycloak (Client `grafana`), liest nur anonymisierte Sichten mit eigener DB-Rolle `portal_grafana` |
 | H1 | Server | AlmaLinux 10, SELinux enforcing, firewalld, auditd |
-| N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Podman) und Server-LAN |
+| N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Podman), bei eingeschalteter Kopplung zusätzlich `werkbank-egress`, und Server-LAN |
 | B1 | Datensicherung | age-verschlüsselte Dumps, Offline-Schlüssel |
 
 ## Kommunikationsbeziehungen
@@ -92,7 +92,7 @@ Schutzbedarfskategorien nach BSI 200-2: **normal**, **hoch**, **sehr hoch**.
 | H1 Server | hoch | hoch | normal | Kumulationseffekt aller Dienste |
 | B1 Backups | hoch | hoch | normal | Enthalten vollständige Datenbestände |
 
-**Ergebnis:** Für Integrität von Keycloak und Audit-Log besteht **sehr hoher** Schutzbedarf; daher wird ergänzend eine Risikoanalyse (Kap. 5) durchgeführt. Für die übrigen Objekte genügt die Standard-Absicherung, die durch die Maßnahmen in Kap. 6 übererfüllt wird.
+**Ergebnis:** Für Integrität von Keycloak und Audit-Log besteht **sehr hoher** Schutzbedarf; daher wird ergänzend eine Risikoanalyse durchgeführt (*Gefährdungs- und Risikoanalyse*). Für die übrigen Objekte genügt die Standard-Absicherung, die durch die *Technischen Maßnahmen* übererfüllt wird.
 
 # Modellierung nach IT-Grundschutz
 
@@ -110,10 +110,10 @@ Schutzbedarfskategorien nach BSI 200-2: **normal**, **hoch**, **sehr hoch**.
 | APP.3.2 Webserver | S5 | nginx gehärtet, TLS, Rate Limits |
 | APP.4.3 Relationale Datenbanken | S3 | Rollen-Trennung, SCRAM, keine Superuser-Nutzung durch App |
 | SYS.1.1 Allgemeiner Server / SYS.1.3 Server unter Linux | H1 | Härtungsskripte, SELinux, Minimalinstallation |
-| SYS.1.6 Containerisierung | S1–S5 | rootless, non-root, read-only, cap_drop, Netztrennung, Secrets |
+| SYS.1.6 Containerisierung | S1–S6 | rootless, non-root, read-only, cap_drop, Netztrennung, Secrets |
 | NET.3.2 Firewall | H1, N1 | firewalld Default DROP, Port-Forwarding, SSH-Rate-Limit bzw. Admin-Netz |
 | DER.1 Detektion von sicherheitsrelevanten Ereignissen | Gesamt | Log-Weiterleitung an SIEM, Alarmierung |
-| DER.2.1 Behandlung von Sicherheitsvorfällen | Gesamt | Incident-Playbooks (Kap. 8) |
+| DER.2.1 Behandlung von Sicherheitsvorfällen | Gesamt | Playbooks (*Notfall- und Incident-Handling*) |
 | DER.4 Notfallmanagement | Gesamt | Wiederanlauf, Restore, Eskalation (siehe Betriebskonzept) |
 
 # Gefährdungs- und Risikoanalyse
@@ -127,7 +127,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R3 | G 0.23 Unbefugtes Eindringen | Ausnutzung von Broken Access Control (IDOR) | Rollenprüfung je Endpunkt, Eigentümerprüfung, 404 statt 403, Tests | gering |
 | R4 | G 0.28 Software-Schwachstellen | SQL-Injection, XSS, Deserialisierung | Parametrisierte Queries, Zod-Validierung (strict), React-Escaping, CSP ohne `unsafe-inline` | gering |
 | R5 | G 0.20 Informationen/Produkte aus unzuverlässiger Quelle | Kompromittierte npm-Abhängigkeit / Container-Image | Lockfiles + `npm ci --ignore-scripts`, `npm audit`, offizielle Basis-Images, distroless, Image-Scan | mittel |
-| R6 | G 0.40 Verhinderung von Diensten | Request-Flut, Login-Brute-Force | nginx `limit_req`/`limit_conn` (eigenes, strenges Limit für Anmeldung, zweiten Faktor und Registrierung), API-Rate-Limit, Keycloak Brute-Force-Schutz, Ressourcenlimits | gering |
+| R6 | G 0.40 Verhinderung von Diensten | Request-Flut, Login-Brute-Force | nginx `limit_req`/`limit_conn` (eigenes, strenges Limit für Anmeldung, zweiten Faktor und Registrierung), API-Rate-Limit, Keycloak Brute-Force-Schutz, Ressourcenlimits; Obergrenze offener Fahrzeug- und Raumbuchungen je Person | gering |
 | R7 | G 0.22 / G 0.46 Manipulation / Integritätsverlust | Nachträgliche Änderung von Audit-Einträgen | Append-only (Trigger + fehlende Rechte), Hash-Kette, Integritätsprüfung, Log-Export an SIEM | gering |
 | R8 | G 0.15 Abhören | Mitschnitt im Netz | TLS 1.2/1.3, HSTS, interne Netze ohne Außenzugang | gering |
 | R9 | G 0.19 Offenlegung schützenswerter Informationen | Tokens/Passwörter in Logs | Log-Redaction (Authorization/Cookie), keine Query-Strings im Proxy-Log, Hinweis „keine Passwörter“ im UI | gering |
@@ -140,7 +140,8 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R16 | G 0.32 Missbrauch von Berechtigungen | Onboarding bzw. Berechtigungsantrag vergibt zu weitreichende Rechte (Schreiben statt Lesen, zu viele Postfächer/Laufwerke) | Rechte je Postfach/Laufwerk einzeln mit Stufe *Lesen*/*Schreiben* (keine Kopie von Referenzrechten), Freigabe durch Vorgesetzte und Ressourcenverantwortliche, Prüfhinweise im Support-Handbuch, Rezertifizierung | gering |
 | R17 | G 0.19 Offenlegung schützenswerter Informationen | Private Schlüssel werden für Zertifikatsanträge per Ticket übermittelt | Schlüsselerzeugung auf dem Zielsystem, nur CSR, deutliche Warnhinweise im Formular, Support löscht Schlüssel aus Tickets und meldet Vorfall | gering |
 | R18 | G 0.23 Unbefugtes Eindringen | VPN-Zugang für Externe oder administrative Zugänge zu weitreichend | Eigener Katalogeintrag mit Zugangsart, Pflicht-Befristung, Freigabe, nur verwaltete Geräte, MFA | gering |
-| R20 | G 0.36 Identitätsdiebstahl / G 0.30 Unberechtigte Nutzung | Missbrauch der Selbstregistrierung: ohne Mailserver keine E-Mail-Bestätigung – Registrierung mit fremder Firmenadresse oder Massenkonten möglich | Domain-Prüfung im Backend, nur Rolle `user` (kein Zugriff auf fremde Tickets), Rate Limits auf Registrierungsendpunkt, wöchentliche Sichtung neuer Konten, Sperren im Admin-Bereich, Audit; empfohlen mittelfristig: Anbindung an AD/LDAP statt Selbstregistrierung oder Mailserver für Bestätigung | mittel (akzeptiert durch ISB) |
+| R19 | G 0.18 Fehlplanung | VMs in falschem Netzsegment (z. B. DMZ) oder ohne Backup/Monitoring | Pflichtangaben Netzsegment, Verantwortliche/r, Laufzeit; Prüfung durch Betrieb vor Bereitstellung | gering |
+| R20 | G 0.36 Identitätsdiebstahl / G 0.30 Unberechtigte Nutzung | Missbrauch der Selbstregistrierung: ohne Mailserver keine E-Mail-Bestätigung – Registrierung mit fremder dienstlicher Adresse oder Massenkonten möglich | Domain-Prüfung im Backend, nur Rolle `user` (kein Zugriff auf fremde Tickets), Rate Limits auf Registrierungsendpunkt, wöchentliche Sichtung neuer Konten, Sperren im Admin-Bereich, Audit; empfohlen mittelfristig: Anbindung an AD/LDAP statt Selbstregistrierung oder Mailserver für Bestätigung | mittel (akzeptiert durch ISB) |
 | R21 | G 0.32 Missbrauch von Berechtigungen | Kompromittierung des Service-Accounts `portal-admin-api` (manage-users) | Secret nur im Backend (internes Netz), Client-Credentials ohne Browser-Flows, Token 120 s, nur Realm `itportal` (kein Master), Backend nutzt nur Gruppen der drei Portal-Rollen/Sperren, Audit jeder Änderung, Secret-Rotation | gering |
 | R22 | G 0.31 Fehlerhafte Administration | Aussperren durch Entzug der letzten Admin-Rechte | Serverseitige Schutzregeln (keine Selbst-Herabstufung, letzter Admin geschützt), Notfall-Admin in Keycloak | gering |
 | R23 | G 0.19 Offenlegung schützenswerter Informationen | Privater TLS-Schlüssel über die Upload-Funktion abgegriffen oder fehlerhaftes Zertifikat legt das Portal lahm | Nur Rolle `admin` (MFA-Pflicht), Upload-Endpunkt mit eigenem Rate Limit und Größenlimit, Parser ohne Fremdbibliothek mit Grenzen für Größe/Tiefe/Iterationen, Ablage im Volume `tls` (nur Backend schreibt, nur Proxy liest; Verzeichnis 0750), Passwort wird nicht gespeichert, Prüfung vor Aktivierung, Proxy übernimmt nur nach erfolgreichem `nginx -t`, Rückfall auf Server-Zertifikat, Audit, verschlüsselte Sicherung im Backup | gering |
@@ -150,11 +151,11 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R27 | G 0.20 Informationen aus unzuverlässiger Quelle / G 0.36 Identitätsdiebstahl | Über die Seite **Links** verteilt ein (kompromittiertes) UHD- oder Admin-Konto einen Link auf eine gefälschte Anmeldeseite an alle Mitarbeitenden | Bearbeiten nur für Administration und – abschaltbar unter *Admin → Bereiche je Rolle* – UHD (beide mit MFA-Pflicht); nur `https://`-Adressen ohne Zugangsdaten, kein `javascript:`/`data:`; Links öffnen in neuem Tab mit `noopener noreferrer`; jede Änderung mit Titel und Adresse im Audit-Log (`link.*`); das Portal lädt von den Zielen nichts nach | gering |
 | R28 | G 0.19 Offenlegung schützenswerter Informationen | Der Zertifikats-Empfang von der Werkbank (`/api/integration/werkbank/tls`, ohne Portal-Anmeldung erreichbar, Standard: aus) verrät Unangemeldeten Einzelheiten der Konfiguration | Abgelehnte Anfragen erhalten nur eine allgemeine Meldung; erlaubtes Netz, erwarteter Client und Aussteller stehen ausschließlich im Protokoll und im Audit-Log (`admin.tls.push`, *denied*); Rate Limit 10/min | gering |
 | R29 | G 0.32 Missbrauch von Berechtigungen / G 0.19 Offenlegung schützenswerter Informationen | Über die Kopplung mit der Admin-Werkbank werden unberechtigt Geräte ausgebucht oder mehr Daten als nötig übertragen | Kopplung standardmäßig aus; Ausbuchen nur für UHD und Administration in offenen Tickets, 30 Anfragen/min, Wiederholungen werden nicht doppelt gebucht; übertragen werden nur Ticketnummer, Person, Artikel bzw. Gerät, Notiz und Anmeldename der ausgebenden Person, keine Ticketinhalte; interne Notiz im Ticket und Audit `ticket.stock_issue`; keine Verbindung der Datenbanken | gering |
+| R30 | – | *entfällt* (betraf die zurückgestellte Trennung nach Dienststellen) | – | – |
 | R31 | G 0.39 Schadprogramme / G 0.19 Offenlegung schützenswerter Informationen | Über Dateien zu Fahraufträgen gelangt Schadinhalt ins Portal oder Unbefugte sehen Fahrten, Schäden und Raumbuchungen anderer | Nur PDF, JPG, PNG und WebP, am Inhalt erkannt, höchstens 8 MB, 40 Uploads/min; Ablage in der Datenbank statt im Dateisystem, Auslieferung mit festem Typ und `nosniff` nur nach Anmeldung; hochladen kann nur die Fahrzeugverwaltung bzw. die Administration; Mitarbeitende sehen nur eigene Vorgänge, bei anderen nur *frei/belegt*; Verwaltung von Fahrzeugen nur mit der Rolle *Fahrzeugverwalter*, von Räumen nur mit Zuweisung zum einzelnen Raum, sonst die Administration, serverseitig geprüft; beides vergibt nur die Administration, es steht im Portal statt in Keycloak und gibt keinen Zugang zu Tickets, Konten oder Einstellungen; Audit `fleet.*`/`rooms.*`; beide Bereiche einzeln abschaltbar, dann antwortet die API allen mit 404. Eine Virenprüfung findet nicht im Portal statt, sondern durch den Schutz der Endgeräte | gering |
 | R32 | G 0.19 Offenlegung schützenswerter Informationen | Aus der Terminbuchung lässt sich ablesen, wer beim UHD wann fehlt oder warum eine Zeit nicht buchbar ist | Mitarbeitende erhalten je Zeit nur *frei* oder *nicht frei*; Antworten und Fehlermeldungen sind für alle Gründe gleich (automatischer Test); die Werkbank liefert nur Tage ohne Art oder Grund, das Portal hält sie nur im Arbeitsspeicher; der UHD sieht die Zahl der Anwesenden, keine Namen. Rest: Ein ganz grauer Tag kann als Abwesenheit gedeutet werden | gering |
-| R19 | G 0.18 Fehlplanung | VMs in falschem Netzsegment (z. B. DMZ) oder ohne Backup/Monitoring | Pflichtangaben Netzsegment, Verantwortliche/r, Laufzeit; Prüfung durch Betrieb vor Bereitstellung | gering |
 
-**Risikobehandlung:** Die mittleren Restrisiken R2, R5 und R20 werden durch organisatorische Maßnahmen (Kap. 7) weiter gesenkt und vom ISB im Rahmen der Freigabe akzeptiert.
+**Risikobehandlung:** Die mittleren Restrisiken R2, R5 und R20 werden durch die *Organisatorischen Maßnahmen* weiter gesenkt und vom ISB im Rahmen der Freigabe akzeptiert.
 
 # Technische Maßnahmen
 
@@ -179,6 +180,8 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Bereiche je Rolle | Buchungen, Links, Statistik, Hilfe-Assistent und Feedback je Rolle abschaltbar (`portal_settings`); das Backend prüft jede Anfrage und antwortet sonst mit 404, fehlende oder unlesbare Einstellungen gelten als aus; ändern kann es nur die Administration, Audit `admin.module.*` | AC-3, AC-6, CM-7 |
 | Abteilungsleitung | Freigaben (auch in Vertretung) und Vertretungsregeln nur für Konten mit Eintrag in `approver_verifications` im Zustand *freigeschaltet*; Antrag durch die Person, Prüfung durch UHD/Administration, Ablehnung mit Begründung, Entzug beendet Vertretungen; Benachrichtigungen an Person und Prüfende; Audit `approver.*` | AC-2, AC-3, AC-5 |
 | Grafana | OIDC über eigenen Client `grafana` (PKCE + Secret), Rollen-Claim `portal_roles`: `admin` → Editor, `first-level` → Viewer, sonst Abweisung (strict) – zusätzlich Abweisung im Keycloak-Flow `grafana-zugang`; Grafana-eigene Anmeldung, Registrierung, anonymer Zugang, Snapshots und öffentliche Dashboards deaktiviert | AC-3, AC-6, IA-2 |
+| Zurücksetzen von Zugangsdaten | Passwort und zweiten Faktor setzen UHD und Administration zurück, niemand für das eigene Konto. Der UHD darf nur Konten ohne erweiterte Rechte zurücksetzen (Mitarbeitende, auch Fahrzeug-, Raum- und Terminverwalter). Konten der Administration, des UHD, Konten mit Rechten in der Admin-Werkbank (gemeinsamer Realm) und Konten mit direkt zugewiesener Rolle setzt nur die Administration zurück; lässt sich die Zugehörigkeit nicht lesen, weist das Backend den UHD ab. Audit `user.password_reset`, `user.otp_reset`, abgewiesene Versuche `authz.denied` | AC-2, AC-5, AC-6, IA-5 |
+| Buchungen | Verwaltung von Fahrzeugen nur mit der Rolle *Fahrzeugverwalter*, von Räumen nur mit Zuweisung zum Raum, von Terminen durch UHD und *Terminverwalter*, sonst die Administration. Mitarbeitende sehen fremde Buchungen nur als *belegt*. Offene Buchungen je Person sind begrenzt: Fahrzeuge und Räume je 3 (einstellbar, 0 = unbegrenzt), Termine 2 (einstellbar von 1 bis 20). Meldungen über Buchungen anderer sehen nur Personen, die den Bereich gerade verwalten | AC-3, AC-6, SC-5 |
 | Zugangssperre / Pilot | Sperre für Rolle `user` mit HTTP 423 an jedem Endpunkt, optional Ausnahme für eine Pilotgruppe (Personalnummern in `pilot_users`); Wartungsfenster sperren automatisch | AC-3, CP-2 |
 | Rollenverwaltung | Admin-Oberfläche über Service-Account `portal-admin-api` (Client Credentials, Realm-beschränkt); Beenden aller Sitzungen bei Rechteentzug, Sperre und Löschung (ein bereits ausgestelltes Zugriffstoken bleibt bis zum Ablauf gültig, höchstens 5 Minuten – das Backend prüft Tokens ohne Rückfrage bei Keycloak); beim Löschen eines Kontos entfallen zugleich Freischaltung als Abteilungsleitung, Vertretungen und Pilot-Eintrag, die Rollen im Portal-Profil werden geleert; Schutz vor Selbst-/Letzt-Admin-Herabstufung; Begründungspflicht im Audit | AC-2, AC-2(4), AC-6 |
 
@@ -199,11 +202,11 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 
 **Weitere Detailmaßnahmen:**
 
-* **Input-Validierung:** Jeder Body, Query- und Pfadparameter wird mit `zod` *strict* validiert (unbekannte Felder → 400). Freitexte werden von Steuer- und Bidi-Zeichen bereinigt; Längen sind begrenzt (Body-Limit 64 KiB, für Zertifikate 160 KB, für Dateien zu Fahraufträgen 12 MB).
+* **Input-Validierung:** Jeder Body, Query- und Pfadparameter wird mit `zod` *strict* validiert (unbekannte Felder → 400). Freitexte werden von Steuer- und Bidi-Zeichen bereinigt; Längen sind begrenzt (Body-Limit 64 KiB; für das Zertifikat 128 KiB beim Upload und 160 KiB beim Empfang von der Werkbank; für Dateien der Fahrzeugverwaltung 12 MB).
 * **Dynamische Formulare:** Admin-definierte Formulare werden gegen ein Meta-Schema geprüft; reguläre Ausdrücke mit verschachtelten Quantoren (ReDoS) werden abgelehnt. Nutzereingaben werden serverseitig gegen das Formular validiert (Typ, Pflicht, Länge, Muster, Optionen, Pflichtbestätigungen). Bedingte Felder (`when`) werden serverseitig ausgewertet: Werte inaktiver Felder werden verworfen, Pflichtangaben nur bei erfüllter Bedingung gefordert; Bundles erzwingen mindestens eine Position (`requireOneOf`).
 * **XSS:** React escaped alle Ausgaben; kein `dangerouslySetInnerHTML`. CSP: `default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. Theme-Farben werden per CSSOM gesetzt (CSP-konform).
 * **CSRF:** Die API authentisiert ausschließlich über den `Authorization: Bearer`-Header (keine Cookies) – klassisches CSRF ist damit nicht möglich. Zusätzlich prüft das Backend den `Origin`-Header bei schreibenden Methoden.
-* **Path Traversal:** Die API liest Dateien nur aus festen Listen – die Dokumentation unter *Admin → Dokumente* über eine feste Kennung (kein Pfad aus der Anfrage), das TLS-Zertifikat aus einem eigenen Volume; statische Dateien liefert nginx aus einem festen Verzeichnis, versteckte Dateien sind gesperrt. Dateien nimmt das Portal an zwei Stellen an: Bilder und PDF zu Fahraufträgen (R31) und das TLS-Zertifikat (.p12) für Admins, mit Prüfung vor der Übernahme; auf demselben Prüfweg nimmt das Portal ein Zertifikat der Admin-Werkbank an, wenn der Empfang eingeschaltet ist; Anhänge an Tickets gibt es bewusst nicht.
+* **Path Traversal:** Die API liest Dateien nur aus festen Listen – die Dokumentation unter *Admin → Dokumente* über eine feste Kennung (kein Pfad aus der Anfrage), das TLS-Zertifikat aus einem eigenen Volume; statische Dateien liefert nginx aus einem festen Verzeichnis, versteckte Dateien sind gesperrt. Dateien nimmt das Portal an zwei Stellen an: Bilder und PDF der Fahrzeugverwaltung (R31) und das TLS-Zertifikat (.p12) für Admins, mit Prüfung vor der Übernahme; auf demselben Prüfweg nimmt das Portal ein Zertifikat der Admin-Werkbank an, wenn der Empfang eingeschaltet ist; Anhänge an Tickets gibt es bewusst nicht.
 * **Fehlerbehandlung:** Einheitliche Fehlerantworten ohne Stacktraces; interne Fehler nur mit Request-ID.
 * **Rate Limiting:** nginx je IP (20 req/s API, 50 req/s Seiten und Token-Erneuerung, 10 req/min Anmeldung, zweiter Faktor und Registrierung) und Fastify (300 req/min global, 20 Ticket-Erstellungen/min).
 
@@ -223,13 +226,12 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 
 ## Plattform- und Containerhärtung
 
-* **Heap-Härtung mit GrapheneOS hardened_malloc (Dezember 2026, NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, Keycloak, beide PostgreSQL) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*); die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
+* **Heap-Härtung mit GrapheneOS hardened_malloc (NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, Keycloak, beide PostgreSQL) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*). Das Portal zeigt den Stand unter *Admin → Sicherheit* in der Karte *Heap-Härtung (GrapheneOS hardened_malloc)*: Das Backend prüft live, ob die Bibliothek im eigenen Prozess geladen ist, die Host-Dienste und die übrigen Container stammen aus dem stündlichen Server-Bericht. Fehlt die Bibliothek, erscheint eine Abweichung, auch in der Go-live-Checkliste. Die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
 * **AlmaLinux 10:** Minimalinstallation, SELinux *enforcing*, firewalld Default DROP, sysctl-Härtung, Modul-Blacklist, `/tmp` und `/dev/shm` mit `noexec,nosuid,nodev`, Coredumps aus, AIDE, chrony, automatische Sicherheitsupdates, Root-Login gesperrt – automatisiert durch `fedora-hardening/` (Ansible/Bash) inkl. Prüfskript `verify.sh`.
 * **Container:** Podman **rootless** (kein Daemon, jeder Container ein systemd-Dienst des Kontos `srp`, SELinux-Trennung je Container), alle Prozesse non-root, `read_only` Root-FS mit tmpfs, `cap_drop: ALL`, `no-new-privileges`, PID-/CPU-/Speicherlimits, Healthchecks, Multi-Stage-Builds, distroless Runtime für das Backend (keine Shell).
 * **Netze:** Nur `edge` hat Außenverbindung; `app`, `data`, `iam-data` sind `internal`. Datenbanken sind nicht vom Proxy erreichbar.
 * **Datenbank:** App-Rolle ohne DDL, Audit-Log ohne UPDATE/DELETE; `statement_timeout` 15 s; Löschfunktion als `SECURITY DEFINER` mit Mindestfristen.
-
-* **Anwendungskontrolle, Honeypot, Geheimnisse (Dezember 2026):** fapolicyd lässt auf dem Host nur Programme aus signierten Paketen und einer Vertrauensliste zu (SYS.1.3.A10, NIST CM-7(5); Einführung im Beobachtungsmodus, Container auf overlay nicht erfasst). Eine Honeypot-Datei mit erfundenem Zugang unter `/root` meldet jeden Lesezugriff über auditd und den Werkbank-Agenten als Alarm (DER.1, NIST SI-4(24)). Alle Passwörter und Secrets liegen als Dateien in `secrets/`, nicht mehr in `.env` (auch Keycloak-DB, Bootstrap-Konto, `portal-admin-api`); mit vTPM zusätzlich mit systemd-creds verschlüsselt auf der Platte und im Betrieb nur im Arbeitsspeicher (CON.1, NIST SC-28), Notfallkopie mit age.
+* **Anwendungskontrolle, Honeypot, Geheimnisse:** fapolicyd lässt auf dem Host nur Programme aus signierten Paketen und einer Vertrauensliste zu (SYS.1.3.A10, NIST CM-7(5); Einführung im Beobachtungsmodus, Container auf overlay nicht erfasst). Eine Honeypot-Datei mit erfundenem Zugang unter `/root` meldet jeden Lesezugriff über auditd und den Werkbank-Agenten als Alarm (DER.1, NIST SI-4(24)). Alle Passwörter und Secrets liegen als Dateien in `secrets/`, nicht in `.env` (auch Keycloak-DB, Bootstrap-Konto, `portal-admin-api`); mit vTPM zusätzlich mit systemd-creds verschlüsselt auf der Platte und im Betrieb nur im Arbeitsspeicher (CON.1, NIST SC-28), Notfallkopie mit age.
 
 ## Protokollierung und Überwachung
 
@@ -238,7 +240,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Portal-Audit-Log (DB) | Wer/Wann/Was/Ergebnis/Request-ID/IP für alle fachlichen und administrativen Änderungen sowie Zugriffsverweigerungen | DB, 365 Tage; IP 90 Tage; Hash-Kette |
 | Backend-Log (JSON) | Requests (ohne Query/Token), Fehler, Audit-Kurzform | journald → SIEM |
 | Proxy-Log (JSON) | Zugriffe mit Request-ID, Status, Laufzeit | journald → SIEM |
-| Keycloak-Events | Login/Logout/Fehler, Admin-Events mit Details | Keycloak-DB 90 Tage, Export SIEM |
+| Keycloak-Events | Login/Logout/Fehler, Admin-Events mit Details | Keycloak-DB: Anmeldeereignisse 90 Tage; Admin-Events derzeit ohne automatische Löschung (Frist offen, siehe Datenschutzkonzept); Export SIEM |
 | auditd | Identitäten, sudo, SSH-Konfig, SELinux, Module, Zeit, Container, Portal-Secrets | `/var/log/audit`, SIEM |
 | journald | Systemprotokolle und Container-Protokolle, persistent, versiegelt | 180 Tage |
 | Weiterleitung | Journal, auditd und Container-Protokolle per TLS an den zentralen Log-Server (`harden.sh --nur-logserver`, Prüfung in `verify.sh`) | Aufbewahrung nach dem Konzept des Log-Servers |
@@ -248,7 +250,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 # Organisatorische Maßnahmen
 
 * **Rollen- und Rechtevergabe** nur über Antrag (Ticket) mit Freigabe der Führungskraft; Admin-Rolle zusätzlich durch ISB.
-* **Quartalsweise Rezertifizierung** der Rollen `first-level` und `admin` (Rollenübersicht im Admin-Bereich).
+* **Vierteljährliche Rezertifizierung** der Rollen `first-level` und `admin` (Rollenübersicht im Admin-Bereich).
 * **Vier-Augen-Prinzip** für Änderungen an Workflow, SLA und Katalog mit Berechtigungsbezug (Change-Ticket + Freigabe).
 * **Change-Management:** Updates von Images und Abhängigkeiten über Staging, Smoke-Test, Freigabe (siehe Betriebskonzept).
 * **Schwachstellenmanagement:** wöchentliche Auswertung `npm audit` und Image-Scan (z. B. Trivy/Grype), Patch-SLA: kritisch 72 h, hoch 7 Tage.
@@ -266,7 +268,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | **P2 hoch** | Kompromittiertes Nutzerkonto, ausgenutzte Schwachstelle ohne Datenabfluss | ISB innerhalb 4 h |
 | **P3 mittel** | Verdächtige Muster, fehlgeschlagene Angriffe | Analyse im nächsten Arbeitstag |
 
-Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **unverzüglich**, Bewertung der Meldepflicht an die Aufsichtsbehörde binnen **72 Stunden** (Art. 33 DSGVO).
+Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **unverzüglich**, Bewertung der Meldepflicht an die Aufsichtsbehörde (BfDI) binnen **72 Stunden** (Art. 33 DSGVO).
 
 ## Phasen (angelehnt an NIST SP 800-61)
 
@@ -287,7 +289,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | Schwachstelle in Abhängigkeit (kritisch) | Bewertung Ausnutzbarkeit, Patch/Workaround (z. B. Proxy-Regel), Rebuild + Deploy, Nachweis im Change |
 | DoS / Lastspitze | Rate Limits verschärfen, Upstream-Filter, Quell-IPs sperren (firewalld rich rule) |
 | Ransomware / Server-Kompromittierung | Netztrennung, forensisches Image, Neuaufbau via Härtungsskript, Restore aus Offline-Backup, Rotation aller Secrets |
-| Keycloak nicht verfügbar | Telefon-Fallback Service Desk, Wiederanlauf nach Betriebskonzept |
+| Keycloak nicht verfügbar | Service Desk telefonisch, Wiederanlauf nach Betriebskonzept |
 
 ## Secret-Rotation
 
@@ -296,18 +298,18 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | DB-Passwörter | neues Secret in `secrets/`, `ALTER ROLE … PASSWORD` als Superuser, `sudo srp-ctl quadlet-ctl up` |
 | Keycloak-DB-Passwort | `secrets/keycloak_db_password` (vorher `chmod u+w`) + `ALTER ROLE keycloak PASSWORD …` in keycloak-db, Neustart Keycloak |
 | Grafana-Secrets (`grafana_*`) | Datei in `secrets/` löschen, `./scripts/init-secrets.sh` erzeugt neu; DB-Passwort per `./scripts/grafana-db-role.sh` setzen, OIDC-Secret per `./scripts/keycloak-setup.sh` abgleichen, `sudo srp-ctl quadlet-ctl up grafana` |
-| TLS-Schlüssel | neues Zertifikat aus PKI, Austausch in `proxy/certs`, Neustart Proxy, altes Zertifikat sperren |
+| TLS-Schlüssel | neues Zertifikat aus der PKI, Austausch unter *Admin → Zertifikat* (ohne Unterbrechung) oder in `proxy/certs` mit Neustart des Proxys, altes Zertifikat sperren |
 | Backup-Schlüssel (age) | neues Schlüsselpaar, `BACKUP_AGE_RECIPIENT` anpassen; alter privater Schlüssel bleibt für Bestandsbackups im Tresor |
 
 # Zuordnung zu NIST CSF 2.0
 
 | Funktion | Kategorie (Auswahl) | Umsetzung im Portal |
 |---|---|---|
-| **GOVERN (GV)** | GV.RR Rollen & Verantwortung, GV.PO Richtlinien, GV.SC Lieferkette | Rollen in Kap. 1.3, dieses ISK, Lockfiles/Basis-Images/Abhängigkeitsprüfung |
-| **IDENTIFY (ID)** | ID.AM Assets, ID.RA Risikobewertung | Strukturanalyse (Kap. 2), Risikoanalyse (Kap. 5) |
+| **GOVERN (GV)** | GV.RR Rollen & Verantwortung, GV.PO Richtlinien, GV.SC Lieferkette | Rollen unter *Verantwortlichkeiten*, dieses ISK, Lockfiles/Basis-Images/Abhängigkeitsprüfung |
+| **IDENTIFY (ID)** | ID.AM Assets, ID.RA Risikobewertung | Strukturanalyse, Gefährdungs- und Risikoanalyse |
 | **PROTECT (PR)** | PR.AA Identität/Authentisierung/Zugriff, PR.DS Datensicherheit, PR.PS Plattformsicherheit, PR.IR Infrastrukturresilienz | Keycloak/MFA/RBAC, TLS/LUKS/age, Härtung/Container, Netzsegmente/Limits/Healthchecks |
 | **DETECT (DE)** | DE.CM kontinuierliche Überwachung, DE.AE Analyse | Logs/SIEM, auditd, AIDE, Audit-Integritätsprüfung |
-| **RESPOND (RS)** | RS.MA Incident-Management, RS.AN Analyse, RS.MI Eindämmung | Kap. 8, Playbooks |
+| **RESPOND (RS)** | RS.MA Incident-Management, RS.AN Analyse, RS.MI Eindämmung | Notfall- und Incident-Handling, Playbooks |
 | **RECOVER (RC)** | RC.RP Wiederherstellung | Backup/Restore, Wiederanlauf (Betriebskonzept) |
 
 # Zuordnung zu NIST SP 800-53 Rev. 5 (Auszug)
@@ -322,11 +324,11 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | AU-2/AU-3/AU-12 Event Logging | Audit-Log mit vollständigem Datensatz, auditd, Keycloak-Events |
 | AU-9 Protection of Audit Information | Append-only, Hash-Kette, journald FSS, `-e 2` (auditd immutable) |
 | AU-11 Audit Record Retention | Fristen 90/180/365 Tage (konfigurierbar) |
-| CM-6/CM-7 Configuration Settings / Least Functionality | Härtungsskripte, deaktivierte Dienste, minimale Images |
+| CM-6/CM-7 Configuration Settings / Least Functionality | Härtungsskripte, deaktivierte Dienste, minimale Images; Bereiche je Rolle abschaltbar; Anwendungskontrolle mit fapolicyd (CM-7(5)) |
 | CP-9/CP-10 Backup & Recovery | verschlüsselte Backups, Restore-Skript, Tests |
 | IA-2(1) MFA | TOTP für privilegierte Rollen |
 | IA-5 Authenticator Management | Passwortrichtlinie, Hashing, Rotation |
-| IR-4/IR-6 Incident Handling/Reporting | Kap. 8 |
+| IR-4/IR-6 Incident Handling/Reporting | Notfall- und Incident-Handling |
 | RA-5 Vulnerability Monitoring | `npm audit`, Image-Scans, dnf-automatic |
 | SC-5 DoS Protection | Rate Limits, Ressourcenlimits |
 | SC-7 Boundary Protection | firewalld, Proxy, interne Netze |
@@ -335,8 +337,10 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | SC-23 Session Authenticity | PKCE, kurze Tokens, Refresh-Rotation |
 | SC-28 Protection of Information at Rest | LUKS2, age-Backups |
 | SI-2 Flaw Remediation | Patchprozess, automatische Sicherheitsupdates |
+| SI-4 System Monitoring | Log-Weiterleitung, auditd, Honeypot-Datei mit Alarm (SI-4(24)) |
 | SI-7 Software & Information Integrity | AIDE, Migrationsprüfsummen, Audit-Hash-Kette |
 | SI-10 Information Input Validation | Zod strict, Formular-Meta-Schema |
+| SI-16 Memory Protection | hardened_malloc für Host-Dienste und Container, Anzeige unter *Admin → Sicherheit* |
 
 # Restrisiken und Überprüfung
 
@@ -346,12 +350,15 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 * Freigaben durch Vorgesetzte erfolgen im Portal nur durch freigeschaltete Abteilungsleitungen. Ob eine Person die Abteilung tatsächlich leitet, prüfen UHD bzw. Administration organisatorisch (Organigramm, Rückruf) – Restrisiko R2. Ohne freigeschaltetes Konto holt der Support die Freigabe außerhalb des Portals ein und dokumentiert sie.
 * Die Container-Images basieren auf externen Registries; eine interne, signierte Registry wird empfohlen.
 * Das Rate Limiting erfolgt je Quell-IP; bei NAT oder gemeinsamer Adresse (z. B. Terminalserver) kann das Anmeldelimit auch berechtigte Personen kurz bremsen. Der Wert steht in `proxy/nginx.conf` (Zone `login`).
-* Der UHD darf Kennwort und zweiten Faktor auch bei Personen mit den Rollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter* zurücksetzen (bewusst akzeptiert, Entscheidung vom 26.12.2026). Jede Zurücksetzung steht im Audit-Log (`user.password_reset`, `user.otp_reset`). UHD- und Admin-Konten setzt nur die Administration zurück.
-* Für Fahrzeuganfragen und Raumbuchungen gibt es keine Obergrenze je Person, nur das Rate Limit (60 Anfragen/min). Übermäßige Buchungen sehen und stornieren die zuständigen Verwalter.
+* Der UHD darf Passwort und zweiten Faktor auch bei Personen mit den Rollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter* zurücksetzen (bewusst akzeptiert, Entscheidung vom 26.12.2026). Jede Zurücksetzung steht im Audit-Log (`user.password_reset`, `user.otp_reset`). Konten der Administration, des UHD und Konten mit Rechten in der Admin-Werkbank setzt nur die Administration zurück.
+* Die Obergrenze offener Fahrzeug- und Raumbuchungen je Person lässt sich unter *Admin → Bereiche je Rolle* aufheben (Wert 0). Dann begrenzt nur noch das Rate Limit die Zahl der Buchungen; übermäßige Buchungen sehen und stornieren die zuständigen Verwalter.
+* Admin-Events in Keycloak werden derzeit nicht automatisch gelöscht; die Frist ist mit der/dem DSB festzulegen (siehe Datenschutzkonzept).
 
-**Durchgeführte Prüfung:** Am 26.12.2026 wurde das Portal intern am Quellcode und in einer lokalen Testumgebung auf Sicherheit geprüft; die Korrekturen sind eingearbeitet. Eine externe Prüfung und eine Prüfung am Produktivserver stehen aus.
+**Durchgeführte Prüfung:** Am 26.12.2026 wurde das Portal in zwei Durchgängen intern am Quellcode und in einer lokalen Testumgebung auf Sicherheit geprüft; die Korrekturen sind eingearbeitet. Eine externe Prüfung und eine Prüfung am Produktivserver stehen aus.
 
 **Überprüfung:** Dieses Konzept wird jährlich sowie bei wesentlichen Änderungen (Architektur, neue Datenkategorien, Sicherheitsvorfälle) überprüft. Vor Produktivsetzung und danach jährlich wird ein **Penetrationstest** der Webanwendung empfohlen. Die Einhaltung der Serverhärtung wird monatlich mit `verify.sh` nachgewiesen.
+
+# Änderungshistorie
 
 | Version | Datum | Änderung | Freigabe |
 |---|---|---|---|
@@ -374,3 +381,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.17 | Dezember 2026 | Terminbuchung beim UHD, Fehlzeiten aus der Admin-Werkbank (R32) | ISB (ausstehend) |
 | 1.18 | Dezember 2026 | Bereiche je Rolle ein- und ausschaltbar, Verwalterrollen für Fahrzeuge, Räume und Termine | ISB (ausstehend) |
 | 1.19 | Dezember 2026 | Interner Sicherheitstest eingearbeitet: Anmeldelimit, Schreibweise der API-Pfade, Restrisiken zu Kennwörtern von Verwaltern und Buchungsmenge; Schnittstelle Grafana–Backend entfallen | ISB (ausstehend) |
+| 1.20 | Dezember 2026 | Überarbeitung: Zurücksetzen von Zugangsdaten nach Rechten des Kontos, Obergrenze offener Buchungen, Verwalter-Meldungen, Anzeige der Heap-Härtung im Portal; Aufbewahrung der Admin-Events in Keycloak berichtigt; Risikotabelle sortiert (R30 als entfallen geführt), Verweise auf Kapitel mit Namen, Änderungshistorie als eigenes Kapitel | ISB (ausstehend) |
