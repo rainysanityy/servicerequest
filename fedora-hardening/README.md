@@ -25,7 +25,7 @@ ansible-playbook -i inventory.ini site.yml
 
 ```bash
 sudo ADMIN_USERS="max.admin" \
-     NTP_SERVERS="11.192.113.138 158.32.128.47" \
+     NTP_SERVERS="<ntp1> <ntp2>" \
      ./scripts/harden.sh
 sudo ./scripts/verify.sh            # Compliance-Nachweis (Exit-Code = Abweichungen)
 sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kernelparameter
@@ -59,7 +59,7 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 
 ## Proxy und Zeitserver
 
-Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.firma.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und Podman des Dienstkontos (`~/.config/environment.d/90-proxy.conf`, Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="ntp1 ntp2"`, `NTP_SERVERS=oeffentlich` behält den Pool der Distribution. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
+Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.example.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und Podman des Dienstkontos (`~/.config/environment.d/90-proxy.conf`, Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: Standard sind die internen Zeitserver `11.192.113.138` und `158.32.128.47`; andere mit `NTP_SERVERS="ntp1 ntp2"`, `NTP_SERVERS=oeffentlich` behält den Pool der Distribution. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
 
 **SSL-Inspection:** Bricht der Proxy HTTPS auf und stellt dabei Zertifikate mit RSA 2048 aus, lehnt die BSI-Kryptorichtlinie (RSA ≥ 3072) sie ab („EE certificate key too weak“). Bevorzugt: Container- und Paket-Quellen (registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, quay.io, gcr.io, registry.npmjs.org, dl-cdn.alpinelinux.org) von der Inspection ausnehmen. Alternativ `CRYPTO_MIN_RSA=2048` – senkt nur die RSA-/DH-Mindestlänge (Unterrichtlinie `BSI:SRPRSA`) und ist als Abweichung zu dokumentieren.
 
@@ -95,8 +95,8 @@ Das Portal schickt Journal, auditd und Container-Protokolle per TLS (gegenseitig
 
 ```bash
 cd fedora-hardening/scripts
-sudo ./werkbank-log-client.sh --csr mchs6-adm-srq-3          # Antrag ausgeben
-#   auf dem Log-Server: sudo logserver-ctl client-signieren mchs6-adm-srq-3 <IP>, Block hier einfügen
+sudo ./werkbank-log-client.sh --csr portal01          # Antrag ausgeben
+#   auf dem Log-Server: sudo logserver-ctl client-signieren portal01 <IP>, Block hier einfügen
 sudo LOG_SERVER=<log-server> ./harden.sh --nur-logserver      # merkt sich LOG_SERVER, ändert sonst nichts
 sudo ./werkbank-log-client.sh --test
 ```

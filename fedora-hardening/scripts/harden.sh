@@ -11,7 +11,7 @@
 #     sudo ./harden.sh --nur-zeitserver
 #
 #  Nur die Weiterleitung an den zentralen Log-Server einrichten (Repo "logserver", ändert sonst nichts):
-#     sudo LOG_SERVER=mchs6-adm-log-01.firma.local ./harden.sh --nur-logserver
+#     sudo LOG_SERVER=log.example.local ./harden.sh --nur-logserver
 #     (vorher Zertifikat: sudo ./werkbank-log-client.sh --csr <name>, auf dem Log-Server signieren,
 #      ausgegebenen Block einfügen – oder LOG_CLIENT_PAKET=/pfad/paket.tar.gz mitgeben)
 #
