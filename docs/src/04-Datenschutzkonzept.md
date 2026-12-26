@@ -88,7 +88,7 @@ Dieses Konzept ist eine fachlich-technische Vorlage. Die abschließende rechtlic
 | Fehlzeiten des UHD (nur bei Kopplung mit der Admin-Werkbank) | Keycloak-ID oder Name und Tage, an denen die Person nicht vor Ort ist, ohne Art und Grund; nur im Arbeitsspeicher | Admin-Werkbank | Z6 |
 | Rollen Fahrzeug-, Raum- und Terminverwalter, Zuweisung zu Räumen | Keycloak-ID, Name und Benutzername der Personen; gelöscht mit dem Konto | Administration | Z4 |
 | Einteilung für Termine beim UHD | Keycloak-ID der UHD-Konten, die Termine übernehmen (ohne Auswahl alle) | Administration | Z6 |
-| Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
+| Präferenzen | Farbmodus, Design, gelesene Neuigkeiten, ausgeblendete Hinweise und Desktop-Hinweise an/aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben (etwa zur Begründung ergonomischer Hardware) eingetragen, bewertet der Support, ob die Angabe erforderlich ist, und veranlasst ggf. die Entfernung durch die Administration.
 

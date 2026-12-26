@@ -63,7 +63,7 @@ export function ModulesAdmin() {
               return (
                 <tr key={a.id} className={st.enabled ? undefined : 'area-off'}>
                   <td role="rowheader"><div className="area-name">
-                    <span className={`tile-icon small ${a.tone}`}><Icon name={a.icon} size={18} /></span>
+                    <span className={`tile-icon small ${a.tone}`} data-hue={a.hue}><Icon name={a.icon} size={18} /></span>
                     <span><span className="title-m">{a.title}</span><span className="body-s muted">{a.desc}</span></span>
                   </div></td>
                   <td data-label="Für alle">
@@ -135,12 +135,14 @@ export function ModulesAdmin() {
           <li>Es zählt die höchste Rolle einer Person: Für UHD-Mitarbeitende gilt nur die Spalte UHD, für Admins nur die Spalte Administration.</li>
           <li>Fahrzeug-, Raum- und Terminverwalter sind zusätzliche Rollen aus <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>. Für sie zählt in ihrem Bereich die Spalte Verwalter, und ihr Menüpunkt ist immer da.</li>
           <li>Soll ein Bereich nur für Verwalter da sein, schalten Sie Mitarbeitende und UHD aus und lassen Verwalter an.</li>
+          <li>Design wählen: Rollen ohne diesen Schalter sehen immer das Design Standard, auch wenn jemand vorher Apple gewählt hatte.</li>
           <li>Der Menüpunkt Admin bleibt für die Administration immer da. Sie können sich hier also nicht aussperren.</li>
         </ul>
       </section>
       {ask ? (
         <Confirm title={`${ask.title} ausschalten?`} label="Ausschalten" onClose={() => setAsk(null)}
-          text="Der Bereich verschwindet sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da."
+          text={ask.id === 'design' ? 'Alle sehen sofort das Design Standard, auch die Administration. Nach dem Einschalten gilt wieder die eigene Wahl.'
+            : 'Der Bereich verschwindet sofort bei allen, auch bei der Administration. Alle Daten bleiben gespeichert und sind nach dem Einschalten wieder da.'}
           onYes={async () => { await put(ask, { enabled: false }, 'ausgeschaltet'); setAsk(null); }} />
       ) : null}
     </div>

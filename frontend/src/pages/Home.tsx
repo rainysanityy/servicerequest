@@ -6,7 +6,8 @@ import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
 import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
-import { CATEGORY_TONE } from '../util/format';
+import { useTheme } from '../theme/ThemeProvider';
+import { CATEGORY_HUE, CATEGORY_TONE } from '../util/format';
 import { BOOKINGS } from '../util/modules';
 
 interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string; approvals_pending?: string }
@@ -22,6 +23,7 @@ function greeting(): string {
 
 export default function Home() {
   const { me } = useAuth();
+  const { look } = useTheme();
   const cfg = getRuntimeConfig();
   const hasBookings = useAreas().length > 0;
   const catalog = useApi(() => api.get<{ categories: Category[] }>('/api/catalog'), []);
@@ -40,7 +42,7 @@ export default function Home() {
   const firstName = me.name.split(' ')[0];
   const approvals = Number(summary.data?.approvals_pending ?? 0);
   const waitingTickets = (recent.data?.items ?? []).filter((t) => t.status === 'waiting_for_user').slice(0, 3);
-  const popular = (catalog.data?.categories ?? []).flatMap((c) => c.items).filter((i) => i.popular).slice(0, 5);
+  const popular = (catalog.data?.categories ?? []).flatMap((c) => c.items.map((i) => ({ ...i, category: c }))).filter((i) => i.popular).slice(0, 5);
 
   return (
     <>
@@ -112,20 +114,36 @@ export default function Home() {
                 {[...(catalog.data?.categories ?? []), ...(hasBookings ? [BOOKINGS] : [])].map((c) => (
                   <li key={c.id}>
                     <Link to={`/katalog/${c.id}`} className="home-cat">
-                      <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>
+                      <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`} data-hue={CATEGORY_HUE[c.id]}><Icon name={c.icon} size={18} /></span>
                       <span>{c.name}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
-            {popular.length ? (
+            {popular.length && look !== 'apple' ? (
               <div className="quick-links" aria-label="Häufig gebraucht">
                 <span className="body-s muted">Häufig gebraucht:</span>
                 {popular.map((i) => <Link key={i.id} to={`/anfrage/${i.id}`} className="quick-link">{i.name}</Link>)}
               </div>
             ) : null}
           </section>
+
+          {/* Design Apple: Kategorien über die ganze Breite, die häufigen Anträge daneben als eigene Liste */}
+          {popular.length && look === 'apple' ? (
+            <section className="home-popular" aria-labelledby="popular-title">
+              <h2 id="popular-title" className="title-l">Häufig gebraucht</h2>
+              <div className="list">
+                {popular.map((i) => (
+                  <Link key={i.id} to={`/anfrage/${i.id}`} className="list-item">
+                    <span className="tile-icon small" data-hue={CATEGORY_HUE[i.category.id]}><Icon name={i.category.icon} size={18} /></span>
+                    <span>{i.name}</span>
+                    <span className="row"><Icon name="chevron" /></span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <section className="card filled stack quick-help" aria-labelledby="help-title">
             <h2 id="help-title" className="title-m row"><Icon name="call" size={20} /> Dringende Störung?</h2>
