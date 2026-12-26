@@ -124,7 +124,7 @@ Ganz unten auf der Startseite stehen klein Version und Code-Stand des Portals, s
 
 Die Startseite passt auf einen Bildschirm und zeigt auf einen Blick:
 
-* oben Begrüßung und die Knöpfe **Neue Anfrage** und **Meine Tickets**,
+* oben die Begrüßung,
 * **Was auf Sie wartet** – je Rückfrage des Service Desks eine Karte mit Knopf **Antworten**, für Abteilungsleitungen offene Freigaben mit Knopf **Entscheiden**; dazu Mitteilungen der IT (z. B. eine geplante Wartung oder eine Störung),
 * links **Meine offenen Tickets** (bis zu acht, die zuletzt aktualisierten zuerst) mit einer **Fortschrittsleiste** in vier Schritten (Eingegangen, In Bearbeitung, Gelöst, Geschlossen); wartet ein Ticket auf Sie oder eine Freigabe, ist der aktuelle Schritt gelb,
 * rechts **Anfrage stellen** mit allen Kategorien als kurze Liste und darunter **Häufig gebraucht** (direkte Links zu oft genutzten Anträgen),
