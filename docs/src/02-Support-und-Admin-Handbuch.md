@@ -1,61 +1,71 @@
 ---
 title: "Support- & Admin-Handbuch"
-subtitle: "Ticketbearbeitung im First-Level-Bereich und Administration des Portals"
-version: "1.17"
+subtitle: "Ticketbearbeitung, Verwaltung der Buchungen und Administration des Portals"
+version: "1.18"
 date: "Dezember 2026"
 classification: "Intern"
-audience: "First-Level-Support (UHD), Portal-Administration"
+audience: "UHD (First-Level-Support), Verwalterinnen und Verwalter der Buchungen, Administration des Portals"
 ---
 
 # Zweck und Zielgruppe
 
-Dieses Handbuch beschreibt die Arbeit mit den geschützten Bereichen des IT-Service-Request-Portals:
+Dieses Handbuch beschreibt die geschützten Bereiche des IT-Service-Request-Portals. Es folgt der Seitenleiste des Portals:
 
-* **Teil A – Support-Arbeitsbereich** für Mitarbeitende des First-Level-Supports / User Help Desk (Rolle `first-level`),
-* **Teil B – Administration** für Portal-Administratorinnen und -Administratoren (Rolle `admin`).
+| Kapitel | Für wen | Seite im Portal |
+|---|---|---|
+| *Tickets bearbeiten* | UHD | **Support** |
+| *Konten* | UHD | **Konten** |
+| *Buchungen und Links verwalten* | UHD, Fahrzeug-, Raum- und Terminverwalter | **Fahrzeugbuchung**, **Raumbuchung**, **Terminbuchung**, **Links** |
+| *Statistik* | UHD, Administration | **Statistik** |
+| *Administration* (vier Kapitel) | Administration | **Admin** |
+| *Keycloak-Administration (Kurzreferenz)* | Administration | Keycloak-Konsole |
+| *Checklisten* und *Anhang* | UHD, Administration | – |
 
-Grundlegende Bedienung (Anmeldung, Oberfläche, Dark/Light Mode, der Stil Standard, Erstellen von Anfragen) ist im *Benutzerhandbuch* beschrieben.
+Anmeldung, Oberfläche, Darstellung und das Erstellen von Anfragen stehen im *Benutzerhandbuch*.
 
 ## Rollen und Rechte
 
-| Funktion | `user` | `first-level` | `admin` |
+Das Portal kennt drei Rollen: **Mitarbeitende** (technisch `user`), **UHD** (`first-level`) und **Administration** (`admin`). Dazu kommen drei Verwalterrollen für die Buchungen, die zusätzlich vergeben werden.
+
+| Funktion | Mitarbeitende | UHD | Administration |
 |---|:-:|:-:|:-:|
-| Katalog nutzen, Requests erstellen, eigene Tickets | ✓ | ✓ | ✓ |
+| Katalog nutzen, Anfragen stellen, eigene Tickets | ✓ | ✓ | ✓ |
 | Support-Queue, alle Tickets einsehen | – | ✓ | ✓ |
-| Tickets annehmen/zuweisen, Priorität, Status | – | ✓ | ✓ |
+| Tickets annehmen und zuweisen, Priorität, Status | – | ✓ | ✓ |
 | Interne Notizen, Standardlösungen anwenden | – | ✓ | ✓ |
 | Tickets im Auftrag anlegen, Sammelaktionen, Duplikate zusammenführen | – | ✓ | ✓ |
-| Abteilungsleitungen freischalten/entziehen (*Konten*) | – | ✓ (nicht sich selbst) | ✓ (auch sich selbst) |
-| Passwort & 2FA zurücksetzen (*Konten*) | – | nur Mitarbeitende, auch wenn sie eine Verwalterrolle haben | ✓ |
+| Abteilungsleitungen freischalten oder entziehen (*Konten*) | – | ✓ (nicht sich selbst) | ✓ (auch sich selbst) |
+| Passwort und zweiten Faktor zurücksetzen (*Konten*) | – | nur Konten ohne erweiterte Rechte | ✓ |
 | Grafana-Dashboards | – | ansehen | ansehen, eigene anlegen |
 | Support-Kennzahlen, Prognosen, XML-Export in der Statistik | – | ✓ | ✓ |
 | Seite *Links* | ansehen | bearbeiten | bearbeiten, Rechte festlegen |
-| Fahrzeuge und Räume buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
+| Fahrzeuge, Räume und Termine buchen (wenn eingeschaltet) | ✓ | ✓ | ✓ |
 | Fahrzeugbuchung verwalten | nur als Fahrzeugverwalter | nur als Fahrzeugverwalter | ✓ |
 | Räume verwalten | als Raumverwalter, nur zugewiesene Räume | als Raumverwalter, nur zugewiesene Räume | ✓ |
 | Räume anlegen und Personen zuweisen | – | – | ✓ |
-| Bereiche je Rolle ein- und ausschalten, Verwalterrollen vergeben | – | – | ✓ |
 | Termine beim UHD ansehen und absagen, Zeiten sperren | nur als Terminverwalter | ✓ | ✓ |
 | Terminbuchung einstellen | – | – | ✓ |
-| Abgeschlossene/abgelehnte Tickets wiedereröffnen | – | – | ✓ |
+| Abgeschlossene oder abgelehnte Tickets wieder öffnen | – | – | ✓ |
 | Katalog, Formulare, Kategorien | – | – | ✓ |
 | Servicezeiten, SLA-Fristen, Hinweisbanner, Standardlösungen, Antwortvorlagen, Status und Workflow | – | – | ✓ |
-| Benutzer & Rollen (UHD/Admin vergeben, sperren), Audit-Log, Systemansicht | – | – | ✓ |
-| Zugangssperre, Pilotgruppe, Wartung, Neuigkeiten, Go-live, Sicherheits-Audit, Zertifikat | – | – | ✓ |
+| Benutzer & Rollen (Rollen vergeben, sperren, löschen), Bereiche je Rolle, Verwalterrollen | – | – | ✓ |
+| Zugangssperre, Pilotgruppe, Wartung, Neuigkeiten, Go-live, Zertifikat, Sicherheit, Audit-Log | – | – | ✓ |
 
-Freigaben erteilen ist keine Portal-Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Freigaben*).
+Freigaben erteilen ist keine Rolle: Das darf jedes Konto, das als **Abteilungsleitung freigeschaltet** ist (siehe *Abteilungsleitungen freischalten*).
 
-Rollen werden über Keycloak-Gruppen abgebildet (`/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins`) und von Administratoren direkt im Portal unter **Admin → Benutzer & Rollen** vergeben (siehe Teil B). Neue Konten aus der **Selbstregistrierung** erhalten automatisch die Rolle `user` (Gruppe `/Mitarbeitende`). Das Portal prüft jede Aktion **serverseitig**; ausgeblendete Schaltflächen sind keine Sicherheitsmaßnahme, sondern Komfort.
+Die Rollen sind Keycloak-Gruppen (`/Mitarbeitende`, `/IT-UHD`, `/IT-Portal-Admins`). Die Administration vergibt sie im Portal unter *Admin → Benutzer & Rollen*. Neue Konten aus der Selbstregistrierung erhalten die Rolle *Mitarbeitende*. Das Portal prüft jede Aktion **auf dem Server**; ausgeblendete Knöpfe sind Komfort, keine Sicherheitsmaßnahme.
 
 ::: warning
-**Pflicht für Support und Administration:** Zwei-Faktor-Authentisierung (TOTP: KeePass/KeePassXC am Dienstrechner oder Aegis Authenticator am Diensthandy). Keycloak fordert die Einrichtung beim ersten Login an – auch nach einer Hochstufung zu UHD/Admin (die Person wird dann sofort abgemeldet). Konten ohne zweiten Faktor zeigt das Portal den Administratoren als Warnung an (Startseite und *Benutzer & Rollen*). Zugangsdaten und Authenticator-Gerät dürfen nicht weitergegeben werden.
+**Pflicht für UHD und Administration:** Zwei-Faktor-Authentisierung (TOTP mit KeePass/KeePassXC am Dienstrechner oder Aegis Authenticator am Diensthandy). Keycloak fordert die Einrichtung bei der ersten Anmeldung an, auch nach einer Hochstufung zu UHD oder Administration; die Person wird dann sofort abgemeldet. Konten ohne zweiten Faktor zeigt das Portal der Administration als Warnung (Startseite und *Benutzer & Rollen*). Zugangsdaten und das Gerät mit der Zwei-Faktor-App dürfen nicht weitergegeben werden.
 :::
 
-# Teil A – Support-Arbeitsbereich
+# Tickets bearbeiten
 
-## Aufbau der Support-Queue
+## Support-Queue
 
-Den Arbeitsbereich öffnen Sie über **Support** in der Navigation.
+Den Arbeitsbereich öffnen Sie über **Support** in der Seitenleiste.
+
+![Support-Queue: Kennzahlen oben, Ticketliste darunter](../screenshots/09-support-queue.png)
 
 **Kennzahlen = Schnellfilter (oben):** Jede Kachel zeigt eine Zahl und filtert per Klick die Liste darunter; ein zweiter Klick hebt den Filter auf. Kacheln mit 0 sind grau.
 
@@ -81,12 +91,16 @@ Empfohlene Arbeitsweise zu Schichtbeginn: unter *Weitere Filter* Sortierung **�
 
 ## Bearbeitungsablauf
 
+Ein Ticket durchläuft sieben Schritte. Nicht jedes Ticket braucht alle: Rückfrage und Freigabe entfallen oft.
+
 ![Statusmodell (Standard-Workflow)](img/ticket-lebenszyklus.svg)
+
+![Ticket in der Bearbeitung: links die Angaben zur Anfrage und die Nachrichten, rechts die Bearbeitung](../screenshots/10-support-bearbeitung.png)
 
 ### 1. Sichten und annehmen
 
 1. Ticket in der Queue öffnen.
-2. Angaben prüfen (Formularfelder, Hinweise, Freigabeperson, Kostenstelle).
+2. Angaben prüfen (Formularfelder, Hinweise, Freigabeperson).
 3. Im Bereich **Bearbeitung** auf **„Mir zuweisen“** klicken oder eine Person im Feld *Zugewiesen an* wählen.
 
 Ein Ticket im Status *Neu* wechselt bei der Zuweisung **automatisch** auf *In Bearbeitung*. Übernahme, Statuswechsel oder die erste öffentliche Nachricht an die anfragende Person setzen den Zeitpunkt der **Erstreaktion** (SLA-Reaktionszeit).
@@ -97,97 +111,23 @@ Die Priorität wird beim Anlegen aus dem Katalogeintrag übernommen und bei „v
 
 | Priorität | Typische Kriterien | Reaktion | Lösung |
 |---|---|---|---|
-| Kritisch | Betriebsunterbrechung, viele Personen, Sicherheitsvorfall | 30 min (24/7) | 4 h |
+| Kritisch | Betriebsunterbrechung, viele Personen, Sicherheitsvorfall | 30 min (rund um die Uhr) | 4 h |
 | Hoch | Einzelperson kann nicht arbeiten, wichtige Termine | 1 h | 8 h |
 | Mittel | Standardanfrage | 4 h | 40 h |
 | Niedrig | Planbar, Komfort | 8 h | 120 h |
 
-*Standardwerte; Zeiten in den Servicezeiten aus* Administration → SLA & Servicezeiten *(ohne Feier- und Schließtage), sofern nicht anders konfiguriert.*
+Das sind die Vorgaben. Außer bei *Kritisch* laufen die Zeiten nur in den Servicezeiten aus *Admin → SLA & Servicezeiten* (ohne Feier- und Schließtage), sofern dort nichts anderes eingestellt ist.
 
 ### 3. Rückfragen stellen
 
 1. Im Bereich **Status ändern** auf **Rückfrage** klicken.
-2. Im Dialog die **Rückfrage formulieren** (Pflichtfeld) und bestätigen.
+2. Im Dialog die **Rückfrage an die anfragende Person** formulieren (Pflicht) und bestätigen.
 
 Die anfragende Person sieht ein Hinweisbanner. Sobald sie antwortet, geht das Ticket **automatisch** zurück auf *In Bearbeitung*.
 
-### 4. Freigaben
+### 4. Freigabe abwarten
 
-Für Katalogeinträge mit Kennzeichen *Freigabe erforderlich* (z. B. Onboarding, Berechtigungen, Hardware) gibt die antragstellende Person die **E-Mail-Adresse der/des Vorgesetzten** an. Das Ticket startet im Status **Wartet auf Freigabe**.
-
-* **Nur freigeschaltete Abteilungsleitungen entscheiden.** Wer Freigaben erteilen will, beantragt die Freischaltung im Portal; Sie prüfen unter **Konten → Abteilungsleitungen** (ganz oben, Zähler am Menüpunkt *Konten*): Ansicht **Anträge** – freischalten oder mit Begründung ablehnen; Ansicht **Aktuell** – Liste aller freigeschalteten Abteilungsleitungen mit Suche, dort **Rolle entziehen** (Begründung optional, die Person wird benachrichtigt); Ansicht **Abgelehnt/entzogen** – alte Einträge **löschen**. Vor dem Freischalten prüfen, ob die Person die Abteilung wirklich leitet (Organigramm, Rückruf über das Telefonverzeichnis). Beim UHD entscheidet über die eigene Freischaltung immer eine andere Person; die **Administration kann alle freischalten – auch sich selbst** (erst unter *Freigaben* beantragen, dann unter *Konten* freischalten; Audit mit `self: true`). **Rolle entziehen** sperrt die Person sofort für Freigaben und beendet ihre Vertretungsregelungen. Die Spalte *Offene Freigaben* zeigt, wie viele Anträge auf die Person warten. Audit `approver.request`/`.approve`/`.reject`/`.revoke`/`.delete`.
-* **Vorgesetzte/r ist freigeschaltet** (gleiche E-Mail-Adresse): Die Anfrage erscheint dort im Menü **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status **Neu** und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket.
-* **Kein Konto, nicht freigeschaltet oder Freigabe auf anderem Weg:** Freigabe wie bisher einholen (Telefon, E-Mail mit Ticketnummer), als **interne Notiz** dokumentieren und den Status auf **In Bearbeitung** bzw. **Abgelehnt** setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“.
-* **Erinnerung und Hinweis:** Offene Freigaben erinnert das Portal nach 48 Stunden bei der Freigabeperson (und ihrer Vertretung); nach 120 Stunden erhält die zugewiesene Person – sonst alle UHD-Konten – die Benachrichtigung „Freigabe … seit über 5 Tagen offen – bitte nachfassen“ (einmalig je Ticket, Audit `system.approval.reminder`/`.escalate`). Die Zeiten stellt der Betrieb über `APPROVAL_REMIND_HOURS`/`APPROVAL_ESCALATE_HOURS` in `.env` ein (0 = aus).
-* **Vertretung:** Freigeschaltete Vorgesetzte können eine ebenfalls freigeschaltete Vertretung mit Zeitraum eintragen (Seite *Freigaben*). Die Vertretung sieht und entscheidet die Freigaben; Kommentar und Zeitleiste vermerken „in Vertretung für …“.
-* Im Ticket zeigt ein Kasten den Stand der Freigabe. Bei Entscheidungen im Portal sehen Sie das entscheidende Konto; wurde es **erst kurz vor der Freigabe erstmals angemeldet**, weist ein gelber Hinweis darauf hin – dann im Zweifel per Rückruf bestätigen lassen (E-Mail-Adressen werden bei der Registrierung nicht per Mail bestätigt).
-* Eigene Anfragen kann niemand selbst freigeben; die Freigabe-Adresse muss eine dienstliche Domain haben.
-
-### Gruppenanträge (mehrere Personen oder ganze Abteilung)
-
-Bei Katalogeinträgen mit *Gruppenantrag möglich* kann ein Ticket für viele Personen gelten. In der Liste zeigt die Zeile „25 Personen“ bzw. „Abteilung“, im Ticket steht oben die Karte **Gruppenantrag**:
-
-* **Mehrere Personen:** je Zeile Name, Personalnummer und/oder E-Mail; „noch kein Portal-Konto“ heißt nur, dass die Person nicht benachrichtigt werden kann. Nach der Umsetzung je Person das **Häkchen** setzen oder **Alle als umgesetzt markieren**. Der Fortschritt erscheint in der Zeitleiste („12 von 25“); Begünstigte mit Konto werden je Häkchen benachrichtigt, die antragstellende Person erst, wenn alles erledigt ist.
-* **Ganze Abteilung:** Umsetzung möglichst über die **Abteilungsgruppe** im Verzeichnisdienst – besonders, wenn *auch künftige Mitglieder* angekreuzt ist. Ein Häkchen genügt.
-* Vor der Freigabe lässt sich nichts abhaken. Sind alle Einträge umgesetzt, das Ticket wie gewohnt auf **Gelöst** setzen.
-* Prüfen Sie Abteilungsanträge besonders auf *minimale Rechte*: Brauchen wirklich alle Mitglieder Schreibrechte?
-
-### Prüfhinweise je Anfrageart
-
-| Anfrage | Vor Freigabe bzw. Umsetzung prüfen |
-|---|---|
-| **Alle Formulare** | Personalnummer und Abteilung plausibel? Passt die Antragsteller-E-Mail zur anfragenden Person? Bei Anträgen für Dritte Berechtigung der Antragstellenden prüfen |
-| **Onboarding** | Personalnummer der neuen Person mit Personalabteilung abgleichen; Hardware als Positionen buchen; Mail-/Fileservice-Rechte einzeln mit den Ressourcenverantwortlichen freigeben (Least Privilege) |
-| **Hardware beantragen** | *Zubehör*: Seriennummer des Notebooks im Inventar prüfen; *Neues Notebook*: Dienstposten laut Stellenplan berechtigt? Lieferort (Liegenschaft, Gebäude, Raum, LAN-Dose) |
-| **Neuinstallation Notebook** | Seriennummer im Inventar, Termin über die angegebene Telefonnummer abstimmen; Datensicherung der Person vorher klären |
-| **Umzug (Bürowechsel)** | Seriennummern aller Geräte erfassen; LAN-Dose im neuen Raum patchen bzw. freischalten; alte Dose deaktivieren |
-| **LAN-Port beantragen** | Dose vor Ort bzw. im Patchplan prüfen, richtiges VLAN zuweisen |
-| **Software (Freitext)** | Ist die Software bereits freigegeben (Softwarecenter)? Sonst Lizenz- und Sicherheitsprüfung beauftragen |
-| **Telefonie beantragen** | Softphone: Lizenz freischalten; Hardphone: Gerät und Standort; **Wunschnummer** nur wenn frei – sonst Alternative anbieten (keine Zusage im Voraus) |
-| **Berechtigungen Mail & Fileservice** | Ressourcenverantwortliche/r als Freigabe; **Schreiben** nur, wenn fachlich nötig; je Postfach bzw. Laufwerk ein Ticket |
-| **VPN-Zugang** | Verwaltetes Gerät, Befristung; Zugänge für Externe und administrative Zugänge nur mit zusätzlicher Freigabe durch ISB/Netzwerkteam |
-| **Virtuelle Maschine** | Ressourcen plausibel? DMZ nur mit Freigabe durch ISB; Backup/Monitoring; Laufzeit erfassen |
-| **Zertifikate** | *Neu*: Besitz der Domain bzw. Berechtigung für das Postfach; *Sperren* / *Verlust*: **sofort sperren** (CRL/OCSP), Begründung dokumentieren, bei Verlust Sicherheitsvorfall prüfen; **niemals private Schlüssel annehmen** – enthält ein Ticket einen Schlüssel, Inhalt vom Admin entfernen lassen und als Sicherheitsvorfall melden |
-
-::: warning
-Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressourcenverantwortlich? Ist eine **Befristung** gesetzt? Entspricht die Berechtigungsstufe dem Minimum (Least Privilege)? Zweifelsfälle an den Second Level bzw. die Ressourcenverantwortlichen eskalieren.
-:::
-
-### Ticket im Auftrag anlegen
-
-Ruft jemand an oder schreibt eine Mail, legen Sie das Ticket direkt für die Person an: Antrag im Katalog öffnen, oben bei **Für wen ist das Ticket?** *Für eine andere Person* wählen und nach Name, Personalnummer oder E-Mail suchen. Gefunden werden Personen, die sich schon einmal im Portal angemeldet haben. Profilfelder (Name, E-Mail, Personalnummer) werden mit den Daten der Person vorbelegt; Freigabe und Gruppenantrag funktionieren wie sonst. Die Person wird anfragende Person, erhält eine Benachrichtigung und sieht im Ticket „hat dieses Ticket für Sie angelegt“. Weil der Kontakt bereits stattgefunden hat, gilt die erste Reaktion als erfolgt. Audit `ticket.create` mit `onBehalfOf`.
-
-### Freigabestatus im Ticket
-
-Wartet ein Ticket auf Freigabe, zeigt der Hinweis oben, ob die Freigabeperson ein Konto hat und **als Abteilungsleitung freigeschaltet** ist. Ist sie es nicht (noch nicht beantragt, beantragt, abgelehnt oder entzogen), ist der Hinweis gelb: Die Person kann dann nicht entscheiden. Schalten Sie sie nach Prüfung unter *Konten* frei, oder holen Sie die Freigabe auf anderem Weg ein.
-
-### Benachrichtigungen für den Support
-
-Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten) und **Anträge auf Freischaltung als Abteilungsleitung** (UHD und Administration, Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
-
-### Wiedervorlage
-
-Wartet ein Ticket auf etwas (Lieferung, Termin), stellen Sie es in der Karte *Bearbeitung* unter **Wiedervorlage** zurück: *Morgen 8 Uhr*, *In 3 Tagen*, *Nächster Montag* oder ein eigener Zeitpunkt, optional mit Grund. Zurückgestellte Tickets sind in der Ansicht *Offen* ausgeblendet (Schnellfilter **Zurückgestellt (n)** zeigt sie) und tragen in Listen den Hinweis „zurückgestellt bis …“. Zum Zeitpunkt erscheint das Ticket wieder, die zugewiesene Person erhält „Wiedervorlage fällig“. Schreibt die anfragende Person vorher eine Nachricht, ist das Ticket sofort zurück. SLA-Fristen laufen weiter.
-
-### Sammelaktionen und Antwortvorlagen
-
-**Mehrere auswählen** (oben in der Queue) blendet Häkchen ein. Für die ausgewählten Tickets: *Mir zuweisen*, *Zuweisen an …*, *Priorität …*, *Zurückstellen …* oder *Mit Standardlösung lösen …* (Rückfrage; jede Person erhält den Text). Tickets, bei denen die Aktion nicht möglich ist, werden mit Grund gemeldet; jede Änderung steht einzeln im Audit-Log.
-
-Im Ticket fügt **Antwortvorlage einfügen …** eine Vorlage in das Nachrichtenfeld ein. Platzhalter werden ausgefüllt: {Name}, {Ticketnummer}, {Titel}, {Antrag}, {Status}, {Zieltermin}, {Bearbeiter}. Der Text lässt sich vor dem Senden anpassen. Standardlösungen verstehen dieselben Platzhalter. Vorlagen pflegt die Administration unter *Lösungen & Selbsthilfe* → *Antwortvorlagen* (vier Beispiele sind ausgeliefert).
-
-### Zufriedenheit
-
-Nach Lösung bzw. Abschluss kann die anfragende Person einmal 1–5 Sterne vergeben (Kommentar optional). Der Support sieht die Bewertung im Ticket; die Statistik zeigt Durchschnitt, Verteilung und Beteiligung erst ab 3 Bewertungen, Kommentare nur der Administration. Keine Auswertung je bearbeitender Person; der Kommentar wird mit der Anonymisierung des Tickets gelöscht.
-
-### Duplikate zusammenführen
-
-Im offenen Ticket zeigt die Karte **Mögliche Duplikate** bis zu fünf offene Tickets der letzten 60 Tage mit ähnlichem Titel bzw. ähnlicher Beschreibung (Prozentwert; gleiche Person und gleicher Antrag erhöhen ihn). **Hierhin zusammenführen** bzw. eine Ticketnummer eingeben und **Zusammenführen …** schließt das aktuelle Ticket nach Rückfrage als Duplikat:
-
-* Die anfragende Person erhält eine Nachricht, dass ihr Anliegen unter der anderen Ticketnummer bearbeitet wird.
-* Das Ziel-Ticket bekommt eine **interne Notiz** mit Titel und Beschreibung des Duplikats.
-* Beide Zeitleisten zeigen die Zusammenführung, das Duplikat einen Hinweis mit Verweis; Audit `ticket.merge`.
-
-Mitarbeitende sehen schon beim Antrag einen Hinweis, wenn sie zum selben Eintrag oder mit ähnlichem Text bereits eine offene Anfrage haben – sie können trotzdem absenden.
+Bei Anträgen mit dem Kennzeichen *Freigabe nötig* (z. B. Onboarding, Berechtigungen, Hardware) gibt die antragstellende Person die **E-Mail der/des Vorgesetzten** an. Das Ticket startet im Status **Wartet auf Freigabe**. Es steht schon in der Queue (Ansicht *Offen*), bearbeitet wird es aber erst nach der Genehmigung: Dann wechselt es auf *Neu*. Was Sie tun, wenn die Freigabe ausbleibt oder nicht im Portal erteilt werden kann, steht unter *Freigaben begleiten*.
 
 ### 5. Kommunikation und interne Notizen
 
@@ -195,6 +135,8 @@ Im Bereich **Nachrichten** wählen Sie über dem Eingabefeld, was Sie schreiben:
 
 * **Antwort an *Vorname*:** sichtbar für die anfragende Person. Über **Vorlage einfügen** übernehmen Sie eine Antwortvorlage (Platzhalter werden ausgefüllt).
 * **Interne Notiz:** nur für UHD und Administration sichtbar – das Eingabefeld wird gelb umrandet, der Knopf heißt *Notiz speichern*; im Verlauf trägt die Notiz ein Schloss und „Interne Notiz – nur für den Support“. Nutzen Sie interne Notizen für technische Details, Freigabenachweise und Übergaben.
+
+![Interne Notiz im Ticket: gelb umrandet, nur für UHD und Administration sichtbar](../screenshots/29-support-nachrichten.png)
 
 `Strg`+`Enter` sendet. Mehrere Nachrichten derselben Person kurz hintereinander werden zusammengefasst; **Nur Nachrichten** blendet Statusereignisse aus. In der Support-Ansicht stehen die **Angaben zur Anfrage** oben (aufgeklappt), für Anfragende unter den Nachrichten.
 
@@ -207,25 +149,167 @@ Notieren Sie **keine Passwörter, Einmalcodes oder vollständigen personenbezoge
 * **Standardlösung:** Im Feld *Standardlösung anwenden* einen Textbaustein wählen und **Anwenden** klicken. Der Text wird als Nachricht gesendet, das Ticket wird *Gelöst* und – falls noch nicht geschehen – Ihnen zugewiesen.
 * **Individuelle Lösung:** Status **Gelöst** wählen und im Dialog die Lösung beschreiben.
 
-Die anfragende Person kann das Ticket **erneut öffnen** (→ *In Bearbeitung*); eine Bestätigung der Lösung ist nicht nötig. Gelöste Tickets schließt das Portal nach **7 Tagen automatisch** (Audit `system.ticket.autoclose`, Einstellung `AUTO_CLOSE_DAYS` in `.env`, 0 = aus). Sie können früher über **Geschlossen** abschließen.
+Die anfragende Person kann das Ticket **erneut öffnen** (→ *In Bearbeitung*); eine Bestätigung der Lösung ist nicht nötig. Gelöste Tickets schließt das Portal nach **7 Tagen automatisch** (Audit `system.ticket.autoclose`; die Frist stellt der Betrieb ein, siehe *Anhang: Werkzeuge auf dem Server*). Sie können früher über **Geschlossen** abschließen.
 
 ### 7. Ablehnen
 
-Status **Abgelehnt** mit verständlicher Begründung und ggf. Alternative (z. B. „Bitte Standardmodell beantragen“). Abgelehnte Tickets können nur Administratoren wieder öffnen.
+Status **Abgelehnt** mit verständlicher Begründung und ggf. Alternative (z. B. „Bitte Standardmodell beantragen“). Abgelehnte Tickets kann nur die Administration wieder öffnen.
 
-## Links für Mitarbeitende pflegen
+## Freigaben begleiten
 
-Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admin-Werkbank:
+Wartet ein Ticket auf Freigabe, zeigt ein Kasten oben im Ticket den Stand: ob die Freigabeperson ein Konto hat und **als Abteilungsleitung freigeschaltet** ist. Ist sie es nicht (noch nicht beantragt, beantragt, abgelehnt oder entzogen), ist der Hinweis gelb; die Person kann dann nicht entscheiden.
 
-- **Link hinzufügen:** Titel, Adresse (nur `https://`), dazu optional Kategorie, Notiz und Symbol. Bearbeiten und Löschen über den Stift auf der Kachel.
-- **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
-- Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
+| Lage | Was geschieht bzw. was zu tun ist |
+|---|---|
+| **Freigabeperson ist freigeschaltet** (gleiche E-Mail-Adresse) | Die Anfrage erscheint bei ihr unter **Freigaben** (mit Zähler) und auf der Startseite. Nach **Genehmigen** geht das Ticket in den Status *Neu* und damit in Ihre Queue; nach **Ablehnen** (Begründung Pflicht) wird es geschlossen. Die Entscheidung steht als Kommentar und in der Zeitleiste im Ticket. |
+| **Freigabeperson hat die Freischaltung beantragt** | Nach Prüfung unter *Konten* freischalten (siehe *Abteilungsleitungen freischalten*). |
+| **Kein Konto, nicht freigeschaltet oder Freigabe auf anderem Weg** | Freigabe per Telefon oder E-Mail mit Ticketnummer einholen, als **interne Notiz** dokumentieren und den Status auf *In Bearbeitung* bzw. *Abgelehnt* setzen. Das Portal vermerkt die Freigabe dann als „durch Support gesetzt“. |
 
-Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter **Admin → Bereiche je Rolle** ein. Standard: Alle sehen die Seite, der UHD bearbeitet sie. Mitarbeitende können nie bearbeiten, die Administration immer.
+* **Erinnerung:** Offene Freigaben erinnert das Portal nach 48 Stunden bei der Freigabeperson und ihrer Vertretung. Nach 120 Stunden erhält die zugewiesene Person, sonst alle UHD-Konten, einmalig je Ticket die Benachrichtigung „Freigabe … seit über 5 Tagen offen – bitte nachfassen“ (Audit `system.approval.reminder` und `system.approval.escalate`). Die Zeiten stellt der Betrieb ein (siehe *Anhang: Werkzeuge auf dem Server*).
+* **Vertretung:** Freigeschaltete Abteilungsleitungen können auf der Seite *Freigaben* eine ebenfalls freigeschaltete Vertretung mit Zeitraum eintragen. Die Vertretung sieht und entscheidet die Freigaben; Kommentar und Zeitleiste vermerken „in Vertretung für …“.
+* **Neues Konto:** Bei Entscheidungen im Portal sehen Sie das entscheidende Konto. Wurde es erst kurz vor der Freigabe zum ersten Mal angemeldet, weist ein gelber Hinweis darauf hin. Lassen Sie sich die Freigabe dann im Zweifel per Rückruf bestätigen; E-Mail-Adressen werden bei der Registrierung nicht bestätigt.
+* **Grenzen:** Eigene Anfragen kann niemand selbst freigeben. Die Freigabe-Adresse muss eine dienstliche Domain haben.
+
+## Ticket im Auftrag anlegen
+
+Ruft jemand an oder schreibt eine Mail, legen Sie das Ticket direkt für die Person an: Antrag im Katalog öffnen, oben bei **Für wen ist das Ticket?** *Für eine andere Person* wählen und nach Name, Personalnummer oder E-Mail suchen. Gefunden werden Personen, die sich schon einmal im Portal angemeldet haben. Profilfelder (Name, E-Mail, Personalnummer) werden mit den Daten der Person vorbelegt; Freigabe und Gruppenantrag funktionieren wie sonst. Die Person wird anfragende Person, erhält eine Benachrichtigung und sieht im Ticket „hat dieses Ticket für Sie angelegt“. Weil der Kontakt bereits stattgefunden hat, gilt die erste Reaktion als erfolgt. Audit `ticket.create` mit `onBehalfOf`.
+
+## Gruppenanträge
+
+Bei Katalogeinträgen mit *Gruppenantrag möglich* kann ein Ticket für viele Personen gelten. In der Liste zeigt die Zeile „25 Personen“ bzw. „Abteilung“, im Ticket steht oben die Karte **Gruppenantrag**:
+
+* **Mehrere Personen:** je Zeile Name, Personalnummer und/oder E-Mail; „noch kein Portal-Konto“ heißt nur, dass die Person nicht benachrichtigt werden kann. Nach der Umsetzung je Person das **Häkchen** setzen oder **Alle als umgesetzt markieren**. Der Fortschritt erscheint in der Zeitleiste („12 von 25“); Begünstigte mit Konto werden je Häkchen benachrichtigt, die antragstellende Person erst, wenn alles erledigt ist.
+* **Ganze Abteilung:** Umsetzung möglichst über die **Abteilungsgruppe** im Verzeichnisdienst – besonders, wenn *auch künftige Mitglieder* angekreuzt ist. Ein Häkchen genügt.
+* Vor der Freigabe lässt sich nichts abhaken. Sind alle Einträge umgesetzt, das Ticket wie gewohnt auf **Gelöst** setzen.
+* Prüfen Sie Abteilungsanträge besonders auf *minimale Rechte*: Brauchen wirklich alle Mitglieder Schreibrechte?
+
+## Wiedervorlage
+
+Wartet ein Ticket auf etwas (Lieferung, Termin), stellen Sie es in der Karte *Bearbeitung* unter **Wiedervorlage** zurück: *Morgen 8 Uhr*, *In 3 Tagen*, *Nächster Montag* oder ein eigener Zeitpunkt, optional mit Grund. Zurückgestellte Tickets sind in der Ansicht *Offen* ausgeblendet (Schnellfilter **Zurückgestellt (n)** zeigt sie) und tragen in Listen den Hinweis „zurückgestellt bis …“. Zum Zeitpunkt erscheint das Ticket wieder, die zugewiesene Person erhält „Wiedervorlage fällig“. Schreibt die anfragende Person vorher eine Nachricht, ist das Ticket sofort zurück. SLA-Fristen laufen weiter.
+
+## Sammelaktionen und Antwortvorlagen
+
+**Mehrere auswählen** (oben in der Queue) blendet Häkchen ein. Für die ausgewählten Tickets: *Mir zuweisen*, *Zuweisen an …*, *Priorität …*, *Zurückstellen …* oder *Mit Standardlösung lösen …* (das Portal fragt vorher nach; jede Person erhält den Text als Nachricht). Tickets, bei denen die Aktion nicht möglich ist, werden mit Grund gemeldet; jede Änderung steht einzeln im Audit-Log.
+
+Im Ticket fügt **Vorlage einfügen …** eine Antwortvorlage in das Nachrichtenfeld ein. Platzhalter werden ausgefüllt: {Name}, {Ticketnummer}, {Titel}, {Antrag}, {Status}, {Zieltermin}, {Bearbeiter}. Der Text lässt sich vor dem Senden anpassen. Standardlösungen verstehen dieselben Platzhalter. Vorlagen pflegt die Administration unter *Admin → Lösungen & Vorlagen* (vier Beispiele sind mitgeliefert).
+
+## Duplikate zusammenführen
+
+Im offenen Ticket zeigt die Karte **Mögliche Duplikate** bis zu fünf offene Tickets der letzten 60 Tage mit ähnlichem Titel bzw. ähnlicher Beschreibung (Prozentwert; gleiche Person und gleicher Antrag erhöhen ihn). **Hierhin zusammenführen** bzw. eine Ticketnummer eingeben und **Zusammenführen …** schließt das aktuelle Ticket nach Rückfrage als Duplikat:
+
+* Die anfragende Person erhält eine Nachricht, dass ihr Anliegen unter der anderen Ticketnummer bearbeitet wird.
+* Das Ziel-Ticket bekommt eine **interne Notiz** mit Titel und Beschreibung des Duplikats.
+* Beide Zeitleisten zeigen die Zusammenführung, das Duplikat einen Hinweis mit Verweis; Audit `ticket.merge`.
+
+Mitarbeitende sehen schon beim Antrag einen Hinweis, wenn sie zum selben Eintrag oder mit ähnlichem Text bereits eine offene Anfrage haben – sie können trotzdem absenden.
+
+## Aus dem Lager der Admin-Werkbank ausgeben
+
+Ist das Portal mit der Admin-Werkbank gekoppelt (*Betriebskonzept*, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Administration:
+
+- **Lagerhinweis:** Über der Support-Queue steht, welche Artikel im Lager leer (rot) oder unter Mindestbestand (gelb) sind. Im Ticket erscheint der Hinweis in Kurzform.
+- **Aus dem Lager ausgeben:** Im offenen Ticket die Karte *Aus dem Lager ausgeben* nutzen: nacheinander alles auswählen, was die Person bekommt (z. B. Laptop, Dockingstation und Headset, bis zu 20 Positionen), je Gerät die Seriennummer, sonst die Menge, und die Person prüfen (vorbelegt mit der antragstellenden Person). *Ausbuchen* bucht alles zusammen in der Werkbank mit der Ticketnummer aus und vermerkt es in einer internen Notiz im Ticket.
+- **Wenn etwas nicht klappt:** Ist ein Teil nicht mehr auf Lager, wird der Rest trotzdem gebucht. Die Karte nennt, was gebucht ist; was fehlt, bleibt mit dem Grund stehen. Antwortet die Werkbank mittendrin nicht, einfach noch einmal ausbuchen: Schon Gebuchtes wird nicht doppelt gebucht. Vorher die Seite nicht neu laden; falls doch, zeigt die Karte *Lager*, was gebucht ist.
+- **Geräte mit der Person verknüpft:** Bleibt im Feld *Ausgegeben an* die antragstellende Person stehen, verknüpft die Werkbank das Gerät mit deren Keycloak-Konto. Es erscheint dann in der Werkbank unter *Lager → Personen*, auch wenn sich der angezeigte Name später ändert. Wird ein anderer Name eingetragen, bucht die Werkbank nur mit diesem Namen.
+- **Karte *Lager* im Ticket:** zeigt, was zu diesem Ticket ausgegeben und schon zurückgegeben wurde, und welche Geräte und Transponder die antragstellende Person gerade aus dem Lager hat (nur Geräte, die mit ihrem Konto verknüpft sind). So fällt beim Austausch oder Austritt sofort auf, was zurückkommen muss.
+- Rückgaben, Korrekturen und Übernahmeprotokolle laufen weiter in der Werkbank (*Lager*, auch gesammelt unter *Lager → Personen*).
+- Steht dort „Lager der Werkbank gerade nicht erreichbar“, funktioniert das Ticket normal weiter; Ausbuchen dann direkt in der Werkbank.
+
+## Zufriedenheit
+
+Nach Lösung oder Abschluss kann die anfragende Person einmal ein bis fünf Sterne vergeben, ein Kommentar ist freiwillig. Bewertung und Kommentar stehen im Ticket. Die Statistik zeigt Durchschnitt, Verteilung und Beteiligung erst ab drei Bewertungen; die letzten Kommentare sieht dort nur die Administration. Es gibt keine Auswertung je bearbeitender Person. Der Kommentar wird mit der Anonymisierung des Tickets gelöscht.
+
+## Prüfhinweise je Anfrageart
+
+| Anfrage | Vor Freigabe bzw. Umsetzung prüfen |
+|---|---|
+| **Anträge mit Angaben zur Person** | Personalnummer und Abteilung plausibel? Passt die Antragsteller-E-Mail zur anfragenden Person? Bei Anträgen für Dritte Berechtigung der Antragstellenden prüfen |
+| **Onboarding** | Personalnummer der neuen Person mit der Personalstelle abgleichen; Hardware als Positionen buchen; Mail-/Fileservice-Rechte einzeln mit den Ressourcenverantwortlichen freigeben (Least Privilege) |
+| **Hardware beantragen** | *Zubehör*: Seriennummer des Notebooks im Inventar prüfen; *Neues Notebook*: Dienstposten laut Stellenplan berechtigt? Lieferort (Liegenschaft, Gebäude, Raum, LAN-Dose) |
+| **Neuinstallation Notebook** | Seriennummer im Inventar, Termin über die angegebene Telefonnummer abstimmen; Datensicherung der Person vorher klären |
+| **Umzug (Bürowechsel)** | Seriennummern aller Geräte erfassen; LAN-Dose im neuen Raum patchen bzw. freischalten; alte Dose deaktivieren |
+| **LAN-Port beantragen** | Dose vor Ort bzw. im Patchplan prüfen, richtiges VLAN zuweisen |
+| **Software (Freitext)** | Ist die Software bereits freigegeben (Softwarecenter)? Sonst Lizenz- und Sicherheitsprüfung beauftragen |
+| **Telefonie beantragen** | Softphone: Lizenz freischalten; Hardphone: Gerät und Standort; **Wunschnummer** nur wenn frei – sonst Alternative anbieten (keine Zusage im Voraus) |
+| **Berechtigungen Mail & Fileservice** | Ressourcenverantwortliche/r als Freigabe; **Schreiben** nur, wenn fachlich nötig; je Postfach bzw. Laufwerk ein Ticket |
+| **VPN-Zugang** | Verwaltetes Gerät, Befristung; Zugänge für Externe und administrative Zugänge nur mit zusätzlicher Freigabe durch ISB/Netzwerkteam |
+| **Virtuelle Maschine** | Ressourcen plausibel? DMZ nur mit Freigabe durch ISB; Backup/Monitoring; Laufzeit erfassen |
+| **Zertifikate** | *Neu*: Besitz der Domain bzw. Berechtigung für das Postfach; *Sperren* / *Verlust*: **sofort sperren** (CRL/OCSP), Begründung dokumentieren, bei Verlust Sicherheitsvorfall prüfen; **niemals private Schlüssel annehmen** – enthält ein Ticket einen Schlüssel, Inhalt von der Administration entfernen lassen und als Sicherheitsvorfall melden |
+
+::: warning
+Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressourcenverantwortlich? Ist eine **Befristung** gesetzt? Entspricht die Berechtigungsstufe dem Minimum (Least Privilege)? Zweifelsfälle an den Second Level bzw. die Ressourcenverantwortlichen eskalieren.
+:::
+
+## Benachrichtigungen für den Support
+
+Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten) und **Anträge auf Freischaltung als Abteilungsleitung** (UHD und Administration, Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
+
+## Gleichzeitige Bearbeitung (Konflikte)
+
+Jedes Ticket besitzt eine Versionsnummer. Ändert eine andere Person das Ticket zwischen Ihrem Laden und Ihrer Aktion, erscheint die Meldung **„Der Datensatz wurde zwischenzeitlich geändert“** und die Ansicht wird neu geladen. Prüfen Sie den Verlauf und wiederholen Sie die Aktion bei Bedarf.
+
+## Eskalation
+
+| Situation | Maßnahme |
+|---|---|
+| SLA-Lösungsfrist droht zu reißen | Priorität prüfen, Teamleitung informieren, ggf. an Second Level übergeben (Zuweisung + interne Notiz) |
+| Sicherheitsvorfall erkennbar (Phishing, Schadsoftware, Kontomissbrauch, Datenabfluss) | Priorität **Kritisch**, sofort CERT/ISB nach Notfallprozess informieren (siehe *Infosicherheitskonzept*), keine Beweise verändern |
+| Datenschutzvorfall (z. B. Fehlversand personenbezogener Daten) | Unverzüglich die oder den Datenschutzbeauftragten informieren (Meldefrist an die Aufsichtsbehörde: 72 Stunden, Art. 33 DSGVO; Ablauf im *Datenschutzkonzept*) |
+| Portal fehlerhaft / nicht erreichbar | Betriebsteam gemäß *Betriebskonzept* (Eskalationsmatrix) |
+
+# Konten
+
+Die Seite **Konten** öffnen UHD und Administration über die Seitenleiste. Oben stehen die Abteilungsleitungen, darunter die Liste aller Konten mit dem Knopf **Passwort & 2FA**. Die Liste lässt sich nach Name, Benutzername oder E-Mail durchsuchen und nach Rolle und Status filtern.
+
+![Seite Konten: Abteilungsleitungen freischalten, Zugang zurücksetzen](../screenshots/40-konten.png)
+
+## Abteilungsleitungen freischalten
+
+Nur freigeschaltete Abteilungsleitungen entscheiden über Freigaben. Wer Freigaben erteilen will, beantragt die Freischaltung im Portal auf der Seite *Freigaben*. Der Zähler am Menüpunkt *Konten* zeigt offene Anträge.
+
+| Ansicht | Zweck |
+|---|---|
+| **Anträge** | Freischalten oder mit Begründung ablehnen |
+| **Aktuell** | Alle freigeschalteten Abteilungsleitungen mit Suche; **Rolle entziehen** (Begründung optional, die Person wird benachrichtigt). Die Spalte *Offene Freigaben* zeigt, wie viele Anträge auf die Person warten. |
+| **Abgelehnt/entzogen** | Alte Einträge löschen |
+
+* **Vor dem Freischalten prüfen,** ob die Person die Abteilung wirklich leitet (Organigramm, Rückruf über das Telefonverzeichnis).
+* **Vier-Augen-Prinzip beim UHD:** Über die eigene Freischaltung entscheidet immer eine andere Person. Die Administration kann alle freischalten, auch sich selbst: erst unter *Freigaben* beantragen, dann unter *Konten* freischalten (im Audit-Log mit `self: true`).
+* **Rolle entziehen** sperrt die Person sofort für Freigaben und beendet ihre Vertretungsregelungen.
+
+Im Audit-Log stehen die Schritte als `approver.request`, `.approve`, `.reject`, `.revoke` und `.delete`.
+
+## Passwort und zweiten Faktor zurücksetzen
+
+Hat jemand das Passwort vergessen oder das Gerät mit der Zwei-Faktor-App verloren, setzen Sie den Zugang über **Passwort & 2FA** zurück. Prüfen Sie vorher die Identität, z. B. mit einem Rückruf über die Nummer aus dem Telefonverzeichnis. E-Mails verschickt das Portal nicht.
+
+| Aktion | Wirkung |
+|---|---|
+| **Passwort zurücksetzen** | Das Portal erzeugt ein zufälliges Passwort (16 Zeichen, ohne verwechselbare Zeichen) und zeigt es **einmalig** an. Geben Sie es persönlich oder telefonisch weiter, nicht per E-Mail. Bei der nächsten Anmeldung wählt die Person ein eigenes Passwort; bestehende Sitzungen werden beendet. |
+| **Zwei-Faktor zurücksetzen** | Entfernt die hinterlegte Zwei-Faktor-App (z. B. Handy verloren oder getauscht). Bei UHD und Administration wird die Neueinrichtung bei der nächsten Anmeldung erzwungen. |
+
+Begründung oder Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie.
+
+**Wer wen zurücksetzen darf:**
+
+| Konto der betroffenen Person | UHD | Administration |
+|---|:-:|:-:|
+| Mitarbeitende, auch mit der Rolle Fahrzeug-, Raum- oder Terminverwalter | ✓ | ✓ |
+| UHD oder Administration | – | ✓ |
+| Konto mit Rechten in der Admin-Werkbank oder mit direkt in Keycloak zugewiesener Rolle | – | ✓ |
+| Das eigene Konto | – | – |
+
+Portal und Admin-Werkbank teilen sich die Konten. Deshalb prüft das Portal bei jedem Zurücksetzen durch den UHD, ob das Konto anderswo erweiterte Rechte hat, und lehnt im Zweifel ab („Konten mit erweiterten Rechten … setzt nur die Administration zurück“). Abgelehnte Versuche stehen als `authz.denied` im Audit-Log. Das eigene Konto setzt eine zweite Person zurück.
+
+# Buchungen und Links verwalten
+
+Fahrzeuge, Räume und Termine haben eigene Verwalterrollen. Sie werden zusätzlich zur Rolle im Portal vergeben und bringen keine UHD- oder Admin-Rechte mit (siehe *Bereiche je Rolle*).
 
 ## Fahrzeugbuchung verwalten (KFZ-Stelle)
 
 Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administration. Die Rolle UHD allein genügt nicht.
+
+![Fahrzeugbuchung für die KFZ-Stelle: Übersicht mit überfälliger Rückgabe, offenen Anfragen und Kennzahlen](../screenshots/45-fahrzeuge-uebersicht.png)
 
 | Seite | Zweck |
 |---|---|
@@ -235,6 +319,8 @@ Verwalten dürfen Personen mit der Rolle **Fahrzeugverwalter** und die Administr
 | **Bestand** | Fahrzeuge mit Bildern, Stellplatz, Schlüssel, Kilometerstand, Prüfterminen und Verlauf |
 | **Schäden** | Melden, mit Fotos belegen, bis zur Reparatur verfolgen |
 | **Sperren** | Fahrzeug für einen Zeitraum oder bis auf Weiteres sperren |
+
+![Seite Belegung: Fahrten und Sperren je Fahrzeug über zwei Wochen](../screenshots/34-fahrzeuge-belegung.png)
 
 Ablauf eines Fahrauftrags: *Angefragt* → *Freigegeben* → *Unterwegs* → *Zurück*.
 
@@ -270,38 +356,31 @@ Mitarbeitende buchen unter **Terminbuchung** einen Termin vor Ort. Verwalten dü
 - **Nicht mehr besetzt** steht an einem Termin, wenn nach der Buchung geschlossen oder gesperrt wurde oder nicht mehr genug Personen da sind. Dann absagen oder vertreten lassen.
 - **Absagen:** Die Person bekommt eine Meldung. Die Nachricht dazu ist freiwillig und wird genau so angezeigt.
 
+![Kalender des UHD: Termine der Woche, gesperrte Zeit und Besetzung je Tag](../screenshots/41-termine-kalender.png)
+
 **Einstellungen** (nur Administration, *Terminbuchung → Einstellungen*): Dauer, Termine gleichzeitig, Vorlauf, Tage im Voraus, offene Termine je Person, Ort, Hinweis und wer Termine übernimmt (ohne Auswahl alle UHD-Konten).
 
 **Öffnungszeiten** sind die Servicezeiten unter *Admin → SLA & Servicezeiten*. **Fehlzeiten** kommen aus der Werkbank (*Anwesenheit & Vertretung*): Wer dort als abwesend oder mobil arbeitend eingetragen ist, zählt an dem Tag nicht mit. Fehlzeiten gelten dort für ganze Tage; für einzelne Stunden nutzen Sie *Zeit sperren*. Antwortet die Werkbank nicht, gilt der letzte Stand bis zu 24 Stunden, danach ist nichts mehr buchbar. Ist sie nicht gekoppelt, gelten alle als anwesend.
 
-## Lager der Admin-Werkbank
+## Links pflegen
 
-Ist das Portal mit der Admin-Werkbank gekoppelt (Betriebskonzept, Abschnitt *Kopplung mit der Admin-Werkbank*), gilt für UHD und Admins:
+Die Seite **Links** sieht aus und funktioniert wie die Abteilungs-Links der Admin-Werkbank:
 
-- **Lagerhinweis:** Über der Support-Queue steht, welche Artikel im Lager leer (rot) oder unter Mindestbestand (gelb) sind. Im Ticket erscheint der Hinweis in Kurzform.
-- **Aus dem Lager ausgeben:** Im offenen Ticket die Karte *Aus dem Lager ausgeben* nutzen: nacheinander alles auswählen, was die Person bekommt (z. B. Laptop, Dockingstation und Headset, bis zu 20 Positionen), je Gerät die Seriennummer, sonst die Menge, und die Person prüfen (vorbelegt mit der antragstellenden Person). *Ausbuchen* bucht alles zusammen in der Werkbank mit der Ticketnummer aus und vermerkt es in einer internen Notiz im Ticket.
-- **Wenn etwas nicht klappt:** Ist ein Teil nicht mehr auf Lager, wird der Rest trotzdem gebucht. Die Karte nennt, was gebucht ist; was fehlt, bleibt mit dem Grund stehen. Antwortet die Werkbank mittendrin nicht, einfach noch einmal ausbuchen: Schon Gebuchtes wird nicht doppelt gebucht. Vorher die Seite nicht neu laden; falls doch, zeigt die Karte *Lager*, was gebucht ist.
-- **Geräte mit der Person verknüpft:** Bleibt im Feld *Ausgegeben an* die antragstellende Person stehen, verknüpft die Werkbank das Gerät mit deren Keycloak-Konto. Es erscheint dann in der Werkbank unter *Lager → Personen*, auch wenn sich der angezeigte Name später ändert. Wird ein anderer Name eingetragen, bucht die Werkbank nur mit diesem Namen.
-- **Karte *Lager* im Ticket:** zeigt, was zu diesem Ticket ausgegeben und schon zurückgegeben wurde, und welche Geräte und Transponder die antragstellende Person gerade aus dem Lager hat (nur Geräte, die mit ihrem Konto verknüpft sind). So fällt beim Austausch oder Austritt sofort auf, was zurückkommen muss.
-- Rückgaben, Korrekturen und Übernahmeprotokolle laufen weiter in der Werkbank (*Lager*, auch gesammelt unter *Lager → Personen*).
-- Steht dort „Lager der Werkbank gerade nicht erreichbar“, funktioniert das Ticket normal weiter; Ausbuchen dann direkt in der Werkbank.
+- **Link hinzufügen:** Titel, Adresse (nur `https://`), dazu optional Kategorie, Notiz und Symbol. Bearbeiten und Löschen über den Stift auf der Kachel.
+- **Kategorien:** anlegen, umbenennen, einfärben, sortieren; eine Ebene Unterkategorien ist möglich. Beim Löschen einer Kategorie bleiben die Links erhalten.
+- Keine Zugangsdaten in Adresse oder Notiz schreiben. Jede Änderung steht im Audit-Log.
 
-## Gleichzeitige Bearbeitung (Konflikte)
+Ob UHD und Mitarbeitende die Seite sehen und ob der UHD sie bearbeiten darf, stellt die Administration unter *Admin → Bereiche je Rolle* ein. Vorgabe: Alle sehen die Seite, der UHD bearbeitet sie. Mitarbeitende können nie bearbeiten, die Administration immer.
 
-Jedes Ticket besitzt eine Versionsnummer. Ändert eine andere Person das Ticket zwischen Ihrem Laden und Ihrer Aktion, erscheint die Meldung **„Der Datensatz wurde zwischenzeitlich geändert“** und die Ansicht wird neu geladen. Prüfen Sie den Verlauf und wiederholen Sie die Aktion bei Bedarf.
+# Statistik
 
-## Eskalation
+Die Seite **Statistik** zeigt je nach Rolle mehr: Mitarbeitende sehen den Service-Überblick (siehe *Benutzerhandbuch*), der UHD zusätzlich *Support-Betrieb* und *Prognosen*, die Administration zusätzlich den Bereich *Administration*. Den Umfang bestimmt der Server nach der Rolle. Jede Grafik lässt sich als Tabelle anzeigen.
 
-| Situation | Maßnahme |
-|---|---|
-| SLA-Lösungsfrist droht zu reißen | Priorität prüfen, Teamleitung informieren, ggf. an Second Level übergeben (Zuweisung + interne Notiz) |
-| Sicherheitsvorfall erkennbar (Phishing, Schadsoftware, Kontomissbrauch, Datenabfluss) | Priorität **Kritisch**, sofort CERT/ISB nach Notfallprozess informieren (siehe *Infosicherheitskonzept*), keine Beweise verändern |
-| Datenschutzvorfall (z. B. Fehlversand personenbezogener Daten) | Unverzüglich Datenschutzkoordination informieren (72-h-Frist nach Art. 33 DSGVO) |
-| Portal fehlerhaft / nicht erreichbar | Betriebsteam gemäß *Betriebskonzept* (Eskalationsmatrix) |
+## Support-Betrieb
 
-## Statistik für den Support
+Der Bereich **Support-Betrieb** steht unter dem Service-Überblick. Als *offen* zählen nur ungelöste Tickets. Tage und Wochen beginnen um Mitternacht deutscher Zeit.
 
-Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick den Bereich **Support-Betrieb**. Als *offen* zählen nur ungelöste Tickets. Tage und Wochen beginnen um Mitternacht deutscher Zeit.
+![Statistik: Bereich Support-Betrieb](../screenshots/23-statistik-support.png)
 
 | Grafik | Nutzen |
 |---|---|
@@ -317,7 +396,23 @@ Unter **Statistik** sehen UHD-Mitarbeitende zusätzlich zum Service-Überblick d
 Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und Mitbestimmungsvorgaben). Kennzahlen dienen der Steuerung des Teams, nicht der Leistungskontrolle.
 :::
 
-### XML-Export (anonymisiert)
+## Prognosen
+
+Darunter folgt der Bereich **Prognosen**. Er rechnet nur mit den eigenen Tickets, ohne externe Dienste und ohne Auswertung einzelner Personen. Es sind Schätzungen zur Planung, keine Zusagen.
+
+| Anzeige | Wie gerechnet wird |
+|---|---|
+| *Erwartet heute / nächste 7 Tage*, Grafik *Ist und Prognose* | Für jeden Wochentag der gewichtete Mittelwert der letzten 8 gleichen Wochentage (jüngere zählen mehr), mal einem gedämpften Trend (letzte 4 Wochen gegenüber den 4 davor, begrenzt auf −20 %/+25 %). Der Strich über der Säule ist die 80-%-Spanne. Feier- und Schließtage werden wie das Wochenende geschätzt und verzerren den Wochentag nicht. |
+| *Genauigkeit der Prognose* | Rückblick: Das Modell sagt jeden der letzten 14 Tage nur mit den Daten davor vorher; angezeigt wird die mittlere Abweichung in Tickets pro Tag. |
+| *Erwartet nach Kategorie* | Wochenprognose verteilt nach dem Anteil der Kategorien in den letzten 8 Wochen. |
+| *Gefährdete Fristen* und Hinweis **„Frist gefährdet (x %)“** in der Queue | Für jedes offene Ticket mit laufender Frist: Wie viele vergleichbare erledigte Tickets, die schon so lange offen waren, wurden noch rechtzeitig fertig? Vergleichsgruppe ist der gleiche Katalogeintrag, sonst die Kategorie, die Priorität oder alle Tickets – jeweils erst ab 8 erledigten Tickets der letzten 12 Monate. Vor der ersten Antwort zählt die Reaktionsfrist, danach die Lösungsfrist. Die Queue zeigt den Hinweis ab 60 %, die Liste in der Statistik ab 50 %. Bereits überfällige Tickets zeigt die rote Ampel. |
+| *Spitzenzeiten* | Durchschnittlicher Eingang je Wochentag und Stunde der letzten 8 Wochen; darunter die drei stärksten Zwei-Stunden-Fenster. |
+
+Aufkommens-Prognosen erscheinen ab 14 Tagen Historie und 10 Tickets – nach dem Werkszustand also erst nach rund zwei Wochen Betrieb – und werden mit jeder Woche genauer.
+
+**Für Antragstellende:** Im Antragsformular steht ein **Erfahrungswert** („meist nach etwa 2 Tagen erledigt, 8 von 10 nach höchstens 4 Tagen“), im offenen Ticket unter *Übersicht* **Voraussichtlich erledigt**. Grundlage sind erledigte Tickets desselben Katalogeintrags oder derselben Kategorie (mindestens 8); ist ein Ticket schon länger offen, rechnet die Anzeige nur mit Vergleichstickets, die mindestens so lange gedauert haben.
+
+## XML-Export (anonymisiert)
 
 **XML-Export (anonymisiert)** oben rechts auf der Statistikseite (UHD und Administration) lädt für den gewählten Zeitraum eine XML-Datei herunter – z. B. zur weiteren Auswertung in Tabellen- oder KI-Werkzeugen:
 
@@ -326,9 +421,9 @@ Es gibt bewusst **keine Auswertungen je bearbeitender Person** (Datenschutz- und
 
 **Nicht enthalten** sind Namen, E-Mail-Adressen, anfragende, bearbeitende und freigebende Personen, Titel, Beschreibungen, Formularangaben, Nachrichten und Bewertungskommentare. Jeder Export steht im Audit-Log (`stats.export`). Auch anonymisierte Daten können bei sehr kleinen Fallzahlen Rückschlüsse erlauben – vor der Weitergabe an externe Dienste die Vorgaben des Datenschutzkonzepts beachten.
 
-### Grafana-Dashboards
+## Grafana-Dashboards
 
-**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt mit Ihrem Portal-Konto. **Zugang haben nur UHD und Portal-Administration** – andere Konten weist schon die Anmeldung ab („Grafana steht nur dem IT-Support (UHD) und der Portal-Administration zur Verfügung“). UHD sieht die Dashboards, Administratoren können zusätzlich eigene anlegen.
+**In Grafana öffnen** oben auf der Statistikseite öffnet die Kennzahlen in Grafana (`/grafana/`). Die Anmeldung erfolgt mit Ihrem Portal-Konto. **Zugang haben nur UHD und Portal-Administration** – andere Konten weist schon die Anmeldung ab („Grafana steht nur dem IT-Support (UHD) und der Portal-Administration zur Verfügung“). Der UHD sieht die Dashboards, die Administration kann zusätzlich eigene anlegen.
 
 Nach der Anmeldung öffnet sich direkt das Dashboard **Servicerequest – Auswertung**. Alle Zahlen gelten für den oben rechts gewählten Zeitraum (Standard: 30 Tage), „jetzt“ markiert den aktuellen Stand:
 
@@ -347,113 +442,114 @@ Als *offen* gelten Tickets, die noch nicht gelöst sind. Zusammengeführte Dupli
 
 Mit **Kategorie**, **Antrag** und **Priorität** oben links filtern Sie alle Panels. Grafana sieht nur anonymisierte Daten – dieselben Merkmale wie der XML-Export, keine Namen, Titel oder Texte. Das mitgelieferte Dashboard lässt sich nicht überschreiben; für eigene Varianten **Speichern unter** und einen anderen Ordner wählen.
 
-### Prognosen
+## Bereich Administration
 
-Darunter folgt der Bereich **Prognosen**. Er rechnet nur mit den eigenen Tickets, ohne externe Dienste und ohne Auswertung einzelner Personen. Es sind Schätzungen zur Planung, keine Zusagen.
+![Statistik: Bereich Administration](../screenshots/24-statistik-administration.png)
 
-| Anzeige | Wie gerechnet wird |
-|---|---|
-| *Erwartet heute / nächste 7 Tage*, Grafik *Ist und Prognose* | Für jeden Wochentag der gewichtete Mittelwert der letzten 8 gleichen Wochentage (jüngere zählen mehr), mal einem gedämpften Trend (letzte 4 Wochen gegenüber den 4 davor, begrenzt auf −20 %/+25 %). Der Strich über der Säule ist die 80-%-Spanne. Feier- und Schließtage werden wie das Wochenende geschätzt und verzerren den Wochentag nicht. |
-| *Treffergenauigkeit* | Rückblick: Das Modell sagt jeden der letzten 14 Tage nur mit den Daten davor vorher; angezeigt wird die mittlere Abweichung in Tickets pro Tag. |
-| *Erwartet nach Kategorie* | Wochenprognose verteilt nach dem Anteil der Kategorien in den letzten 8 Wochen. |
-| *Gefährdete Fristen* und Hinweis **„Frist gefährdet (x %)“** in der Queue | Für jedes offene Ticket mit laufender Frist: Wie viele vergleichbare erledigte Tickets, die schon so lange offen waren, wurden noch rechtzeitig fertig? Vergleichsgruppe ist der gleiche Katalogeintrag, sonst die Kategorie, die Priorität oder alle Tickets – jeweils erst ab 8 erledigten Tickets der letzten 12 Monate. Vor der ersten Antwort zählt die Reaktionsfrist, danach die Lösungsfrist. Die Queue zeigt den Hinweis ab 60 %, die Liste in der Statistik ab 50 %. Bereits überfällige Tickets zeigt die rote Ampel. |
-| *Spitzenzeiten* | Durchschnittlicher Eingang je Wochentag und Stunde der letzten 8 Wochen; darunter die drei stärksten Zwei-Stunden-Fenster. |
+Die Administration sieht zusätzlich:
 
-Aufkommens-Prognosen erscheinen ab 14 Tagen Historie und 10 Tickets – nach dem Werkszustand also erst nach rund zwei Wochen Betrieb – und werden mit jeder Woche genauer.
-
-**Für Antragstellende:** Im Antragsformular steht ein **Erfahrungswert** („meist nach etwa 2 Tagen erledigt, 8 von 10 nach höchstens 4 Tagen“), im offenen Ticket unter *Übersicht* **Voraussichtlich erledigt**. Grundlage sind erledigte Tickets desselben Katalogeintrags oder derselben Kategorie (mindestens 8); ist ein Ticket schon länger offen, rechnet die Anzeige nur mit Vergleichstickets, die mindestens so lange gedauert haben.
-
-# Teil B – Administration
-
-Den Admin-Bereich öffnen Sie über **Admin** in der Navigation. Er gliedert sich in Registerkarten. **Jede Änderung wird im Audit-Log protokolliert** (wer, wann, was, vorher/nachher-Kennzahlen).
-
-## Statistik für Administratoren
-
-Administratoren sehen unter **Statistik** alle Bereiche: Service-Überblick, Support-Betrieb und zusätzlich **Administration**:
-
-* **Benutzer gesamt, aktiv (30 Tage), UHD, Administratoren** sowie **Rollenverteilung**,
-* **Neue Benutzer pro Woche** (erste Anmeldung im Portal – zeigt z. B. Registrierungswellen),
+* **Benutzer gesamt, aktiv (30 Tage), UHD, Administratoren** und die **Rollenverteilung**,
+* **Neue Benutzer pro Woche** (erste Anmeldung im Portal; zeigt z. B. Registrierungswellen),
 * **Top 10 Katalogeinträge** im Zeitraum (Grundlage für Katalogpflege und Standardlösungen),
 * **Abschlüsse nach Ergebnis** (geschlossen, abgelehnt, zurückgezogen),
-* **Verweigerte Zugriffe** pro Tag (Audit-Ergebnis *verweigert* – Ausreißer prüfen) und **häufigste Audit-Aktionen** (mit deutschen Namen, der technische Name steht in der Tabelle).
+* **Verweigerte Zugriffe** pro Tag (Audit-Ergebnis *verweigert*; Ausreißer prüfen) und die **häufigsten Audit-Aktionen** (mit deutschen Namen, der technische Name steht in der Tabelle),
+* die **letzten Kommentare** aus den Bewertungen.
 
-Jede Grafik lässt sich als Tabelle anzeigen. Der Umfang wird serverseitig nach Rolle bestimmt.
+# Administration im Überblick
 
-## Aufbau der Administration
+Den Admin-Bereich öffnen Sie über **Admin** in der Seitenleiste. **Jede Änderung steht im Audit-Log** (wer, wann, was, mit den Werten vorher und nachher).
 
-Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahlliste „Bereich“ oben):
+![Admin-Bereich: links die drei Gruppen, rechts die Übersicht](../screenshots/30-admin-uebersicht.png)
+
+Links stehen die Bereiche in drei Gruppen (auf schmalen Bildschirmen als Auswahlliste *Bereich* oben). Die folgenden drei Kapitel sind genauso gegliedert:
 
 | Gruppe | Bereiche |
 |---|---|
-| **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen (Banner, Neuigkeiten, Datenschutzerklärung) · Go-live · Pilot & Feedback · Dokumente |
+| **Betrieb** | Übersicht · Zugang & Wartung · Mitteilungen · Go-live · Pilot & Feedback · Dokumente |
 | **Service** | Katalog & Formulare · Status & Workflow · SLA & Servicezeiten · Lösungen & Vorlagen |
 | **Konten & Sicherheit** | Benutzer & Rollen · Bereiche je Rolle · Zertifikat · Sicherheit · Audit-Log |
 
 Jeder Bereich zeigt oben in einem Satz, wofür er da ist. Längere Erklärungen stehen eingeklappt unter **Mehr dazu**.
 
-## Bereiche je Rolle ein- und ausschalten
-
-Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
-
-- **Schalter je Rolle:** Ausgeschaltet gibt es den Bereich für diese Rolle nicht. Menüpunkt, Katalogeintrag, Kachel auf der Startseite und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*. Änderungen gelten sofort.
-- **Für alle:** Schaltet den Bereich insgesamt aus, auch für Verwalter. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
-- **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
-- **Verwalter:** Gilt für Personen mit der Rolle *Fahrzeugverwalter*, *Raumverwalter* oder *Terminverwalter* in ihrem Bereich, auch wenn er für ihre Rolle im Portal aus ist. Ausgeschaltet zählt für sie nur noch die Rolle im Portal, und Anfragen gehen an die Administration; die Vergabe bleibt gespeichert.
-- **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen. Sie können dann für andere Personen buchen.
-- **Buchungen im Katalog:** Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen*. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
-- **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
-
-Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich lassen sich nicht abschalten, nur ihr Menüpunkt lässt sich ausblenden (siehe unten). Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
-
-Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
-
-### Menüpunkte links ein- und ausblenden
-
-Die zweite Tabelle **Menüpunkte links** blendet Punkte der Seitenleiste je Rolle ein und aus: *Start, Katalog, Meine Tickets, Freigaben, Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Support, Konten* und *Neuigkeiten*. Am Handy gilt dasselbe für die untere Leiste.
-
-- **Nur der Menüpunkt verschwindet.** Rechte ändern sich nicht. Die Seite bleibt erreichbar und steht für die betroffenen Personen im Kontomenü oben rechts, *Konten* auch dort mit der Zahl offener Anträge. Soll es eine Seite für eine Rolle gar nicht geben, schalten Sie den Bereich in der oberen Tabelle aus.
-- **Freigaben** erscheint in der Seitenleiste nur, wenn etwas zu entscheiden ist. Ausgeblendet weisen weiterhin Startseite und Glocke darauf hin.
-- **Admin** lässt sich nicht ausblenden, damit die Administration immer hierher zurückfindet.
-- **Buchungen** sind nach der Einrichtung ausgeblendet und dann nur über den *Katalog* erreichbar, nicht über das Kontomenü. Verwalter sehen den Menüpunkt ihres Bereichs immer.
-
-### Verwalterrollen vergeben
-
-| Rolle | Darf |
-|---|---|
-| **Fahrzeugverwalter** | Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren führen |
-| **Raumverwalter** | Buchungen der zugewiesenen Räume bestätigen, ändern und stornieren, Angaben dieser Räume pflegen |
-| **Terminverwalter** | alle Termine beim UHD sehen, absagen und Zeiten sperren |
-
-Sie vergeben die Rollen unter **Admin → Benutzer & Rollen** in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirken sofort, bringen keine weiteren UHD- oder Admin-Rechte mit und stehen im Audit-Log (`admin.user.module_role`). Eine Person kann mehrere haben. Ist ein Bereich für alle ausgeschaltet, blendet *Benutzer & Rollen* seine Rolle aus; die Vergaben bleiben gespeichert.
-
-- **Fahrzeuge:** Hat niemand die Rolle, gehen Anfragen an die Administration.
-- **Räume:** Welche Räume jemand verwaltet, legen Sie bei jedem Raum unter **Raumbuchung → Räume verwalten** fest. Die Rolle kommt mit dem ersten zugewiesenen Raum von selbst und endet mit dem letzten. Entziehen Sie die Rolle, werden alle Zuweisungen aufgehoben. Mit der Rolle allein, ohne Raum, ist noch nichts zu verwalten.
-- **Termine:** Der UHD verwaltet Termine auch ohne diese Rolle.
+# Administration – Betrieb
 
 ## Übersicht
 
-Zeigt Kennzahlen (Tickets gesamt/offen, bekannte Benutzer, aktive Katalogeinträge, Audit-Einträge), Systeminformationen (Portalversion, Node.js, Datenbankversion, Anzahl und letzte Migration, Laufzeit) und die aktiven **Aufbewahrungsfristen**. Alle Tickets sehen Sie in der Support-Queue mit der Ansicht *Alle*.
+Die Übersicht zeigt Kennzahlen (Tickets gesamt und offen, bekannte Benutzer, aktive Katalogeinträge, Audit-Einträge), Systeminformationen (Portalversion, Node.js, Datenbankversion, Anzahl und letzte Migration, Laufzeit) und die aktiven **Aufbewahrungsfristen**. Solange der Go-live nicht abgeschlossen ist, weist sie darauf hin. Alle Tickets sehen Sie in der Support-Queue mit der Ansicht *Alle*.
 
-**Pilotbetrieb mit begrenzter Nutzerzahl:** Unter **Pilot & Feedback** tragen Sie die Personalnummern der Pilotgruppe ein (auch mehrere auf einmal, auch vor der Registrierung). Unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren Sie den Zugang mit **Pilotgruppe trotz Sperre zulassen** – dann kommen nur die Pilotgruppe sowie UHD und Administration hinein; alle anderen sehen den Hinweistext. Ein Wartungsfenster sperrt vorübergehend auch die Pilotgruppe und stellt danach den Pilotmodus wieder her. Audit `admin.pilot.add`/`.remove`, `admin.access_lock.*` mit `pilot`.
+## Zugang & Wartung
 
-**Feedback zum Portal:** Rückmeldungen über den Knopf *Feedback* erscheinen unter **Pilot & Feedback** (mit Stimmung, Text, Seite und – wenn nicht anonym – Name); neue Einträge melden sich in der Glocke. Mit **Erledigt** abhaken; erledigtes Feedback wird nach 365 Tagen gelöscht.
+![Zugang & Wartung: Zugang sperren und Wartung planen](../screenshots/42-admin-zugang-wartung.png)
 
-**Dokumente:** Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhandbuch, Support- und Admin-Handbuch, Informationssicherheits-, Datenschutz- und Betriebskonzept sowie die Installationsanleitung – mit Version und Stand. **Lesen** öffnet das PDF in einem neuen Tab, **Herunterladen** speichert es. Es ist immer genau die Fassung, die mit dem installierten Portal-Stand ausgeliefert wurde; nach `git pull && ./scripts/prod-setup.sh` (bzw. `update.sh`) erscheinen automatisch die neuen Versionen.
+### Zugang für Mitarbeitende sperren
 
-**Datenschutzerklärung** (Bereich *Mitteilungen*): Den Text, den alle Konten beim ersten Login bestätigen, pflegen Sie unter *Datenschutzerklärung* (ausgeliefert ist der Muster-Datenschutzhinweis aus dem Datenschutzkonzept – **vor dem Go-live Kontakt der/des Datenschutzbeauftragten eintragen** und mit DSB abstimmen). Der ausgelieferte Text nennt die Buchungen noch nicht: Nutzen Sie Fahrzeug-, Raum- oder Terminbuchung, ergänzen Sie vor dem Start den Absatz dazu aus dem Anhang des Datenschutzkonzepts. Kleine Korrekturen (Tippfehler, Kontakt) speichern Sie in der aktuellen Version; bei inhaltlichen Änderungen setzen Sie **Als neue Version veröffentlichen** – dann sehen alle beim nächsten Seitenaufruf den Dialog erneut. Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben. Öffentlich (ohne Anmeldung, z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`. Audit `admin.privacy.update`/`.version`, je Bestätigung `user.privacy_accept`.
+Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
 
-**Neuigkeiten** (Bereich *Mitteilungen*): Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster „Neuigkeiten“ sichtbar bleiben (Standard 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
+### Wartung planen
 
-**Zugang für Mitarbeitende** (Bereich *Zugang & Wartung*): Mit **Zugang sperren** (mit Rückfrage) wird das Portal sofort für alle Konten mit der Rolle *Mitarbeitende* gesperrt – auch für bereits angemeldete. Sie sehen statt des Portals „Portal vorübergehend gesperrt“ mit Ihrem **Hinweistext** (leer = Standardtext) und können sich abmelden. UHD und Administration arbeiten normal weiter und sehen oben auf jeder Seite einen roten Hinweis „Portal für Mitarbeitende gesperrt“ (Admins mit Link *Freigeben …*). **Zugang freigeben** hebt die Sperre sofort auf. Während der Sperre sperrt der Inaktivitäts-Lauf keine Konten; nach der Freigabe beginnt die 90-Tage-Frist für alle aktiven Konten neu. Tickets, Konten und Registrierung bleiben unverändert – neu registrierte Mitarbeitende sehen ebenfalls die Sperrseite. Audit `admin.access_lock.enable`/`.update`/`.disable`.
+Über **+ Wartungsfenster** legen Sie ein Fenster an: Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Vorgabe 3 Tage) und der Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
 
-**Go-live-Checkliste** (Reiter *Go-live*; bis zum Abschluss weist die Übersicht darauf hin): Automatisch geprüft werden Werkszustand/Testdaten, Admin-Konten mit Personalnummer, mindestens zwei Admins, 2FA bei allen UHD- und Admin-Konten, ob die ausgelieferten Selbsthilfe-Artikel und Antwortvorlagen bearbeitet wurden, ob Servicezeiten gespeichert wurden, das Zertifikat (eigene PKI statt selbstsigniert), die Portal-Adresse (DNS-Name statt IP) und das Sicherheits-Audit ohne rote Punkte; dazu der Stand der Zugangssperre. Zum Abhaken: VM-Sicherung und Wiederherstellungstest, DNS-Name, Information von Datenschutz/Personalrat, Telefonnummer des Service Desks in Hinweisen und Artikeln, Pilotbetrieb, Information der Mitarbeitenden. **Go-live abschließen** blendet den Hinweis in der Übersicht aus (auch mit offenen Punkten möglich, wieder öffnbar). Alles steht im Audit-Log (`admin.golive.*`).
+## Mitteilungen
 
+### Hinweisbanner
 
-**Wartung planen** (Bereich *Zugang & Wartung*): *+ Wartungsfenster* mit Beginn, Ende (höchstens 7 Tage), Hinweis, Vorlauf der Ankündigung (Standard 3 Tage) und Schalter *Zugang für Mitarbeitende sperren*. Ab dem Vorlauf zeigt ein ausblendbares Banner die Wartung an, während der Wartung ein nicht ausblendbares. Zu Beginn sperrt das Portal (wenn gewählt) den Zugang für Mitarbeitende mit dem Hinweis und der voraussichtlichen Endzeit, zum Ende gibt es ihn automatisch frei (Prüfung alle 5 Minuten). Eine bereits manuell gesetzte Sperre bleibt unberührt. **Absagen** bzw. **Vorzeitig beenden** hebt eine Wartungssperre sofort auf. Audit `admin.maintenance.*`, `system.maintenance.*`.
+Ein Banner besteht aus dem Text (bis 500 Zeichen), der Art *Information*, *Warnung* oder *Störung* und wahlweise einem Zeitpunkt, ab dem es von selbst verschwindet. Das Banner erscheint für alle angemeldeten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
 
-**Hinweisbanner:** Text (bis 500 Zeichen), Art *Information*, *Warnung* oder *Störung* und optional ein Zeitpunkt, ab dem das Banner automatisch verschwindet. Das Banner erscheint für alle angemeldeten Personen über jeder Seite (nicht im Ausdruck); *Information* und *Warnung* lassen sich ausblenden, bis der Text geändert wird, *Störung* nicht. **Entfernen** blendet es sofort aus. Audit `admin.announcement.update`/`.clear`.
+### Neuigkeiten
+
+Unter *Neuigkeiten* stellen Sie ein, wie viele Tage Einträge im Fenster *Neuigkeiten* sichtbar bleiben (Vorgabe 60, 0 = alle). Ältere Einträge verschwinden für alle; die vollständige Liste bleibt in `CHANGELOG.md`. Audit `admin.changelog.days`.
+
+Die Texte selbst stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt wahlweise nur für UHD oder Administration) und kommen mit jedem Update.
+
+### Datenschutzerklärung
+
+Den Text, den alle Konten bei der ersten Anmeldung bestätigen, pflegen Sie unter *Datenschutzerklärung*.
+
+::: warning
+**Der mitgelieferte Text ist nur ein Platzhalter.** Er nennt Fahrzeug-, Raum- und Terminbuchung nicht. Ersetzen Sie ihn vor dem Go-live durch die Vorlage aus dem *Datenschutzkonzept* (Anhang *Vorlage der Datenschutzerklärung*): Platzhalter für Kontaktangaben und Fristen ausfüllen, mit der oder dem Datenschutzbeauftragten abstimmen, dann als neue Version veröffentlichen.
+:::
+
+* **Kleine Korrekturen** (Tippfehler, Kontakt) speichern Sie in der aktuellen Version.
+* Bei **inhaltlichen Änderungen** setzen Sie **Als neue Version veröffentlichen**; dann sehen alle beim nächsten Seitenaufruf den Dialog erneut.
+* Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben.
+* Ohne Anmeldung (z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`.
+
+Audit `admin.privacy.update` und `admin.privacy.version`, je Bestätigung `user.privacy_accept`.
+
+## Go-live
+
+![Go-live: automatische Prüfungen und Punkte zum Abhaken](../screenshots/43-admin-go-live.png)
+
+Die Checkliste zeigt, was vor dem Start noch fehlt.
+
+| Art | Punkte |
+|---|---|
+| **Automatisch geprüft** | Werkszustand bzw. Testdaten entfernt · Admin-Konten mit Personalnummer · mindestens zwei Admins · UHD-Konten angelegt · Zwei-Faktor bei allen UHD- und Admin-Konten · Selbsthilfe-Artikel und Antwortvorlagen bearbeitet · Servicezeiten gespeichert · Zertifikat der eigenen PKI statt selbstsigniert · Portal-Adresse ist ein DNS-Name · Sicherheits-Audit ohne rote Punkte (dazu zählt die Heap-Härtung des Backends) · Server-Prüfungen eingerichtet · Stand der Zugangssperre |
+| **Zum Abhaken** | VM-Sicherung und Wiederherstellungstest · DNS-Name · Information von Datenschutz und Personalrat · Telefonnummer des Service Desks in Hinweisen und Artikeln · Pilotbetrieb · Information der Mitarbeitenden |
+
+**Go-live abschließen** blendet den Hinweis in der Übersicht aus. Das geht auch mit offenen Punkten und lässt sich wieder öffnen. Alles steht im Audit-Log (`admin.golive.*`). Die ausführliche Liste für die Freigabe steht in `docs/GO-LIVE.md`.
+
+## Pilot & Feedback
+
+### Pilotbetrieb mit begrenzter Nutzerzahl
+
+Unter **Pilot & Feedback** tragen Sie die Personalnummern der Pilotgruppe ein (auch mehrere auf einmal, auch vor der Registrierung). Unter *Zugang & Wartung → Zugang für Mitarbeitende* sperren Sie den Zugang mit **Pilotgruppe trotz Sperre zulassen** – dann kommen nur die Pilotgruppe sowie UHD und Administration hinein; alle anderen sehen den Hinweistext. Ein Wartungsfenster sperrt vorübergehend auch die Pilotgruppe und stellt danach den Pilotmodus wieder her. Audit `admin.pilot.add`/`.remove`, `admin.access_lock.*` mit `pilot`.
+
+### Feedback zum Portal
+
+Rückmeldungen über den Knopf *Feedback* erscheinen unter **Pilot & Feedback** (mit Stimmung, Text, Seite und – wenn nicht anonym – Name); neue Einträge melden sich in der Glocke. Mit **Erledigt** abhaken; erledigtes Feedback wird nach 365 Tagen gelöscht.
+
+## Dokumente
+
+Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhandbuch, Support- und Admin-Handbuch, Informationssicherheits-, Datenschutz- und Betriebskonzept sowie die Installationsanleitung – mit Version und Stand. **Lesen** öffnet das PDF in einem neuen Tab, **Herunterladen** speichert es. Es ist immer genau die Fassung, die zum installierten Stand des Portals gehört; nach einem Update (`update.sh`) erscheinen die neuen Fassungen von selbst.
+
+![Dokumente: Handbücher und Konzepte als PDF](../screenshots/32-admin-dokumente.png)
+
+# Administration – Service
 
 ## Katalog & Formulare
+
+![Katalog & Formulare: Tabelle der Katalogeinträge mit Vorschau, Kopieren, Bearbeiten und Löschen](../screenshots/11-admin-katalog.png)
 
 ### Kategorien
 
@@ -476,7 +572,7 @@ Tabelle aller Kategorien mit ID, Name, Beschreibung, Reihenfolge und Aktiv-Statu
 | Zertifikate | Zertifikat beantragen, sperren oder Verlust melden (SSL/TLS oder S/MIME) |
 | Allgemeine IT-Anfrage | Allgemeine Anfrage / Störung |
 
-Der Katalog wird per Datenbankmigration ausgeliefert (`backend/migrations/004_catalog_v3.sql`, Basis `003_catalog_v2.sql`) und kann anschließend im Admin-Bereich angepasst werden. Abgelöste Einträge aus v2 (z. B. Hardware-Bundle, Neues Benutzerkonto) sind deaktiviert und lassen sich unter *Katalog & Formulare* bei Bedarf wieder aktivieren; ihre Tickets bleiben unverändert.
+Der Katalog kommt mit den Datenbankmigrationen (`backend/migrations/003_catalog_v2.sql` und `004_catalog_v3.sql`) und lässt sich danach im Admin-Bereich anpassen. Welche Anträge eine Freigabe brauchen und welche als Gruppenantrag möglich sind, zeigt die Tabelle *Anträge im Überblick* im *Benutzerhandbuch*.
 
 ### Katalogeinträge
 
@@ -586,6 +682,8 @@ Beispiel für bedingte Pflichtfelder bei Hardware:
 
 ## Status & Workflow
 
+![Status & Workflow: erlaubte Statusübergänge je Rolle](../screenshots/12-admin-workflow.png)
+
 ### Status bearbeiten
 
 Für jeden Status können **Anzeigename**, **Beschreibung** und **Farbrolle** (neutral, primary, secondary, tertiary, success, warning, error) angepasst werden. Die technischen Codes und die Eigenschaft *Endstatus* sind fest, da Fristen- und Löschlogik darauf aufbauen.
@@ -602,54 +700,113 @@ Die Matrix definiert, welche Rolle von welchem Ausgangsstatus (Zeile) in welchen
 
 **Servicezeiten** je Wochentag: Schalter *Geöffnet*, ein oder mehrere **Zeitfenster** *von*/*bis* (bis zu vier, z. B. 07:30–12:00 und 13:00–16:00 für die Mittagspause; „+ Zeitfenster“ fügt eins hinzu, Überschneidungen werden abgelehnt) und ein optionaler Hinweis, z. B. zu Feiertagen. „Montag auf Di–Fr übernehmen“ füllt die Werktage gleich. Die Zeiten erscheinen auf der Startseite bei „Dringende Störung?“ (zusammengefasst, z. B. „Mo–Do 07:30–12:00, 13:00–16:00 · Fr 07:30–12:00“, mit „jetzt erreichbar“/„derzeit geschlossen“) und gelten für alle SLA-Fristen mit *Nur Geschäftszeiten* – Pausen zählen dabei nicht mit. Änderungen wirken sofort für neue Tickets; Audit `admin.service_hours.update`.
 
-**Feiertage & Schließtage:** Der Schalter *Bundesweite gesetzliche Feiertage* (Standard: an) behandelt Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober und den 1./2. Weihnachtstag als geschlossen; die beweglichen Tage werden aus dem Osterdatum berechnet. Landesfeiertage (z. B. Fronleichnam), Brückentage, Heiligabend/Silvester oder Betriebsruhe tragen Sie als **Schließtag** mit Datum und Bezeichnung ein. An geschlossenen Tagen laufen SLA-Fristen mit *Nur Geschäftszeiten* nicht weiter; die Startseite zeigt „heute geschlossen – …“ und die geschlossenen Tage der nächsten zwei Wochen (Migration `011_service_closures.sql`).
+**Feiertage & Schließtage:** Der Schalter *Bundesweite gesetzliche Feiertage* (Standard: an) behandelt Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober und den 1./2. Weihnachtstag als geschlossen; die beweglichen Tage werden aus dem Osterdatum berechnet. Landesfeiertage (z. B. Fronleichnam), Brückentage, Heiligabend/Silvester oder Betriebsruhe tragen Sie als **Schließtag** mit Datum und Bezeichnung ein. An geschlossenen Tagen laufen SLA-Fristen mit *Nur Geschäftszeiten* nicht weiter; die Startseite zeigt „heute geschlossen – …“ und die geschlossenen Tage der nächsten zwei Wochen.
 
 **SLA-Fristen** je Priorität: Bezeichnung, Reaktionszeit, Lösungszeit (Minuten) und *Nur Geschäftszeiten*. Die Lösungszeit muss mindestens der Reaktionszeit entsprechen. Änderungen gelten für neue bzw. neu priorisierte Tickets. Abstimmung mit dem Service-Level-Management ist vor Änderungen erforderlich.
 
 ## Lösungen & Vorlagen
 
-Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
+Der Bereich hat zwei Teile: **Standardlösungen & Selbsthilfe** und **Antwortvorlagen**.
+
+**Standardlösungen** sind Textbausteine für häufige Lösungen. Felder: Titel, Kategorie (oder *alle*), Text an die anfragende Person, Aktiv. Inaktive Bausteine stehen im Support nicht mehr zur Auswahl. Formulieren Sie Bausteine so, dass sie ohne Anpassung verständlich sind.
 
 **Selbsthilfe:** Mit dem Häkchen *Selbsthilfe* schlägt der **Assistent** den Text auch Mitarbeitenden vor – formulieren Sie solche Artikel als Anleitung zum Selbermachen. *Suchbegriffe* sind Wörter, mit denen Mitarbeitende das Problem beschreiben würden (z. B. „toner papierstau scanner“). Ausgeliefert sind neun allgemeine Artikel (Gerät reagiert nicht, Netzwerk, Drucker, Laufwerk fehlt, VPN, E-Mail, Ton/Headset, Bildschirm, Passwort) – **bitte vor dem Go-live an die eigene Umgebung anpassen** (Programmnamen, Telefonnummern, Abläufe). Der Filter oben zeigt nur Selbsthilfe-Artikel oder nur Support-Bausteine. Auch Katalogeinträge haben ein Feld *Suchbegriffe für Katalogsuche und Assistent*; Mitarbeitende finden den Antrag damit auch über die Suche im Katalog. Änderungen wirken im Assistenten nach spätestens einer Minute.
 
-## Hilfe-Assistent
+**Antwortvorlagen** sind fertige Antworten, die der UHD im Ticket über *Vorlage einfügen …* übernimmt. Felder: Titel, Text, Reihenfolge, Aktiv. Platzhalter füllt das Portal beim Einfügen aus: {Name}, {Ticketnummer}, {Titel}, {Antrag}, {Status}, {Zieltermin}, {Bearbeiter}; Standardlösungen verstehen dieselben. Vier Beispiele sind mitgeliefert. Prüfen Sie sie vor dem Go-live, die Go-live-Checkliste fragt danach.
 
-Der runde Knopf unten rechts, das **Suchfeld** in der Kopfleiste (mobil die Lupe oder das Benutzermenü) bzw. `Strg`+`K` öffnen den Assistenten. Er stellt sich ausdrücklich als automatischer Assistent vor und ist kein Chat mit dem Service Desk. Er arbeitet **ohne KI-Modell**: Er vergleicht die Eingabe mit Selbsthilfe-Artikeln und Katalogeinträgen – Groß-/Kleinschreibung, Umlaute, Wortendungen, gängige Synonyme (z. B. Kennwort/Passwort, Laptop/Notebook, Kopfhörer/Headset) und Tippfehler werden berücksichtigt. Er zeigt die passende Anleitung („Hat das geholfen?“), bietet den passenden Antrag an (die Eingabe wird unter *Weitere Hinweise* übernommen), nennt bei „dringend“ oder „alle Kollegen“ die Telefonnummer des Service Desks bzw. die Servicezeiten, beantwortet Ticketnummern (nur eigene Tickets, für den Support alle) und „Status meiner Anfragen“ und weist auf eigene offene Anfragen zum selben Thema hin. Findet er nichts, bietet er die allgemeine Anfrage an. Eingaben werden weder gespeichert noch protokolliert.
+### Hilfe-Assistent
+
+Der runde Knopf unten rechts, das **Suchfeld** in der Kopfzeile (am Handy die Lupe oder das Kontomenü) bzw. `Strg`+`K` öffnen den Assistenten. Er stellt sich ausdrücklich als automatischer Assistent vor und ist kein Chat mit dem Service Desk. Er arbeitet **ohne KI-Modell**: Er vergleicht die Eingabe mit Selbsthilfe-Artikeln und Katalogeinträgen – Groß-/Kleinschreibung, Umlaute, Wortendungen, gängige Synonyme (z. B. Kennwort/Passwort, Laptop/Notebook, Kopfhörer/Headset) und Tippfehler werden berücksichtigt. Er zeigt die passende Anleitung („Hat das geholfen?“), bietet den passenden Antrag an (die Eingabe wird unter *Weitere Hinweise* übernommen), nennt bei „dringend“ oder „alle Kollegen“ die Telefonnummer des Service Desks bzw. die Servicezeiten, beantwortet Ticketnummern (nur eigene Tickets, für den Support alle) und „Status meiner Anfragen“ und weist auf eigene offene Anfragen zum selben Thema hin. Findet er nichts, bietet er die allgemeine Anfrage an. Eingaben werden weder gespeichert noch protokolliert.
+
+# Administration – Konten & Sicherheit
 
 ## Benutzer & Rollen
 
-Unter **Admin → Benutzer & Rollen** verwalten Sie alle Konten des Realms `itportal` direkt im Portal.
+Unter *Admin → Benutzer & Rollen* verwalten Sie alle Konten des Realms `itportal` direkt im Portal.
 
-**Übersicht:** Drei Karten zeigen die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit zugehöriger Keycloak-Gruppe und Anzahl der Mitglieder. Warnungen weisen auf fehlende oder zu viele Administratoren sowie lange inaktive Admin-Konten hin.
+![Benutzer & Rollen: oben die Rollen mit der Zahl ihrer Konten](../screenshots/16-admin-benutzer-rollen.png)
 
-**Benutzer suchen:** Suche nach Name, Benutzername (Personalnummer) oder E-Mail. Die Tabelle zeigt Person mit Benutzername und E-Mail (inkl. Hinweis *E-Mail nicht bestätigt*), Status (*aktiv* / *gesperrt*), bei UHD und Admin zusätzlich **2FA aktiv** bzw. **2FA fehlt**, und die Rolle im Portal. Rechts stehen die Aktionen als Symbole: **Schlüssel** (Passwort & 2FA), **Schild** (2FA erzwingen, nur wenn nötig), **Schloss** (Sperren bzw. Haken zum Entsperren), **Download** (DSGVO-Auskunft) und **Papierkorb** (Konto löschen); der Name erscheint beim Darüberfahren.
+Oben zeigen drei Karten die Rollen *Mitarbeitende*, *UHD / First-Level-Support* und *Administration* mit der zugehörigen Keycloak-Gruppe, darunter je eine Karte die Verwalterrollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter*. Die Zahl rechts nennt die Konten mit dieser Rolle; die Karte *Mitarbeitende* zeigt keine Zahl. Warnungen weisen auf fehlende oder zu viele Administratoren und auf lange inaktive Admin-Konten hin. Darunter folgt die Benutzerliste.
 
-**Konten ohne Zwei-Faktor:** Hat ein UHD- oder Admin-Konto keinen zweiten Faktor eingerichtet, erscheint oben eine **rote Warnung** mit allen betroffenen Konten (unabhängig von Suche und Seite) und deren Stand: *gesperrt*, *Einrichtung beim nächsten Login angefordert* oder *Einrichtung nicht angefordert*. Administratoren sehen zusätzlich einen Hinweis auf der **Startseite**. Mit **2FA anfordern** wird die Person sofort abgemeldet und muss den zweiten Faktor bei der nächsten Anmeldung einrichten (Audit `admin.user.require_otp`).
+### Konten suchen und filtern
 
-**Rolle vergeben:**
+Die Suche findet Name, Benutzername (Personalnummer) oder E-Mail. Filtern lässt sich nach **Rolle** (Mitarbeitende, UHD, Administration) und **Status** (aktiv, gesperrt, inaktiv gesperrt), auch zusammen mit der Suche; dieselben Filter hat die Seite *Konten*.
+
+![Benutzerliste: Suche und Filter, Hinweis auf fehlende Zwei-Faktor-Einrichtung, je Konto Status, Rolle und Aktionen](../screenshots/44-admin-benutzer-liste.png)
+
+| Spalte | Inhalt |
+|---|---|
+| Person | Name, Benutzername und E-Mail; in den ersten sieben Tagen der Hinweis *neu registriert* |
+| Letzte Anmeldung | Datum und Uhrzeit der letzten Aktivität im Portal (auf 5 Minuten genau) oder „noch nie“ |
+| Status | *aktiv*, *gesperrt* oder *inaktiv gesperrt*, dazu der Stand des zweiten Faktors: *2FA aktiv*, *2FA angefordert*, *ohne 2FA*, bei UHD und Administration rot **2FA fehlt** |
+| Rolle im Portal | Mitarbeitende, UHD oder Admin, dazu die Verwalterrollen |
+
+Rechts stehen die Aktionen als Symbole; der Name erscheint beim Darüberfahren:
+
+| Symbol | Aktion |
+|---|---|
+| **Schlüssel** | Passwort & 2FA zurücksetzen (siehe *Passwort und zweiten Faktor zurücksetzen*) |
+| **Schild** | 2FA erzwingen (nur wenn nötig) |
+| **Schloss** bzw. **Haken** | Sperren bzw. entsperren |
+| **Download** | DSGVO-Auskunft |
+| **Papierkorb** | Konto löschen |
+
+### Rolle vergeben
 
 1. In der Zeile der Person die gewünschte Rolle wählen: **Mitarbeitende**, **UHD** oder **Admin**.
-2. Im Dialog die Änderung prüfen und eine **Begründung bzw. Ticketnummer** eintragen (wird im Audit-Log gespeichert).
+2. Im Dialog die Änderung prüfen und eine **Begründung oder Ticketnummer** eintragen (wird im Audit-Log gespeichert).
 3. **Bestätigen**.
 
 | Änderung | Wirkung |
 |---|---|
-| Höhere Rolle (z. B. Mitarbeitende → UHD) | wirksam bei der nächsten Anmeldung bzw. spätestens nach 5 Minuten (Token-Laufzeit). **Ohne zweiten Faktor:** Einrichtung wird erzwungen und alle Sitzungen werden sofort beendet |
-| Niedrigere Rolle (z. B. Admin → UHD) | **alle Sitzungen der Person werden sofort beendet**, die neue Rolle gilt ab der nächsten Anmeldung |
-| Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet |
-| Entsperren | Anmeldung wieder möglich |
+| Höhere Rolle (z. B. Mitarbeitende → UHD) | Wirksam bei der nächsten Anmeldung, spätestens nach 5 Minuten (Token-Laufzeit). **Ohne zweiten Faktor:** Die Einrichtung wird erzwungen, alle Sitzungen werden sofort beendet. |
+| Niedrigere Rolle (z. B. Admin → UHD) | **Alle Sitzungen der Person werden sofort beendet**, die neue Rolle gilt ab der nächsten Anmeldung. |
+| Sperren | Anmeldung nicht mehr möglich, Sitzungen werden sofort beendet. |
+| Entsperren | Anmeldung wieder möglich. |
 
-**Schutzregeln (serverseitig erzwungen):**
+**Schutzregeln (auf dem Server erzwungen):**
 
 * Sie können sich die **eigene Administratorrolle nicht entziehen** und Ihr **eigenes Konto nicht sperren**.
-* Der **letzte Administrator** kann weder herabgestuft noch gesperrt werden.
-* Jede Änderung wird im Audit-Log protokolliert (`admin.user.role`, `admin.user.enable`, `admin.user.disable`) – mit alter und neuer Rolle, Begründung und Angabe, ob Sitzungen beendet wurden.
+* Der **letzte Administrator** kann weder herabgestuft noch gesperrt oder gelöscht werden.
+* Jede Änderung steht im Audit-Log (`admin.user.role`, `admin.user.enable`, `admin.user.disable`) mit alter und neuer Rolle, Begründung und der Angabe, ob Sitzungen beendet wurden.
 
 ::: warning
 Vergeben Sie die Rolle **Admin** nur nach Freigabe (Ticket) und nur an Personen mit eingerichteter Zwei-Faktor-Authentisierung. Prüfen Sie bei selbst registrierten Konten vor einer Rollenvergabe, dass E-Mail-Adresse und Person zusammenpassen.
 :::
 
-**DSGVO-Auskunft (Art. 15):** Das **Download-Symbol** in der Zeile der Person erstellt eine Datei mit allen im Portal gespeicherten Daten zu ihr: Konto und Profil, eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Tickets, in denen sie als begünstigte Person steht, Freigaben und Vertretungen, Benachrichtigungen, Feedback, Fahraufträge, Raumbuchungen, Termine beim UHD, Verwalterrollen und Protokolleinträge.
+Die Verwalterrollen für Fahrzeuge, Räume und Termine vergeben Sie in derselben Spalte (siehe *Verwalterrollen vergeben*).
+
+### Konten ohne Zwei-Faktor
+
+Hat ein UHD- oder Admin-Konto keinen zweiten Faktor eingerichtet, erscheint oben eine **rote Warnung** mit allen betroffenen Konten (unabhängig von Suche und Seite) und deren Stand: *gesperrt*, *Einrichtung beim nächsten Login angefordert* oder *Einrichtung nicht angefordert*. Die Administration sieht zusätzlich einen Hinweis auf der **Startseite**.
+
+Mit **2FA anfordern** bzw. dem **Schild-Symbol** in der Zeile wird die Person sofort abgemeldet. Bei der nächsten Anmeldung muss sie eine Zwei-Faktor-App (KeePass oder Aegis) einrichten und danach bei jeder Anmeldung den Code eingeben (Audit `admin.user.require_otp`).
+
+### Sperren, inaktive Konten und Löschstatus
+
+Unter dem Status steht bei gesperrten Konten, **wann** und **von wem** gesperrt wurde (automatisch wegen Inaktivität oder durch die Administration) und mit welcher **Begründung**; bei inaktiv gesperrten Konten zusätzlich das **Löschdatum**. Bei aktiven Konten steht, ab wann sie bei weiterer Inaktivität gesperrt werden (gelb, wenn es weniger als 14 Tage sind). Bei Admin-Konten steht „keine automatische Sperre“.
+
+**Inaktive Konten** behandelt das Portal von selbst: ohne Anmeldung nach **90 Tagen gesperrt** (Status „inaktiv gesperrt“) und nach **180 Tagen gelöscht** (Audit `system.account.lock_inactive`, `system.account.delete_inactive`).
+
+* Meldet sich jemand nach der Sperre beim Service Desk, genügt **Entsperren**; die Frist beginnt neu.
+* Ausgenommen sind Admin-Konten. Von Hand gesperrte Konten werden nie automatisch gelöscht.
+* Während einer Zugangssperre für Mitarbeitende sperrt der Lauf keine Konten.
+* Die Fristen stellt der Betrieb ein (siehe *Anhang: Werkzeuge auf dem Server*).
+
+### Konto löschen
+
+Nur die Administration löscht Konten: unter *Konten* mit dem Knopf **Löschen** oder unter *Benutzer & Rollen* mit dem Papierkorb-Symbol. Die Begründung ist Pflicht, zur Bestätigung tippen Sie den Benutzernamen ein.
+
+* Das Konto wird in Keycloak endgültig gelöscht. Im Portal entfallen zugleich die Freischaltung als Abteilungsleitung, Vertretungen, der Eintrag in der Pilotgruppe, Verwalterrollen, offene Buchungen von Fahrzeugen und Räumen und die Benachrichtigungen der Person; sie erscheint nicht mehr in der Zuweisungsliste.
+* Tickets und Audit-Log bleiben erhalten (Audit `admin.user.delete`).
+* Das eigene Konto und der letzte Administrator lassen sich nicht löschen.
+* Für eine vorübergehende Abwesenheit genügt **Sperren**.
+
+Meldet das Portal „Der Benutzerverwaltung fehlen Rechte in Keycloak“, fehlt dem Dienst-Client `portal-admin-api` eine Rolle (ältere Installation); `./scripts/prod-setup.sh` ergänzt sie.
+
+### DSGVO-Auskunft (Art. 15)
+
+Das **Download-Symbol** in der Zeile der Person erstellt eine Datei mit allen im Portal gespeicherten Daten zu ihr: Konto und Profil, eigene Tickets mit Formularangaben, Nachrichten und Verlauf, Tickets, in denen sie als begünstigte Person steht, Freigaben und Vertretungen, Benachrichtigungen, Feedback, Fahraufträge, Raumbuchungen, Termine beim UHD, Verwalterrollen und Protokolleinträge.
 
 Nicht enthalten sind Buchungen, die Verwalter nur mit dem Namen der Person eingetragen haben, und ob ein UHD-Konto unter *Terminbuchung → Einstellungen* für Termine eingeteilt ist. Beides bei Bedarf dort nachsehen und ergänzen.
 
@@ -660,37 +817,63 @@ Nicht enthalten sind Buchungen, die Verwalter nur mit dem Namen der Person einge
 
 Wer an der Person gehandelt hat (UHD, Administration), erscheint in der Datei nur als Rolle. Passwörter und Zwei-Faktor-Schlüssel speichert das Portal nicht. Die Auskunft ist innerhalb eines Monats zu erteilen.
 
-**Quartalsweise Rezertifizierung:** Filtern Sie die Liste nach UHD- und Admin-Konten, lassen Sie die Zuordnung von den Führungskräften bestätigen und stufen Sie nicht mehr benötigte Konten herab. Dokumentieren Sie den Abschluss als Ticket.
-
 ### Selbstregistrierung
 
-* Neue Konten erhalten automatisch die Gruppe `/Mitarbeitende` (Rolle `user`). Es gibt **keinen Mailserver**: E-Mail-Adressen werden nicht bestätigt, Passwörter nicht per E-Mail zurückgesetzt.
-* Nur Adressen aus den in `ALLOWED_EMAIL_DOMAINS` hinterlegten Domains erhalten Zugriff auf das Portal; andere Konten werden abgewiesen (Audit `auth.denied`, Grund `email_domain`). Da die Adresse nicht bestätigt wird, ist das eine **Plausibilitätsprüfung** – sichten Sie neue Konten (Hinweis *neu registriert* in der Liste) mindestens wöchentlich.
-* Unplausible oder missbräuchliche Konten (fremder Name zur Adresse, Doppelkonten) sperren oder löschen Sie unter *Konten* bzw. *Benutzer & Rollen*.
-* **Passwort vergessen / Zwei-Faktor-App verloren:** Nach Identitätsprüfung (z. B. Rückruf über Telefonverzeichnis) im Menü **Konten** (UHD und Administration) bzw. unter *Administration → Benutzer* die Schaltfläche **Passwort & 2FA**:
-  * **Passwort zurücksetzen** – das Portal erzeugt ein zufälliges Passwort (16 Zeichen, ohne verwechselbare Zeichen) und zeigt es **einmalig** an. Persönlich oder telefonisch weitergeben, nicht per E-Mail. Beim nächsten Login wählt die Person ein eigenes Passwort; bestehende Sitzungen werden beendet.
-  * **Zwei-Faktor zurücksetzen** – entfernt den hinterlegten zweiten Faktor (Aegis/KeePass, z. B. Handy verloren/getauscht); bei UHD und Admin wird die Neueinrichtung beim nächsten Login erzwungen.
-  * Begründung/Ticketnummer ist Pflicht und steht im Audit-Log (`user.password_reset`, `user.otp_reset`), das Passwort selbst nie. Das eigene Konto lässt sich dort nicht zurücksetzen.
-  * **Das UHD** setzt nur Konten mit Rolle *Mitarbeitende* zurück. Konten von UHD und Administration setzt ausschließlich die Administration zurück (Schutz vor Rechteausweitung).
-  * Alternative auf dem Server: `./scripts/reset-password.sh <benutzername>`
-* **Neuigkeiten pflegen:** Die Texte hinter dem Knopf „Neuigkeiten“ (unten in der Seitenleiste) stehen in `frontend/src/changelog.ts` (neuester Eintrag oben, je Punkt optional nur für Support oder Administration) und kommen mit jedem Update. Wie lange Einträge sichtbar bleiben, stellen Sie unter *Mitteilungen → Neuigkeiten* ein. Technische Details bleiben in `CHANGELOG.md`.
-* **Sicherheits-Audit:** *Administration → Sicherheit* prüft auf Knopfdruck (nur lesend):
-  * **Portal live:** Zertifikat (Laufzeit, Aussteller, Schlüssellänge), TLS 1.3 / keine Altprotokolle, Security-Header (HSTS, CSP, …), Keycloak (Brute-Force-Schutz, Passwortrichtlinie, HTTPS, Token-Laufzeit, Ereignisprotokoll, Domain-Prüfung der Registrierung, Fehlanmeldungen 24 h), Konten (2FA für UHD/Admin, Anzahl Admins, Inaktivitätsregel), Datenbank (Hash-Kette des Audit-Logs inkl. Inhaltsprüfung, Rechte der Anwendung, täglicher Löschlauf, abgewiesene Zugriffe) und Konfiguration.
-  * **Server:** SELinux, Firewall, SSH, Kernel-Parameter, Dateisysteme, auditd, Updates/Neustart, AIDE, Uhrzeit, Plattenplatz, SSH-Fehlversuche, Container. Diese Werte liefert ein **stündlicher root-Timer** (`srp-security-report.timer`, Einrichtung `sudo fedora-hardening/scripts/install-security-report.sh`, bei neuen Installationen durch `harden.sh`); das Portal hat bewusst keinen Zugriff auf den Server. Sofort aktualisieren: `sudo systemctl start srp-security-report`.
-  * Ergebnis als Liste mit Abweichungen zuerst, Filter „nur Abweichungen“, **Drucken / PDF** als Nachweis; jeder Lauf steht im Audit-Log (`admin.security_audit`).
-* **Konto löschen** (nur Administration): unter *Konten* der Knopf **Löschen** oder unter *Administration → Benutzer & Rollen* das Papierkorb-Symbol. Begründung ist Pflicht, zur Bestätigung muss der Benutzername eingetippt werden. Das Konto wird in Keycloak endgültig gelöscht; zugleich entfallen im Portal die Freischaltung als Abteilungsleitung, Vertretungen, der Eintrag in der Pilotgruppe und die Benachrichtigungen der Person, und sie erscheint nicht mehr in der Zuweisungsliste. Tickets und Audit-Log bleiben erhalten (Audit: `admin.user.delete`). Das eigene Konto und der letzte Administrator lassen sich nicht löschen. Für eine vorübergehende Abwesenheit stattdessen **Sperren**. Meldet das Portal „Der Benutzerverwaltung fehlen Rechte in Keycloak“, fehlt dem Dienst-Client `portal-admin-api` eine Rolle (ältere Installation) – `./scripts/prod-setup.sh` ergänzt sie.
-* **Sperr- und Löschstatus:** Unter dem Status steht bei gesperrten Konten, **wann** und **von wem** gesperrt wurde (automatisch wegen Inaktivität oder durch eine Administratorin/einen Administrator) und mit welcher **Begründung**; bei inaktiv gesperrten Konten zusätzlich das **Löschdatum**. Bei aktiven Konten steht, ab wann sie bei weiterer Inaktivität **gesperrt** werden (gelb, wenn weniger als 14 Tage). Admin-Konten: „keine automatische Sperre“.
-* **Filter:** In *Benutzer & Rollen* und im Menü *Konten* lässt sich nach **Rolle** (Mitarbeitende, UHD, Administration) und **Status** (aktiv, gesperrt, inaktiv gesperrt) filtern, kombinierbar mit der Suche.
-* **Letzte Anmeldung:** Die Benutzerliste zeigt je Konto Datum/Uhrzeit der letzten Anmeldung im Portal (genauer: letzte Aktivität, auf 5 Minuten genau) bzw. „noch nie“.
-* **2FA erzwingen:** Bei UHD- und Admin-Konten ohne zweiten Faktor meldet das **Schild-Symbol** (2FA erzwingen) die Person ab; bei der nächsten Anmeldung muss sie eine Zwei-Faktor-App (KeePass/Aegis) einrichten und danach bei jeder Anmeldung den Code eingeben. Status in der Liste: „2FA aktiv“, „2FA angefordert“, „ohne 2FA“ bzw. bei UHD/Admin rot „2FA fehlt“ (Audit: `admin.user.require_otp`).
-* **Inaktive Konten** werden automatisch behandelt: ohne Anmeldung im Portal nach **90 Tagen gesperrt** (Status „inaktiv gesperrt“) und nach **180 Tagen gelöscht** (Audit: `system.account.lock_inactive`, `system.account.delete_inactive`). Meldet sich jemand nach der Sperre beim Service Desk, genügt **Entsperren** – die Frist beginnt neu. Ausgenommen sind Admin-Konten; manuell gesperrte Konten werden nie automatisch gelöscht. Nach der Einführung gilt für alle bestehenden Konten zunächst die volle Frist. Fristen in `.env` (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`, 0 = aus), danach `./scripts/prod-setup.sh`.
-* **Test-Tickets zum Ausprobieren:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/load-test-tickets.sh --list` zeigt die Konten, die sich schon angemeldet haben; `./scripts/load-test-tickets.sh --user <Personalnummer>` legt 16 Tickets in allen Status an (neu, in Bearbeitung inkl. Frist überschritten, Rückfrage, wartet auf Freigabe, gelöst, abgeschlossen, abgelehnt, zurückgezogen) – mit Nachrichten, internen Notizen und offener Freigabe. Optional `--support <Personalnummer>` (bearbeitendes UHD-Konto) und `--approver <E-Mail>` (Freigabeperson). Es entstehen keine Benachrichtigungen. `./scripts/load-test-tickets.sh --remove` löscht alle Test-Tickets wieder (sie sind markiert; echte Tickets bleiben).
-* **Testdaten vor dem Go-live entfernen:** auf dem Server als `srp` in `/srv/srp/app` `./scripts/reset-tickets.sh` – löscht alle Tickets samt Kommentaren und Verlauf, die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Benutzerkonten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert (nur vor dem Go-live). Bestätigung durch Eingabe von `LÖSCHEN`; vorher VM-Snapshot anlegen.
-* **Werkszustand vor dem Go-live:** `./scripts/factory-reset.sh` (als `srp` in `/srv/srp/app`, vorher VM-Snapshot) löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Fahraufträge, Schäden, Fahrzeugsperren, Raumbuchungen und Termine, die Verwalterrollen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch Admin/UHD) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; anschließend fragt das Skript die Personalnummer, E-Mail und den Namen für das erste Admin-Konto ab.
+* Neue Konten erhalten die Gruppe `/Mitarbeitende` (Rolle *Mitarbeitende*). Es gibt **keinen Mailserver**: E-Mail-Adressen werden nicht bestätigt, Passwörter nicht per E-Mail zurückgesetzt.
+* Zugang erhalten nur Adressen aus den erlaubten dienstlichen Domains (`ALLOWED_EMAIL_DOMAINS`); andere Konten weist das Portal ab (Audit `auth.denied`, Grund `email_domain`). Da die Adresse nicht bestätigt wird, ist das eine **Plausibilitätsprüfung**: Sichten Sie neue Konten (Hinweis *neu registriert* in der Liste) mindestens wöchentlich.
+* Unplausible oder missbräuchliche Konten (fremder Name zur Adresse, Doppelkonten) sperren oder löschen Sie.
 
-## TLS-Zertifikat austauschen
+### Vierteljährliche Rezertifizierung
 
-Unter *Administration → Zertifikat* tauschen Sie das HTTPS-Zertifikat des Portals ohne Serverzugriff und ohne Unterbrechung aus – z. B. bei der jährlichen Erneuerung.
+Filtern Sie die Liste nach UHD- und Admin-Konten, lassen Sie die Zuordnung von den Führungskräften bestätigen und stufen Sie nicht mehr benötigte Konten herab. Prüfen Sie ebenso die Verwalterrollen und die Liste *Konten → Abteilungsleitungen → Aktuell*. Dokumentieren Sie den Abschluss als Ticket.
+
+## Bereiche je Rolle
+
+![Bereiche je Rolle: Schalter je Rolle, Verwalter und Höchstzahl offener Buchungen](../screenshots/36-admin-bereiche.png)
+
+Unter *Admin → Bereiche je Rolle* steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
+
+- **Schalter je Rolle:** Ausgeschaltet gibt es den Bereich für diese Rolle nicht. Menüpunkt, Katalogeintrag, Kachel auf der Startseite und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*. Änderungen gelten sofort.
+- **Für alle:** Schaltet den Bereich insgesamt aus, auch für Verwalter. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
+- **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
+- **Verwalter:** Gilt für Personen mit der Rolle *Fahrzeugverwalter*, *Raumverwalter* oder *Terminverwalter* in ihrem Bereich, auch wenn er für ihre Rolle im Portal aus ist. Ausgeschaltet zählt für sie nur noch die Rolle im Portal, und Anfragen gehen an die Administration; die Vergabe bleibt gespeichert.
+- **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen. Sie können dann für andere Personen buchen.
+- **Buchungen im Katalog:** Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen*. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
+- **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
+- **Offene Buchungen je Person:** Bei *Fahrzeugbuchung* und *Raumbuchung* legen Sie fest, wie viele offene Buchungen eine Person gleichzeitig haben darf (Vorgabe 3, höchstens 50, 0 = unbegrenzt). Als offen zählen bei Fahrzeugen angefragte, freigegebene und laufende Fahrten, bei Räumen angefragte und bestätigte Buchungen, die noch nicht vorbei sind. Die Grenze verhindert, dass jemand viele Fahrzeuge oder Räume auf einmal blockiert. Sie gilt nicht für Fahraufträge, die die KFZ-Stelle für andere anlegt, und nicht für Raumverwalter in ihren eigenen Räumen. Für Termine stellen Sie die Höchstzahl unter *Terminbuchung → Einstellungen* ein (Vorgabe 2, 1 bis 20). Audit `admin.module.maxopen`.
+
+Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich lassen sich nicht abschalten, nur ihr Menüpunkt lässt sich ausblenden (siehe unten). Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
+
+Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
+
+### Menüpunkte links ein- und ausblenden
+
+Die zweite Tabelle **Menüpunkte links** blendet Punkte der Seitenleiste je Rolle ein und aus: *Start, Katalog, Meine Tickets, Freigaben, Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Support, Konten* und *Neuigkeiten*. Am Handy gilt dasselbe für die untere Leiste.
+
+- **Nur der Menüpunkt verschwindet.** Rechte ändern sich nicht. Die Seite bleibt erreichbar und steht für die betroffenen Personen im Kontomenü oben rechts, *Konten* auch dort mit der Zahl offener Anträge. Soll es eine Seite für eine Rolle gar nicht geben, schalten Sie den Bereich in der oberen Tabelle aus.
+- **Freigaben** erscheint in der Seitenleiste nur, wenn etwas zu entscheiden ist. Ausgeblendet weisen weiterhin Startseite und Glocke darauf hin.
+- **Admin** lässt sich nicht ausblenden, damit die Administration immer hierher zurückfindet.
+- **Buchungen** sind nach der Einrichtung ausgeblendet und dann nur über den *Katalog* erreichbar, nicht über das Kontomenü. Verwalter sehen den Menüpunkt ihres Bereichs immer.
+
+### Verwalterrollen vergeben
+
+| Rolle | Darf |
+|---|---|
+| **Fahrzeugverwalter** | Anfragen freigeben, Fahrzeuge ausgeben und zurücknehmen, Bestand, Schäden und Sperren führen |
+| **Raumverwalter** | Buchungen der zugewiesenen Räume bestätigen, ändern und stornieren, Angaben dieser Räume pflegen |
+| **Terminverwalter** | alle Termine beim UHD sehen, absagen und Zeiten sperren |
+
+Sie vergeben die Rollen unter *Admin → Benutzer & Rollen* in der Spalte *Rolle im Portal*, zusätzlich zu *Mitarbeitende*, *UHD* oder *Admin*. Sie wirken sofort, bringen keine weiteren UHD- oder Admin-Rechte mit und stehen im Audit-Log (`admin.user.module_role`). Eine Person kann mehrere haben. Ist ein Bereich für alle ausgeschaltet, blendet *Benutzer & Rollen* seine Rolle aus; die Vergaben bleiben gespeichert.
+
+- **Fahrzeuge:** Hat niemand die Rolle, gehen Anfragen an die Administration.
+- **Räume:** Welche Räume jemand verwaltet, legen Sie bei jedem Raum unter **Raumbuchung → Räume verwalten** fest. Die Rolle kommt mit dem ersten zugewiesenen Raum von selbst und endet mit dem letzten. Entziehen Sie die Rolle, werden alle Zuweisungen aufgehoben. Mit der Rolle allein, ohne Raum, ist noch nichts zu verwalten.
+- **Termine:** Der UHD verwaltet Termine auch ohne diese Rolle.
+
+Endet eine Verwalterrolle, verschwinden die Meldungen über fremde Buchungen aus der Glocke der Person. Meldungen zu ihren eigenen Buchungen bleiben.
+
+## Zertifikat
+
+Unter *Admin → Zertifikat* tauschen Sie das HTTPS-Zertifikat des Portals ohne Serverzugriff und ohne Unterbrechung aus – z. B. bei der jährlichen Erneuerung.
 
 **Links** sehen Sie das aktuell ausgelieferte Zertifikat: Name, alternative Namen, Aussteller, Laufzeit mit Ampel (*noch n Tage*; gelb unter 30, rot unter 14 Tagen), Schlüsseltyp und SHA-256-Fingerabdruck sowie die Quelle (*Server-Datei* `proxy/certs` oder *hochgeladen*).
 
@@ -702,7 +885,7 @@ Unter *Administration → Zertifikat* tauschen Sie das HTTPS-Zertifikat des Port
 4. **Zertifikat aktivieren** → bestätigen. Der Proxy übernimmt es innerhalb von ca. 15 Sekunden; die Seite zeigt danach den neuen Fingerabdruck. Ist das Zertifikat trotz Prüfung für den Proxy unbrauchbar, bleibt das bisherige aktiv (Hinweis im Proxy-Log).
 5. **Rückweg:** *Server-Zertifikat wiederherstellen* löscht das hochgeladene Zertifikat; der Proxy verwendet wieder `proxy/certs/tls.crt` vom Server.
 
-![Zertifikat prüfen und aktivieren](img/admin-zertifikat.png)
+![Zertifikat prüfen und aktivieren](../screenshots/26-admin-zertifikat.png)
 
 | Werkzeug | Export |
 |---|---|
@@ -713,9 +896,39 @@ Unter *Administration → Zertifikat* tauschen Sie das HTTPS-Zertifikat des Port
 Dateien mit veralteter Verschlüsselung (RC2/RC4, z. B. aus sehr alten Windows-Versionen oder `openssl -legacy`) werden abgelehnt – neu mit AES exportieren. Das Passwort der Datei wird nicht gespeichert, der private Schlüssel nur im geschützten Volume `tls`; beides erscheint in keinem Protokoll. Das Audit-Log enthält Aussteller, Seriennummer, Ablaufdatum und Fingerabdruck (`admin.tls.install`, `admin.tls.remove`).
 :::
 
+## Sicherheit
+
+*Admin → Sicherheit* zeigt den Sicherheitszustand von Portal und Server. Die Seite prüft beim Öffnen und mit **Erneut prüfen**; sie liest nur und ändert nichts.
+
+![Sicherheit: Ergebnis des Sicherheits-Audits mit der Karte zur Heap-Härtung](../screenshots/39-admin-sicherheit.png)
+
+| Teil | Geprüft wird |
+|---|---|
+| **Portal (live)** | Zertifikat (Laufzeit, Aussteller, Schlüssellänge), TLS 1.3 ohne Altprotokolle, Security-Header (HSTS, CSP …), Keycloak (Schutz vor Fehlanmeldungen, Passwortrichtlinie, HTTPS, Token-Laufzeit, Ereignisprotokoll, Domain-Prüfung der Registrierung, Fehlanmeldungen der letzten 24 Stunden), Konten (2FA für UHD und Administration, Anzahl Admins, Inaktivitätsregel), Datenbank (Hash-Kette des Audit-Logs samt Inhaltsprüfung, Rechte der Anwendung, täglicher Löschlauf, abgewiesene Zugriffe) und Konfiguration |
+| **Server (stündlicher Bericht)** | SELinux, Firewall, SSH, Kernel-Parameter, Dateisysteme, auditd, Updates und Neustart, AIDE, Uhrzeit, Plattenplatz, SSH-Fehlversuche, Container |
+
+* **Ergebnis:** Liste mit den Abweichungen zuerst, Filter **nur Abweichungen**, **Drucken / PDF** als Nachweis. Unter jeder Abweichung steht, was zu tun ist. Jeder Lauf steht im Audit-Log (`admin.security_audit`).
+* **Server-Bericht:** Das Portal hat bewusst keinen Zugriff auf den Server. Die Werte liefert ein stündlicher root-Timer (`srp-security-report.timer`), den `harden.sh` bei der Installation einrichtet; nachträglich mit `sudo fedora-hardening/scripts/install-security-report.sh`. Sofort aktualisieren: `sudo systemctl start srp-security-report`. Fehlt der Bericht, steht oben *Server-Prüfung nicht eingerichtet*.
+
+### Heap-Härtung
+
+Die Karte **Heap-Härtung (GrapheneOS hardened_malloc)** zeigt auf einen Blick, ob der gehärtete Speicher-Allokator in den Diensten geladen ist: den Gesamtstand, die Version und je Dienst eine Marke.
+
+| Anzeige | Bedeutung |
+|---|---|
+| **aktiv** | Backend, Serverdienste und Container laufen mit der Bibliothek |
+| **teilweise aktiv** | Mindestens ein Dienst läuft ohne sie oder sie ist für die Serverdienste abgeschaltet |
+| **nicht aktiv** | Kein geprüfter Dienst läuft mit der Bibliothek |
+| **Backend aktiv, Server nicht geprüft** | Es liegt kein Server-Bericht mit dieser Prüfung vor |
+| **nicht prüfbar** | Der Zustand ließ sich nicht feststellen |
+
+Das Backend prüft sich selbst bei jedem Aufruf. Die Werte für `sshd`, `rsyslog`, `chronyd` und die übrigen Container kommen aus dem stündlichen Server-Bericht. Fehlt die Bibliothek im Backend, ist das eine Abweichung; sie erscheint dann auch in der Go-live-Checkliste. Grafana läuft mit dem Image des Herstellers und gehört nicht dazu. Hintergrund und Abhilfe stehen im *Betriebskonzept* (Abschnitt *Sicherheit: Heap-Härtung, Anwendungskontrolle, Honeypot und Geheimnisse*).
+
 ## Audit-Log
 
-Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a.:
+![Audit-Log mit Filter und Integritätsprüfung](../screenshots/13-admin-audit.png)
+
+Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, unter anderem:
 
 | Aktion | Auslöser |
 |---|---|
@@ -731,13 +944,13 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 | `admin.access_lock.*`, `admin.pilot.*`, `admin.maintenance.*`, `admin.announcement.*`, `admin.changelog.days`, `admin.golive.*`, `admin.portal_feedback.*` | Zugangssperre, Pilotgruppe, Wartung, Hinweisbanner, Neuigkeiten, Go-live, Feedback erledigt bzw. wieder offen |
 | `admin.factory_reset`, `admin.tickets.reset`, `admin.testdata.*` | Werkszustand, Tickets zurückgesetzt, Test-Tickets geladen bzw. entfernt (Skripte auf dem Server) |
 | `link.*`, `admin.links.access` | Links und Kategorien geändert, Bearbeiten durch den UHD erlaubt oder entzogen |
-| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich für alle oder für eine Rolle ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet |
+| `fleet.*`, `rooms.*`, `admin.module.*` | Fahraufträge, Fahrzeuge, Schäden, Sperren und Dateien; Räume und Raumbuchungen; Zuständige eines Raums; Bereich für alle oder für eine Rolle ein- oder ausgeschaltet, in der Seitenleiste ein- oder ausgeblendet, Höchstzahl offener Buchungen geändert |
 | `appointments.*` | Termine beim UHD gebucht oder storniert, Zeiten gesperrt oder freigegeben, Einstellungen geändert |
 | `stats.export`, `admin.security_audit` | XML-Export, Sicherheits-Audit |
 | `user.privacy_accept`, `admin.privacy.update`, `admin.privacy.version` | Datenschutzerklärung bestätigt bzw. geändert |
 | `user.password_reset`, `user.otp_reset`, `admin.user.require_otp`, `admin.user.delete`, `admin.user.data_export` | Zugang zurückgesetzt, 2FA angefordert, Konto gelöscht, DSGVO-Auskunft erstellt |
 | `system.ticket.autoclose`, `system.approval.*`, `system.account.*`, `system.maintenance.*` | automatische Abläufe |
-| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle oder Verwalterrolle, Versuch des UHD, ein UHD- oder Admin-Konto zurückzusetzen, nicht erlaubte E-Mail-Domain |
+| `authz.denied`, `auth.denied` | Zugriff ohne erforderliche Rolle oder Verwalterrolle, Versuch des UHD, ein Konto mit erweiterten Rechten zurückzusetzen, nicht erlaubte E-Mail-Domain |
 | `admin.audit.verify`, `system.retention` | Integritätsprüfung, Löschlauf |
 
 **Filter:** Aktion (Präfix, z. B. `admin.`), Person, Objekt-ID (z. B. Ticketnummer `SR-001234`), Ergebnis (*Erfolg*, *Verweigert*, *Fehler*).
@@ -748,19 +961,19 @@ Das Audit-Log protokolliert sicherheits- und prüfungsrelevante Ereignisse, u. a
 Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- oder Löschrechte für die Anwendung). Sie werden ausschließlich durch den automatischen Löschlauf nach Ablauf der Aufbewahrungsfrist entfernt; IP-Adressen werden vorher gesondert gelöscht.
 :::
 
-## Keycloak-Administration (Kurzreferenz)
+# Keycloak-Administration (Kurzreferenz)
 
 | Aufgabe | Ort in Keycloak (Realm `itportal`) |
 |---|---|
 | Rolle vergeben/entziehen | im Portal: *Admin → Benutzer & Rollen* (alternativ Keycloak: Users → Benutzer → Groups) |
 | Konto sperren | im Portal: *Admin → Benutzer & Rollen → Sperren* |
 | Registrierung | Realm settings → Login (*User registration* an, *Verify email* aus, *Forgot password* aus) |
-| Passwort zurücksetzen | im Portal: Konten → Passwort & 2FA (UHD: nur Mitarbeitende) bzw. Administration → Benutzer → Passwort & 2FA; in Keycloak: Users → Benutzer → Credentials → Reset password (temporär) |
-| MFA zurücksetzen | Users → Benutzer → Credentials → OTP löschen |
+| Passwort zurücksetzen | im Portal: *Konten → Passwort & 2FA* (UHD: nur Konten ohne erweiterte Rechte) oder *Admin → Benutzer & Rollen*; in Keycloak: Users → Benutzer → Credentials → Reset password (temporär) |
+| Zweiten Faktor zurücksetzen | im Portal wie das Passwort; in Keycloak: Users → Benutzer → Credentials → OTP löschen |
 | Sitzungen beenden | Users → Benutzer → Sessions → Sign out |
 | Anmeldeereignisse prüfen | Events → User events / Admin events |
 | Token-Laufzeiten, Passwortrichtlinie | Realm settings → Tokens / Authentication → Policies |
-| Grafana-Zugang | Clients → `grafana` (Anmelde-Flow `grafana-zugang`, nur Rolle `first-level`); wird von `keycloak-setup.sh` angelegt und abgeglichen |
+| Grafana-Zugang | Clients → `grafana` (der Anmelde-Flow `grafana-zugang` lässt nur Konten mit der Rolle `first-level` zu, die auch die Administration hat); `keycloak-setup.sh` legt ihn an und gleicht ihn ab |
 
 ::: warning
 Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – aus allen Netzen (`all`) oder nur aus einem Admin-Netz erreichbar. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
@@ -768,27 +981,65 @@ Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – au
 
 # Checklisten
 
-## Schichtbeginn (Support)
+## Schichtbeginn (UHD)
 
-- [ ] Kennzahlen prüfen: *SLA überschritten*, *Kritisch offen*
+- [ ] Kennzahlen prüfen: *SLA überschritten*, *Kritisch*
 - [ ] Nicht zugewiesene Tickets nach SLA-Fälligkeit sichten und verteilen
-- [ ] Eigene Tickets mit Status *Rückfrage* > 3 Arbeitstage nachfassen
-- [ ] Gelöste Tickets schließt das Portal nach 7 Tagen selbst – nur bei Bedarf früher schließen
+- [ ] Eigene Tickets im Status *Rückfrage*, die länger als drei Arbeitstage warten, nachfassen
 - [ ] Fällige Wiedervorlagen und offene Freigaben (gelber Hinweis) nachfassen
 - [ ] Anträge auf Freischaltung als Abteilungsleitung prüfen (Zähler an *Konten*)
+- [ ] Termine des Tages ansehen (Karte *Termine vor Ort* oben auf der Seite *Support*)
+
+Gelöste Tickets schließt das Portal nach 7 Tagen selbst; früher schließen Sie nur bei Bedarf.
+
+## Wöchentlich (Administration)
+
+- [ ] Neu registrierte Konten sichten; unplausible Konten sperren
 
 ## Monatlich (Administration)
 
 - [ ] Audit-Log: Integrität prüfen, Ereignisse `authz.denied` sichten
+- [ ] *Admin → Sicherheit*: Abweichungen abarbeiten, Ergebnis als PDF ablegen
 - [ ] Katalog: veraltete Einträge deaktivieren, Formulare prüfen
 - [ ] Standardlösungen, Selbsthilfe-Artikel und Antwortvorlagen aktualisieren
 - [ ] Feedback unter *Pilot & Feedback* auswerten und abhaken
-- [ ] SLA-Erfüllung auswerten (mit Service-Level-Management)
+- [ ] SLA-Erfüllung auswerten (mit dem Service-Level-Management)
 
-## Quartalsweise (Administration)
+## Vierteljährlich (Administration)
 
-- [ ] Rollen-Rezertifizierung (siehe Abschnitt Benutzer & Rollen), dazu die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
+- [ ] Rezertifizierung der Rollen (siehe *Vierteljährliche Rezertifizierung*), dazu die Verwalterrollen, die Liste *Konten → Abteilungsleitungen → Aktuell* und die Benutzerliste in Grafana
 - [ ] Warnung *Konten ohne Zwei-Faktor* in *Benutzer & Rollen* abarbeiten (2FA anfordern oder Rolle entziehen)
-- [ ] Neu registrierte Konten sichten (wöchentlich); unplausible Konten sperren
 - [ ] Keycloak: inaktive Konten, Admin-Konten, Clients und Redirect-URIs prüfen
-- [ ] Restore-Test aus Backup (gemeinsam mit Betrieb, siehe *Betriebskonzept*)
+- [ ] Wiederherstellung aus der Sicherung testen (gemeinsam mit dem Betrieb, siehe *Betriebskonzept*)
+
+# Anhang: Werkzeuge auf dem Server
+
+Diese Aufgaben erledigt der Betrieb auf dem Server, als Dienstkonto `srp` im Ordner `/srv/srp/app` (Aufruf über `sudo srp-ctl …`, siehe *Betriebskonzept*).
+
+## Skripte
+
+| Skript | Zweck |
+|---|---|
+| `./scripts/reset-password.sh` | Listet die Konten auf |
+| `./scripts/reset-password.sh <benutzername>` | Setzt direkt in Keycloak ein vorläufiges Passwort; bei der nächsten Anmeldung wählt die Person ein eigenes. Gedacht für den Fall, dass sich niemand aus der Administration mehr anmelden kann. |
+| `./scripts/load-test-tickets.sh --list` | Zeigt die Konten, die sich schon angemeldet haben |
+| `./scripts/load-test-tickets.sh --user <Personalnummer>` | Legt 16 Test-Tickets in allen Status an (neu, in Bearbeitung samt überschrittener Frist, Rückfrage, wartet auf Freigabe, gelöst, abgeschlossen, abgelehnt, zurückgezogen), mit Nachrichten, internen Notizen und offener Freigabe. Optional `--support <Personalnummer>` (bearbeitendes UHD-Konto) und `--approver <E-Mail>` (Freigabeperson). Es entstehen keine Benachrichtigungen. |
+| `./scripts/load-test-tickets.sh --remove` | Löscht alle Test-Tickets wieder; sie sind markiert, echte Tickets bleiben |
+| `./scripts/reset-tickets.sh` | **Vor dem Go-live:** löscht alle Tickets samt Kommentaren und Verlauf; die Nummerierung beginnt wieder bei SR-001000. Katalog, Workflow, SLA, Standardlösungen und Konten bleiben. Mit `--audit` wird zusätzlich das Audit-Log geleert. Bestätigung durch Eingabe von `LÖSCHEN`. |
+| `./scripts/factory-reset.sh` | **Werkszustand vor dem Go-live:** löscht alle Tickets samt Verlauf, Freigaben, Gruppenanträgen und Benachrichtigungen, alle Fahraufträge, Schäden, Fahrzeugsperren, Raumbuchungen und Termine, die Verwalterrollen, alle Benutzerprofile, das Audit-Log und **alle Konten im Portal** (auch UHD und Administration) samt Anmeldeprotokoll. Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat und Konfiguration bleiben. Bestätigung mit `WERKSZUSTAND`; danach fragt das Skript Personalnummer, E-Mail und Namen für das erste Admin-Konto ab. |
+
+Legen Sie vor `reset-tickets.sh` und `factory-reset.sh` einen Snapshot der VM an.
+
+## Einstellungen in `.env`
+
+Nach einer Änderung `./scripts/prod-setup.sh` ausführen. Alle Variablen beschreibt das *Betriebskonzept*.
+
+| Variable | Vorgabe | Wirkung |
+|---|---|---|
+| `ALLOWED_EMAIL_DOMAINS` | – | Dienstliche E-Mail-Domains, die sich registrieren und anmelden dürfen |
+| `APPROVAL_REMIND_HOURS` | 48 | Erinnerung an offene Freigaben (0 = aus) |
+| `APPROVAL_ESCALATE_HOURS` | 120 | Hinweis an den UHD bei offenen Freigaben (0 = aus) |
+| `AUTO_CLOSE_DAYS` | 7 | Gelöste Tickets automatisch schließen (0 = aus) |
+| `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus) |
+| `ACCOUNT_DELETE_AFTER_DAYS` | 180 | Inaktiv gesperrte Konten löschen (0 = aus) |
+| `ADMIN_ALLOW_CIDR` | – | Netze, aus denen die Keycloak-Admin-Konsole erreichbar ist (`all` = alle) |

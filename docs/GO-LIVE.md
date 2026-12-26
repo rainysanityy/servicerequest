@@ -19,16 +19,17 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 |---|---|---|
 | ☐ | `./scripts/prod-setup.sh` vollständig durchgelaufen | Ausgabe |
 | ☐ | `./scripts/prod-preflight.sh` ohne Fehler, Warnungen bewertet | Ausgabe archivieren |
-| ☐ | Zertifikat der Unternehmens-PKI, SAN = Hostname, Kette vollständig, Ablauf überwacht | *Admin → Zertifikat* (Ampel) bzw. `openssl x509 -in proxy/certs/tls.crt -noout -text` |
+| ☐ | Zertifikat der eigenen PKI, SAN = Hostname, Kette vollständig, Ablauf überwacht | *Admin → Zertifikat* (Ampel) bzw. `openssl x509 -in proxy/certs/tls.crt -noout -text` |
 | ☐ | Zertifikatstausch einmal geübt (.p12 hochladen, aktivieren, wiederherstellen) | Audit `admin.tls.install` |
 | ☐ | TLS-Test (z. B. `testssl.sh https://<host>`): nur TLS 1.2/1.3, keine schwachen Suiten | Bericht |
 | ☐ | `package-lock.json` versioniert, Image-Scan (Trivy in der CI) ohne kritische Befunde | CI-Lauf |
 | ☐ | Keine Demo-Benutzer, keine Demo-Daten (`prod-preflight.sh` prüft beides); Testtickets entfernt (`scripts/reset-tickets.sh` bzw. `scripts/factory-reset.sh`) | Ausgabe |
-| ☐ | *Administration → Go-live* im Portal: automatische Prüfungen grün bzw. bewertet, organisatorische Punkte abgehakt | Screenshot |
-| ☐ | Servicezeiten, Feier- und Schließtage, SLA-Fristen gepflegt (*Administration → SLA & Servicezeiten*) | – |
-| ☐ | Selbsthilfe-Artikel und Antwortvorlagen an die eigene Umgebung angepasst (Telefonnummern, Programmnamen) | – |
-| ☐ | Datenschutzerklärung mit DSB abgestimmt, Kontakt eingetragen, bei Fahrzeug-, Raum- oder Terminbuchung um den Absatz zu Buchungen ergänzt (*Administration → Mitteilungen → Datenschutzerklärung*, Vorlage im Datenschutzkonzept, Anhang) | Version im Portal |
-| ☐ | *Administration → Bereiche je Rolle*: nur gewünschte Bereiche eingeschaltet, nicht genutzte Buchungen für alle aus | Screenshot |
+| ☐ | *Admin → Go-live* im Portal: automatische Prüfungen grün bzw. bewertet, organisatorische Punkte abgehakt | Screenshot |
+| ☐ | *Admin → Sicherheit*: keine offenen Abweichungen, Karte *Heap-Härtung* zeigt alle Dienste als aktiv | Ausdruck (*Drucken / PDF*) |
+| ☐ | Servicezeiten, Feier- und Schließtage, SLA-Fristen gepflegt (*Admin → SLA & Servicezeiten*) | – |
+| ☐ | Selbsthilfe-Artikel und Antwortvorlagen an die eigene Umgebung angepasst (Telefonnummern, Programmnamen; *Admin → Lösungen & Vorlagen*) | – |
+| ☐ | Datenschutzerklärung: mitgelieferten Platzhalter durch die Vorlage aus dem Datenschutzkonzept (Anhang *Vorlage der Datenschutzerklärung*) ersetzt, Kontaktangaben und Fristen eingetragen, mit DSB abgestimmt, als neue Version veröffentlicht (*Admin → Mitteilungen → Datenschutzerklärung*) | Version im Portal |
+| ☐ | *Admin → Bereiche je Rolle*: nur gewünschte Bereiche eingeschaltet, nicht genutzte Buchungen für alle aus, Höchstzahl offener Buchungen je Person festgelegt | Screenshot |
 | ☐ | Bei Kopplung mit der Admin-Werkbank: Werkbank vor dem Portal aktualisiert, Lagerhinweis und Terminbuchung getestet | Testprotokoll |
 | ☐ | Grafana: Anmeldung als UHD und Admin funktioniert, Mitarbeitende werden abgewiesen, Dashboard zeigt Daten | Testprotokoll |
 
@@ -44,20 +45,20 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Admin-Konsole: entweder auf ein Admin-Netz beschränkt (Test von außerhalb → 403) **oder** `ADMIN_ALLOW_CIDR=all` mit TOTP-Pflicht für alle Keycloak-Admins (Realm `master`, Flow `browser-mfa`) – Entscheidung dokumentiert | Testprotokoll |
 | ☐ | `ALLOWED_EMAIL_DOMAINS` = eigene Domains; Verfahren zur Sichtung neuer Konten festgelegt | Betriebshandbuch |
 | ☐ | Optional: LDAP/AD-Anbindung statt Selbstregistrierung getestet | – |
-| ☐ | Mindestens zwei Portal-Admins mit Personalnummer und 2FA | *Administration → Go-live* |
-| ☐ | Fahrzeug-, Raum- und Terminverwalter festgelegt (*Administration → Benutzer & Rollen*, Räume unter *Raumbuchung → Räume verwalten*) | Audit `admin.user.module_role`, `rooms.room.managers` |
+| ☐ | Mindestens zwei Portal-Admins mit Personalnummer und 2FA | *Admin → Go-live* |
+| ☐ | Fahrzeug-, Raum- und Terminverwalter festgelegt (*Admin → Benutzer & Rollen*, Räume unter *Raumbuchung → Räume verwalten*) | Audit `admin.user.module_role`, `rooms.room.managers` |
 | ☐ | Abteilungsleitungen (Freigabepersonen) haben die Freischaltung beantragt und sind nach Prüfung freigeschaltet (*Konten → Abteilungsleitungen*) | Liste *Aktuell* |
 
 ## 4. Betrieb
 
 | ✓ | Prüfpunkt | Nachweis |
 |---|---|---|
-| ☐ | Backup manuell ausgelöst (`sudo systemctl start srp-backup.service`), Dateien `*.age` vorhanden | `ls -l /srv/backup/srp` |
-| ☐ | Restore in Testumgebung erfolgreich (`scripts/restore.sh`), Daten vollständig | Testprotokoll |
+| ☐ | Backup manuell ausgelöst (`sudo systemctl start srp-backup.service`), Dateien `*.age` vorhanden; bei Sicherung über die Virtualisierung (`BACKUP_MODE=vm`) stattdessen: Sicherung der VM eingerichtet | `ls -l /srv/backup/srp` bzw. Sicherungsauftrag |
+| ☐ | Restore in Testumgebung erfolgreich (`scripts/restore.sh`, bei `BACKUP_MODE=vm` Wiederherstellung der VM), Daten vollständig | Testprotokoll |
 | ☐ | Kopie der Backups auf zentrales Backup-System eingerichtet | – |
 | ☐ | Monitoring: Healthchecks, Zertifikatsablauf, Plattenplatz; Alarme getestet | – |
-| ☐ | Logs (journald/Audit) an SIEM angebunden | – |
-| ☐ | Audit-Log im Portal: *Admin → Audit → Integrität prüfen* = „Hash-Kette intakt“ | Screenshot |
+| ☐ | Logs (journald, auditd) an den zentralen Log-Server bzw. das SIEM angebunden (`LOG_SERVER`) | – |
+| ☐ | Audit-Log im Portal: *Admin → Audit-Log → Integrität prüfen* = „Hash-Kette intakt“ | Screenshot |
 | ☐ | Support-Telefonnummer und Servicezeiten im Portal korrekt | Startseite |
 
 ## 5. Organisation
@@ -65,10 +66,10 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ✓ | Prüfpunkt | Nachweis |
 |---|---|---|
 | ☐ | Informationssicherheitskonzept freigegeben, Restrisiken (u. a. R20 Selbstregistrierung) vom ISB akzeptiert | Unterschrift |
-| ☐ | Datenschutzkonzept freigegeben, offene Fristen (Log-Server, Lagerausgaben der Werkbank) mit DSB festgelegt, Verarbeitungsverzeichnis ergänzt, Betriebsrat beteiligt | Unterschrift |
-| ☐ | UHD- und Admin-Team geschult (Support- & Admin-Handbuch) | Teilnehmerliste |
+| ☐ | Datenschutzkonzept freigegeben, die im Konzept markierten offenen Fristen (Verwaltungsereignisse in Keycloak, Sicherung über die Virtualisierung, Log-Server, Lagerausgaben der Werkbank) mit DSB festgelegt, Verarbeitungsverzeichnis ergänzt, Personalvertretung beteiligt | Unterschrift |
+| ☐ | UHD, Verwalterinnen und Verwalter der Buchungen und Administration geschult (Support- & Admin-Handbuch) | Teilnehmerliste |
 | ☐ | Pilotbetrieb: Pilotgruppe eingetragen, Zugang mit „Pilotgruppe trotz Sperre zulassen“ gesperrt, Feedback ausgewertet | *Pilot & Feedback* |
-| ☐ | Zugang für alle Mitarbeitenden freigegeben (*Administration → Übersicht*) | Audit `admin.access_lock.disable` |
-| ☐ | Nutzende informiert (Benutzerhandbuch, Datenschutzhinweis) | Mitteilung |
+| ☐ | Zugang für alle Mitarbeitenden freigegeben (*Admin → Zugang & Wartung*) | Audit `admin.access_lock.disable` |
+| ☐ | Mitarbeitende informiert (Benutzerhandbuch, Datenschutzerklärung) | Mitteilung |
 
 **Freigabe:** _______________________ (Verfahrensverantwortliche/r) Datum: __________
