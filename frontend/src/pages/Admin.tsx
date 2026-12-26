@@ -1562,7 +1562,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
   ] },
   { title: 'Konten & Sicherheit', items: [
     { to: '/admin/rollen', label: 'Benutzer & Rollen', icon: 'group', desc: 'Konten, Rollen und Sperren.' },
-    { to: '/admin/bereiche', label: 'Bereiche je Rolle', icon: 'category', desc: 'Buchungen, Links, Statistik und mehr für jede Rolle einzeln ein- oder ausschalten.' },
+    { to: '/admin/bereiche', label: 'Bereiche je Rolle', icon: 'category', desc: 'Buchungen, Links, Statistik und mehr für jede Rolle ein- oder ausschalten, Menüpunkte links ausblenden.' },
     { to: '/admin/zertifikat', label: 'Zertifikat', icon: 'lock', desc: 'TLS-Zertifikat des Portals prüfen und tauschen.' },
     { to: '/admin/sicherheit', label: 'Sicherheit', icon: 'verified', desc: 'Sicherheits-Audit von Portal und Server.' },
     { to: '/admin/audit', label: 'Audit-Log', icon: 'history', desc: 'Wer hat wann was geändert.' },

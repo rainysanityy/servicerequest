@@ -18,7 +18,9 @@ export type AreaId = ModuleId | 'links' | 'stats' | 'assistant' | 'feedback';
 /** ausgeschaltet, benutzen oder verwalten bzw. bearbeiten */
 export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste, manager = hat die Verwalterrolle des Bereichs */
-export type ModuleStates = Record<AreaId, { level: ModuleLevel; sidebar: boolean; manager: boolean }>;
+export type ModuleStates = Record<AreaId, { level: ModuleLevel; sidebar: boolean; manager: boolean }> & { /** für die eigene Rolle ausgeblendet, ohne Buchungen (dort: sidebar) */ hiddenNav?: NavId[] };
+/** Punkte der Seitenleiste; „Admin“ lässt sich nicht ausblenden */
+export type NavId = ModuleId | 'start' | 'catalog' | 'tickets' | 'approvals' | 'links' | 'stats' | 'support' | 'accounts' | 'news';
 
 export interface LinkItem { id: string; category_id: string | null; title: string; url: string; note: string; icon: string }
 /** parent_id gesetzt = Unterkategorie (nur eine Ebene); color: '' (automatisch) | Farbton | #rrggbb */

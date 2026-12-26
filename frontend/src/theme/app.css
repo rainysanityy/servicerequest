@@ -1445,3 +1445,15 @@ button.w-slot { cursor: pointer; }
   .area-matrix td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 6px; font-size: 12px; color: var(--md-sys-color-on-surface-variant); }
 }
 @media (max-width: 480px) { .area-matrix tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Menüpunkte links: drei Rollen, der Weg ohne Menüpunkt steht am Laptop in der letzten Spalte, am Handy unter den Schaltern */
+.nav-matrix .area-name > svg { flex: none; color: var(--md-sys-color-on-surface-variant); }
+@media (max-width: 1699px) {
+  .area-matrix.nav-matrix tr { grid-template-columns: minmax(150px, 1fr) 112px 64px 116px minmax(0, 1.2fr); }
+  .area-matrix.nav-matrix tbody tr { padding: 10px 16px; }
+  .area-matrix.nav-matrix th:last-child { display: block; }
+}
+@media (max-width: 1000px) {
+  .area-matrix.nav-matrix tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nav-way { grid-column: 1 / -1; }
+  .nav-way::before { content: 'Ausgeblendet erreichbar über: '; }
+}

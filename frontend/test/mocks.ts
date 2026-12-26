@@ -3,6 +3,8 @@ import type { Me, Role } from '../src/api/types';
 
 /** Keycloak ersetzen: fester Token, kein Redirect. */
 export const keycloakMock = {
+  accountUrl: () => '#',
+  logout: () => undefined,
   getAccessToken: vi.fn(async () => 'test-token'),
   keycloak: vi.fn(() => ({ login: vi.fn(async () => undefined) })),
 };
