@@ -152,7 +152,7 @@ Die Anmeldeseite erscheint im selben Stil (am Desktop links eine kurze Erklärun
 
 ### Design Apple
 
-Neben *Standard* gibt es das Design **Apple** mit schwebender Seitenleiste, weißen Karten auf leichtem Farbverlauf und farbigen Symbolen. Sie wechseln im Benutzermenü unter **Design**; Inhalte und Funktionen bleiben gleich, *Hell*, *Dunkel* und *System* gelten für beide. Auf der Startseite stehen die Kategorien dann als große Symbole oben und *Häufig gebraucht* als eigene Liste.
+Neben *Standard* gibt es das Design **Apple** im Aufbau eines Mac-Programms: durchscheinende Seitenleiste, schmale Werkzeugleiste mit der Suche rechts, dichte Listen und kleine farbige Symbole. Sie wechseln im Benutzermenü unter **Design**; Inhalte und Funktionen bleiben gleich, *Hell*, *Dunkel* und *System* gelten für beide. Auf der Startseite stehen die Kategorien dann oben über die ganze Breite und *Häufig gebraucht* als eigene Liste.
 
 Ihre Wahl wird in Ihrem Browser gespeichert. Fehlt die Auswahl **Design**, hat die Administration sie für Ihre Rolle nicht freigegeben, und es gilt *Standard*. Die Anmeldeseite erscheint immer im Design Standard.
 

@@ -64,7 +64,7 @@ function mix(a: string, b: string, weightA: number): string {
 /** Stil „Prism“ (prism.css, Standard): ruhige Graustufen mit Indigo-Akzent, hell und dunkel. */
 const PRISM = prismPalette as { dark: PaletteColors; light: PaletteColors };
 
-/** Design Apple (apple.css): Systemfarben, helle Karten auf leichtem Farbverlauf. */
+/** Design Apple (apple.css): Systemfarben, Fensterflächen wie in macOS. */
 const APPLE = applePalette as { dark: PaletteColors; light: PaletteColors };
 
 /** Setzt die Palette des Designs auf die Farb-Tokens (--md-sys-color-*). */
