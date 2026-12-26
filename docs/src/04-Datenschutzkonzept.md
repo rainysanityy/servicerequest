@@ -132,7 +132,7 @@ Die Tabellen sind nach den Bereichen des Portals geordnet. Die Spalte *Zweck* ve
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Links für Mitarbeitende | Titel, Adresse, Notiz, Kategorie; keine personenbezogenen Daten. Wer einen Link geändert hat, steht nur im Audit-Log | UHD / Administration | Bedienkomfort |
-| Präferenzen | Farbmodus, gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise an oder aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
+| Präferenzen | Farbmodus, Design, gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise an oder aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben eingetragen (etwa zur Begründung ergonomischer Hardware), bewertet der Support, ob die Angabe erforderlich ist, und veranlasst wenn nötig die Entfernung durch die Administration.
 
@@ -159,7 +159,7 @@ Eine Übermittlung an Dritte außerhalb der Dienststelle oder in Drittländer fi
 
 ## Cookies und Endgerätezugriff
 
-Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung, Grafana für die Kennzahlenansicht von UHD und Administration. Das Portal speichert die Darstellungspräferenz und Anzeigezustände (gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise) im `localStorage` des Browsers. Beides ist für den ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstoken werden nur im Arbeitsspeicher gehalten.
+Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung, Grafana für die Kennzahlenansicht von UHD und Administration. Das Portal speichert die Darstellungspräferenz (Farbmodus und Design) und Anzeigezustände (gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise) im `localStorage` des Browsers. Beides ist für den ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstoken werden nur im Arbeitsspeicher gehalten.
 
 # Rechtsgrundlagen
 
@@ -438,7 +438,7 @@ Das Portal läuft auf eigenen Servern und lädt keine Inhalte von fremden Server
 
 **7. Cookies und Speicher im Browser**
 
-Das Portal setzt keine Cookies zur Analyse oder Nachverfolgung. Der Anmeldedienst verwendet technisch notwendige Sitzungs-Cookies, ebenso die Kennzahlenansicht für IT-Support und Administration. Im lokalen Speicher Ihres Browsers merkt sich das Portal nur den Farbmodus (hell oder dunkel), gelesene Neuigkeiten, ausgeblendete Hinweise und ob Sie Hinweise Ihres Browsers eingeschaltet haben. Das ist für den von Ihnen gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG), eine Einwilligung ist dafür nicht nötig. Sie können diese Angaben jederzeit in den Einstellungen Ihres Browsers löschen.
+Das Portal setzt keine Cookies zur Analyse oder Nachverfolgung. Der Anmeldedienst verwendet technisch notwendige Sitzungs-Cookies, ebenso die Kennzahlenansicht für IT-Support und Administration. Im lokalen Speicher Ihres Browsers merkt sich das Portal nur den Farbmodus (hell oder dunkel), das gewählte Design, gelesene Neuigkeiten, ausgeblendete Hinweise und ob Sie Hinweise Ihres Browsers eingeschaltet haben. Das ist für den von Ihnen gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG), eine Einwilligung ist dafür nicht nötig. Sie können diese Angaben jederzeit in den Einstellungen Ihres Browsers löschen.
 
 **8. Ihre Rechte**
 
@@ -488,4 +488,4 @@ Die Pflichtangaben bei der Registrierung und in den Formularen benötigen wir, u
 | 1.16 | Dezember 2026 | Verwalterrollen für Fahrzeuge, Räume und Termine: Terminverwalter als Empfänger der Terminbuchung | DSB (ausstehend) |
 | 1.17 | Dezember 2026 | Raumbuchungen und Termine, die Verwalter für andere eintragen: nur Name, ohne Keycloak-ID | DSB (ausstehend) |
 | 1.18 | Dezember 2026 | Muster-Datenschutzhinweis um Buchungen ergänzt, Hinweis zur Datenschutzerklärung im Portal; betroffene Personen, Einteilung für UHD-Termine, Grenzen der Auskunftsdatei, Empfehlungen zur Betriebsvereinbarung | DSB (ausstehend) |
-| 1.19 | Dezember 2026 | Überarbeitung für eine öffentliche Stelle des Bundes: Rechtsgrundlagen (Art. 6 Abs. 1 lit. e DSGVO mit § 3 BDSG), Personalvertretung statt Betriebsrat, BfDI als Aufsicht, kein Recht auf Datenübertragbarkeit. Datenkategorien und Fristen nach Bereichen gegliedert. Berichtigt: Bewertungskommentare sieht auch der UHD; Stand anonymisierter Tickets; Verwaltungsereignisse in Keycloak ohne Frist; Datensicherungen bei VM-Sicherung; Verwalter-Meldungen enden mit der Rolle; Zurücksetzen von Zugangsdaten nach Rolle. Anhang: vollständige Vorlage der Datenschutzerklärung | DSB (ausstehend) |
+| 1.19 | Dezember 2026 | Überarbeitung für eine öffentliche Stelle des Bundes: Rechtsgrundlagen (Art. 6 Abs. 1 lit. e DSGVO mit § 3 BDSG), Personalvertretung statt Betriebsrat, BfDI als Aufsicht, kein Recht auf Datenübertragbarkeit. Datenkategorien und Fristen nach Bereichen gegliedert. Berichtigt: Bewertungskommentare sieht auch der UHD; Stand anonymisierter Tickets; Verwaltungsereignisse in Keycloak ohne Frist; Datensicherungen bei VM-Sicherung; Verwalter-Meldungen enden mit der Rolle; Zurücksetzen von Zugangsdaten nach Rolle. Anhang: vollständige Vorlage der Datenschutzerklärung. Gewähltes Design als Einstellung im Browser ergänzt | DSB (ausstehend) |

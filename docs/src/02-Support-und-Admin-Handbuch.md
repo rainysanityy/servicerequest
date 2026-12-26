@@ -831,7 +831,7 @@ Filtern Sie die Liste nach UHD- und Admin-Konten, lassen Sie die Zuordnung von d
 
 ![Bereiche je Rolle: Schalter je Rolle, Verwalter und Höchstzahl offener Buchungen](../screenshots/36-admin-bereiche.png)
 
-Unter *Admin → Bereiche je Rolle* steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent** und **Feedback zum Portal**. Nach der Einrichtung ist alles eingeschaltet.
+Unter *Admin → Bereiche je Rolle* steht eine Tabelle: links die Bereiche, daneben je ein Schalter für *Mitarbeitende*, *UHD* und *Administration*, bei den Buchungen auch für *Verwalter*. Schaltbar sind **Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Hilfe-Assistent, Feedback zum Portal** und **Design wählen**. Nach der Einrichtung ist alles eingeschaltet.
 
 - **Schalter je Rolle:** Ausgeschaltet gibt es den Bereich für diese Rolle nicht. Menüpunkt, Katalogeintrag, Kachel auf der Startseite und Meldungen verschwinden, direkte Adressen und die Schnittstelle antworten mit *nicht gefunden*. Änderungen gelten sofort.
 - **Für alle:** Schaltet den Bereich insgesamt aus, auch für Verwalter. Die Schalter je Rolle bleiben gespeichert und gelten nach dem Einschalten wieder.
@@ -840,6 +840,7 @@ Unter *Admin → Bereiche je Rolle* steht eine Tabelle: links die Bereiche, dane
 - **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen. Sie können dann für andere Personen buchen.
 - **Buchungen im Katalog:** Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen*. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
+- **Design wählen:** Rollen mit diesem Schalter wechseln im Kontomenü zwischen den Designs *Standard* und *Apple*. Ohne ihn sehen sie immer *Standard*, auch wenn jemand vorher *Apple* gewählt hatte; nach dem Einschalten gilt die frühere Wahl wieder.
 - **Offene Buchungen je Person:** Bei *Fahrzeugbuchung* und *Raumbuchung* legen Sie fest, wie viele offene Buchungen eine Person gleichzeitig haben darf (Vorgabe 3, höchstens 50, 0 = unbegrenzt). Als offen zählen bei Fahrzeugen angefragte, freigegebene und laufende Fahrten, bei Räumen angefragte und bestätigte Buchungen, die noch nicht vorbei sind. Die Grenze verhindert, dass jemand viele Fahrzeuge oder Räume auf einmal blockiert. Sie gilt nicht für Fahraufträge, die die KFZ-Stelle für andere anlegt, und nicht für Raumverwalter in ihren eigenen Räumen. Für Termine stellen Sie die Höchstzahl unter *Terminbuchung → Einstellungen* ein (Vorgabe 2, 1 bis 20). Audit `admin.module.maxopen`.
 
 Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich lassen sich nicht abschalten, nur ihr Menüpunkt lässt sich ausblenden (siehe unten). Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.

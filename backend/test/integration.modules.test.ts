@@ -25,7 +25,7 @@ const sub = (w: Who) => SUB[w];
 const states = (fleet: string, rooms: string, appointments = 'use', links = 'use', named: string[] = []) => ({
   // Buchungen stehen ohne Zutun nur im Katalog, außer für ihre Verwalter
   ...Object.fromEntries(Object.entries({ fleet, rooms, appointments }).map(([a, level]) => [a, { level, sidebar: named.includes(a), manager: named.includes(a) }])),
-  links: { level: links, sidebar: true, manager: false }, ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])),
+  links: { level: links, sidebar: true, manager: false }, ...Object.fromEntries(['stats', 'assistant', 'feedback', 'design'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])),
   hiddenNav: [] as string[],
 });
 const BOOKINGS = ['fleet', 'rooms', 'appointments'];
