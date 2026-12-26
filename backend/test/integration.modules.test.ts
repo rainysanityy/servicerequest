@@ -75,6 +75,9 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     for (const w of Object.keys(ROLE) as Who[]) await call(w, 'GET', '/api/me');
     for (const m of ['fleet', 'rooms'] as const) {
       await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
+      // Obergrenze offener Buchungen für die übrigen Szenarien abschalten (Konten häufen hier absichtlich viele Buchungen an);
+      // die Obergrenze selbst prüft ein eigener Test.
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { maxOpen: 0 });
     }
     expect((await grant('fleet', true)).status).toBe(200);
   });
@@ -550,5 +553,40 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     expect((await pruneModules(pool, 1095)).anonymized_trips).toBe(1);
     expect((await pool.query('SELECT driver_sub, driver_name, dest FROM fleet_trips WHERE id = $1', [done])).rows[0]).toEqual({ driver_sub: null, driver_name: 'anonymisiert', dest: '–' });
     expect((await pool.query('SELECT 1 FROM fleet_files WHERE trip_id = $1', [done])).rowCount).toBe(0);
+  });
+
+  // Als letzter Test, weil er absichtlich mehrere Buchungen anlegt (Obergrenze); läuft eigenständig.
+  // Obergrenzen werden relativ zum aktuellen Bestand gesetzt, weil ben aus früheren Tests schon offene Buchungen hat.
+  it('Obergrenze offener Buchungen je Person (Fahrzeug und Raum)', async () => {
+    for (const m of ['fleet', 'rooms'] as const) {
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { enabled: true });
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { role: 'user', on: true });
+      await call('admin', 'PUT', `/api/admin/modules/${m}`, { role: 'admin', on: true });
+    }
+    const openFleet = async () => (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM fleet_trips WHERE driver_sub = $1 AND status IN ('requested', 'planned', 'out')`, [sub('ben')])).rows[0]!.n;
+    const openRooms = async () => (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM room_bookings WHERE booked_by_sub = $1 AND status IN ('requested', 'confirmed') AND ends_at > now()`, [sub('ben')])).rows[0]!.n;
+
+    // Fahrzeug: Obergrenze = aktueller Bestand + 1; die nächste Buchung wird abgewiesen, Stornieren gibt wieder frei.
+    const v = await newVehicle();
+    const fleetCap = (await openFleet()) + 1;
+    expect((await call('admin', 'PUT', '/api/admin/modules/fleet', { maxOpen: fleetCap })).body['fleet'].maxOpen).toBe(fleetCap);
+    expect((await call('ben', 'POST', '/api/fleet/requests', request(v, 600, 601))).status).toBe(201);
+    const over = await call('ben', 'POST', '/api/fleet/requests', request(v, 602, 603));
+    expect(over.status).toBe(409);
+    expect(over.body['message']).toMatch(/offene Fahrzeugbuchungen/);
+    const openId = (await pool.query<{ id: string }>(`SELECT id FROM fleet_trips WHERE driver_sub = $1 AND status IN ('requested', 'planned') ORDER BY created_at DESC LIMIT 1`, [sub('ben')])).rows[0]!.id;
+    expect((await call('ben', 'POST', `/api/fleet/requests/${openId}/withdraw`, {})).status).toBe(200);
+    expect((await call('ben', 'POST', '/api/fleet/requests', request(v, 602, 603))).status).toBe(201);
+
+    // Raum: Obergrenze = aktueller Bestand + 1 für Mitarbeitende; die Verwaltung (admin) bleibt unbegrenzt.
+    const room = (await call('admin', 'POST', '/api/rooms/list', { name: `Cap ${run}`, seats: 6, needs_approval: false })).body['id'] as string;
+    const book = (who: Who, from: number) => call(who, 'POST', '/api/rooms/bookings', { room_id: room, title: 'T', starts_at: at(from), ends_at: at(from + 1) });
+    await call('admin', 'PUT', '/api/admin/modules/rooms', { maxOpen: (await openRooms()) + 1 });
+    expect((await book('ben', 700)).status).toBe(201); // erreicht genau die Obergrenze
+    expect((await book('ben', 702)).status).toBe(409);
+    for (const from of [704, 706, 708]) expect((await book('admin', from)).status).toBe(201);
+    // 0 = unbegrenzt
+    expect((await call('admin', 'PUT', '/api/admin/modules/rooms', { maxOpen: 0 })).body['rooms'].maxOpen).toBe(0);
+    expect((await book('ben', 710)).status).toBe(201);
   });
 });

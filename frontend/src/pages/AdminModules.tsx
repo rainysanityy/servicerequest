@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { AreaId, NavId, Role } from '../api/types';
@@ -13,6 +13,7 @@ interface AreaState {
   enabled: boolean; roles: Record<Role, boolean>;
   /** nur Links: bearbeitet der UHD die Liste? */ uhdEdits?: boolean;
   /** nur Buchungen: wirkt die Verwalterrolle, und wer hat sie? */ manager?: boolean; managers?: Person[];
+  /** nur Fahrzeuge/Räume: Höchstzahl offener Buchungen je Person, 0 = unbegrenzt */ maxOpen?: number;
 }
 type State = Record<AreaId, AreaState> & { /** ausgeblendete Menüpunkte */ hiddenNav: Record<Role, NavId[]> };
 type Switchable = (typeof SWITCHABLE)[number];
@@ -161,6 +162,29 @@ function Details({ a, st, busy, put }: { a: Switchable; st: AreaState; busy: boo
         <span className="body-s"><span className="muted">{b.role.name}: {st.managers?.length ? st.managers.map((p) => p.name).join(', ') : 'noch niemand'}.</span>{' '}
           <Link to="/admin/rollen">Rolle vergeben</Link>{b.settings && visible ? <> · <Link to={b.settings.to}>{b.settings.label}</Link></> : null}</span>
       ) : null}
+      {st.maxOpen !== undefined ? (
+        <label className="body-s cap-setting">Offene Buchungen je Person:{' '}
+          <CapInput value={st.maxOpen} busy={busy}
+            onSave={(n) => void put(a, { maxOpen: n }, n === 0 ? 'ohne Obergrenze' : `höchstens ${n} offene je Person`)} />
+          {' '}<span className="muted">(0 = unbegrenzt)</span></label>
+      ) : null}
     </>
+  );
+}
+
+/** Zahlfeld für die Obergrenze; speichert beim Verlassen oder mit Enter, erst wenn der Wert sich ändert. */
+function CapInput({ value, busy, onSave }: { value: number; busy: boolean; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Math.round(Number(text));
+    if (Number.isFinite(n) && n >= 0 && n <= 50 && n !== value) onSave(n);
+    else setText(String(value));
+  };
+  return (
+    <input type="number" className="input input-cap" inputMode="numeric" min={0} max={50} step={1} value={text} disabled={busy}
+      aria-label="Höchstzahl offener Buchungen je Person, 0 ist unbegrenzt"
+      onChange={(e) => setText(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
   );
 }

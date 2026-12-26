@@ -10,7 +10,7 @@ import { writeAudit } from '../audit.js';
 import { hasRole, mustUser, requireRole, type AuthUser } from '../auth.js';
 import { withTx, type DbClient } from '../db.js';
 import type { KeycloakAdmin } from '../keycloakAdmin.js';
-import { managerRoleOn, managerSubs, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
+import { managerRoleOn, managerSubs, maxOpenBookings, moduleGate, notifyModule, rangeText, requireManager } from '../modules.js';
 import { conflict, forbidden, HttpError, line, notFound, text, uuid } from '../util.js';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -136,6 +136,17 @@ export async function roomRoutes(app: FastifyInstance, { pool, kc }: { pool: pg.
       if (b.starts_at.getTime() < Date.now() - HOUR) throw new HttpError(400, 'Der Beginn liegt in der Vergangenheit.', 'bad_range');
       const manager = manages(await scopeOf(c, user), room.id);
       if (b.person && !manager) throw forbidden();
+      // Obergrenze offener Buchungen je Person (nur eigene Buchungen Nicht-Verwaltender).
+      if (!b.person && !manager) {
+        const cap = await maxOpenBookings(c, 'rooms');
+        if (cap > 0) {
+          const own = (await c.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM room_bookings WHERE booked_by_sub = $1 AND status IN ('requested', 'confirmed') AND ends_at > now()`, [user.sub])).rows[0]!.n;
+          if (own >= cap) throw conflict(cap === 1
+            ? 'Sie haben schon eine offene Raumbuchung. Stornieren Sie diese zuerst.'
+            : `Sie haben schon ${own} offene Raumbuchungen (Höchstzahl ${cap}). Stornieren Sie zuerst eine davon.`);
+        }
+      }
       const status = room.needs_approval && !manager ? 'requested' : 'confirmed';
       const id = (await c.query<{ id: string }>(
         `INSERT INTO room_bookings (room_id, booked_by_sub, booked_by_name, title, persons, note, starts_at, ends_at, status)
