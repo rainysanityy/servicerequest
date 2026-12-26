@@ -11,7 +11,6 @@ import { NAV, SWITCHABLE } from '../util/modules';
 
 interface AreaState {
   enabled: boolean; roles: Record<Role, boolean>;
-  /** nur Buchungen */ sidebar?: boolean;
   /** nur Links: bearbeitet der UHD die Liste? */ uhdEdits?: boolean;
   /** nur Buchungen: wirkt die Verwalterrolle, und wer hat sie? */ manager?: boolean; managers?: Person[];
 }
@@ -96,7 +95,7 @@ export function ModulesAdmin() {
         <section className="stack gap-sm" aria-labelledby="areas-nav">
           <div>
             <h3 id="areas-nav" className="title-m mt-0 mb-0">Menüpunkte links</h3>
-            <p className="body-m muted mt-0 mb-0">Blendet nur den Menüpunkt aus. Die Seite selbst bleibt erreichbar, auch über das Kontomenü oben rechts.</p>
+            <p className="body-m muted mt-0 mb-0">Blendet nur den Menüpunkt aus. Die Seite selbst bleibt erreichbar, über das Kontomenü oben rechts oder bei Buchungen über den Katalog.</p>
           </div>
           <div className="table-wrap area-matrix nav-matrix"><table className="data">
             <thead><tr>
@@ -111,7 +110,8 @@ export function ModulesAdmin() {
                   {ROLES.map((r) => {
                     if (n.staff && r === 'user') return <td key={r} data-label={LABEL[r]}><span className="muted" title="Diese Rolle hat die Seite nicht">–</span></td>;
                     // Ist der ganze Bereich oben aus, gibt es auch keinen Menüpunkt
-                    const area = n.id === 'links' || n.id === 'stats' ? cur.data![n.id] : null;
+                    const id = SWITCHABLE.find((a) => a.id === n.id)?.id;
+                    const area = id ? cur.data![id] : null;
                     const gone = !!area && !(area.enabled && area.roles[r]);
                     return (
                       <td key={r} data-label={LABEL[r]}>
@@ -134,7 +134,6 @@ export function ModulesAdmin() {
           <li>Es zählt die höchste Rolle einer Person: Für UHD-Mitarbeitende gilt nur die Spalte UHD, für Admins nur die Spalte Administration.</li>
           <li>Fahrzeug-, Raum- und Terminverwalter sind zusätzliche Rollen aus <Link to="/admin/rollen">Benutzer &amp; Rollen</Link>. Für sie zählt in ihrem Bereich die Spalte Verwalter, und ihr Menüpunkt ist immer da.</li>
           <li>Soll ein Bereich nur für Verwalter da sein, schalten Sie Mitarbeitende und UHD aus und lassen Verwalter an.</li>
-          <li>Menüpunkte der Buchungen blenden Sie oben unter „Weitere Einstellungen“ ein und aus, alle anderen unter „Menüpunkte links“.</li>
           <li>Der Menüpunkt Admin bleibt für die Administration immer da. Sie können sich hier also nicht aussperren.</li>
         </ul>
       </section>
@@ -153,11 +152,6 @@ function Details({ a, st, busy, put }: { a: Switchable; st: AreaState; busy: boo
   const b = a.booking;
   return (
     <>
-      {b ? (
-        <label className="checkbox"><input type="checkbox" checked={!!st.sidebar} disabled={busy}
-          onChange={(e) => void put(a, { sidebar: e.target.checked }, e.target.checked ? 'Menüpunkt eingeblendet' : 'Menüpunkt ausgeblendet')} />
-          <span>Menüpunkt für alle <span className="muted">(sonst nur im Katalog)</span></span></label>
-      ) : null}
       {a.id === 'links' ? (
         <label className="checkbox"><input type="checkbox" checked={!!st.uhdEdits} disabled={busy || !st.roles['first-level']}
           onChange={(e) => void put(a, { uhdEdits: e.target.checked }, e.target.checked ? 'UHD darf bearbeiten' : 'UHD darf nur ansehen')} />

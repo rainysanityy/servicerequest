@@ -400,21 +400,21 @@ Unter **Admin → Bereiche je Rolle** steht eine Tabelle: links die Bereiche, da
 - **Höchste Rolle zählt:** Für UHD-Mitarbeitende gilt nur die Spalte *UHD*, für Admins nur die Spalte *Administration*.
 - **Verwalter:** Gilt für Personen mit der Rolle *Fahrzeugverwalter*, *Raumverwalter* oder *Terminverwalter* in ihrem Bereich, auch wenn er für ihre Rolle im Portal aus ist. Ausgeschaltet zählt für sie nur noch die Rolle im Portal, und Anfragen gehen an die Administration; die Vergabe bleibt gespeichert.
 - **Nur Verwalter sollen einen Bereich sehen:** *Mitarbeitende* und *UHD* ausschalten, *Verwalter* eingeschaltet lassen. Sie können dann für andere Personen buchen.
-- **Menüpunkt für alle** (nur Buchungen): Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen* und ohne dieses Häkchen nicht in der Seitenleiste. Verwalter sehen den Menüpunkt ihres Bereichs immer. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
+- **Buchungen im Katalog:** Die Buchungen stehen im *Katalog* in der Kategorie *Buchungen*. Die Kategorie gehört nicht zu *Katalog & Formulare* und lässt sich dort nicht bearbeiten.
 - **UHD darf Links bearbeiten:** ohne Häkchen kann der UHD die Links nur ansehen.
 
 Katalog, Tickets, Freigaben, Support, Konten und der Admin-Bereich lassen sich nicht abschalten, nur ihr Menüpunkt lässt sich ausblenden (siehe unten). Ein roter Hinweis erscheint, wenn etwas liegen bliebe, z. B. wenn Mitarbeitende Termine buchen, aber weder UHD noch Terminverwalter sie sehen.
 
 Die Daten bleiben beim Ausschalten gespeichert. Erhalten bleiben auch die Einträge im Audit-Log, der Löschlauf nach Ablauf der Fristen und die Angaben in der DSGVO-Auskunft. Die Statistik nennt Buchungen nicht, die man selbst nicht sieht. *Statistik* betrifft nur die Seite im Portal, nicht den Zugang zu Grafana. Eingegangenes Feedback bleibt unter *Pilot & Feedback*. Die Handbücher beschreiben alle Bereiche unabhängig von den Schaltern.
 
-### Menüpunkte links ausblenden
+### Menüpunkte links ein- und ausblenden
 
-Die zweite Tabelle **Menüpunkte links** blendet Punkte der Seitenleiste je Rolle aus: *Start, Katalog, Meine Tickets, Freigaben, Links, Statistik, Support, Konten* und *Neuigkeiten*. Am Handy gilt dasselbe für die untere Leiste.
+Die zweite Tabelle **Menüpunkte links** blendet Punkte der Seitenleiste je Rolle ein und aus: *Start, Katalog, Meine Tickets, Freigaben, Fahrzeugbuchung, Raumbuchung, Terminbuchung, Links, Statistik, Support, Konten* und *Neuigkeiten*. Am Handy gilt dasselbe für die untere Leiste.
 
-- **Nur der Menüpunkt verschwindet.** Rechte ändern sich nicht. Die Seite bleibt erreichbar und steht für die betroffenen Personen im Kontomenü oben rechts, *Konten* auch dort mit der Zahl offener Anträge. Soll es eine Seite für eine Rolle gar nicht geben, schalten Sie *Links* oder *Statistik* in der oberen Tabelle aus.
+- **Nur der Menüpunkt verschwindet.** Rechte ändern sich nicht. Die Seite bleibt erreichbar und steht für die betroffenen Personen im Kontomenü oben rechts, *Konten* auch dort mit der Zahl offener Anträge. Soll es eine Seite für eine Rolle gar nicht geben, schalten Sie den Bereich in der oberen Tabelle aus.
 - **Freigaben** erscheint in der Seitenleiste nur, wenn etwas zu entscheiden ist. Ausgeblendet weisen weiterhin Startseite und Glocke darauf hin.
 - **Admin** lässt sich nicht ausblenden, damit die Administration immer hierher zurückfindet.
-- Die Menüpunkte der Buchungen stellen Sie in der oberen Tabelle mit *Menüpunkt für alle* ein.
+- **Buchungen** sind nach der Einrichtung ausgeblendet und dann nur über den *Katalog* erreichbar, nicht über das Kontomenü. Verwalter sehen den Menüpunkt ihres Bereichs immer.
 
 ### Verwalterrollen vergeben
 

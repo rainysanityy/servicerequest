@@ -106,11 +106,11 @@ describe('Menüpunkte ausblenden', () => {
 });
 
 describe('Admin → Bereiche je Rolle', () => {
-  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; sidebar?: boolean; uhdEdits?: boolean; manager?: boolean; managers?: object[] }> & { hiddenNav: Record<Role, NavId[]> };
+  type S = Record<AreaId, { enabled: boolean; roles: Record<Role, boolean>; uhdEdits?: boolean; manager?: boolean; managers?: object[] }> & { hiddenNav: Record<Role, NavId[]> };
   /** Server mit Gedächtnis */
   const server = () => {
     const on = () => ({ enabled: true, roles: { user: true, 'first-level': true, admin: true } });
-    const booking = () => ({ sidebar: true, manager: true, managers: [] });
+    const booking = () => ({ manager: true, managers: [] });
     const s: S = { fleet: { ...on(), ...booking() }, rooms: { ...on(), ...booking() }, appointments: { ...on(), ...booking() }, links: { ...on(), uhdEdits: true }, stats: on(), assistant: on(), feedback: on(), hiddenNav: { user: [], 'first-level': [], admin: [] } };
     const areas = (Object.keys(s) as (keyof S)[]).filter((k): k is AreaId => k !== 'hiddenNav');
     const put = (a: AreaId) => ({ body }: { body: unknown }) => {
@@ -178,6 +178,9 @@ describe('Admin → Bereiche je Rolle', () => {
     // Ist der Bereich für die Rolle aus, gibt es auch keinen Menüpunkt
     await userEvent.click(sw('Links für UHD'));
     await waitFor(() => expect(sw('Menüpunkt Links für UHD')).toBeDisabled());
+    // Buchungen stehen in derselben Tabelle, das frühere Häkchen gibt es nicht mehr
+    expect(sw('Menüpunkt Raumbuchung für UHD')).toBeEnabled();
+    expect(screen.queryByRole('checkbox', { name: /Menüpunkt für alle/ })).not.toBeInTheDocument();
   });
 
   it('warnt, wenn niemand mehr die Termine sieht', async () => {

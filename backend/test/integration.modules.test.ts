@@ -28,6 +28,7 @@ const states = (fleet: string, rooms: string, appointments = 'use', links = 'use
   links: { level: links, sidebar: true, manager: false }, ...Object.fromEntries(['stats', 'assistant', 'feedback'].map((a) => [a, { level: 'use', sidebar: true, manager: false }])),
   hiddenNav: [] as string[],
 });
+const BOOKINGS = ['fleet', 'rooms', 'appointments'];
 const HOUR = 3_600_000;
 /** volle Stunden ab jetzt */
 const at = (hours: number) => new Date(Math.ceil(Date.now() / HOUR) * HOUR + hours * HOUR).toISOString();
@@ -103,20 +104,28 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     }
   });
 
-  it('Menüpunkt ausblenden: der Bereich bleibt nutzbar', async () => {
-    const put = (body: object, who: Who = 'admin') => call(who, 'PUT', '/api/admin/modules/fleet', body);
-    expect((await put({ sidebar: false }, 'kim')).status).toBe(403);
-    expect((await put({})).status).toBe(400);
-    expect((await call('admin', 'GET', '/api/admin/modules')).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
-    expect((await put({ sidebar: true })).body['fleet']).toMatchObject({ sidebar: true });
-    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: true, manager: false });
-    expect((await put({ sidebar: false })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
-    expect((await call('anna', 'GET', '/api/modules')).body['fleet']).toEqual({ level: 'use', sidebar: false, manager: false });
-    expect((await call('anna', 'GET', '/api/fleet/mine')).status).toBe(200);
-    // Aus- und Einschalten ändert daran nichts
-    await put({ enabled: false });
-    expect((await put({ enabled: true })).body['fleet']).toMatchObject({ enabled: true, sidebar: false });
-    expect((await call('admin', 'PUT', '/api/admin/modules/links', { sidebar: false })).status).toBe(400);
+  it('Menüpunkt einer Buchung je Rolle: der Bereich bleibt auch ohne nutzbar', async () => {
+    const nav = (on: boolean, who: Who = 'admin') => call(who, 'PUT', '/api/admin/navigation/fleet', { role: 'user', on });
+    const fleet = async (w: Who) => (await call(w, 'GET', '/api/modules')).body['fleet'];
+    expect((await nav(true, 'kim')).status).toBe(403);
+    expect((await call('admin', 'PUT', '/api/admin/modules/fleet', {})).status).toBe(400);
+    expect((await call('admin', 'PUT', '/api/admin/modules/fleet', { sidebar: true })).status).toBe(400);
+    try {
+      expect((await nav(true)).body['hiddenNav']).toEqual({ user: ['rooms', 'appointments'], 'first-level': BOOKINGS, admin: BOOKINGS });
+      expect(await fleet('anna')).toEqual({ level: 'use', sidebar: true, manager: false });
+      expect(await fleet('uhd')).toEqual({ level: 'use', sidebar: false, manager: false });
+      await nav(false);
+      expect(await fleet('anna')).toEqual({ level: 'use', sidebar: false, manager: false });
+      expect((await call('anna', 'GET', '/api/fleet/mine')).status).toBe(200);
+      // Verwalter behalten ihren Menüpunkt
+      expect(await fleet('kim')).toEqual({ level: 'manage', sidebar: true, manager: true });
+      // Das frühere Häkchen für alle gilt, solange für die Rolle nichts eingestellt ist
+      await pool.query(`UPDATE portal_settings SET value = 'on' WHERE key = 'module.fleet.sidebar'`);
+      expect([(await fleet('anna'))['sidebar'], (await fleet('uhd'))['sidebar']]).toEqual([false, true]);
+    } finally {
+      await pool.query(`UPDATE portal_settings SET value = 'off' WHERE key = 'module.fleet.sidebar'`);
+      await nav(false);
+    }
   });
 
   it('übrige Menüpunkte je Rolle: nur Anzeige, die Seiten antworten weiter', async () => {
@@ -126,9 +135,9 @@ describe.skipIf(!enabled)('Fahraufträge und Räume (API + PostgreSQL)', () => {
     // Admin lässt sich nicht ausblenden, und Mitarbeitende haben keinen Support
     expect((await put('admin', 'admin', false)).status).toBe(400);
     expect((await put('support', 'user', false)).status).toBe(400);
-    expect((await call('admin', 'GET', '/api/admin/modules')).body['hiddenNav']).toEqual({ user: [], 'first-level': [], admin: [] });
+    expect((await call('admin', 'GET', '/api/admin/modules')).body['hiddenNav']).toEqual({ user: BOOKINGS, 'first-level': BOOKINGS, admin: BOOKINGS });
     try {
-      expect((await put('links', 'user', false)).body['hiddenNav']).toEqual({ user: ['links'], 'first-level': [], admin: [] });
+      expect((await put('links', 'user', false)).body['hiddenNav']).toEqual({ user: [...BOOKINGS, 'links'], 'first-level': BOOKINGS, admin: BOOKINGS });
       await put('support', 'first-level', false);
       expect(await hidden('anna')).toEqual(['links']);
       expect((await call('anna', 'GET', '/api/me')).body['modules'].hiddenNav).toEqual(['links']);

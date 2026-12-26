@@ -40,12 +40,13 @@ export const AREAS: Area[] = [
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
 export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'calendar_stats' };
 
-/** Übrige Punkte der Seitenleiste, von oben nach unten: Seitenleiste, Kontomenü und Admin → Bereiche je Rolle lesen alle diese Liste. */
+/** Punkte der Seitenleiste, von oben nach unten: Seitenleiste, Kontomenü und Admin → Bereiche je Rolle lesen alle diese Liste. */
 export const NAV: { id: NavId; title: string; icon: string; to?: string; /** nur UHD und Administration */ staff?: boolean; /** Weg zur Seite ohne Menüpunkt */ way: string }[] = [
   { id: 'start', title: 'Start', icon: 'home', to: '/', way: 'Klick auf „IT-Service-Portal“ oben links und Kontomenü' },
   { id: 'catalog', title: 'Katalog', icon: 'category', to: '/katalog', way: 'Plus-Knopf „Neue Anfrage“ und Kontomenü' },
   { id: 'tickets', title: 'Meine Tickets', icon: 'ticket', to: '/tickets', way: 'Startseite und Kontomenü' },
   { id: 'approvals', title: 'Freigaben', icon: 'approvals', to: '/freigaben', way: 'Startseite, Glocke und Kontomenü' },
+  ...AREAS.map((a) => ({ id: a.id, title: a.title, icon: a.icon, to: a.to, way: 'Katalog, Kategorie „Buchungen“' })),
   { id: 'links', title: 'Links', icon: 'bookmark', to: '/links', way: 'Kontomenü' },
   { id: 'stats', title: 'Statistik', icon: 'chart', to: '/statistik', way: 'Kontomenü' },
   { id: 'support', title: 'Support', icon: 'support', to: '/support', staff: true, way: 'Kontomenü' },

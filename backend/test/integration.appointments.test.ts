@@ -190,10 +190,10 @@ describe.skipIf(!enabled)('Terminbuchung beim UHD (API + PostgreSQL)', () => {
   });
 
   it('ausgeblendet bleibt buchbar, ausgeschaltet gibt es den Bereich für niemanden', async () => {
-    await call('admin', 'PUT', '/api/admin/modules/appointments', { sidebar: true });
+    await call('admin', 'PUT', '/api/admin/navigation/appointments', { role: 'user', on: true });
     expect((await call('anna', 'GET', '/api/modules')).body['appointments']).toEqual({ level: 'use', sidebar: true, manager: false });
     expect((await call('anna', 'GET', '/api/appointments')).status).toBe(200);
-    await call('admin', 'PUT', '/api/admin/modules/appointments', { sidebar: false });
+    await call('admin', 'PUT', '/api/admin/navigation/appointments', { role: 'user', on: false });
     await call('admin', 'PUT', '/api/admin/modules/appointments', { enabled: false });
     for (const who of ['anna', 'uwe', 'admin'] as const) expect((await call(who, 'GET', '/api/appointments')).status).toBe(404);
     expect((await call('admin', 'GET', '/api/appointments/settings')).status).toBe(404);
