@@ -26,6 +26,32 @@ export type ModuleLevel = 'off' | 'use' | 'manage';
 /** sidebar = Menüpunkt in der Seitenleiste; ausgeblendet bleibt der Bereich über den Katalog erreichbar. manager = hat die Verwalterrolle */
 export interface ModuleState { level: ModuleLevel; sidebar: boolean; manager: boolean }
 
+/**
+ * Punkte der Seitenleiste und die Rollen, die sie haben. Die Administration blendet sie je Rolle ein und aus; das ändert keine Rechte,
+ * die Seiten bleiben über das Kontomenü erreichbar, die Buchungen über den Katalog. „Admin“ fehlt mit Absicht, damit sich niemand den Weg zurück nimmt.
+ */
+export const NAV_ITEMS = {
+  start: ROLES, catalog: ROLES, tickets: ROLES, approvals: ROLES, fleet: ROLES, rooms: ROLES, appointments: ROLES, links: ROLES, stats: ROLES,
+  support: ['first-level', 'admin'], accounts: ['first-level', 'admin'], news: ROLES,
+} as const satisfies Record<string, readonly Role[]>;
+export type NavId = keyof typeof NAV_ITEMS;
+export const NAV_IDS = Object.keys(NAV_ITEMS) as [NavId, ...NavId[]];
+export const navKey = (id: NavId, r: Role) => `nav.${id}.role.${r}`;
+
+/**
+ * Ausgeblendete Punkte je Rolle. Ohne Einstellung sind alle da, nur die Buchungen nicht; für sie gilt dann noch das frühere
+ * gemeinsame Häkchen (module.<buchung>.sidebar).
+ */
+export async function loadHiddenNav(db: DbClient): Promise<Record<Role, NavId[]>> {
+  const { rows } = await db.query<{ key: string; value: string }>(`SELECT key, value FROM portal_settings WHERE key LIKE 'nav.%' OR key = ANY($1)`, [MODULES.map((m) => `module.${m}.sidebar`)]);
+  const v = new Map(rows.map((r) => [r.key, r.value]));
+  const of = (r: Role) => NAV_IDS.filter((id) => (isModule(id) ? (v.get(navKey(id, r)) ?? v.get(`module.${id}.sidebar`)) !== 'on' : v.get(navKey(id, r)) === 'off'));
+  return { user: of('user'), 'first-level': of('first-level'), admin: of('admin') };
+}
+
+/** Es zählt die höchste Rolle. */
+const topRole = (user: AuthUser): Role => (hasRole(user, 'admin') ? 'admin' : hasRole(user, 'first-level') ? 'first-level' : 'user');
+
 /** Ein Wert je Bereich */
 export const perArea = <T>(of: (a: AreaId) => T) => Object.fromEntries(AREAS.map((a) => [a, of(a)])) as Record<AreaId, T>;
 
@@ -39,14 +65,12 @@ export interface AreaSettings {
   roles: Record<Role, boolean>;
   /** wirkt die Verwalterrolle? nur Buchungen */
   manager: boolean;
-  /** Menüpunkt; Buchungen stehen im Katalog und sind in der Seitenleiste nur, wenn die Administration sie einblendet */
-  sidebar: boolean;
 }
 
 export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, AreaSettings>; uhdEditsLinks: boolean }> {
   const { rows } = await db.query<{ key: string; value: string }>(
     'SELECT key, value FROM portal_settings WHERE key = ANY($1)',
-    [[LINKS_UHD_KEY, ...AREAS.flatMap((a) => [`module.${a}`, `module.${a}.sidebar`, roleKey(a, 'manager'), ...ROLES.map((r) => roleKey(a, r))])]]);
+    [[LINKS_UHD_KEY, ...AREAS.flatMap((a) => [`module.${a}`, roleKey(a, 'manager'), ...ROLES.map((r) => roleKey(a, r))])]]);
   const v = new Map(rows.map((r) => [r.key, r.value]));
   // Nur ein ausdrückliches „on“ schaltet ein: Bei einer unlesbaren Einstellung bleibt der Bereich verborgen
   const on = (key: string) => v.get(key) === 'on';
@@ -55,17 +79,21 @@ export async function loadAreas(db: DbClient): Promise<{ areas: Record<AreaId, A
       enabled: on(`module.${a}`),
       roles: { user: on(roleKey(a, 'user')), 'first-level': on(roleKey(a, 'first-level')), admin: on(roleKey(a, 'admin')) },
       manager: isModule(a) && on(roleKey(a, 'manager')),
-      sidebar: !isModule(a) || on(`module.${a}.sidebar`),
     })),
     uhdEditsLinks: v.get(LINKS_UHD_KEY) === 'write',
   };
 }
 
 /** Stand für die Oberfläche. Bei ausgeschalteten Bereichen steht nichts über den Menüpunkt darin. */
-export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleState>> {
-  const { levels, areas, named } = await access(db, user);
+export async function moduleStates(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleState> & { /** übrige Punkte, ohne Buchungen */ hiddenNav: NavId[] }> {
+  const { levels, named } = await access(db, user);
+  const hidden = (await loadHiddenNav(db))[topRole(user)];
   // Wer den Bereich verwaltet, braucht den Menüpunkt für die tägliche Arbeit
-  return perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && (areas[a].sidebar || named(a)), manager: named(a) }));
+  const inMenu = (a: AreaId) => !isModule(a) || !hidden.includes(a) || named(a);
+  return {
+    ...perArea((a) => ({ level: levels[a], sidebar: levels[a] !== 'off' && inMenu(a), manager: named(a) })),
+    hiddenNav: hidden.filter((id) => !isModule(id)),
+  };
 }
 
 export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record<AreaId, ModuleLevel>> {
@@ -74,7 +102,7 @@ export async function moduleLevels(db: DbClient, user: AuthUser): Promise<Record
 
 async function access(db: DbClient, user: AuthUser) {
   const { areas, uhdEditsLinks } = await loadAreas(db);
-  const role: Role = hasRole(user, 'admin') ? 'admin' : hasRole(user, 'first-level') ? 'first-level' : 'user';
+  const role = topRole(user);
   const held = new Set((await db.query<{ module: string }>('SELECT module FROM module_managers WHERE sub = $1', [user.sub])).rows.map((r) => r.module));
   const named = (a: AreaId) => areas[a].enabled && areas[a].manager && held.has(a);
   // Termine verwaltet auch der UHD, ohne Verwalterrolle
@@ -86,7 +114,7 @@ async function access(db: DbClient, user: AuthUser) {
     if (!areas[a].roles[role]) return 'off';
     return byRole(a) ? 'manage' : 'use';
   });
-  return { levels, areas, named };
+  return { levels, named };
 }
 
 /** Buchungsbereiche, die die Person nicht sieht (für Meldungen und Auswertungen) */

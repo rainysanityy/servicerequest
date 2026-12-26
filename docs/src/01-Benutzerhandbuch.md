@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.11"
+version: "1.12"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -467,6 +467,9 @@ Alle Werte sind zusammengefasst. Es gibt keine Auswertungen über einzelne Perso
 
 **Ich sehe den Menüpunkt „Support“ bzw. „Admin“ nicht.**
 Diese Bereiche sind nur für Mitarbeitende mit entsprechender Rolle sichtbar. Die Rollen werden von der IT-Administration vergeben.
+
+**Ein Menüpunkt fehlt links, z. B. „Links“ oder „Meine Tickets“.**
+Die IT-Administration kann Menüpunkte ausblenden. Sie finden die Seite dann im Kontomenü oben rechts (Ihre Initialen).
 
 **Ich bin Abteilungsleitung, kann aber nicht genehmigen.**
 Beantragen Sie unter *Freigaben* die Freischaltung als Abteilungsleitung. Sobald UHD oder Administration sie geprüft haben, erhalten Sie eine Benachrichtigung und können entscheiden.
