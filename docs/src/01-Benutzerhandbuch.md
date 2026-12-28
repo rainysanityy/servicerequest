@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.14"
+version: "1.15"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -64,7 +64,7 @@ Das Portal nutzt eine zentrale Anmeldung (**Single Sign-On über Keycloak**).
 
 ![Anmeldeseite: Anmeldung mit Personalnummer und Passwort](../screenshots/20-login-hell.png)
 
-Die Datenschutzerklärung finden Sie jederzeit wieder: über den Link **Datenschutzerklärung** ganz unten auf der Startseite und auf der Anmeldeseite unter dem Formular. Auf der Seite steht auch, wann Sie sie bestätigt haben.
+Die Datenschutzerklärung finden Sie jederzeit wieder: über den Link **Datenschutz nach DSGVO** ganz unten auf der Startseite und über **Datenschutzerklärung** auf der Anmeldeseite unter dem Formular. Auf der Seite steht auch, wann Sie sie bestätigt haben.
 
 ::: warning
 **Sicherheitshinweise**
