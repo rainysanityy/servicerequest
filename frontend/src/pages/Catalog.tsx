@@ -5,8 +5,8 @@ import type { Category } from '../api/types';
 import { Icon } from '../components/Icon';
 import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, Skeleton, useApi } from '../components/ui';
-import { CATEGORY_TONE } from '../util/format';
-import { BOOKINGS } from '../util/modules';
+import { categoryColor, groupCategories } from '../util/format';
+import { BOOKINGS, BOOKINGS_COLOR } from '../util/modules';
 
 const matches = (q: string, text: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => text.toLowerCase().includes(t));
 
@@ -57,30 +57,30 @@ export default function Catalog() {
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general" onClick={() => setQ('')}>allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <>
+        <div className="cat-groups">
           {bookings.length ? (
-            <Section title={BOOKINGS.name} heading={!categoryId}>
-              {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={a.tone} name={a.title} desc={a.desc} />)}
+            <Section id={BOOKINGS.id} title={BOOKINGS.name} heading={!categoryId}>
+              {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={BOOKINGS_COLOR} name={a.title} desc={a.desc} />)}
             </Section>
           ) : null}
-          {categories.length ? (
-            <Section title="IT-Anfragen" heading={bookings.length > 0}>
-              {categories.flatMap((c) => c.items.map((i) => (
-                <Tile key={i.id} to={`/anfrage/${i.id}`} icon={c.icon} tone={CATEGORY_TONE[c.id] ?? 'tone-primary'} name={i.name} desc={i.description}>
+          {groupCategories(categories).map((g) => (
+            <Section key={g.id} id={g.id} title={g.name} heading={!categoryId}>
+              {g.categories.flatMap((c) => c.items.map((i) => (
+                <Tile key={i.id} to={`/anfrage/${i.id}`} icon={i.icon || c.icon} tone={categoryColor(c.id)} name={i.name} desc={i.description}>
                   {i.requires_approval ? <span className="cat-tile-appr"><Icon name="verified" size={14} />Freigabe nötig</span> : null}
                 </Tile>
               )))}
             </Section>
-          ) : null}
-        </>
+          ))}
+        </div>
       )}
     </>
   );
 }
 
-function Section({ title, heading, children }: { title: string; heading: boolean; children: ReactNode }) {
+function Section({ id, title, heading, children }: { id: string; title: string; heading: boolean; children: ReactNode }) {
   return (
-    <section className="cat-section" aria-label={title}>
+    <section className={`cat-section cat-group-${id}`} aria-label={title}>
       {heading ? <h2 className="title-l">{title}</h2> : null}
       <ul className="cat-tiles">{children}</ul>
     </section>

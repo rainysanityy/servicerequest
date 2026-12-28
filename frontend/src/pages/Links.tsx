@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { api } from '../api/client';
 import type { LinkCategory, LinkItem, LinkList } from '../api/types';
 import { Icon } from '../components/Icon';
+import { IconPicker } from '../components/IconPicker';
 import { TABLER } from '../components/tabler-icons';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, useApi, useSaver } from '../components/ui';
 
@@ -47,29 +48,6 @@ function LinkTile({ l, color: c, onEdit }: { l: LinkItem; color: ColorProps; onE
         <span className="link-go" aria-hidden="true"><Icon name="external" size={16} /></span>
       </a>
       {onEdit ? <button className="icon-btn link-edit" onClick={onEdit} aria-label={`Link bearbeiten: ${l.title}`} title="Bearbeiten"><Icon name="edit" size={18} /></button> : null}
-    </div>
-  );
-}
-
-// Symbole aus dem Symbolsatz des Portals (häufige zuerst)
-const PREFERRED = ['world', 'mail', 'calendar', 'chat', 'phone', 'phone_call', 'headset', 'support', 'ticket', 'person', 'users_group', 'briefcase', 'beach', 'plane', 'school',
-  'presentation', 'book', 'wiki', 'folder', 'file_text', 'clipboard_list', 'table', 'chart', 'laptop', 'desktop', 'monitor', 'printer2', 'wifi', 'vpn', 'cloud', 'server',
-  'database', 'key', 'lock', 'shield_check', 'certificate', 'settings', 'apps', 'package', 'building', 'map_pin', 'camera', 'video', 'bookmark', 'link'];
-const ALL_ICONS = [...PREFERRED.filter((n) => TABLER[n]), ...Object.keys(TABLER).filter((n) => !PREFERRED.includes(n)).sort()];
-
-function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [q, setQ] = useState('');
-  const shown = ALL_ICONS.filter((n) => !q || n.includes(q.toLowerCase().trim()));
-  return (
-    <div className="field">
-      <label htmlFor="l-icon-q">Symbol</label>
-      <input id="l-icon-q" className="input" type="search" placeholder="Symbol suchen (englisch, z. B. server, mail, lock)" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="icon-pick" role="radiogroup" aria-label="Symbol">
-        <button type="button" role="radio" aria-checked={value === ''} className="icon-opt letter" title="Kein Symbol (Anfangsbuchstabe)" onClick={() => onChange('')}>Aa</button>
-        {shown.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={n} title={n} className="icon-opt" onClick={() => onChange(n)}><Icon name={n} size={20} /></button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -150,7 +128,7 @@ function LinkDialog({ open, link, preset, picked, cats, onClose, onSaved, onNewC
         <div className="field"><label htmlFor="l-note">Notiz</label>
           <input id="l-note" className="input" maxLength={200} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder="z. B. nur im Firmennetz" /></div>
       </div>
-      <IconPicker value={v.icon} onChange={(icon) => setV({ ...v, icon })} />
+      <IconPicker id="l-icon-q" empty={{ content: 'Aa', title: 'Kein Symbol (Anfangsbuchstabe)' }} value={v.icon} onChange={(icon) => setV({ ...v, icon })} />
       <p className="body-s muted mt-0">Alle, die die Seite „Links“ sehen dürfen, sehen diesen Eintrag. Änderungen stehen im Audit-Log. Bitte keine Zugangsdaten in Adresse oder Notiz.</p>
     </Dialog>
     {/* neben, nicht im Dialog: React reicht dessen close-Ereignis sonst an das äußere Fenster weiter */}

@@ -57,7 +57,7 @@ const CATS = [
   ['telephony', 'Telefonie', 'Softphone oder Hardphone, neue Rufnummer oder Wunschnummer', 'call'],
   ['access', 'Berechtigungen & VPN', 'Mail-Postfächer, Fileservice (Laufwerke), VPN-Zugang', 'key'],
   ['vm', 'Server & VMs', 'Virtuelle Maschinen mit individuellen Ressourcen', 'dns'],
-  ['certificates', 'Zertifikate', 'SSL/TLS- und Mail-Verschlüsselungszertifikate: neu, sperren, Verlust melden', 'verified'],
+  ['certificates', 'Zertifikate', 'SSL/TLS- und Mail-Verschlüsselungszertifikate: neu, sperren, Verlust melden', 'certificate'],
   ['general', 'Allgemeine IT-Anfrage', 'Fragen, Störungen und alles Weitere', 'help'],
 ];
 const OLD = new Set(['Notebook anfordern', 'Monitor / Dockingstation', 'Zubehör', 'Software installieren', 'Gruppenmitgliedschaft / Share-Zugriff',
@@ -79,6 +79,9 @@ for (const it of allItems) {
   it.form_schema.fields = it.form_schema.fields.map((f) => (f.name !== 'personnelNo' ? f : { ...f, pattern: '^[169][0-9]{7}$', maxLength: 8,
     ...(f.help ? { help: `${f.help} (8 Ziffern, beginnt mit 1, 6 oder 9)` } : { help: '8 Ziffern, beginnt mit 1, 6 oder 9', prefill: 'personnelNo' }) }));
 }
+// Eigene Symbole der Einträge (037)
+const ITEM_ICONS = Object.fromEntries([...readFileSync(new URL('037_catalog_item_icon.sql', MIG), 'utf8').matchAll(/\('[a-z]+', '([^']+)', '([a-z_]+)'\)/g)].map((m) => [m[1], m[2]]));
+for (const it of allItems) it.icon = ITEM_ICONS[it.name] ?? '';
 const byName = (n) => allItems.find((i) => i.name === n);
 const catalog = { categories: CATS.map(([id, name, description, icon]) => ({
   id, name, description, icon,
@@ -103,7 +106,7 @@ function ticket(title, status, priority, cat, item, requester, assignee, created
   return {
     id: `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`, number: `SR-00${n}`, title, status,
     status_label: label, status_color: color, is_final: final, priority, category_id: cat,
-    category_name: CATS.find((c) => c[0] === cat)[1], item_name: item,
+    category_name: CATS.find((c) => c[0] === cat)[1], item_name: item, icon: ITEM_ICONS[item] ?? CATS.find((c) => c[0] === cat)[3],
     requester_sub: requester.sub, requester_name: requester.name,
     assignee_sub: assignee?.sub ?? null, assignee_name: assignee?.name ?? null,
     response_due_at: inH(respH - createdH), due_at: inH(solveH - createdH), first_response_at: status === 'new' ? null : ago(Math.max(createdH - respH / 2, updatedH)),

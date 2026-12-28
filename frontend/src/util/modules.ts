@@ -39,6 +39,7 @@ export const AREAS: Area[] = [
 
 /** Kategorie der Buchungsbereiche im Katalog (/katalog/buchungen) */
 export const BOOKINGS = { id: 'buchungen', name: 'Buchungen', description: 'Direkt im Kalender buchen, ohne Ticket.', icon: 'calendar_stats' };
+export const BOOKINGS_COLOR = 'cat-color cg-bookings';
 
 /** Punkte der Seitenleiste, von oben nach unten: Seitenleiste, Kontomenü und Admin → Bereiche je Rolle lesen alle diese Liste. */
 export const NAV: { id: NavId; title: string; icon: string; to?: string; /** nur UHD und Administration */ staff?: boolean; /** Weg zur Seite ohne Menüpunkt */ way: string }[] = [

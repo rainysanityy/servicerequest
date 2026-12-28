@@ -4,7 +4,7 @@ import {
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import type { ColorRole, TicketListItem } from '../api/types';
-import { CATEGORY_ICON, fmtRelative, PRIORITY_LABEL } from '../util/format';
+import { categoryColor, fmtRelative, PRIORITY_LABEL } from '../util/format';
 import { Icon } from './Icon';
 import { UnreadDot } from './Notifications';
 
@@ -195,8 +195,8 @@ export function TicketSteps({ status }: { status: string }) {
 export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; to: string; showRequester?: boolean; risk?: SlaRisk }) {
   return (
     <Link className="list-item" to={to}>
-      <span className={`avatar ${t.overdue ? 'tone-error' : 'tone-secondary'}`} aria-hidden="true">
-        <Icon name={CATEGORY_ICON[t.category_id] ?? 'help'} size={20} />
+      <span className={`avatar ${t.overdue ? 'tone-error' : categoryColor(t.category_id)}`} aria-hidden="true">
+        <Icon name={t.icon} size={20} />
       </span>
       <span className="stack">
         <span className="title-m row gap-sm"><UnreadDot ticketId={t.id} />{t.title}</span>

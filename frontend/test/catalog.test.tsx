@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category } from '../src/api/types';
+import { TABLER } from '../src/components/tabler-icons';
 import Catalog from '../src/pages/Catalog';
 import { mockApi, renderRoute } from './helpers';
 
@@ -11,14 +12,14 @@ const categories: Category[] = [
   {
     id: 'hardware', name: 'Hardware', description: 'Geräte und Zubehör', icon: 'devices',
     items: [
-      { id: 'monitor', category_id: 'hardware', name: 'Monitor', description: 'Zusätzlicher Bildschirm', requires_approval: true, allow_group: false, popular: true, keywords: 'bildschirm display' },
-      { id: 'headset', category_id: 'hardware', name: 'Headset', description: 'Für Telefonate', requires_approval: false, allow_group: false, popular: false, keywords: '' },
+      { id: 'monitor', category_id: 'hardware', name: 'Monitor', description: 'Zusätzlicher Bildschirm', requires_approval: true, allow_group: false, popular: true, keywords: 'bildschirm display', icon: '' },
+      { id: 'headset', category_id: 'hardware', name: 'Headset', description: 'Für Telefonate', requires_approval: false, allow_group: false, popular: false, keywords: '', icon: '' },
     ],
   },
   {
     id: 'software', name: 'Software', description: 'Programme und Lizenzen', icon: 'apps',
     items: [
-      { id: 'lizenz', category_id: 'software', name: 'Softwarelizenz', description: 'Neue Lizenz beantragen', requires_approval: true, allow_group: true, popular: false, keywords: '' },
+      { id: 'lizenz', category_id: 'software', name: 'Softwarelizenz', description: 'Neue Lizenz beantragen', requires_approval: true, allow_group: true, popular: false, keywords: '', icon: '' },
     ],
   },
 ];
@@ -33,6 +34,8 @@ describe('Service-Katalog', () => {
     const monitor = await screen.findByRole('link', { name: /Monitor/ });
     expect(screen.getByRole('heading', { level: 1, name: 'Service-Katalog' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    // Überschriften: Themengruppen statt einzelner Kategorien
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Geräte & Telefonie', 'Software & Zugänge']);
     expect(screen.queryByRole('link', { name: 'Alle Anträge anzeigen' })).toBeNull();
 
     expect(monitor).toHaveAttribute('href', '/anfrage/monitor');
@@ -42,6 +45,28 @@ describe('Service-Katalog', () => {
     // Genau ein Aufruf, mit Bearer-Token aus Keycloak
     expect(calls).toEqual([{ method: 'GET', path: '/api/catalog', body: undefined }]);
     expect(fetchMock.mock.calls[0]![1]!.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+  });
+
+  it('fasst Kategorien zu Gruppen mit einer Farbe zusammen, eigene Kategorien stehen unter Sonstiges', async () => {
+    const cat = (id: string, icon: string, itemIcon = ''): Category => ({
+      id, name: `Kategorie ${id}`, description: '', icon,
+      items: [{ id: `antrag-${id}`, category_id: id, name: `Antrag ${id}`, description: '', requires_approval: false, allow_group: false, popular: false, keywords: '', icon: itemIcon }],
+    });
+    mockApi({ 'GET /api/catalog': { categories: [cat('eigene', 'lock'), cat('access', 'key', 'vpn'), cat('hardware', 'laptop'), cat('software', 'apps'), cat('general', 'help')] } });
+    renderCatalog();
+
+    const region = async (name: string) => within(await screen.findByRole('region', { name })).getAllByRole('link');
+    const access = await region('Software & Zugänge');
+    expect(access.map((a) => a.getAttribute('href'))).toEqual(['/anfrage/antrag-access', '/anfrage/antrag-software']);
+    for (const a of access) expect(a.querySelector('.tile-icon')).toHaveClass('cg-access');
+    expect((await region('Sonstiges')).map((a) => a.getAttribute('href'))).toEqual(['/anfrage/antrag-eigene', '/anfrage/antrag-general']);
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Geräte & Telefonie', 'Software & Zugänge', 'Sonstiges']);
+
+    // Eigenes Symbol des Antrags geht vor dem der Kategorie
+    const paths = (name: string) => TABLER[name]!.map(([, attrs]) => attrs['d']);
+    const drawn = (a: HTMLElement) => [...a.querySelectorAll('.tile-icon path')].map((p) => p.getAttribute('d'));
+    expect(drawn(access[0]!)).toEqual(paths('vpn'));
+    expect(drawn(access[1]!)).toEqual(paths('apps'));
   });
 
   it('filtert über die Suche nach Name, Beschreibung, Suchbegriffen und Kategorie', async () => {
@@ -69,7 +94,7 @@ describe('Service-Katalog', () => {
   it('zeigt einen Hinweis auf die allgemeine Anfrage, wenn nichts passt', async () => {
     mockApi({ 'GET /api/catalog': { categories: [...categories, {
       id: 'general', name: 'Allgemeine IT-Anfrage', description: '', icon: 'help',
-      items: [{ id: 'allgemein', category_id: 'general', name: 'Allgemeine Anfrage / Störung', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '' }],
+      items: [{ id: 'allgemein', category_id: 'general', name: 'Allgemeine Anfrage / Störung', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '', icon: '' }],
     }] } });
     const user = userEvent.setup();
     renderCatalog();

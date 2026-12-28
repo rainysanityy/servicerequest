@@ -51,12 +51,12 @@ describe('Fahrzeugbuchung und Raumbuchung abschalten', () => {
   it('aus der Seitenleiste ausgeblendet bleibt ein Bereich im Katalog, ausgeschaltet nicht', async () => {
     signIn({ fleet: 'use', rooms: 'off', appointments: 'off' });
     auth.me = { ...auth.me, modules: states({ fleet: 'use', rooms: 'off', appointments: 'off' }, ['fleet']) };
-    const items = [{ id: 'maus', category_id: 'hardware', name: 'Maus', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '' }];
+    const items = [{ id: 'maus', category_id: 'hardware', name: 'Maus', description: '', requires_approval: false, allow_group: false, popular: false, keywords: '', icon: '' }];
     mockApi({ 'GET /api/catalog': { categories: [{ id: 'hardware', name: 'Hardware', description: '', icon: 'devices', items }] } });
     open('/katalog');
     const bookings = await screen.findByRole('region', { name: 'Buchungen' });
     expect(within(bookings).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/fahrzeuge']);
-    expect(within(screen.getByRole('region', { name: 'IT-Anfragen' })).getByRole('link', { name: /Maus/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Geräte & Telefonie' })).getByRole('link', { name: /Maus/ })).toBeInTheDocument();
     for (const nav of screen.getAllByRole('navigation')) expect(within(nav).queryByRole('link', { name: 'Fahrzeugbuchung' })).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Katalog durchsuchen'), 'auto');
     expect(screen.getByRole('link', { name: /Fahrzeugbuchung/ })).toBeInTheDocument();
