@@ -46,26 +46,22 @@ export function toneFor(key: string): string {
   return TONES[h % TONES.length]!;
 }
 
-export const CATEGORY_TONE: Record<string, string> = {
-  hardware: 'tone-primary',
-  software: 'tone-tertiary',
-  telephony: 'tone-success',
-  access: 'tone-secondary',
-  accounts: 'tone-warning',
-  vm: 'tone-primary',
-  certificates: 'tone-tertiary',
-  workplace: 'tone-secondary',
-  general: 'tone-neutral',
-};
+/** Themengruppen im Katalog, je Gruppe eine Farbe (.cg-* in app.css); gilt auch auf der Startseite und in Ticketlisten. */
+const CATEGORY_GROUPS: { id: string; name: string; categories: string[] }[] = [
+  { id: 'workplace', name: 'Arbeitsplatz', categories: ['accounts', 'workplace'] },
+  { id: 'devices', name: 'Geräte & Telefonie', categories: ['hardware', 'telephony'] },
+  { id: 'access', name: 'Software & Zugänge', categories: ['software', 'access'] },
+  { id: 'server', name: 'Server & Zertifikate', categories: ['vm', 'certificates'] },
+];
+/** Die allgemeine Anfrage und selbst angelegte Kategorien */
+const OTHER_GROUP = { id: 'other', name: 'Sonstiges', categories: [] };
+const ALL_GROUPS = [...CATEGORY_GROUPS, OTHER_GROUP];
+const groupOf = (categoryId: string) => CATEGORY_GROUPS.find((g) => g.categories.includes(categoryId)) ?? OTHER_GROUP;
 
-export const CATEGORY_ICON: Record<string, string> = {
-  hardware: 'laptop',
-  software: 'apps',
-  telephony: 'call',
-  access: 'key',
-  accounts: 'person_add',
-  vm: 'dns',
-  certificates: 'verified',
-  workplace: 'lan',
-  general: 'help',
-};
+/** Farbklassen für das Symbol einer Kategorie */
+export const categoryColor = (categoryId: string) => `cat-color cg-${groupOf(categoryId).id}`;
+
+/** Kategorien nach Gruppen, innerhalb einer Gruppe in der Reihenfolge aus der Katalogpflege; leere Gruppen entfallen. */
+export const groupCategories = <T extends { id: string }>(categories: T[]) => ALL_GROUPS
+  .map((g) => ({ id: g.id, name: g.name, categories: categories.filter((c) => groupOf(c.id) === g) }))
+  .filter((g) => g.categories.length > 0);

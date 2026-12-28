@@ -57,6 +57,8 @@ export interface CatalogItem {
   popular: boolean;
   /** Suchbegriffe aus der Katalogpflege (Umgangssprache → Antrag) */
   keywords: string;
+  /** eigenes Symbol, leer = Symbol der Kategorie */
+  icon: string;
 }
 export interface Category {
   id: string;
@@ -65,7 +67,7 @@ export interface Category {
   icon: string;
   items: CatalogItem[];
 }
-export interface CatalogItemDetail extends Omit<CatalogItem, 'keywords'> {
+export interface CatalogItemDetail extends Omit<CatalogItem, 'keywords' | 'icon'> {
   category_name: string;
   form_schema: FormSchema;
   default_priority: Priority;
@@ -84,6 +86,8 @@ export interface TicketListItem {
   category_name: string;
   catalog_item_id?: string | null;
   item_name: string | null;
+  /** Symbol des Katalogeintrags, sonst das der Kategorie */
+  icon: string;
   requester_sub: string;
   requester_name: string;
   assignee_sub: string | null;

@@ -10,11 +10,14 @@ import { FormSchema } from '../formSchema.js';
 import { APP_VERSION } from '../config.js';
 import { HttpError, likeEscape, line, notFound, pagination, priority, text, uuid } from '../util.js';
 
+/** Name aus dem Symbolsatz der Oberfläche (frontend/src/components/tabler-icons.ts) */
+const icon = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
+
 const CategoryBody = z.object({
   id: z.string().regex(/^[a-z0-9-]{2,40}$/),
   name: line(1, 80),
   description: text(0, 500).default(''),
-  icon: z.string().regex(/^[a-z_]{2,40}$/).default('help'),
+  icon: icon.default('help'),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   active: z.boolean().default(true),
 }).strict();
@@ -28,6 +31,8 @@ const ItemBody = z.object({
   requiresApproval: z.boolean().default(false),
   allowGroup: z.boolean().default(false),
   popular: z.boolean().default(false),
+  /** leer = Symbol der Kategorie */
+  icon: icon.or(z.literal('')).default(''),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   active: z.boolean().default(true),
   keywords: text(0, 500).default(''),
@@ -157,7 +162,7 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
   // ------------------------------------------------------------------ Katalog
   app.get('/api/admin/catalog-items', opts, async () =>
     (await pool.query(
-      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, allow_group, popular, sort_order, active, keywords, updated_at
+      `SELECT id, category_id, name, description, form_schema, default_priority, requires_approval, allow_group, popular, sort_order, active, keywords, icon, updated_at
          FROM catalog_items ORDER BY category_id, sort_order, name`,
     )).rows);
 
@@ -165,9 +170,9 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     const b = ItemBody.parse(req.body);
     const row = await withTx(pool, async (c) => {
       const { rows } = await c.query<{ id: string }>(
-        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, allow_group, keywords)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords],
+        `INSERT INTO catalog_items (category_id, name, description, form_schema, default_priority, requires_approval, popular, sort_order, active, allow_group, keywords, icon)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+        [b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords, b.icon],
       );
       await writeAudit(c, req, { action: 'admin.catalog.create', entityType: 'catalog_item', entityId: rows[0]!.id, details: { name: b.name } });
       return rows[0];
@@ -182,8 +187,8 @@ export async function adminRoutes(app: FastifyInstance, { pool }: { pool: pg.Poo
     return withTx(pool, async (c) => {
       const { rowCount } = await c.query(
         `UPDATE catalog_items SET category_id=$2, name=$3, description=$4, form_schema=$5, default_priority=$6,
-                requires_approval=$7, popular=$8, sort_order=$9, active=$10, allow_group=$11, keywords=$12, updated_at=now() WHERE id=$1`,
-        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords],
+                requires_approval=$7, popular=$8, sort_order=$9, active=$10, allow_group=$11, keywords=$12, icon=$13, updated_at=now() WHERE id=$1`,
+        [id, b.categoryId, b.name, b.description, JSON.stringify(b.formSchema), b.defaultPriority, b.requiresApproval, b.popular, b.sortOrder, b.active, b.allowGroup, b.keywords, b.icon],
       );
       if (!rowCount) throw notFound();
       await writeAudit(c, req, { action: 'admin.catalog.update', entityType: 'catalog_item', entityId: id, details: { name: b.name, active: b.active, fields: b.formSchema.fields.length } });

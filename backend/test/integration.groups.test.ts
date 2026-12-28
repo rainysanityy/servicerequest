@@ -298,6 +298,28 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(admin, 'POST', `/api/admin/catalog-items/${single.body['id']}/delete`)).status).toBe(200);
   });
 
+  it('Symbol je Katalogeintrag: eigenes im Katalog und in der Ticketliste, leer gilt das der Kategorie', async () => {
+    const admin: U = mk('ina', ['admin']);
+    const body = { categoryId: 'general', name: `Symbol ${run}`, formSchema: { fields: [] }, active: true };
+    for (const icon of ['<svg>', 'Truck', 'a b']) expect((await call(admin, 'POST', '/api/admin/catalog-items', { ...body, icon })).status).toBe(400);
+    const id = (await call(admin, 'POST', '/api/admin/catalog-items', { ...body, icon: 'printer2' })).body['id'] as string;
+    const ticket = (await call(anna, 'POST', '/api/tickets', { catalogItemId: id, formData: {}, description: 'Symbol' })).body['id'];
+    const icons = async () => {
+      const cats = (await call(anna, 'GET', '/api/catalog')).body['categories'] as { items: { id: string; icon: string }[] }[];
+      const list = (await call(anna, 'GET', '/api/tickets?pageSize=100')).body['items'] as { id: string; icon: string }[];
+      return [cats.flatMap((c) => c.items).find((i) => i.id === id)?.icon, list.find((t) => t.id === ticket)?.icon];
+    };
+    expect(await icons()).toEqual(['printer2', 'printer2']);
+    expect((await call(admin, 'PUT', `/api/admin/catalog-items/${id}`, { ...body, icon: '' })).status).toBe(200);
+    expect(await icons()).toEqual(['', 'help']);
+    // Ausgelieferter Katalog: kein Symbol doppelt
+    const { rows } = await pool.query<{ icon: string }>(
+      `SELECT coalesce(nullif(ci.icon, ''), c.icon) AS icon FROM catalog_items ci JOIN categories c ON c.id = ci.category_id
+        WHERE ci.active AND c.id = ANY($1)`, [['accounts', 'hardware', 'workplace', 'software', 'telephony', 'access', 'vm', 'certificates']]);
+    expect(rows.length).toBeGreaterThan(8);
+    expect(new Set(rows.map((r) => r.icon)).size).toBe(rows.length);
+  });
+
   it('bildet den Tickettitel ohne Kurzbeschreibung automatisch', async () => {
     const r = await call(anna, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Monitor flackert\nseit gestern' });
     expect(r.status).toBe(201);

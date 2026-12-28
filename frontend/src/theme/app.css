@@ -1169,7 +1169,7 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
   .content { padding-bottom: 176px; }
 }
 
-/* ---------------- Katalog: je Antrag eine Kachel, Symbol und Farbe aus der Kategorie ---------------- */
+/* ---------------- Katalog: je Antrag eine Kachel, gegliedert nach Themengruppen ---------------- */
 .cat-all { margin: -4px 0 -8px -12px; }
 .cat-tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .cat-section > h2 { margin: 24px 0 0; }
@@ -1182,6 +1182,29 @@ fieldset.field legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .cat-tile-name { font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .cat-tile-desc { font-size: 13.5px; line-height: 1.45; color: var(--md-sys-color-on-surface-variant); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cat-tile-appr { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 4px; font-size: 12.5px; color: var(--md-sys-color-on-surface-variant); }
+@media (min-width: 1200px) {
+  .cat-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; margin-top: -12px; }
+  .cat-section { grid-column: 1 / -1; display: flex; flex-direction: column; }
+  .cat-section .cat-tiles { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Server & Zertifikate (zwei Kacheln) und Sonstiges (eine) teilen sich eine Zeile */
+  .cat-group-server:has(+ .cat-group-other) { grid-column: span 2; }
+  .cat-group-server:has(+ .cat-group-other) .cat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat-group-server + .cat-group-other { grid-column: span 1; }
+  .cat-group-server + .cat-group-other .cat-tiles { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Katalogpflege: Symbol vor Name und Beschreibung, der Text darf umbrechen */
+.cat-admin-name { display: flex; align-items: flex-start; gap: 10px; }
+.cat-admin-name > svg { flex: none; margin-top: 2px; }
+
+/* Symbol einer Kategorie: kräftige Fläche mit weißem Symbol, eine Farbe je Themengruppe (util/format.ts), hell und dunkel gleich */
+.cat-color { background: linear-gradient(color-mix(in srgb, var(--cat) 86%, #fff), var(--cat)); color: #fff; }
+.cg-bookings { --cat: #c92a75; }
+.cg-workplace { --cat: #c2540a; }
+.cg-devices { --cat: #1d64d8; }
+.cg-access { --cat: #7a35d6; }
+.cg-server { --cat: #13803c; }
+.cg-other { --cat: #5b6577; }
 
 /* Easteregg (Konami-Code): Logo dreht eine Runde */
 @keyframes egg-roll { from { transform: rotate(0); } to { transform: rotate(360deg); } }

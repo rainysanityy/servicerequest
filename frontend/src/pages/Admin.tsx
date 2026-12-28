@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { CatalogItemDetail, ColorRole, FieldDef, FormSchema, ModuleId, Paged, Priority, Solution } from '../api/types';
 import { AREAS } from '../util/modules';
 import { Icon } from '../components/Icon';
+import { IconPicker } from '../components/IconPicker';
 import { NO_FILTER, UserFilters, type UserFilter } from '../components/UserFilters';
 import { Dialog, EmptyState, ErrorBanner, ListSkeleton, Pagination, StatusChip, useApi, useSaver } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, PRIORITY_LABEL, ROLE_LABEL } from '../util/format';
@@ -309,13 +310,13 @@ function AnnouncementAdmin() {
 interface AdminItem {
   id: string; category_id: string; name: string; description: string; form_schema: FormSchema;
   default_priority: Priority; requires_approval: boolean; allow_group: boolean; popular: boolean; sort_order: number; active: boolean;
-  keywords: string;
+  keywords: string; icon: string;
 }
 interface AdminCategory { id: string; name: string; description: string; icon: string; sort_order: number; active: boolean }
 
 const EMPTY_ITEM: Omit<AdminItem, 'id'> = {
   category_id: 'general', name: '', description: '', form_schema: { fields: [] }, default_priority: 'medium',
-  requires_approval: false, allow_group: false, popular: false, sort_order: 0, active: true, keywords: '',
+  requires_approval: false, allow_group: false, popular: false, sort_order: 0, active: true, keywords: '', icon: '',
 };
 
 function CatalogAdmin() {
@@ -367,6 +368,8 @@ function CatalogAdmin() {
     });
   };
 
+  const catIcon = (id: string) => cats.data?.find((c) => c.id === id)?.icon ?? 'help';
+
   const saveItem = async () => {
     if (!edit) return;
     let schema: FormSchema;
@@ -374,7 +377,7 @@ function CatalogAdmin() {
     const body = {
       categoryId: edit.category_id, name: edit.name, description: edit.description, formSchema: schema,
       defaultPriority: edit.default_priority, requiresApproval: edit.requires_approval, allowGroup: edit.allow_group, popular: edit.popular,
-      sortOrder: edit.sort_order, active: edit.active, keywords: edit.keywords ?? '',
+      sortOrder: edit.sort_order, active: edit.active, keywords: edit.keywords ?? '', icon: edit.icon,
     };
     await s.save(() => (edit.id ? api.put(`/api/admin/catalog-items/${edit.id}`, body) : api.post('/api/admin/catalog-items', body)),
       'Katalogeintrag gespeichert', () => { setEdit(null); items.reload(); });
@@ -414,7 +417,7 @@ function CatalogAdmin() {
           <thead><tr><th>Name</th><th>Kategorie</th><th>Felder</th><th>Priorität</th><th>Freigabe</th><th>Status</th><th /></tr></thead>
           <tbody>{items.data?.map((i) => (
             <tr key={i.id}>
-              <td><strong>{i.name}</strong><br /><span className="body-s muted">{i.description}</span></td>
+              <td><span className="cat-admin-name"><Icon name={i.icon || catIcon(i.category_id)} size={18} /><span><strong>{i.name}</strong><br /><span className="body-s muted">{i.description}</span></span></span></td>
               <td>{i.category_id}</td><td>{i.form_schema.fields.length}</td><td>{PRIORITY_LABEL[i.default_priority]}</td>
               <td>{i.requires_approval ? 'Ja' : 'Nein'}{i.allow_group ? ' · Gruppe' : ''}</td>
               <td>{i.active ? <span className="chip tone-success">aktiv</span> : <span className="chip tone-neutral">inaktiv</span>}</td>
@@ -460,6 +463,8 @@ function CatalogAdmin() {
                 </select></div>
               <div className="field"><label htmlFor="i-sort">Reihenfolge</label><input id="i-sort" type="number" className="input" value={edit.sort_order} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) || 0 })} /></div>
             </div>
+            <IconPicker id="i-icon" value={edit.icon} onChange={(icon) => setEdit({ ...edit, icon })}
+              empty={{ content: <Icon name={catIcon(edit.category_id)} size={20} />, title: 'Wie die Kategorie' }} />
             <div className="row">
               <label className="checkbox"><input type="checkbox" checked={edit.requires_approval} onChange={(e) => setEdit({ ...edit, requires_approval: e.target.checked })} /> Freigabe erforderlich</label>
               <label className="checkbox" title="Antrag für mehrere Personen oder eine ganze Abteilung"><input type="checkbox" checked={edit.allow_group} onChange={(e) => setEdit({ ...edit, allow_group: e.target.checked })} /> Gruppenantrag möglich</label>
@@ -529,13 +534,8 @@ function CatalogAdmin() {
             <div className="field"><label htmlFor="c-id">ID (a–z, 0–9, -)</label><input id="c-id" className="input" pattern="[a-z0-9-]{2,40}" value={catEdit.id} onChange={(e) => setCatEdit({ ...catEdit, id: e.target.value })} /></div>
             <div className="field"><label htmlFor="c-name">Name</label><input id="c-name" className="input" value={catEdit.name} onChange={(e) => setCatEdit({ ...catEdit, name: e.target.value })} /></div>
             <div className="field"><label htmlFor="c-desc">Beschreibung</label><input id="c-desc" className="input" value={catEdit.description} onChange={(e) => setCatEdit({ ...catEdit, description: e.target.value })} /></div>
-            <div className="form-grid">
-              <div className="field"><label htmlFor="c-icon">Icon</label>
-                <select id="c-icon" className="select" value={catEdit.icon} onChange={(e) => setCatEdit({ ...catEdit, icon: e.target.value })}>
-                  {['laptop', 'apps', 'call', 'key', 'person_add', 'dns', 'verified', 'help', 'support', 'lock', 'group', 'chat', 'bolt'].map((i) => <option key={i} value={i}>{i}</option>)}
-                </select></div>
-              <div className="field"><label htmlFor="c-sort">Reihenfolge</label><input id="c-sort" type="number" className="input" value={catEdit.sort_order} onChange={(e) => setCatEdit({ ...catEdit, sort_order: Number(e.target.value) || 0 })} /></div>
-            </div>
+            <IconPicker id="c-icon" value={catEdit.icon} onChange={(icon) => setCatEdit({ ...catEdit, icon })} />
+            <div className="field"><label htmlFor="c-sort">Reihenfolge</label><input id="c-sort" type="number" className="input" value={catEdit.sort_order} onChange={(e) => setCatEdit({ ...catEdit, sort_order: Number(e.target.value) || 0 })} /></div>
             <label className="checkbox"><input type="checkbox" checked={catEdit.active} onChange={(e) => setCatEdit({ ...catEdit, active: e.target.checked })} /> Aktiv</label>
           </>
         ) : null}

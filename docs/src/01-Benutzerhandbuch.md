@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.15"
+version: "1.16"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -212,7 +212,7 @@ Der Assistent antwortet automatisch aus den Anleitungen und dem Katalog des Port
 ## Allgemeiner Ablauf
 
 1. Klicken Sie auf **Neue Anfrage** oder öffnen Sie den **Katalog**.
-2. Der Katalog zeigt oben die **Buchungen** (soweit eingeschaltet) und darunter alle Anträge auf einer Seite, jeden als Kachel mit kurzer Beschreibung. Das **Suchfeld** findet Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
+2. Der Katalog zeigt oben die **Buchungen** (soweit eingeschaltet) und darunter alle Anträge auf einer Seite, gegliedert in *Arbeitsplatz*, *Geräte & Telefonie*, *Software & Zugänge*, *Server & Zertifikate* und *Sonstiges*. Jede Gruppe hat eine eigene Farbe, die Sie auf der Startseite und in *Meine Tickets* wiederfinden. Das **Suchfeld** findet Anträge auch über Alltagsbegriffe (z. B. „Monitor“, „Lizenz“, „Laufwerk“). Über die Kategorien auf der Startseite sehen Sie nur die Anträge dieser Kategorie.
 3. Wählen Sie den passenden **Antrag**. Der Hinweis **Freigabe nötig** bedeutet, dass Ihre Abteilungsleitung zustimmen muss, bevor die Bearbeitung beginnt.
 4. Füllen Sie das Formular aus:
     * **Formularfelder** des Antrags; Pflichtfelder sind mit `*` markiert.
@@ -220,7 +220,7 @@ Der Assistent antwortet automatisch aus den Anleitungen und dem Katalog des Port
     * **Weitere Hinweise** (optional) für alles, was sonst wichtig ist.
 5. Klicken Sie auf **Anfrage absenden**. Den Titel des Tickets bildet das Portal aus dem Namen des Antrags und Ihrer ersten Angabe (z. B. „Hardware beantragen: Monitor 27 Zoll“). Sie erhalten die **Ticketnummer** und gelangen direkt zum Ticket.
 
-![Katalog: oben die Buchungen, darunter alle Anträge](../screenshots/03-katalog.png)
+![Katalog: oben die Buchungen, darunter die Anträge nach Gruppen](../screenshots/03-katalog.png)
 
 ::: warning
 Geben Sie in Formularen und Nachrichten **niemals Passwörter, PINs oder andere Zugangsdaten** an. Fehlerhafte Eingaben erklärt das Formular direkt am Feld; gesendet wird erst, wenn alle Pflichtangaben gültig sind.

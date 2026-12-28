@@ -6,8 +6,8 @@ import { getRuntimeConfig } from '../auth/keycloak';
 import { Icon } from '../components/Icon';
 import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, ListSkeleton, Skeleton, TicketRow, useApi } from '../components/ui';
-import { CATEGORY_TONE } from '../util/format';
-import { BOOKINGS } from '../util/modules';
+import { categoryColor, groupCategories } from '../util/format';
+import { BOOKINGS, BOOKINGS_COLOR } from '../util/modules';
 
 interface Summary { open: string; waiting_for_me: string; to_confirm: string; closed: string; approvals_pending?: string }
 
@@ -109,10 +109,10 @@ export default function Home() {
             <ErrorBanner error={catalog.error} />
             {catalog.loading ? <Skeleton height={220} radius={14} /> : (
               <ul className="home-cat-list">
-                {[...(catalog.data?.categories ?? []), ...(hasBookings ? [BOOKINGS] : [])].map((c) => (
+                {[...groupCategories(catalog.data?.categories ?? []).flatMap((g) => g.categories), ...(hasBookings ? [BOOKINGS] : [])].map((c) => (
                   <li key={c.id}>
                     <Link to={`/katalog/${c.id}`} className="home-cat">
-                      <span className={`tile-icon small ${CATEGORY_TONE[c.id] ?? 'tone-primary'}`}><Icon name={c.icon} size={18} /></span>
+                      <span className={`tile-icon small ${c.id === BOOKINGS.id ? BOOKINGS_COLOR : categoryColor(c.id)}`}><Icon name={c.icon} size={18} /></span>
                       <span>{c.name}</span>
                     </Link>
                   </li>

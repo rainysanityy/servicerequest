@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung, Verwaltung der Buchungen und Administration des Portals"
-version: "1.18"
+version: "1.19"
 date: "Dezember 2026"
 classification: "Intern"
 audience: "UHD (First-Level-Support), Verwalterinnen und Verwalter der Buchungen, Administration des Portals"
@@ -556,6 +556,8 @@ Unter **Dokumente** liegen alle Handbücher und Konzepte als PDF – Benutzerhan
 Tabelle aller Kategorien mit ID, Name, Beschreibung, Reihenfolge und Aktiv-Status. Über **+ Kategorie** bzw. das Stiftsymbol werden Kategorien angelegt/bearbeitet.
 
 * **ID:** nur Kleinbuchstaben, Ziffern und Bindestrich (2–40 Zeichen); nach Verwendung nicht ändern.
+* **Symbol:** erscheint auf der Startseite, im Katalog und in Ticketlisten, soweit ein Eintrag kein eigenes hat.
+* **Gruppe und Farbe** legt das Portal fest: *Arbeitsplatz* (Onboarding, Arbeitsplatz & Netzwerk), *Geräte & Telefonie* (Hardware, Telefonie), *Software & Zugänge* (Software, Berechtigungen & VPN), *Server & Zertifikate* (Server & VMs, Zertifikate). Die allgemeine Anfrage und selbst angelegte Kategorien stehen unter *Sonstiges*.
 * **Inaktiv** gesetzte Kategorien verschwinden für Nutzer samt ihrer Einträge; bestehende Tickets bleiben unverändert.
 
 ### Ausgelieferter Katalog
@@ -584,6 +586,7 @@ Der Katalog kommt mit den Datenbankmigrationen (`backend/migrations/003_catalog_
 |---|---|
 | Name, Beschreibung | Anzeige im Katalog |
 | Kategorie | Zuordnung |
+| Symbol | Eigenes Symbol des Antrags im Katalog und in Ticketlisten; ohne Auswahl gilt das der Kategorie |
 | Standardpriorität | Startpriorität neuer Tickets |
 | Reihenfolge | Sortierung innerhalb der Kategorie |
 | Freigabe erforderlich | Kennzeichnung im Katalog; steuert den Prozess *Wartet auf Freigabe* |
