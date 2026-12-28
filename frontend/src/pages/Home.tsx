@@ -152,7 +152,10 @@ function fmtUptime(sec: number): string {
   return `${m} Min.`;
 }
 
-/** Klein und unauffällig: Version, Code-Stand, Laufzeit des Portals. */
+/**
+ * Klein und unauffällig: Version, Code-Stand, Laufzeit des Portals. Die Hinweise zu BSI und DSGVO nennen nur,
+ * was die Konzepte in docs/ belegen; „BSI-konform“ erst nach einem Audit, „DSGVO-konform“ erst nach Freigabe durch den DSB.
+ */
 function SystemFooter() {
   const { data } = useApi(() => api.get<{ version: string; commit: string | null; commitDate: string | null; startedAt: string; uptimeSeconds: number }>('/api/system/info')
     .catch(() => null), []);
@@ -163,7 +166,8 @@ function SystemFooter() {
       <span>Servicerequest-Portal {data.version}</span>
       {data.commit ? <span title={data.commitDate ? `Code-Stand vom ${fmt(data.commitDate)}` : undefined}>Stand <span className="mono">{data.commit}</span>{data.commitDate ? ` vom ${new Date(data.commitDate).toLocaleDateString('de-DE')}` : ''}</span> : null}
       <span title={`gestartet ${fmt(data.startedAt)}`}>läuft seit {fmtUptime(data.uptimeSeconds)}</span>
-      <Link to="/datenschutz">Datenschutzerklärung</Link>
+      <span title="Bezieht sich auf das Sicherheitskonzept des Portals. Kein Zertifikat und keine Prüfung durch das BSI.">Sicherheitskonzept orientiert am IT-Grundschutz des BSI</span>
+      <Link to="/datenschutz" title="Datenschutzerklärung des Portals">Datenschutz nach DSGVO</Link>
     </footer>
   );
 }
