@@ -35,6 +35,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Admin → Dokumente:** alle Handbücher und Konzepte (Benutzer-, Support-/Admin-Handbuch, Infosicherheits-, Datenschutz-, Betriebskonzept, Installationsanleitung) als PDF zum Lesen und Herunterladen, mit Version und Stand – immer in der Fassung des installierten Code-Stands (beim Image-Bau aus `docs/` übernommen, Build-Kontext `docs`)
 
 ### Geändert
+- **Squircles im Standard-Design:** Karten, Kacheln, Dialoge, Menüs und Symbolflächen haben Ecken mit weicherem Übergang, hell und dunkel. Tabellen, Knöpfe und Eingabefelder bleiben gleich. Browser ohne `corner-shape` (derzeit Firefox) zeigen weiter die normalen runden Ecken.
 - **Startseite ohne doppelte Knöpfe:** *Neue Anfrage* und *Meine Tickets* stehen nicht mehr zusätzlich oben rechts, sondern nur noch in der Seitenleiste; am Handy im runden Plus-Knopf und in der unteren Leiste.
 - **Fußzeile der Startseite unten:** Version, Code-Stand, Laufzeit und *Datenschutzerklärung* sitzen am unteren Fensterrand statt mitten in der Seite; bei langem Inhalt folgen sie an dessen Ende.
 - **Meldungen für Verwalter:** Endet eine Verwalterrolle, verschwinden die Meldungen über fremde Buchungen aus der Glocke. Meldungen zu eigenen Buchungen bleiben.
