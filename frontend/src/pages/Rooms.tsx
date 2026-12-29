@@ -150,7 +150,8 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
       must(ok, 'Das Ende muss nach dem Beginn liegen.');
       const body = { room_id: room, title: f['title'], persons: Number(f['persons']) || null, note: f['note'], starts_at: fromInput(from), ends_at: fromInput(to), ...(forOther && f['person'] ? { person: f['person'] } : {}) };
       const res = await (edit ? api.put<{ status: Status }>(`/api/rooms/bookings/${edit.id}`, body) : api.post<{ status: Status }>('/api/rooms/bookings', body));
-      snack(res.status === 'requested' ? 'Anfrage gesendet, der Raum ist vorgemerkt' : edit ? 'Buchung gespeichert' : `${r?.name ?? 'Raum'}${forOther && f['person'] ? ` für ${f['person']}` : ''} gebucht`);
+      snack(res.status === 'requested' ? 'Anfrage gesendet, der Raum ist vorgemerkt' : edit ? 'Buchung gespeichert' : `${r?.name ?? 'Raum'}${forOther && f['person'] ? ` für ${f['person']}` : ''} gebucht`,
+        edit ? undefined : res.status === 'requested' ? { kind: 'sent', title: 'Raum angefragt', sub: 'Er ist für Sie vorgemerkt' } : { title: 'Raum gebucht', sub: r?.name });
       onDone();
     }}>
       <div className="form-grid">
@@ -195,7 +196,7 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
     <FormDialog title={b.title || 'Buchung'} onClose={onClose} extra={live ? <>
       <button type="button" className="btn outlined" onClick={() => setStep(decide && !mine ? 'reject' : 'cancel')}>{decide && !mine ? 'Ablehnen' : 'Stornieren'}</button>
       <button type="button" className={`btn ${decide ? 'tonal' : 'filled'}`} disabled={!list.data} onClick={() => setStep('edit')}>Ändern</button>
-      {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt')}>Bestätigen</button> : null}
+      {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt', { title: 'Buchung bestätigt', sub: name, quick: true })}>Bestätigen</button> : null}
     </> : null}>
       <div className="row"><Chip tone={isOver(b) && b.status === 'confirmed' ? ['Vorbei', 'neutral'] : STATUS[b.status]} /></div>
       <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], [b.by_user === false ? 'Gebucht für' : 'Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />

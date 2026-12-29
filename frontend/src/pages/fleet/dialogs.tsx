@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { Check, Confirm, DropZone, Field, FormDialog, must, prepareFiles } from '../../components/forms';
 import { Icon } from '../../components/Icon';
-import { useSnackbar } from '../../components/ui';
+import { useSnackbar, type Snackbar } from '../../components/ui';
 import { DAY, fRange, fromInput, fWhen, HOUR, ms, nextHour, toInput } from '../../util/when';
 import {
   BLOCK_STATE, blockState, DAMAGE_STATE, daysTo, FUEL, km, needsKm, PLACES, REASONS, SEVERITY, TANK, TYPE_OPTIONS, TYPES, type FileInfo, type Vehicle,
@@ -35,10 +35,10 @@ function ViewDialog({ d }: { d: Extract<DialogKind, { kind: 'view' }> }) {
 function useDone() {
   const { open, reload } = useFleet();
   const snack = useSnackbar();
-  return { close: () => open(null), done: (msg: string) => { open(null); reload(); snack(msg); }, snack };
+  return { close: () => open(null), done: (msg: string, title?: string) => { open(null); reload(); snack(msg, title ? { title, sub: msg, quick: true } : undefined); }, snack };
 }
 /** Dateien erst nach dem Vorgang: Scheitert nur das Hochladen, bleibt der Vorgang und eine Meldung sagt es. */
-const attach = (send: Promise<void>, snack: (t: string, e?: boolean) => void) => send.catch(() => snack('Die Dateien konnten nicht hochgeladen werden. Bitte dort noch einmal versuchen.', true));
+const attach = (send: Promise<void>, snack: Snackbar) => send.catch(() => snack('Die Dateien konnten nicht hochgeladen werden. Bitte dort noch einmal versuchen.', true));
 const affectedNote = (list: string[]) => (list.length ? ` Betroffen: ${list.join(', ')}` : '');
 const vehicleLabel = (v: Vehicle) => `${v.plate} · ${v.name} (${TYPES[v.type]?.[0]})`;
 
@@ -91,7 +91,7 @@ function IssueDialog({ id }: { id: string }) {
   return (
     <FormDialog title="Fahrzeug ausgeben" submit="Ausgeben" onClose={close} onSubmit={async (f) => {
       await api.post(`/api/fleet/trips/${id}/issue`, { km: needsKm(v) ? Number(f['km']) : null, tank: needsKm(v) ? f['tank'] : null, license_checked: f['license'] === '1', key_handed: f['key'] === '1' });
-      done(`${v.plate} an ${t.driver_name} ausgegeben`);
+      done(`${v.plate} an ${t.driver_name} ausgegeben`, 'Fahrzeug ausgegeben');
     }}>
       <p className="mt-0 mb-0">{v.plate} · {v.name} an <strong>{t.driver_name}</strong>{v.key_no ? `, Schlüssel ${v.key_no}` : ''}, zurück {fWhen(t.ends_at)}.</p>
       {hits.length ? <div className="banner tone-error"><Icon name="warning" /><div><strong>Zurzeit belegt:</strong> {hits.join('; ')}.</div></div> : null}
@@ -110,7 +110,7 @@ function ReturnDialog({ id }: { id: string }) {
   return (
     <FormDialog title="Rückgabe erfassen" submit="Zurücknehmen" onClose={close} onSubmit={async (f) => {
       await api.post(`/api/fleet/trips/${id}/return`, { km: needsKm(v) ? Number(f['km']) : null, tank: needsKm(v) ? f['tank'] : null, note: f['note'] });
-      done(`${v.plate} ist zurück`);
+      done(`${v.plate} ist zurück`, 'Rückgabe erfasst');
       if (f['damage'] === '1') open({ kind: 'newDamage', vehicle: v.id, trip: id });
     }}>
       <p className="mt-0 mb-0">{v.plate} · {v.name} von <strong>{t.driver_name}</strong>.</p>

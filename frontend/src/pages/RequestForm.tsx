@@ -114,7 +114,8 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         ...(item.allow_group && group.mode !== 'self' ? { beneficiaries: groupPayload(group) } : {}),
         ...(person ? { onBehalfOf: person.sub } : {}),
       });
-      snack(person ? `Anfrage ${res.number} für ${person.name} erstellt` : `Anfrage ${res.number} wurde erstellt`);
+      snack(person ? `Anfrage ${res.number} für ${person.name} erstellt` : `Anfrage ${res.number} wurde erstellt`,
+        { kind: 'sent', title: 'Anfrage gestellt', sub: person ? `${res.number} für ${person.name}` : `${res.number} ist beim Service Desk` });
       navigate(person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
     } catch (err) {
       setSubmitError(err);

@@ -106,7 +106,8 @@ export default function Approvals() {
     setBusy(true); setError(null);
     try {
       await api.post(`/api/approvals/${decide.t.id}/decision`, { decision: decide.approve ? 'approve' : 'reject', comment: comment.trim() });
-      snack(decide.approve ? `${decide.t.number} genehmigt – geht an den Service Desk` : `${decide.t.number} abgelehnt`);
+      snack(decide.approve ? `${decide.t.number} genehmigt – geht an den Service Desk` : `${decide.t.number} abgelehnt`,
+        decide.approve ? { title: 'Genehmigt', sub: `${decide.t.number} geht an den Service Desk`, quick: true } : undefined);
       setDecide(null); setComment(''); list.reload();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };

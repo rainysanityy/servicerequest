@@ -144,7 +144,8 @@ export function ApproverVerifications() {
       if (act.action === 'delete') await api.post(`/api/support/approvers/${sub}/delete`, {});
       else await api.post(`/api/support/approvers/${sub}/decision`, { decision: act.action, comment: comment.trim() });
       snack({ approve: `${act.row.name} ist als Abteilungsleitung freigeschaltet`, reject: 'Antrag abgelehnt',
-        revoke: `Rolle Abteilungsleitung von ${act.row.name} entzogen`, delete: 'Eintrag gelöscht' }[act.action]);
+        revoke: `Rolle Abteilungsleitung von ${act.row.name} entzogen`, delete: 'Eintrag gelöscht' }[act.action],
+        act.action === 'approve' ? { title: 'Freigeschaltet', sub: act.row.name, quick: true } : undefined);
       setAct(null); list.reload();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };

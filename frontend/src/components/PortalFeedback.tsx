@@ -32,7 +32,7 @@ export function PortalFeedback({ variant = 'rail' }: { variant?: 'rail' | 'menu'
     try {
       const page = /^\/[A-Za-z0-9/_.-]{0,120}$/.test(pathname) ? pathname : undefined;
       await api.post('/api/portal-feedback', { mood, message: message.trim(), anonymous, ...(page ? { page } : {}) });
-      snack('Danke für Ihr Feedback!');
+      snack('Danke für Ihr Feedback!', { kind: 'sent', title: 'Danke für Ihr Feedback!' });
       setMood(null); setMessage(''); setAnonymous(false); setOpen(false);
     } catch (e) { setError(e); } finally { setBusy(false); }
   };

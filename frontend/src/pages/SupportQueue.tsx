@@ -8,7 +8,7 @@ import { CountUp, Flip } from '../motion';
 import { useModules } from '../components/Modules';
 import { UpcomingAppointments } from '../components/UhdAppointments';
 import { StockAlert, useStock } from '../components/WerkbankStock';
-import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi, type SlaRisk } from '../components/ui';
+import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi, useSnackbar, type SlaRisk } from '../components/ui';
 import { PRIORITY_LABEL } from '../util/format';
 
 interface Stats { new: string; unassigned: string; mine: string; waiting_for_user: string; overdue: string; critical: string; resolved_7d: string; snoozed?: string }
@@ -29,6 +29,7 @@ type BulkAction = 'me' | 'assign' | 'priority' | 'solution' | 'snooze';
 
 export default function SupportQueue() {
   const { me } = useAuth();
+  const snack = useSnackbar();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
   // Hinweis auf leere Lagerartikel der Admin-Werkbank (nur wenn gekoppelt)
@@ -84,6 +85,7 @@ export default function SupportQueue() {
               : { action: 'snooze', until: at8(Number(value)) };
       const r = await api.post<{ ok: number; results: { ok: boolean; number?: string; error?: string }[] }>('/api/support/tickets/bulk', { ids: [...selected], ...body });
       setBulkMsg({ ok: r.ok, failed: r.results.filter((x) => !x.ok) });
+      if (action === 'solution' && r.ok) snack(`${r.ok} Ticket${r.ok === 1 ? '' : 's'} gelöst`, { title: r.ok === 1 ? 'Ticket gelöst' : `${r.ok} Tickets gelöst`, quick: true });
       setSelected(new Set());
       stats.reload(); list.reload();
     } catch (e) { setBulkError(e); } finally { setBulkBusy(false); }

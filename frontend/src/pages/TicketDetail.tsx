@@ -7,6 +7,7 @@ import { DuplicatesPanel } from '../components/Duplicates';
 import { FeedbackCard, SnoozeControl, useReplyTemplates } from '../components/TicketExtras';
 import { Conversation } from '../components/Conversation';
 import { TicketEta } from '../components/Forecast';
+import type { Win } from '../components/Success';
 import { Icon } from '../components/Icon';
 import { StockAlert, StockIssueCard, TicketStockCard, useStock } from '../components/WerkbankStock';
 import { useNotifications } from '../components/Notifications';
@@ -78,12 +79,12 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const isBeneficiaryView = viewer === 'beneficiary';
   const showSupportPanel = isSupport && (supportView || !isRequester);
 
-  const run = async (fn: () => Promise<unknown>, okMsg: string): Promise<boolean> => {
+  const run = async (fn: () => Promise<unknown>, okMsg: string, win?: Win): Promise<boolean> => {
     setBusy(true);
     setActionError(null);
     try {
       await fn();
-      snack(okMsg);
+      snack(okMsg, win);
       detail.reload();
       return true;
     } catch (e) {
@@ -98,9 +99,12 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
   const sendComment = (body: string, internal: boolean) =>
     run(() => api.post(`/api/tickets/${t.id}/comments`, { body, internal }), internal ? 'Interne Notiz gespeichert' : 'Nachricht gesendet');
 
+  /** Gelöst und abgeschlossen sind geschafft; beim Support kurz und klein, weil es dort oft vorkommt */
+  const won = (code: string): Win | undefined => (code === 'resolved' || code === 'closed'
+    ? { title: code === 'resolved' ? 'Ticket gelöst' : 'Ticket abgeschlossen', sub: t.number ?? undefined, quick: showSupportPanel } : undefined);
   const doTransition = (code: string, withComment?: string) =>
     run(() => api.post(`/api/tickets/${t.id}/transition`, { to: code, version: t.version, ...(withComment ? { comment: withComment } : {}) }),
-      `Status geändert: ${labelOf(code)}`);
+      `Status geändert: ${labelOf(code)}`, won(code));
 
   /** Angaben aus dem Formular – beim Support offen, für Anfragende eingeklappt unter dem Verlauf */
   const detailsCard = (open: boolean) => isBeneficiaryView ? null : (
@@ -257,7 +261,7 @@ export default function TicketDetail({ supportView = false }: { supportView?: bo
                       {solutions.data!.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </select>
                     <button className="btn tonal" disabled={!solutionId || busy}
-                      onClick={() => void run(() => api.post(`/api/support/tickets/${t.id}/apply-solution`, { solutionId, version: t.version }), 'Lösung gesendet, Ticket gelöst')}>
+                      onClick={() => void run(() => api.post(`/api/support/tickets/${t.id}/apply-solution`, { solutionId, version: t.version }), 'Lösung gesendet, Ticket gelöst', won('resolved'))}>
                       <Icon name="lightbulb" size={18} /> Anwenden
                     </button>
                   </div>

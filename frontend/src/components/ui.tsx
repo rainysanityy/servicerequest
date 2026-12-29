@@ -1,13 +1,14 @@
 import {
-  createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode,
+  Component, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import type { ColorRole, TicketListItem } from '../api/types';
 import { Leaving } from '../motion';
-import { leave } from '../motion/motion';
+import { leave, still } from '../motion/motion';
 import { categoryColor, fmtRelative, PRIORITY_LABEL } from '../util/format';
 import { Icon } from './Icon';
+import { Success, type Win } from './Success';
 import { UnreadDot } from './Notifications';
 
 /* ---------------------------------------------------------------- Status-Chip */
@@ -257,6 +258,12 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
 
 /* ---------------------------------------------------------------- Dialog */
 const closing = (d: HTMLElement) => leave(d, 'translateY(12px) scale(.95)', { modal: true });
+/** Nimmt das Abbild zum Ausblenden, bevor der Inhalt wechselt: sonst steht dort kurz der Text des schon zurückgesetzten Fensters. */
+class BeforeClose extends Component<{ open: boolean; run: () => void }> {
+  override getSnapshotBeforeUpdate(prev: { open: boolean }) { if (prev.open && !this.props.open) this.props.run(); return null; }
+  override componentDidUpdate() { /* React verlangt sie zu getSnapshotBeforeUpdate */ }
+  override render() { return null; }
+}
 export function Dialog({ open, title, children, onClose, actions, closeOnBackdrop = false }: {
   open: boolean; title: string; children: ReactNode; onClose: () => void; actions: ReactNode;
   /** Klick neben das Fenster schließt es (nur für reine Infofenster – Formulare verlieren sonst Eingaben) */
@@ -279,13 +286,14 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
         d.querySelector<HTMLElement>('.dialog-body')?.scrollTo({ top: 0 });
       }
     }
-    if (!open && d.open) { closing(d); d.close(); }
+    if (!open && d.open) d.close();
   }, [open]);
   // Fenster, die mit ihrem Bauteil verschwinden, blenden ebenso aus
   useLayoutEffect(() => { const d = ref.current; return () => { if (d?.open) closing(d); }; }, []);
   return (
     <dialog ref={ref} className="dialog" aria-labelledby={titleId} tabIndex={-1} onClose={onClose} onCancel={onClose}
       onClick={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}>
+      <BeforeClose open={open} run={() => { if (ref.current?.open) closing(ref.current); }} />
       <div className="dialog-head">
         <h2 id={titleId} className="headline-s">{title}</h2>
         <button type="button" className="icon-btn dialog-close" onClick={onClose} aria-label="Schließen" title="Schließen (Esc)">
@@ -300,12 +308,16 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
 
 /* ---------------------------------------------------------------- Snackbar */
 interface Snack { id: number; text: string; error?: boolean }
-const SnackCtx = createContext<(text: string, error?: boolean) => void>(() => undefined);
+/** Meldung unten; mit `true` als Fehler, mit einem Win als Erfolgsanimation in der Bildmitte. */
+export type Snackbar = (text: string, as?: boolean | Win) => void;
+const SnackCtx = createContext<Snackbar>(() => undefined);
 
 export function SnackbarProvider({ children }: { children: ReactNode }) {
   const [snacks, setSnacks] = useState<Snack[]>([]);
-  const show = useCallback((text: string, error = false) => {
-    const id = Date.now() + Math.random();
+  const [win, setWin] = useState<{ id: number; win: Win } | null>(null);
+  const show = useCallback<Snackbar>((text, as = false) => {
+    const id = Date.now() + Math.random(), error = as === true;
+    if (typeof as === 'object' && !still()) { setWin({ id, win: as }); return; }
     setSnacks((s) => [...s.slice(-2), { id, text, error }]);
     window.setTimeout(() => setSnacks((s) => s.filter((x) => x.id !== id)), 5000);
   }, []);
@@ -320,6 +332,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
           </Leaving>
         ))}
       </div>
+      <div aria-live="polite">{win ? <Success key={win.id} win={win.win} onDone={() => setWin((w) => (w?.id === win.id ? null : w))} /> : null}</div>
     </SnackCtx.Provider>
   );
 }
