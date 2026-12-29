@@ -16,7 +16,7 @@ export interface Win {
   /** Kleiner, kürzer und ohne Konfetti: für Handgriffe, die am Tag oft vorkommen */
   quick?: boolean;
 }
-export const winTime = (w: Win) => (w.quick ? 1700 : w.kind ? 3000 : 2500);
+const winTime = (w: Win) => (w.quick ? 1700 : w.kind ? 3000 : 2500);
 
 const COLORS = ['#4f46e5', '#0ea5e9', '#22c55e', '#f59e0b', '#ec4899', '#a855f7'];
 

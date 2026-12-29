@@ -4,7 +4,7 @@
  * Die Federkurven stehen einmal in theme/motion.css (--spring-*), hier werden sie nur gelesen.
  * Bei „Bewegung reduzieren“ im Betriebssystem und in alten Browsern passiert nichts davon.
  */
-export type Spring = 'smooth' | 'snappy' | 'bouncy';
+type Spring = 'smooth' | 'snappy';
 
 export const still = () =>
   typeof Element.prototype.animate !== 'function' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

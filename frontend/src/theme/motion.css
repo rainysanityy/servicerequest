@@ -42,7 +42,6 @@
 .motion-ghost, .motion-ghost *, .motion-ghost *::before, .motion-ghost *::after { animation: none !important; transition: none !important; pointer-events: none !important; }
 .motion-shell { display: contents !important; }
 .motion-ghost dialog { display: none; }
-li.motion-ghost { display: flex; list-style: none; }
 /* Vergrößerte Seiten dürfen keinen seitlichen Rollbalken auslösen */
 .app-shell { overflow-x: clip; }
 
@@ -104,14 +103,14 @@ li.motion-ghost { display: flex; list-style: none; }
 
   /* ---------------- Drücken: gibt sofort nach, federt beim Loslassen zurück ---------------- */
   .btn, .icon-btn, .fab, .chip.filter, .chip-btn, .quick-link, .cmd-bar, .assist-launcher, .assist-item, .conv-more, .chip-toggle, .viz-toggle,
-  .card.cat-tile, .queue-tile, .link-tile, :root[data-look='prism'] .card.interactive, .demo-person {
+  .card.cat-tile, .queue-tile, .link-tile {
     -webkit-tap-highlight-color: transparent;
     transition: scale var(--spring-bouncy-time) var(--spring-bouncy), translate var(--spring-snappy-time) var(--spring-snappy), box-shadow .3s ease,
       background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease, border-radius .3s ease;
   }
   :is(.btn, .chip.filter, .chip-btn, .quick-link, .cmd-bar, .fab, .chip-toggle, .conv-more):active:not(:disabled) { scale: .95; transition-duration: .1s; }
   :is(.icon-btn, .assist-launcher, .viz-toggle):active:not(:disabled) { scale: .86; transition-duration: .1s; }
-  :is(.card.cat-tile, .queue-tile, .link-tile, .assist-item, .card.interactive, .demo-person):active:not(:disabled) { scale: .97; transition-duration: .12s; }
+  :is(.card.cat-tile, .queue-tile, .link-tile, .assist-item):active:not(:disabled) { scale: .97; transition-duration: .12s; }
   :root[data-look='prism'] .btn:active { transform: none; }
   .nav-item, .admin-nav-item, .segmented button, .tab, .menu-item, .list-item, .home-cat { -webkit-tap-highlight-color: transparent; }
   .nav-item, .admin-nav-item, .segmented button, .tab { transition: color .25s ease, background-color .2s ease; }
@@ -123,9 +122,9 @@ li.motion-ghost { display: flex; list-style: none; }
   /* ---------------- Drüberfahren (nur mit Maus) ---------------- */
   .tile-icon, .link-badge, .queue-tile-icon { transition: scale var(--spring-bouncy-time) var(--spring-bouncy), border-radius .3s ease; }
   @media (hover: hover) {
-    :is(.card.cat-tile, .queue-tile, .card.interactive, .link-tile):hover { translate: 0 -3px; box-shadow: 0 14px 30px -16px rgb(20 20 60 / .35); }
+    :is(.card.cat-tile, .queue-tile, .link-tile):hover { translate: 0 -3px; box-shadow: 0 14px 30px -16px rgb(20 20 60 / .35); }
     .link-tile:hover { transform: none; }
-    :is(.cat-tile, .home-cat, .card.interactive):hover .tile-icon, .link-tile:hover .link-badge, .queue-tile:hover .queue-tile-icon { scale: 1.1; }
+    :is(.cat-tile, .home-cat):hover .tile-icon, .link-tile:hover .link-badge, .queue-tile:hover .queue-tile-icon { scale: 1.1; }
     .list-item:hover > .row > svg:last-child { translate: 4px 0; }
     /* Angehobene Kacheln rutschen sonst am unteren Rand unter dem Zeiger weg und zittern */
     .card.cat-tile, .queue-tile { position: relative; }
@@ -134,12 +133,12 @@ li.motion-ghost { display: flex; list-style: none; }
 
   /* ---------------- Aufbau einer Seite: Karten und Zeilen steigen nacheinander auf ---------------- */
   .content :is(.card, .list, .table-wrap, .banner, .todo-card, .viz-stat, .queue-tile, .empty, .t-steps, .golive-list > li),
-  .cat-tiles > li, .link-tile, .conv-li, .cat-section > h2, .link-group, .notif-row, .home-cat-list > li, .demo-list > * { animation: rise var(--spring-smooth-time) var(--spring-smooth) backwards; }
+  .cat-tiles > li, .link-tile, .conv-li, .cat-section > h2, .link-group, .notif-row, .home-cat-list > li { animation: rise var(--spring-smooth-time) var(--spring-smooth) backwards; }
   .list > * { animation: rise-row var(--spring-smooth-time) var(--spring-smooth) backwards; }
   .content table.data tbody tr { animation: appear .35s ease-out backwards; }
   /* Verschachteltes bewegt sich mit seiner Karte, nicht noch einmal */
   .content :is(.card, dialog) :is(.card, .banner, .table-wrap, .list, .empty), .content .empty .btn { animation: none; }
-  :is(.list, .cat-tiles, .link-grid, .conv-list, .notif-list, .queue-tiles, .viz-stats, .viz-grid, .stack, .todo, .home-side, .home-cat-list, .admin-cols, .grid, tbody, .demo-list) > * {
+  :is(.list, .cat-tiles, .link-grid, .conv-list, .notif-list, .queue-tiles, .viz-stats, .viz-grid, .stack, .todo, .home-side, .home-cat-list, .admin-cols, .grid, tbody) > * {
     &:nth-child(2) { animation-delay: 30ms; } &:nth-child(3) { animation-delay: 60ms; } &:nth-child(4) { animation-delay: 90ms; }
     &:nth-child(5) { animation-delay: 118ms; } &:nth-child(6) { animation-delay: 145ms; } &:nth-child(7) { animation-delay: 170ms; }
     &:nth-child(8) { animation-delay: 193ms; } &:nth-child(9) { animation-delay: 214ms; } &:nth-child(10) { animation-delay: 233ms; }
