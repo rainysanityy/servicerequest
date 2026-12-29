@@ -97,7 +97,6 @@ export async function loadServiceCalendar(db: DbClient): Promise<ServiceCalendar
   cache = { at: Date.now(), cal };
   return cal;
 }
-export async function loadSchedule(db: DbClient): Promise<Schedule> { return (await loadServiceCalendar(db)).schedule; }
 export function invalidateSchedule(): void { cache = null; }
 
 export async function slaFor(db: DbClient, prio: Priority, start: Date): Promise<SlaTimes> {

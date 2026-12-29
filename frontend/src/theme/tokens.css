@@ -32,7 +32,6 @@
   --md-sys-color-on-error-container: #410e0b;
   --md-sys-color-surface: #fef7ff;
   --md-sys-color-on-surface: #1d1b20;
-  --md-sys-color-surface-variant: #e7e0ec;
   --md-sys-color-on-surface-variant: #49454f;
   --md-sys-color-surface-container-lowest: #ffffff;
   --md-sys-color-surface-container-low: #f7f2fa;
@@ -43,7 +42,6 @@
   --md-sys-color-outline-variant: #cac4d0;
   --md-sys-color-inverse-surface: #322f35;
   --md-sys-color-inverse-on-surface: #f5eff7;
-  --md-sys-color-inverse-primary: #d0bcff;
   --md-sys-color-scrim: #000000;
   /* Erweiterte semantische Farben (Custom Colors) */
   --md-ext-color-success: #1b6c3a;
@@ -61,25 +59,18 @@
   --md-ref-typeface-mono: 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
 
   /* ---- Form (Shape) – Expressive Skala ---------------------------------- */
-  --md-sys-shape-corner-none: 0;
   --md-sys-shape-corner-extra-small: 4px;
   --md-sys-shape-corner-small: 8px;
   --md-sys-shape-corner-medium: 12px;
   --md-sys-shape-corner-large: 16px;
-  --md-sys-shape-corner-large-increased: 20px;
   --md-sys-shape-corner-extra-large: 28px;
-  --md-sys-shape-corner-extra-large-increased: 32px;
-  --md-sys-shape-corner-extra-extra-large: 48px;
   --md-sys-shape-corner-full: 9999px;
 
   /* ---- Bewegung – Expressive Federn (Spring-Approximation) ------------- */
   --md-sys-motion-spring-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
-  --md-sys-motion-spring-default-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
-  --md-sys-motion-spring-fast-effects: cubic-bezier(0.31, 0.94, 0.34, 1);
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-duration-short: 150ms;
   --md-sys-motion-duration-medium: 300ms;
-  --md-sys-motion-duration-long: 500ms;
 
   /* ---- Elevation ------------------------------------------------------ */
   --md-sys-elevation-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
@@ -88,19 +79,10 @@
 
   /* ---- State Layer ---------------------------------------------------- */
   --md-sys-state-hover: 0.08;
-  --md-sys-state-focus: 0.1;
   --md-sys-state-pressed: 0.1;
-  --md-sys-state-dragged: 0.16;
 
   /* ---- Abstände ------------------------------------------------------- */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
   --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --space-8: 64px;
 }
 
 :root[data-theme='dark'] {
@@ -123,7 +105,6 @@
   --md-sys-color-on-error-container: #f9dedc;
   --md-sys-color-surface: #141218;
   --md-sys-color-on-surface: #e6e0e9;
-  --md-sys-color-surface-variant: #49454f;
   --md-sys-color-on-surface-variant: #cac4d0;
   --md-sys-color-surface-container-lowest: #0f0d13;
   --md-sys-color-surface-container-low: #1d1b20;
@@ -134,7 +115,6 @@
   --md-sys-color-outline-variant: #49454f;
   --md-sys-color-inverse-surface: #e6e0e9;
   --md-sys-color-inverse-on-surface: #322f35;
-  --md-sys-color-inverse-primary: #6750a4;
   --md-ext-color-success: #8bd89b;
   --md-ext-color-on-success: #00391a;
   --md-ext-color-success-container: #005226;
@@ -148,9 +128,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --md-sys-motion-spring-fast-spatial: linear;
-    --md-sys-motion-spring-default-spatial: linear;
     --md-sys-motion-duration-short: 0ms;
     --md-sys-motion-duration-medium: 0ms;
-    --md-sys-motion-duration-long: 0ms;
   }
 }

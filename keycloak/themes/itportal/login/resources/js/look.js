@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function () {
 /* Stil Standard: Markenbereich links neben dem Formular (nur Desktop sichtbar, rein dekorativ/erklärend, statischer Inhalt). */
 document.addEventListener('DOMContentLoaded', function () {
   try {
-    if (document.documentElement.getAttribute('data-look') !== 'prism') return;
     var page = document.querySelector('.login-pf-page');
     if (!page || document.getElementById('srp-brand')) return;
     var NS = 'http://www.w3.org/2000/svg';
