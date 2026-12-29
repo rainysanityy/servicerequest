@@ -1,9 +1,11 @@
 import {
-  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import type { ColorRole, TicketListItem } from '../api/types';
+import { Leaving } from '../motion';
+import { leave } from '../motion/motion';
 import { categoryColor, fmtRelative, PRIORITY_LABEL } from '../util/format';
 import { Icon } from './Icon';
 import { UnreadDot } from './Notifications';
@@ -231,7 +233,7 @@ export function Segmented<T extends string>({
     <div className="segmented" role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
-          {value === o.value ? <Icon name="check" size={18} /> : o.icon ? <Icon name={o.icon} size={18} /> : null}
+          {o.icon ? <Icon name={o.icon} size={18} /> : null}
           {o.label}
         </button>
       ))}
@@ -254,6 +256,7 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
 }
 
 /* ---------------------------------------------------------------- Dialog */
+const closing = (d: HTMLElement) => leave(d, 'translateY(12px) scale(.95)', { modal: true });
 export function Dialog({ open, title, children, onClose, actions, closeOnBackdrop = false }: {
   open: boolean; title: string; children: ReactNode; onClose: () => void; actions: ReactNode;
   /** Klick neben das Fenster schließt es (nur für reine Infofenster – Formulare verlieren sonst Eingaben) */
@@ -276,8 +279,10 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
         d.querySelector<HTMLElement>('.dialog-body')?.scrollTo({ top: 0 });
       }
     }
-    if (!open && d.open) d.close();
+    if (!open && d.open) { closing(d); d.close(); }
   }, [open]);
+  // Fenster, die mit ihrem Bauteil verschwinden, blenden ebenso aus
+  useLayoutEffect(() => { const d = ref.current; return () => { if (d?.open) closing(d); }; }, []);
   return (
     <dialog ref={ref} className="dialog" aria-labelledby={titleId} tabIndex={-1} onClose={onClose} onCancel={onClose}
       onClick={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}>
@@ -309,10 +314,10 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="snackbar-host" role="status" aria-live="polite">
         {snacks.map((s) => (
-          <div key={s.id} className={`snackbar ${s.error ? 'error' : ''}`}>
+          <Leaving key={s.id} className={`snackbar ${s.error ? 'error' : ''}`} to="translateY(16px) scale(.94)">
             <Icon name={s.error ? 'warning' : 'check'} size={20} />
             <span>{s.text}</span>
-          </div>
+          </Leaving>
         ))}
       </div>
     </SnackCtx.Provider>

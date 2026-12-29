@@ -8,7 +8,8 @@ import { RequestDurationHint } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { emptyGroup, GroupRecipients, groupPayload, validateGroup, type GroupState } from '../components/GroupRecipients';
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
-import { PRIORITY_LABEL } from '../util/format';
+import { LandingIcon } from '../motion';
+import { categoryColor, PRIORITY_LABEL } from '../util/format';
 import { useAuth } from '../auth/AuthProvider';
 
 export default function RequestForm() {
@@ -151,7 +152,12 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
       )}
       <div className={`split${preview ? ' request-preview' : ''}`}>
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
-          {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : <h1 id="form-title" className="headline-l">{item.name}</h1>}
+          {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : (
+            <div className="form-head">
+              {item.icon ? <LandingIcon className={`tile-icon ${categoryColor(item.category_id)}`}><Icon name={item.icon} size={24} /></LandingIcon> : null}
+              <h1 id="form-title" className="headline-l">{item.name}</h1>
+            </div>
+          )}
           <p className="muted">{item.description}</p>
           {canOnBehalf ? <OnBehalfPicker person={person} onChange={setPerson} /> : null}
           {!preview && !person ? <OwnSimilarHint itemId={item.id} text={description} /> : null}

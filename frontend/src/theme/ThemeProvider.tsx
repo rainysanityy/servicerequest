@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { reveal } from '../motion/motion';
 import prismPalette from './prism-palette.json';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -120,7 +122,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     writePrefs(mode, ownBlur);
   }, [resolved, mode, blur, ownBlur]);
 
-  const setMode = useCallback((m: ThemeMode) => setModeState(m), []);
+  // Wechselt dabei Hell und Dunkel, öffnet sich das neue Bild kreisförmig von der angetippten Stelle aus
+  const setMode = useCallback((m: ThemeMode) => {
+    if ((m === 'system' ? (systemDark ? 'dark' : 'light') : m) === resolved) setModeState(m);
+    else reveal(() => flushSync(() => setModeState(m)));
+  }, [resolved, systemDark]);
 
   const value = useMemo(() => ({ mode, resolved, setMode, blur, setBlur }), [mode, resolved, setMode, blur]);
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;

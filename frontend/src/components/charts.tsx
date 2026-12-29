@@ -7,6 +7,7 @@
  * Grafiken wachsen mit der Karte, damit nebeneinander stehende Karten unten nicht leer bleiben.
  */
 import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { CountUp, useSeen } from '../motion';
 import { Icon } from './Icon';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -73,9 +74,9 @@ export function VizSection({ icon, title, desc, tone = 'c1' }: { icon: string; t
 export function ChartCard({ title, subtitle, note, table, children, icon, tone = 'c1' }: {
   title: string; subtitle?: string; note?: ReactNode; table: TableSpec; children: ReactNode; icon?: string; tone?: string;
 }) {
-  const [asTable, setAsTable] = useState(false);
+  const [asTable, setAsTable] = useState(false), seen = useSeen();
   return (
-    <section className="card viz" aria-label={title}>
+    <section ref={seen} className="card viz" aria-label={title}>
       <header className="viz-head">
         {icon ? <span className={`viz-head-icon ${tone}`} aria-hidden="true"><Icon name={icon} size={18} /></span> : null}
         <div className="viz-head-text">
@@ -357,7 +358,7 @@ function Spark({ values }: { values: number[] }) {
     <svg className="viz-spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
       <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className="viz-area-a" /><stop offset="1" className="viz-area-b" /></linearGradient></defs>
       <path d={`M${line} L${end[0]},${H} L${pts[0]![0]},${H} Z`} fill={`url(#${id})`} />
-      <path d={`M${line}`} className="viz-spark-line" />
+      <path d={`M${line}`} className="viz-spark-line" pathLength={1} />
       <circle cx={end[0]} cy={end[1]} r="3.5" className="viz-spark-end" />
     </svg>
   );
@@ -377,7 +378,7 @@ export function StatTile({ label, value, hint, icon, goal, share, trend, tone = 
       <div className="viz-stat-top">
         <div>
           <span className="viz-stat-label">{label}</span>
-          <span className="viz-stat-value">{num}{unit ? <small>{unit}</small> : null}</span>
+          <span className="viz-stat-value"><CountUp text={num} />{unit ? <small>{unit}</small> : null}</span>
         </div>
         {goal ? <Ring value={goal.value / goal.max} target={goal.target / goal.max} icon={icon} />
           : share !== undefined ? <Ring value={share} icon={icon} />

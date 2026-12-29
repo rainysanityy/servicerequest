@@ -324,8 +324,6 @@ dialog.dialog {
   background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); box-shadow: var(--md-sys-elevation-3);
 }
 dialog.dialog::backdrop { background: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent); }
-dialog.dialog[open] { animation: pop var(--md-sys-motion-duration-medium) var(--md-sys-motion-spring-fast-spatial); }
-@keyframes pop { from { transform: scale(0.9); opacity: 0; } }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 /* Titelzeile mit ✕ und Knopfzeile bleiben bei langen Inhalten sichtbar (Fenster scrollt dazwischen) */
 .dialog-head {
@@ -343,7 +341,7 @@ dialog.dialog .dialog-actions {
 .snackbar {
   min-width: 288px; max-width: 560px; padding: 14px 16px; border-radius: var(--md-sys-shape-corner-extra-small);
   background: var(--md-sys-color-inverse-surface); color: var(--md-sys-color-inverse-on-surface); box-shadow: var(--md-sys-elevation-3);
-  display: flex; align-items: center; gap: 12px; animation: pop var(--md-sys-motion-duration-medium) var(--md-sys-motion-spring-fast-spatial);
+  display: flex; align-items: center; gap: 12px;
 }
 .snackbar.error { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
 @media (max-width: 840px) { .snackbar-host { bottom: 100px; } }
@@ -1106,14 +1104,6 @@ line.viz-ref { stroke: var(--md-sys-color-on-surface-variant); stroke-width: 1.5
 .viz-comments li + li { border-top: 1px solid var(--md-sys-color-outline-variant); }
 .viz-stars { letter-spacing: 1px; color: var(--viz-star); }
 .viz-stars > span { opacity: .25; }
-
-/* Grafiken bauen sich beim Öffnen einmal kurz auf */
-@media screen and (prefers-reduced-motion: no-preference) {
-  .viz-col-mark { transform-box: fill-box; transform-origin: bottom; animation: viz-up .5s cubic-bezier(.2, .8, .2, 1); }
-  .viz-hbar { transform-origin: left; animation: viz-right .5s cubic-bezier(.2, .8, .2, 1); }
-}
-@keyframes viz-up { from { transform: scaleY(0); } }
-@keyframes viz-right { from { transform: scaleX(0); } }
 
 /* ---------------- Support: Kennzahlen als Schnellfilter, eingeklappte Detailfilter ---------------- */
 .queue-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }

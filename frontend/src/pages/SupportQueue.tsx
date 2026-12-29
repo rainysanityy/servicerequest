@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { Agent, Category, Paged, Solution, TicketListItem } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/Icon';
+import { CountUp, Flip } from '../motion';
 import { useModules } from '../components/Modules';
 import { UpcomingAppointments } from '../components/UhdAppointments';
 import { StockAlert, useStock } from '../components/WerkbankStock';
@@ -114,7 +115,7 @@ export default function SupportQueue() {
             <button key={k.key} type="button" className={`queue-tile tone-${k.tone}${active ? ' active' : ''}${value && value !== '0' ? '' : ' empty'}`} aria-pressed={active}
               onClick={() => update(active ? QUICK_PARAMS : { ...QUICK_PARAMS, [k.param]: k.value, view: null })}>
               <span className="queue-tile-icon" aria-hidden="true"><Icon name={k.icon} size={18} /></span>
-              <span className="queue-tile-value">{value === undefined ? '–' : value}</span>
+              <span className="queue-tile-value"><CountUp text={value ?? '–'} /></span>
               <span className="queue-tile-label">{k.label}</span>
             </button>
           );
@@ -207,14 +208,14 @@ export default function SupportQueue() {
       </details>
 
       <ErrorBanner error={list.error} />
-      {list.loading ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
+      {list.loading && !list.data ? <ListSkeleton rows={6} /> : list.data && list.data.items.length > 0 ? (
         <div className="stack">
-          <div className="list compact">{list.data.items.map((t) => selecting ? (
+          <Flip className="list compact" items=":scope > *">{list.data.items.map((t) => selecting ? (
             <div key={t.id} className={`select-row${selected.has(t.id) ? ' selected' : ''}`}>
               <input type="checkbox" aria-label={`${t.number} auswählen`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} />
               <TicketRow t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />
             </div>
-          ) : <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</div>
+          ) : <TicketRow key={t.id} t={t} to={`/support/tickets/${t.id}`} showRequester risk={risks.data?.items[t.id]} />)}</Flip>
           <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : <EmptyState icon="check" title="Keine Tickets für diese Filter" />}

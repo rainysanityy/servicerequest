@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { fmtRelative } from '../util/format';
+import { Leaving } from '../motion';
 import { Icon } from './Icon';
 
 /**
@@ -134,7 +135,7 @@ export function Assistant() {
         <Icon name={open ? 'close' : 'assistant'} /><span className="assist-launcher-label">Hilfe-Assistent</span>
       </button>
       {open ? (
-        <section id="assistant" className="assist-panel no-print" role="dialog" aria-label="Hilfe-Assistent">
+        <Leaving as="section" id="assistant" className="assist-panel no-print" role="dialog" aria-label="Hilfe-Assistent" to="translateY(20px) scale(.9)">
           <header className="assist-head">
             <span className="stack gap-xs">
               <span className="title-m row gap-sm"><Icon name="assistant" /> Hilfe-Assistent</span>
@@ -144,7 +145,7 @@ export function Assistant() {
           </header>
           <div className="assist-list" ref={listRef} aria-live="polite">
             {msgs.map((m) => <div key={m.id} className={`assist-msg ${m.from}`}>{m.body}</div>)}
-            {busy ? <div className="assist-msg bot muted">…</div> : null}
+            {busy ? <div className="assist-msg bot muted typing" role="img" aria-label="Antwort wird gesucht"><i /><i /><i /></div> : null}
           </div>
           <form className="assist-input" onSubmit={submit}>
             <input ref={inputRef} className="input" value={input} maxLength={500} onChange={(e) => setInput(e.target.value)}
@@ -152,7 +153,7 @@ export function Assistant() {
             <button className="icon-btn" type="submit" aria-label="Senden" disabled={!input.trim() || busy}><Icon name="send" /></button>
           </form>
           <span className="assist-foot body-s muted">Automatische Vorschläge ohne KI – Ihre Eingaben werden nicht gespeichert. Den Service Desk erreichen Sie über eine Anfrage.</span>
-        </section>
+        </Leaving>
       ) : null}
     </>
   );
