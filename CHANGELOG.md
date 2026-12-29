@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Flüssige Animationen im ganzen Portal:** Seiten, Menüs, Fenster, Listen, Markierungen und Grafiken bewegen sich mit Federkurven; beim Filtern gleiten die Zeilen an ihren Platz, das Symbol einer Katalogkachel fliegt in den Antrag, Hell und Dunkel öffnen sich kreisförmig. Ist im Betriebssystem *Bewegung reduzieren* eingestellt, sind sie aus.
+- **Erfolgsanimation** in der Bildmitte, etwa nach dem Absenden einer Anfrage, dem Lösen eines Tickets, einer Buchung, Freigabe oder Geräteausgabe. Sie hält niemanden auf: Klicks gehen hindurch, die erste Berührung blendet sie aus. Mit *Bewegung reduzieren* erscheint die bisherige Meldung.
 - **Katalog nach Themengruppen:** Statt eines langen Blocks *IT-Anfragen* gibt es *Arbeitsplatz*, *Geräte & Telefonie*, *Software & Zugänge*, *Server & Zertifikate* und *Sonstiges*. Jede Gruppe hat eine Farbe mit weißem Symbol, auch auf der Startseite und in Ticketlisten; überfällige Tickets bleiben dort rot. Selbst angelegte Kategorien stehen unter *Sonstiges*.
 - **Eigenes Symbol je Anfrage**, wählbar unter *Admin → Katalog & Formulare*; ohne Auswahl gilt das der Kategorie. Neuinstallation, Umzug, LAN-Port und VPN haben jetzt ein eigenes. Migration `037_catalog_item_icon.sql`.
 - **Hinweise zu BSI und DSGVO in der Fußzeile der Startseite:** *Sicherheitskonzept orientiert am IT-Grundschutz des BSI* und *Datenschutz nach DSGVO*; der zweite ersetzt dort den Link *Datenschutzerklärung* und führt auf dieselbe Seite. Beides sagt nichts über ein Zertifikat, ein Audit oder eine Freigabe aus.
