@@ -39,13 +39,6 @@ export function initials(name: string): string {
     .join('');
 }
 
-const TONES = ['tone-primary', 'tone-secondary', 'tone-tertiary'];
-export function toneFor(key: string): string {
-  let h = 0;
-  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return TONES[h % TONES.length]!;
-}
-
 /** Themengruppen im Katalog, je Gruppe eine Farbe (.cg-* in app.css); gilt auch auf der Startseite und in Ticketlisten. */
 const CATEGORY_GROUPS: { id: string; name: string; categories: string[] }[] = [
   { id: 'workplace', name: 'Arbeitsplatz', categories: ['accounts', 'workplace'] },

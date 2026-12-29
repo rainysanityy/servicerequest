@@ -37,13 +37,10 @@
 :root[data-look='prism'] ::selection { background: var(--prism-ring); }
 :root[data-look='prism'] :focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 :root[data-look='prism'] a:not([class]) { color: var(--md-sys-color-primary); }
-:root[data-look='prism'] .list-item, :root[data-look='prism'] .card.interactive { color: var(--md-sys-color-on-surface); }
+:root[data-look='prism'] .list-item { color: var(--md-sys-color-on-surface); }
 
 /* Typografie: kräftig, eng gesetzt, gut lesbar */
-:root[data-look='prism'] .display-l,
-:root[data-look='prism'] .display-m,
 :root[data-look='prism'] .display-s { font-weight: 600; letter-spacing: -0.035em; }
-:root[data-look='prism'] .display-m { font-size: 44px; line-height: 50px; }
 :root[data-look='prism'] .headline-l,
 :root[data-look='prism'] .headline-m,
 :root[data-look='prism'] .headline-s,
@@ -54,7 +51,6 @@
 :root[data-look='prism'] .label-l { letter-spacing: 0; }
 :root[data-look='prism'] .stat .value,
 :root[data-look='prism'] .viz-stat-value { font-weight: 600; letter-spacing: -0.03em; }
-@media (max-width: 720px) { :root[data-look='prism'] .display-m { font-size: 32px; line-height: 38px; } }
 
 /* ---------------- Gerüst: breite Seitenleiste mit Text, flache Kopfleiste ---------------- */
 @media (min-width: 841px) {
@@ -105,15 +101,6 @@
 :root[data-look='prism'] .tab[aria-current='page'] { color: var(--md-sys-color-on-surface); }
 :root[data-look='prism'] .tab[aria-current='page']::after { height: 2px; border-radius: 2px; background: var(--md-sys-color-primary); }
 
-/* ---------------- Startbereich: keine Farbfläche, großer Gruß ---------------- */
-:root[data-look='prism'] .hero {
-  background: transparent; color: var(--md-sys-color-on-surface); padding: 16px 0 8px; margin: 0 0 24px; border-radius: 0;
-}
-:root[data-look='prism'] .hero .title-m { color: var(--md-sys-color-on-surface-variant); font-weight: 500; font-size: 15px; }
-:root[data-look='prism'] .hero .body-l { color: var(--md-sys-color-on-surface-variant); max-width: 620px; }
-:root[data-look='prism'] .hero .btn.filled { --btn-bg: var(--md-sys-color-on-surface); --btn-fg: var(--md-sys-color-surface); }
-:root[data-look='prism'] .hero .btn.tonal { --btn-bg: var(--prism-card); --btn-fg: var(--md-sys-color-on-surface); box-shadow: inset 0 0 0 1px var(--prism-line); }
-
 /* Hinweise: wartende Aufgaben als deutliche Karte mit Akzentrahmen */
 :root[data-look='prism'] .banner { border-radius: 16px; align-items: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
 :root[data-look='prism'] .banner.tone-warning,
@@ -131,10 +118,6 @@
 :root[data-look='prism'] .viz-stat { background: var(--prism-card); border: 1px solid var(--prism-line); box-shadow: none; }
 :root[data-look='prism'] .card { border-radius: 18px; }
 :root[data-look='prism'] .card.filled { background: var(--md-sys-color-surface-container-low); }
-:root[data-look='prism'] .card.interactive { transition: border-color .15s, background-color .15s; }
-:root[data-look='prism'] .card.interactive:hover,
-:root[data-look='prism'] .card.interactive:focus-visible { transform: none; border-radius: 18px; background: var(--prism-card); border-color: var(--md-sys-color-outline); }
-:root[data-look='prism'] .category-tile:hover .tile-icon { transform: none; }
 :root[data-look='prism'] .tile-icon { border-radius: 12px; }
 
 /* Listen: ein Block mit Trennlinien */
@@ -184,11 +167,6 @@
 :root[data-look='prism'] .table-wrap { border-radius: 16px; }
 :root[data-look='prism'] table.data th { background: var(--md-sys-color-surface-container-low); font-size: 12px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); letter-spacing: 0; }
 :root[data-look='prism'] table.data td, :root[data-look='prism'] table.data th { border-bottom-color: var(--prism-line); }
-
-/* Verlauf */
-:root[data-look='prism'] .bubble { background: var(--prism-card); box-shadow: inset 0 0 0 1px var(--prism-line); border-radius: 16px 16px 16px 6px; }
-:root[data-look='prism'] .bubble.mine { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); box-shadow: none; border-radius: 16px 16px 6px 16px; }
-:root[data-look='prism'] .bubble.internal { background: color-mix(in srgb, var(--md-ext-color-warning, #b45309) 9%, var(--prism-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-ext-color-warning, #b45309) 45%, transparent); }
 
 /* Schwebende Fenster: weiche Schatten */
 :root[data-look='prism'] dialog.dialog { background: var(--prism-card); border: 1px solid var(--prism-line); border-radius: 20px; }
@@ -261,9 +239,9 @@
    Bei gleichem Radius wirkt ein Squircle eckiger als ein Kreisbogen, daher hier rund das 1,65-Fache.
    Browser ohne corner-shape (Firefox) behalten die runden Ecken von oben. Tabellen, Knöpfe und Felder bleiben unverändert. */
 @supports (corner-shape: squircle) {
-  :root[data-look='prism'] :is(.card, .card.interactive:focus-visible, .list, .details-card, .home-cats, .viz, .link-tile, .banner, .viz-stat, .todo-card, .menu-pop, .queue-tile,
+  :root[data-look='prism'] :is(.card, .list, .details-card, .home-cats, .viz, .link-tile, .banner, .viz-stat, .todo-card, .menu-pop, .queue-tile,
     dialog.dialog, .assist-panel, .brand-mark, .link-badge, .tile-icon, .list-item .avatar) { corner-shape: squircle; }
-  :root[data-look='prism'] :is(.card, .card.interactive:focus-visible, .list, .details-card, .home-cats, .viz) { border-radius: 30px; }
+  :root[data-look='prism'] :is(.card, .list, .details-card, .home-cats, .viz) { border-radius: 30px; }
   :root[data-look='prism'] .link-tile { border-radius: 33px; }
   :root[data-look='prism'] :is(.banner, .viz-stat, .todo-card, .menu-pop) { border-radius: 27px; }
   :root[data-look='prism'] .queue-tile { border-radius: 23px; }

@@ -23,7 +23,7 @@
   --md-surface-container-low: #f7f2fa; --md-surface-container: #f3edf7; --md-surface-container-high: #ece6f0;
   --md-outline: #79747e; --md-outline-variant: #cac4d0;
   --md-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 8px 24px rgb(103 80 164 / .10);
-  --shape-xl: 28px; --shape-xxl: 48px; --shape-full: 9999px;
+  --shape-xl: 28px; --shape-full: 9999px;
   --spring: cubic-bezier(0.42, 1.67, 0.21, 0.9);
   color-scheme: light;
 }

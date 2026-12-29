@@ -6,7 +6,6 @@ export interface PlaceholderCtx {
   name?: string | null; number?: string | null; title?: string | null; dueAt?: string | Date | null;
   status?: string | null; agent?: string | null; item?: string | null;
 }
-export const PLACEHOLDERS = ['{Name}', '{Ticketnummer}', '{Titel}', '{Antrag}', '{Status}', '{Zieltermin}', '{Bearbeiter}'] as const;
 
 export function fillPlaceholders(text: string, c: PlaceholderCtx): string {
   const due = c.dueAt ? new Date(c.dueAt) : null;

@@ -40,8 +40,6 @@ export async function saveAccessLock(db: pg.PoolClient, v: AccessLock): Promise<
   cache = null;
 }
 
-export function invalidateAccessLock(): void { cache = null; }
-
 let pilotCache: { at: number; v: Set<string> } | null = null;
 
 /** Gehört das Konto zur Pilotgruppe? (Personalnummer, 5 s zwischengespeichert) */

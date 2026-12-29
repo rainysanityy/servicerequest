@@ -3,10 +3,8 @@ import prismPalette from './prism-palette.json';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 /** Es gibt nur noch den Stil Standard (intern „prism“, prism.css). Die früheren Stile „Material 3“, „Nothing“,
- *  „Omarchy“ und „Apple“ sind entfallen – gespeicherte Einträge werden ignoriert, es gilt Standard.
- *  `look` bleibt im gespeicherten Eintrag, weil die Anmeldeseite (Keycloak, js/look.js) ihn liest. */
+ *  „Omarchy“ und „Apple“ sind entfallen – gespeicherte Einträge werden ignoriert, es gilt Standard. */
 const LOOK = 'prism';
-const PREFS_VERSION = 6;
 
 interface PaletteColors {
   label: string;
@@ -43,7 +41,7 @@ function readPrefs(): Partial<Pick<ThemeState, 'mode' | 'blur'>> {
 
 function writePrefs(mode: ThemeMode, blur?: boolean) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, blur, look: LOOK, v: PREFS_VERSION }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, blur }));
   } catch {
     /* Speicher nicht verfügbar – Einstellungen gelten nur für die Sitzung */
   }
@@ -76,7 +74,6 @@ function applyColors(p: PaletteColors, dark: boolean) {
   const set = (name: string, v: string) => root.style.setProperty(`--md-sys-color-${name}`, v);
   set('surface', p.bg);
   set('on-surface', p.fg);
-  set('surface-variant', p.high);
   set('on-surface-variant', p.fgVariant);
   set('surface-container-lowest', p.lowest);
   set('surface-container-low', p.low);
@@ -87,7 +84,6 @@ function applyColors(p: PaletteColors, dark: boolean) {
   set('outline-variant', p.outlineVariant);
   set('inverse-surface', p.fg);
   set('inverse-on-surface', p.bg);
-  set('inverse-primary', mix(p.primary, p.bg, 0.55));
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
