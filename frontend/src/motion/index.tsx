@@ -14,11 +14,12 @@ export function moveBetween(from: string, to: string, nav: string[], back: boole
 }
 
 /** Umhüllt den Seiteninhalt ohne eigenes Element: Klassenkomponente, weil nur sie das alte Bild vor der Änderung sieht. */
+const isForm = (path: string) => path.startsWith('/anfrage/');
 export class PageMotion extends Component<{ path: string; back: boolean; nav: string[]; children: ReactNode }> {
   private same(prev: string) { return segs(prev)[0] !== undefined && segs(prev)[0] === segs(this.props.path)[0]; }
-  override getSnapshotBeforeUpdate(prev: { path: string }) { return prev.path !== this.props.path ? { old: snapshotPage(this.same(prev.path)) } : null; }
+  override getSnapshotBeforeUpdate(prev: { path: string }) { return prev.path !== this.props.path ? { old: snapshotPage(this.same(prev.path), isForm(this.props.path)) } : null; }
   override componentDidUpdate(prev: { path: string }, _s: unknown, snap: { old: HTMLElement | null } | null) {
-    if (snap) turnPage(snap.old, moveBetween(prev.path, this.props.path, this.props.nav, this.props.back), this.same(prev.path));
+    if (snap) turnPage(snap.old, moveBetween(prev.path, this.props.path, this.props.nav, this.props.back), this.same(prev.path), isForm(this.props.path));
   }
   override render() { return this.props.children; }
 }
@@ -35,34 +36,45 @@ export function Leaving({ to, as: Tag = 'div', ...rest }: { to: string; as?: 'di
 }
 
 /* ---------------------------------------------------------------- Umsortieren und Filtern */
-interface FlipProps { items: string; children: ReactNode; className?: string; as?: 'div' | 'ul' }
+interface FlipProps {
+  items: string; children: ReactNode; className?: string; as?: 'div' | 'ul';
+  /** Liste blendet aus, wenn sie ganz wegfällt (z. B. kein Treffer) */
+  exit?: boolean;
+}
 const place = () => location.pathname + location.hash.split('?')[0];
 /** Kinder (Selektor `items`) gleiten an ihren neuen Platz, wenn sich Reihenfolge oder Auswahl ändert; entfernte blenden aus. */
 export class Flip extends Component<FlipProps> {
   private ref = createRef<HTMLElement>();
   private at = place();
   private all() { return [...(this.ref.current?.querySelectorAll<HTMLElement>(this.props.items) ?? [])]; }
-  override getSnapshotBeforeUpdate() { return still() ? null : new Map(this.all().map((el) => [el, el.getBoundingClientRect()])); }
-  override componentDidUpdate(_p: unknown, _s: unknown, old: Map<HTMLElement, DOMRect> | null) {
+  private box() { return this.ref.current!.getBoundingClientRect(); }
+  override componentWillUnmount() { if (this.props.exit && this.ref.current && this.at === place()) leave(this.ref.current, 'none', { z: 1, duration: 130 }); }
+  override getSnapshotBeforeUpdate() { return still() || !this.ref.current ? null : { box: this.box(), rects: new Map(this.all().map((el) => [el, el.getBoundingClientRect()])), parents: new Map(this.all().map((el) => [el, el.parentElement])) }; }
+  override componentDidUpdate(_p: unknown, _s: unknown, snap: { box: DOMRect; rects: Map<HTMLElement, DOMRect>; parents: Map<HTMLElement, Element | null> } | null) {
     const moved = this.at !== place(); // Seitenwechsel: den bewegt PageMotion
     this.at = place();
-    if (!old || moved) return;
+    if (!snap || moved) return;
+    const old = snap.rects;
     const kept: [HTMLElement, DOMRect][] = [];
     for (const [el, rect] of old) {
-      if (!el.isConnected) leave(el, 'scale(.92)', { rect, z: 5, duration: 140 });
+      if (!el.isConnected) leave(el, 'scale(.96)', { rect, z: 5, duration: 140, parent: snap.parents.get(el)?.isConnected ? snap.parents.get(el) : this.ref.current });
       else if (rect.bottom > -400 && rect.top < innerHeight + 400) kept.push([el, rect]);
     }
     // Laufende Bewegungen beenden, sonst wird die Zwischenlage gemessen; erst alles messen, dann bewegen
     for (const [el] of kept) for (const a of el.getAnimations()) a.finish();
     const next = kept.map(([el]) => el.getBoundingClientRect());
-    const s = spring('smooth');
+    // Gegenüber der Liste messen: rutscht sie als Ganzes, sollen die Zeilen nicht hinterherlaufen
+    const s = spring('smooth'), box = this.box(), ox = box.left - snap.box.left, oy = box.top - snap.box.top;
     kept.forEach(([el, a], i) => {
-      const b = next[i]!, dx = a.left - b.left, dy = a.top - b.top;
-      if (Math.abs(dx) + Math.abs(dy) > 1) el.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'none' }], s);
+      const b = next[i]!, dx = a.left + ox - b.left, dy = a.top + oy - b.top;
+      // Kommt die Zeile von weit außerhalb der neuen Liste, wäre diese erst leer: nur ein kurzes Stück und einblenden
+      const top = a.top + oy, far = top > box.bottom - 20 || top + a.height < box.top + 20;
+      if (far) el.animate([{ transform: `translate3d(0, ${dy > 0 ? 28 : -28}px, 0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], s);
+      else if (Math.abs(dx) + Math.abs(dy) > 1) el.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'none' }], s);
     });
   }
   override render() {
-    const { as: Tag = 'div', items: _items, ...rest } = this.props;
+    const { as: Tag = 'div', items: _items, exit: _exit, ...rest } = this.props;
     return <Tag ref={this.ref as never} {...rest} />;
   }
 }

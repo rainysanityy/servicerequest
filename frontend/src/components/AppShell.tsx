@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ModuleStates, NavId } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -57,15 +57,18 @@ function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
   return { items, hidden };
 }
 
+/** Der Antrag gehört zum Katalog: die Markierung bleibt dort stehen, statt beim Öffnen zu verschwinden. */
+const isHere = (i: NavEntry, path: string) => path === i.to || (!i.end && path.startsWith(`${i.to}/`)) || (i.to === '/katalog' && path.startsWith('/anfrage/'));
+
 function NavItems({ items }: { items: NavEntry[] }) {
+  const { pathname } = useLocation();
   return (
     <>
       {items.map((i) => (
-        // NavLink setzt aria-current="page" automatisch
-        <NavLink key={i.to} to={i.to} end={i.end} className="nav-item">
+        <Link key={i.to} to={i.to} className="nav-item" aria-current={isHere(i, pathname) ? 'page' : undefined}>
           <span className="indicator"><Icon name={i.icon} />{i.badge ? <span className="nav-badge" aria-label={`${i.badge} offen`}>{i.badge}</span> : null}</span>
           <span>{i.label}</span>
-        </NavLink>
+        </Link>
       ))}
     </>
   );

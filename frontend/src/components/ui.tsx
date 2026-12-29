@@ -276,6 +276,10 @@ export function Dialog({ open, title, children, onClose, actions, closeOnBackdro
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
+      // Ein Fenster löst ein anderes ab: der abgedunkelte Hintergrund bleibt stehen, statt kurz aufzuhellen
+      const before = document.querySelector('dialog.motion-ghost');
+      before?.classList.add('swap');
+      d.classList.toggle('swap', !!before);
       d.showModal();
       // Der Browser fokussiert das erste bedienbare Element – ohne eigenes Eingabefeld ist das oft ein Knopf
       // ganz unten (z. B. „Schließen“), und lange Inhalte stehen dann am Ende. Dann oben beginnen.

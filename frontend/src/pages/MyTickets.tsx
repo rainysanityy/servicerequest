@@ -61,7 +61,7 @@ export default function MyTickets() {
       <ErrorBanner error={error} />
       {loading && !data ? <ListSkeleton rows={5} /> : data && data.items.length > 0 ? (
         <div className="stack">
-          <Flip className="list compact" items=":scope > *">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</Flip>
+          <Flip exit className="list compact" items=":scope > *">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</Flip>
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : (

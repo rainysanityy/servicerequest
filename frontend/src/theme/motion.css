@@ -34,19 +34,25 @@
 
 /* Antragskopf: hier landet das Symbol der Kachel */
 .form-head { display: flex; align-items: center; gap: 14px; }
-.form-head .tile-icon { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.form-head .tile-icon { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; }
+@supports (corner-shape: squircle) { :root[data-look='prism'] .form-head .tile-icon { border-radius: 26.6px; } }
 .count-up { font-variant-numeric: tabular-nums; }
 
 /* Abbilder entfernter Elemente */
 .motion-ghost, .motion-ghost *, .motion-ghost *::before, .motion-ghost *::after { animation: none !important; transition: none !important; pointer-events: none !important; }
+.motion-shell { display: contents !important; }
 .motion-ghost dialog { display: none; }
 li.motion-ghost { display: flex; list-style: none; }
 /* Vergrößerte Seiten dürfen keinen seitlichen Rollbalken auslösen */
 .app-shell { overflow-x: clip; }
 
 /* Hell/Dunkel: altes Bild bleibt stehen, das neue öffnet sich darüber */
+::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .theme-shift, .theme-shift *, .theme-shift *::before, .theme-shift *::after { transition: none !important; }
+
+/* Nach dem Seitenwechsel liegt der Fokus auf dem Inhalt; ein Rahmen um die ganze Seite wirkt wie ein Fehler */
+#main:focus-visible { outline: none; }
 
 .typing { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .45; }
@@ -68,6 +74,7 @@ li.motion-ghost { display: flex; list-style: none; }
 .success-bits i { position: absolute; width: 9px; height: 9px; margin: -4px; border-radius: 3px; opacity: 0; }
 .success-bits i:nth-child(3n) { border-radius: 50%; } .success-bits i:nth-child(3n + 1) { width: 6px; height: 13px; }
 .success-plane { position: absolute; inset: 0; display: grid; place-items: center; color: var(--md-sys-color-primary); opacity: 0; }
+.success-title, .success-sub, .success-stars { position: relative; z-index: 2; } /* Konfetti fällt hinter die Schrift */
 .success-title { font-size: 21px; line-height: 28px; font-weight: 650; letter-spacing: -.02em; }
 .success-sub { font-size: 14px; line-height: 20px; color: var(--md-sys-color-on-surface-variant); overflow-wrap: anywhere; }
 .success-stars { display: flex; gap: 4px; margin: 4px 0; font-size: 30px; line-height: 1; color: var(--md-sys-color-outline-variant); }
@@ -78,16 +85,17 @@ li.motion-ghost { display: flex; list-style: none; }
 
 @media screen and (prefers-reduced-motion: no-preference) {
   /* ---------------- Erfolg: Ring schließt sich, Fläche springt auf, Haken zeichnet sich, Welle läuft hinaus ---------------- */
-  .success { --d: 160ms; animation: win-in var(--spring-bouncy-time) var(--spring-snappy); }
-  .success.sent { --d: 620ms; }
-  .success.quick { --d: 60ms; }
+  /* beginnt, wenn das Fenster davor fast ausgeblendet ist */
+  .success { --d: 260ms; animation: win-in var(--spring-bouncy-time) var(--spring-snappy) .1s backwards; }
+  .success.sent { --d: 680ms; }
+  .success.quick { --d: 200ms; }
   .success-ring { animation: draw .34s ease-in-out var(--d) backwards; }
   .success-disc { animation: pop-in var(--spring-bouncy-time) var(--spring-bouncy) calc(var(--d) + 230ms) backwards; }
   .success-check { animation: draw .3s cubic-bezier(.3, 0, .2, 1) calc(var(--d) + 370ms) backwards; }
   .success-wave { animation: wave .8s cubic-bezier(.1, .6, .3, 1) calc(var(--d) + 270ms); }
   .success-title { animation: rise-row var(--spring-smooth-time) var(--spring-smooth) calc(var(--d) + 250ms) backwards; }
   .success-sub { animation: rise-row var(--spring-smooth-time) var(--spring-smooth) calc(var(--d) + 330ms) backwards; }
-  .success-plane { animation: take-off .78s linear 60ms; }
+  .success-plane { animation: take-off .78s linear 140ms backwards; }
   .success-stars .on { animation: pop-in var(--spring-bouncy-time) var(--spring-bouncy) backwards; }
   .success-stars > :nth-child(1) { animation-delay: .7s; } .success-stars > :nth-child(2) { animation-delay: .8s; } .success-stars > :nth-child(3) { animation-delay: .9s; }
   .success-stars > :nth-child(4) { animation-delay: 1s; } .success-stars > :nth-child(5) { animation-delay: 1.1s; }
@@ -110,7 +118,7 @@ li.motion-ghost { display: flex; list-style: none; }
   :is(.nav-item, .admin-nav-item, .tab, .menu-item, .home-cat, .segmented button) svg { transition: scale var(--spring-bouncy-time) var(--spring-bouncy); }
   :is(.nav-item, .admin-nav-item, .tab, .menu-item, .home-cat, .segmented button):active svg { scale: .8; transition-duration: .1s; }
   .list-item, .menu-item, .home-cat, .notif-item { transition: background-color .2s ease; }
-  .list-item > .row > svg:last-child, .btn > svg:last-child:not(:first-child) { transition: translate var(--spring-snappy-time) var(--spring-snappy); }
+  .list-item > .row > svg:last-child { transition: translate var(--spring-snappy-time) var(--spring-snappy); }
 
   /* ---------------- Drüberfahren (nur mit Maus) ---------------- */
   .tile-icon, .link-badge, .queue-tile-icon { transition: scale var(--spring-bouncy-time) var(--spring-bouncy), border-radius .3s ease; }
@@ -118,7 +126,10 @@ li.motion-ghost { display: flex; list-style: none; }
     :is(.card.cat-tile, .queue-tile, .card.interactive, .link-tile):hover { translate: 0 -3px; box-shadow: 0 14px 30px -16px rgb(20 20 60 / .35); }
     .link-tile:hover { transform: none; }
     :is(.cat-tile, .home-cat, .card.interactive):hover .tile-icon, .link-tile:hover .link-badge, .queue-tile:hover .queue-tile-icon { scale: 1.1; }
-    .list-item:hover > .row > svg:last-child, .btn:hover > svg:last-child:not(:first-child) { translate: 4px 0; }
+    .list-item:hover > .row > svg:last-child { translate: 4px 0; }
+    /* Angehobene Kacheln rutschen sonst am unteren Rand unter dem Zeiger weg und zittern */
+    .card.cat-tile, .queue-tile { position: relative; }
+    :is(.card.cat-tile, .queue-tile, .link-tile):hover::after { content: ''; position: absolute; inset: 100% 0 -5px; }
   }
 
   /* ---------------- Aufbau einer Seite: Karten und Zeilen steigen nacheinander auf ---------------- */
@@ -135,6 +146,8 @@ li.motion-ghost { display: flex; list-style: none; }
     &:nth-child(n + 11) { animation-delay: 250ms; }
   }
   .home-side > * { animation-delay: 80ms; }
+  /* Köpfe, die erst nach dem Laden kommen, springen nicht hinein */
+  .content > :is(.page-head, .breadcrumb, .home-hero, .toolbar, .cat-toolbar, .viz-section), .content .section-title { animation: appear .3s ease-out backwards; }
   /* Ladeanzeigen erst, wenn es spürbar dauert: sonst blitzt vor jeder Seite ein Balken auf */
   .loader-wavy, .skeleton { animation: appear .3s ease-out .12s backwards; }
 
@@ -142,6 +155,8 @@ li.motion-ghost { display: flex; list-style: none; }
   dialog.dialog[open] { animation: dialog-in var(--spring-snappy-time) var(--spring-snappy); }
   dialog.dialog[open]::backdrop { animation: appear .28s ease-out; }
   .motion-ghost::backdrop { animation: vanish .17s ease-in forwards; }
+  dialog.dialog.swap::backdrop { animation: none; }
+  dialog.motion-ghost.swap::backdrop { visibility: hidden; }
   .menu-pop { transform-origin: calc(100% - 20px) 0; animation: menu-in var(--spring-snappy-time) var(--spring-snappy); }
   .menu-pop > :is(.menu-item, .menu-section) { animation: rise-row var(--spring-smooth-time) var(--spring-smooth) 40ms backwards; }
   .assist-panel { transform-origin: calc(100% - 26px) calc(100% + 34px); animation: panel-in var(--spring-smooth-time) var(--spring-snappy); }
@@ -168,22 +183,28 @@ li.motion-ghost { display: flex; list-style: none; }
   .star-input button { transition: scale var(--spring-bouncy-time) var(--spring-bouncy), color .15s ease; }
   .star-input button:active { scale: .75; transition-duration: .1s; }
   .star-input button.on { animation: icon-pop var(--spring-bouncy-time) var(--spring-bouncy); }
-  .field.invalid { animation: shake .42s ease-out; }
+  .field.invalid { animation: shake .42s ease-out 0s !important; }
   .field .error-text { animation: rise-row .3s ease-out; }
 
   /* Aufklappen: Höhe wächst mit, wo der Browser das kann, sonst blendet der Inhalt ein */
   .details-card > summary svg { transition: transform var(--spring-snappy-time) var(--spring-snappy); }
   @supports selector(::details-content) {
     :root { interpolate-size: allow-keywords; }
-    details::details-content { opacity: 0; block-size: 0; overflow-y: clip; transition: block-size .42s var(--spring-smooth), opacity .25s ease, content-visibility .42s allow-discrete; }
+    details > summary { transition: margin .42s var(--spring-smooth); }
+    details::details-content { opacity: 0; block-size: 0; overflow: clip; overflow-clip-margin: 6px; transition: block-size .42s var(--spring-smooth), opacity .25s ease, content-visibility .42s allow-discrete; }
     details[open]::details-content { opacity: 1; block-size: auto; }
   }
 
   /* ---------------- Fortschritt und Grafiken wachsen ---------------- */
-  .t-progress > .done, .t-steps :is(.done, .current) .t-steps-bar { transform-origin: 0 50%; animation: grow-x .5s cubic-bezier(.3, .7, .2, 1) .15s backwards; }
-  .t-progress > :nth-child(2), .t-steps > :nth-child(2) .t-steps-bar { animation-delay: .27s; }
-  .t-progress > :nth-child(3), .t-steps > :nth-child(3) .t-steps-bar { animation-delay: .39s; }
-  .t-progress > :nth-child(4), .t-steps > :nth-child(4) .t-steps-bar { animation-delay: .51s; }
+  /* Farbe läuft über die graue Schiene, die Schiene selbst steht von Anfang an */
+  @media (forced-colors: none) {
+    :root:root :is(.t-progress > .done, .t-steps :is(.done, .current) .t-steps-bar) { --fill: var(--md-sys-color-primary); background: linear-gradient(var(--fill), var(--fill)) 0 0 / 100% 100% no-repeat var(--md-sys-color-outline-variant);
+      animation: fill-x .3s cubic-bezier(.4, .3, .4, 1) .15s backwards; }
+    :root:root :is(.t-progress.waiting > .current, .t-steps.waiting .current .t-steps-bar) { --fill: var(--md-ext-color-warning, var(--md-sys-color-tertiary)); }
+  }
+  :root:root :is(.t-progress > :nth-child(2), .t-steps > :nth-child(2) .t-steps-bar) { animation-delay: .27s; }
+  :root:root :is(.t-progress > :nth-child(3), .t-steps > :nth-child(3) .t-steps-bar) { animation-delay: .39s; }
+  :root:root :is(.t-progress > :nth-child(4), .t-steps > :nth-child(4) .t-steps-bar) { animation-delay: .51s; }
   .meter > span, .progress > span, .viz-hbar { transform-origin: 0 50%; animation: grow-x .9s var(--spring-smooth) .1s backwards; }
   .viz-col-mark { transform-box: fill-box; transform-origin: bottom; animation: grow-y var(--spring-bouncy-time) var(--spring-snappy) backwards; }
   .viz-ring-fill { animation: ring-fill 1.1s var(--spring-smooth) .1s backwards; }
@@ -218,13 +239,15 @@ li.motion-ghost { display: flex; list-style: none; }
 @keyframes shake { 15% { translate: -7px 0; } 35% { translate: 6px 0; } 55% { translate: -4px 0; } 75% { translate: 2px 0; } }
 @keyframes typing { 0%, 60%, 100% { translate: 0 0; opacity: .4; } 30% { translate: 0 -5px; opacity: 1; } }
 @keyframes grow-x { from { scale: 0 1; } }
+@keyframes fill-x { from { background-size: 0 100%; } }
 @keyframes grow-y { from { scale: 1 0; } }
-@keyframes ring-fill { from { stroke-dasharray: 0 158; } }
-@keyframes draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+/* Runde Linienenden zeichnen auch bei Länge 0 einen Punkt: bis zum ersten Strich unsichtbar */
+@keyframes ring-fill { from { stroke-dasharray: 0 158; opacity: 0; } 3% { opacity: 1; } }
+@keyframes draw { from { stroke-dasharray: 1 1.2; stroke-dashoffset: 1; opacity: 0; } 4% { opacity: 1; } to { stroke-dasharray: 1 1.2; stroke-dashoffset: 0; } }
 @keyframes spin-in { from { opacity: 0; rotate: -100deg; scale: .85; } }
 @keyframes win-in { from { opacity: 0; scale: .7; translate: 0 20px; } }
 @keyframes wave { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
-@keyframes sketch { from { stroke-dasharray: 0 60; } to { stroke-dasharray: 60 0; } }
+@keyframes sketch { from { stroke-dasharray: 0 60; opacity: 0; } 4% { opacity: 1; } to { stroke-dasharray: 60 60; } }
 @keyframes take-off {
   0% { opacity: 0; transform: translate(-46px, 34px) scale(.5) rotate(8deg); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
   42% { opacity: 1; transform: translate(-4px, 4px) scale(1.15) rotate(0); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }

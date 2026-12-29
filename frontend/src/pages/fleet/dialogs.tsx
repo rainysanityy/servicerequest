@@ -110,7 +110,8 @@ function ReturnDialog({ id }: { id: string }) {
   return (
     <FormDialog title="Rückgabe erfassen" submit="Zurücknehmen" onClose={close} onSubmit={async (f) => {
       await api.post(`/api/fleet/trips/${id}/return`, { km: needsKm(v) ? Number(f['km']) : null, tank: needsKm(v) ? f['tank'] : null, note: f['note'] });
-      done(`${v.plate} ist zurück`, 'Rückgabe erfasst');
+      // Geht es gleich mit dem Schaden weiter, läge die Erfolgsanimation hinter dem nächsten Fenster
+      done(`${v.plate} ist zurück`, f['damage'] === '1' ? undefined : 'Rückgabe erfasst');
       if (f['damage'] === '1') open({ kind: 'newDamage', vehicle: v.id, trip: id });
     }}>
       <p className="mt-0 mb-0">{v.plate} · {v.name} von <strong>{t.driver_name}</strong>.</p>

@@ -58,7 +58,7 @@ export default function Catalog() {
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general" onClick={() => setQ('')}>allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <Flip className="cat-groups" items=".cat-tiles > li, .cat-section > h2">
+        <Flip exit className="cat-groups" items=".cat-tiles > li, .cat-section > h2">
           {bookings.length ? (
             <Section id={BOOKINGS.id} title={BOOKINGS.name} heading={!categoryId}>
               {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={BOOKINGS_COLOR} name={a.title} desc={a.desc} />)}

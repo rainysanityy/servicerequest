@@ -155,7 +155,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
         <form className="card stack" onSubmit={onSubmit} noValidate aria-labelledby="form-title">
           {preview ? <h3 id="form-title" className="headline-l">{item.name}</h3> : (
             <div className="form-head">
-              {item.icon ? <LandingIcon className={`tile-icon ${categoryColor(item.category_id)}`}><Icon name={item.icon} size={24} /></LandingIcon> : null}
+              {item.icon ? <LandingIcon className={`tile-icon ${categoryColor(item.category_id)}`}><Icon name={item.icon} size={27} /></LandingIcon> : null}
               <h1 id="form-title" className="headline-l">{item.name}</h1>
             </div>
           )}

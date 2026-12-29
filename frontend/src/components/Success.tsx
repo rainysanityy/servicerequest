@@ -16,13 +16,13 @@ export interface Win {
   /** Kleiner, kürzer und ohne Konfetti: für Handgriffe, die am Tag oft vorkommen */
   quick?: boolean;
 }
-export const winTime = (w: Win) => (w.quick ? 1500 : w.kind ? 2900 : 2400);
+export const winTime = (w: Win) => (w.quick ? 1700 : w.kind ? 3000 : 2500);
 
 const COLORS = ['#4f46e5', '#0ea5e9', '#22c55e', '#f59e0b', '#ec4899', '#a855f7'];
 
 export function Success({ win, onDone }: { win: Win; onDone: () => void }) {
   const bits = useRef<HTMLSpanElement>(null);
-  const start = win.kind === 'sent' ? 620 : 160;
+  const start = win.kind === 'sent' ? 680 : 260; // wie --d in motion.css
   useLayoutEffect(() => {
     // Konfetti: jedes Teil fliegt hinaus, wird langsamer, sinkt und verschwindet
     [...(bits.current?.children ?? [])].forEach((el, i, all) => {
