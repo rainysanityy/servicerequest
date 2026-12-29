@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Paged, TicketListItem } from '../api/types';
 import { Icon } from '../components/Icon';
+import { Flip } from '../motion';
 import { EmptyState, ErrorBanner, ListSkeleton, Pagination, Segmented, TicketRow, useApi } from '../components/ui';
 
 type State = 'open' | 'closed' | 'all';
@@ -58,9 +59,9 @@ export default function MyTickets() {
         <button className="icon-btn" onClick={reload} aria-label="Aktualisieren" title="Aktualisieren"><Icon name="refresh" /></button>
       </div>
       <ErrorBanner error={error} />
-      {loading ? <ListSkeleton rows={5} /> : data && data.items.length > 0 ? (
+      {loading && !data ? <ListSkeleton rows={5} /> : data && data.items.length > 0 ? (
         <div className="stack">
-          <div className="list compact">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</div>
+          <Flip exit className="list compact" items=":scope > *">{data.items.map((t) => <TicketRow key={t.id} t={t} to={`/tickets/${t.id}`} />)}</Flip>
           <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(p) => update({ page: String(p) })} />
         </div>
       ) : (

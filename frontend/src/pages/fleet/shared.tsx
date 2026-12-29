@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import { Photo, prepareFiles, type FileKind, type ReadyFile } from '../../components/forms';
 import { Icon } from '../../components/Icon';
+import type { Win } from '../../components/Success';
 import { Dialog, useSnackbar } from '../../components/ui';
 import { fRange, fSpan, fWhen, ms } from '../../util/when';
 import {
@@ -17,15 +18,15 @@ export type DialogKind =
 interface Ctx {
   fleet: Fleet; reload: () => void; open: (d: DialogKind | null) => void;
   /** Aktion ohne eigenes Fenster: ausführen, neu laden, Ergebnis melden */
-  run: (fn: () => Promise<unknown>, done: string) => Promise<boolean>;
+  run: (fn: () => Promise<unknown>, done: string, win?: Win) => Promise<boolean>;
 }
 export const FleetCtx = createContext<Ctx | null>(null);
 export const useFleet = () => useContext(FleetCtx)!;
 
 export function useRun(reload: () => void) {
   const snack = useSnackbar();
-  return async (fn: () => Promise<unknown>, done: string) => {
-    try { await fn(); snack(done); return true; } catch (e) { snack(e instanceof ApiError ? e.message : 'Das hat nicht geklappt. Bitte erneut versuchen.', true); return false; } finally { reload(); }
+  return async (fn: () => Promise<unknown>, done: string, win?: Win) => {
+    try { await fn(); snack(done, win); return true; } catch (e) { snack(e instanceof ApiError ? e.message : 'Das hat nicht geklappt. Bitte erneut versuchen.', true); return false; } finally { reload(); }
   };
 }
 export async function sendFiles(owner: 'vehicle' | 'trip' | 'damage', id: string, files: ReadyFile[]): Promise<void> {

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ModuleStates, NavId } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { accountUrl, logout } from '../auth/keycloak';
+import { Leaving, PageMotion } from '../motion';
+import { startMotion } from '../motion/motion';
 import { useTheme, type ThemeMode } from '../theme/ThemeProvider';
 import { initials, ROLE_LABEL } from '../util/format';
 import { NAV } from '../util/modules';
@@ -55,15 +57,18 @@ function useNav(): { items: NavEntry[]; hidden: NavEntry[] } {
   return { items, hidden };
 }
 
+/** Der Antrag gehört zum Katalog: die Markierung bleibt dort stehen, statt beim Öffnen zu verschwinden. */
+const isHere = (i: NavEntry, path: string) => path === i.to || (!i.end && path.startsWith(`${i.to}/`)) || (i.to === '/katalog' && path.startsWith('/anfrage/'));
+
 function NavItems({ items }: { items: NavEntry[] }) {
+  const { pathname } = useLocation();
   return (
     <>
       {items.map((i) => (
-        // NavLink setzt aria-current="page" automatisch
-        <NavLink key={i.to} to={i.to} end={i.end} className="nav-item">
+        <Link key={i.to} to={i.to} className="nav-item" aria-current={isHere(i, pathname) ? 'page' : undefined}>
           <span className="indicator"><Icon name={i.icon} />{i.badge ? <span className="nav-badge" aria-label={`${i.badge} offen`}>{i.badge}</span> : null}</span>
           <span>{i.label}</span>
-        </NavLink>
+        </Link>
       ))}
     </>
   );
@@ -113,7 +118,7 @@ function ThemeToggle() {
     <button className="icon-btn" onClick={() => setMode(next)}
       aria-label={`Farbmodus: ${current.label} (aktiv: ${resolved === 'dark' ? 'dunkel' : 'hell'}). Wechseln zu ${MODES.find((m) => m.value === next)!.label}`}
       title={`Farbmodus: ${current.label}`}>
-      <Icon name={current.icon} />
+      <Icon key={mode} name={current.icon} />
     </button>
   );
 }
@@ -141,7 +146,7 @@ function UserMenu({ hidden }: { hidden: NavEntry[] }) {
         {initials(me.name)}
       </button>
       {open ? (
-        <div className="menu-pop" role="menu">
+        <Leaving className="menu-pop" role="menu" to="scale(.92)">
           <div className="stack">
             <div className="menu-head">
               <div className="title-m">{me.name}</div>
@@ -190,7 +195,7 @@ function UserMenu({ hidden }: { hidden: NavEntry[] }) {
           <button className="menu-item" role="menuitem" onClick={logout}>
             <Icon name="logout" /> Abmelden
           </button>
-        </div>
+        </Leaving>
       ) : null}
     </div>
   );
@@ -228,7 +233,9 @@ function Shell({ children }: { children: ReactNode }) {
   const { level, navHidden } = useModules();
   const assistant = level('assistant') !== 'off';
   const location = useLocation();
+  const back = useNavigationType() === 'POP';
   const mainRef = useRef<HTMLElement>(null);
+  useEffect(startMotion, []);
   useEffect(() => {
     window.scrollTo({ top: 0 });
     mainRef.current?.focus({ preventScroll: true });
@@ -260,7 +267,7 @@ function Shell({ children }: { children: ReactNode }) {
         </header>
         <main id="main" ref={mainRef} tabIndex={-1} className="content">
           <AnnouncementBanner />
-          {children}
+          <PageMotion path={location.pathname} back={back} nav={items.map((i) => i.to)}>{children}</PageMotion>
         </main>
       </div>
       <Link to="/katalog" className="fab extended fab-mobile" aria-label="Neue Anfrage erstellen">

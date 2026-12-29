@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Category } from '../api/types';
 import { Icon } from '../components/Icon';
+import { Flip } from '../motion';
 import { useAreas } from '../components/Modules';
 import { EmptyState, ErrorBanner, Skeleton, useApi } from '../components/ui';
 import { categoryColor, groupCategories } from '../util/format';
@@ -57,7 +58,7 @@ export default function Catalog() {
           <p>Nichts gefunden? Nutzen Sie die <Link to="/katalog/general" onClick={() => setQ('')}>allgemeine IT-Anfrage</Link>.</p>
         </EmptyState>
       ) : (
-        <div className="cat-groups">
+        <Flip exit className="cat-groups" items=".cat-tiles > li, .cat-section > h2">
           {bookings.length ? (
             <Section id={BOOKINGS.id} title={BOOKINGS.name} heading={!categoryId}>
               {bookings.map((a) => <Tile key={a.id} to={a.to} icon={a.icon} tone={BOOKINGS_COLOR} name={a.title} desc={a.desc} />)}
@@ -72,7 +73,7 @@ export default function Catalog() {
               )))}
             </Section>
           ))}
-        </div>
+        </Flip>
       )}
     </>
   );

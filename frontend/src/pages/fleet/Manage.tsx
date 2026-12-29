@@ -201,7 +201,7 @@ export function TripPage() {
       <Head back={{ to: '/fahrzeuge/auftraege', label: 'Fahraufträge' }} text={`${t.purpose} · ${fRange(t.starts_at, t.ends_at)}`}
         title={<><div className="row"><span className="mono muted">{t.number}</span><Chip tone={tripTone(t)} /></div><h1 className="headline-l">{t.driver_name} nach {t.dest}</h1></>}>
         {t.status === 'requested' ? <><Btn d={{ kind: 'reject', id }} icon="close" tone="outlined">Ablehnen</Btn><Btn d={{ kind: 'trip', id }} icon="edit">Anderes Fahrzeug</Btn>
-          <button type="button" className="btn filled" disabled={!!hits.length} onClick={() => void run(() => api.post(`/api/fleet/trips/${id}/approve`), `${t.number} freigegeben`)}><Icon name="check" size={20} /> Freigeben</button></> : null}
+          <button type="button" className="btn filled" disabled={!!hits.length} onClick={() => void run(() => api.post(`/api/fleet/trips/${id}/approve`), `${t.number} freigegeben`, { title: 'Freigegeben', sub: t.number, quick: true })}><Icon name="check" size={20} /> Freigeben</button></> : null}
         {t.status === 'planned' ? <><Btn d={{ kind: 'cancel', id }} icon="close" tone="outlined">Stornieren</Btn><Btn d={{ kind: 'trip', id }} icon="edit">Bearbeiten</Btn>
           <button type="button" className="btn filled" onClick={() => open({ kind: 'issue', id })}><Icon name="key" size={20} /> Fahrzeug ausgeben</button></> : null}
         {t.status === 'out' ? <><Btn d={{ kind: 'extend', id }} icon="schedule">Verlängern</Btn><Btn d={{ kind: 'return', id }} icon="check" tone="filled">Rückgabe erfassen</Btn></> : null}

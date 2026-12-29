@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { Icon } from '../components/Icon';
+import type { Win } from '../components/Success';
 import { ErrorBanner, ListSkeleton, useApi, useSnackbar } from '../components/ui';
 
 type Status = 'ok' | 'warn' | 'fail' | 'info';
@@ -22,9 +23,9 @@ export function GoLiveAdmin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const snack = useSnackbar();
-  const run = async (fn: () => Promise<unknown>, msg?: string) => {
+  const run = async (fn: () => Promise<unknown>, msg?: string, win?: Win) => {
     setBusy(true); setError(null);
-    try { await fn(); if (msg) snack(msg); g.reload(); } catch (e) { setError(e); } finally { setBusy(false); }
+    try { await fn(); if (msg) snack(msg, win); g.reload(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
   const d = g.data;
   const autoOpen = d?.checks.filter((c) => c.status === 'warn' || c.status === 'fail').length ?? 0;
@@ -55,7 +56,7 @@ export function GoLiveAdmin() {
               <span className="body-s muted">Abgeschlossen am {new Date(d.done.at).toLocaleString('de-DE')} durch {d.done.by}. <button className="btn text small" disabled={busy} onClick={() => void run(() => api.post('/api/admin/golive/complete', { done: false }))}>Wieder öffnen</button></span>
             ) : (
               <div className="row wrap">
-                <button className="btn filled" disabled={busy} onClick={() => void run(() => api.post('/api/admin/golive/complete', { done: true }), 'Go-live abgeschlossen')}>
+                <button className="btn filled" disabled={busy} onClick={() => void run(() => api.post('/api/admin/golive/complete', { done: true }), 'Go-live abgeschlossen', { title: 'Go-live abgeschlossen', sub: 'Das Portal ist startklar' })}>
                   <Icon name="check" /> Go-live abschließen{d.open ? ` (trotz ${d.open} offener Punkte)` : ''}
                 </button>
                 <span className="body-s muted">Blendet den Hinweis in der Übersicht aus. Die Liste bleibt hier abrufbar.</span>

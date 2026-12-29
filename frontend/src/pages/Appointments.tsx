@@ -116,7 +116,7 @@ function BookDialog({ start, offer, others, onClose, onDone, reload }: { start: 
   return (
     <FormDialog title="Termin buchen" submit="Buchen" onClose={onClose} onSubmit={async (f) => {
       try { await api.post('/api/appointments', { starts_at: start, topic: f['topic'], note: f['note'], ...(f['person'] ? { person: f['person'] } : {}) }); } catch (e) { reload(); throw e; }
-      snack(`Termin${f['person'] ? ` für ${f['person']}` : ''} gebucht: ${fRange(start, end)}`);
+      snack(`Termin${f['person'] ? ` für ${f['person']}` : ''} gebucht: ${fRange(start, end)}`, { title: 'Termin gebucht', sub: fRange(start, end) });
       onDone();
     }}>
       <Kv rows={[['Zeit', fRange(start, end)], ['Ort', offer.place]]} />

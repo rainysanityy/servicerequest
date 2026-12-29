@@ -61,7 +61,7 @@ function BookDialog({ v, from, to, seats, onClose }: { v: FreeVehicle; from: str
       must(Number(f['persons']) <= v.seats, `Dieses Fahrzeug hat nur ${v.seats} Sitze.`);
       const t = await api.post<{ number: string }>('/api/fleet/requests', { vehicle_id: v.id, starts_at: fromInput(from), ends_at: fromInput(to), dest: f['dest'], purpose: f['purpose'], persons: Number(f['persons']), note: f['note'] });
       navigate('/fahrzeuge/meine');
-      snack(`${t.number} angefragt`);
+      snack(`${t.number} angefragt`, { kind: 'sent', title: 'Fahrzeug angefragt', sub: `${t.number} · ${v.name}` });
     }}>
       <Photo id={pic} icon={TYPES[v.type]?.[1] ?? 'car'} className="v-photo" />
       {v.photos.length > 1 ? <div className="v-pick">{v.photos.map((p, i) => <button key={p} type="button" className="v-main" aria-label={`Bild ${i + 1} zeigen`} aria-pressed={p === pic} onClick={() => setPic(p)}><Photo id={p} icon="car" className="v-thumb" /></button>)}</div> : null}

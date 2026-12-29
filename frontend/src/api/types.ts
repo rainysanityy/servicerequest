@@ -68,6 +68,8 @@ export interface Category {
   items: CatalogItem[];
 }
 export interface CatalogItemDetail extends Omit<CatalogItem, 'keywords' | 'icon'> {
+  /** eigenes Symbol des Antrags, sonst das der Kategorie; fehlt in der Vorschau der Katalogpflege */
+  icon?: string;
   category_name: string;
   form_schema: FormSchema;
   default_priority: Priority;

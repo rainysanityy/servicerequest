@@ -88,7 +88,7 @@ export function StockIssueCard({ ticketId, requesterName, state, onIssued }: { t
       });
       setPicks(rest);
       if (rest.length) setOutcome({ booked, open: rest.length });
-      else { snack(`Ausgebucht: ${booked.join(', ')}`); setNote(''); }
+      else { snack(`Ausgebucht: ${booked.join(', ')}`, { title: booked.length === 1 ? 'Gerät ausgegeben' : `${booked.length} Geräte ausgegeben`, sub: booked.length === 1 ? booked[0] : undefined, quick: true }); setNote(''); }
       onIssued();
     } catch (e) {
       setError(e);

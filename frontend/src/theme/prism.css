@@ -74,9 +74,8 @@
   :root[data-look='prism'] .nav-rail .nav-item .indicator svg { width: 20px; height: 20px; }
   :root[data-look='prism'] .nav-rail .nav-item:hover { background: var(--prism-hover); color: var(--md-sys-color-on-surface); }
   :root[data-look='prism'] .nav-rail .nav-item:hover .indicator { background: none; }
-  :root[data-look='prism'] .nav-rail .nav-item[aria-current='page'] {
-    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 600;
-  }
+  :root[data-look='prism'] .nav-rail .nav-item[aria-current='page'] { color: var(--md-sys-color-on-primary-container); font-weight: 600; }
+  :root[data-look='prism'] .nav-rail .nav-item[aria-current='page']::before { background: var(--md-sys-color-primary-container); }
   :root[data-look='prism'] .nav-rail .nav-item[aria-current='page'] .indicator { width: auto; background: none; color: inherit; }
   :root[data-look='prism'] .nav-rail .nav-badge {
     top: 50%; right: 10px; transform: translateY(-50%); background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);
@@ -94,7 +93,8 @@
 :root[data-look='prism'] .avatar.icon-btn { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 :root[data-look='prism'] .content { padding-top: 24px; }
 :root[data-look='prism'] .nav-bar { background: color-mix(in srgb, var(--md-sys-color-surface) 94%, transparent); border-top: 1px solid var(--prism-line); box-shadow: none; backdrop-filter: blur(12px); }
-:root[data-look='prism'] .nav-bar .nav-item[aria-current='page'] .indicator { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+:root[data-look='prism'] .nav-bar .nav-item[aria-current='page'] .indicator { background: none; color: var(--md-sys-color-on-primary-container); }
+:root[data-look='prism'] .nav-bar .nav-item[aria-current='page'] .indicator::before { background: var(--md-sys-color-primary-container); }
 :root[data-look='prism'] .nav-bar .nav-badge { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 :root[data-look='prism'] .fab-mobile { background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); border-radius: 14px; box-shadow: var(--md-sys-elevation-2); }
 :root[data-look='prism'] .tabs { border-bottom-color: var(--prism-line); }
@@ -154,12 +154,14 @@
 :root[data-look='prism'] .chip.filter[aria-pressed='true'] { border-radius: 999px; background: var(--md-sys-color-on-surface); color: var(--md-sys-color-surface); }
 :root[data-look='prism'] .segmented { border-color: var(--prism-line); border-radius: 12px; background: var(--md-sys-color-surface-container-low); padding: 3px; gap: 3px; }
 :root[data-look='prism'] .segmented button { height: 34px; border-right: none; border-radius: 9px; font-weight: 500; }
-:root[data-look='prism'] .segmented button[aria-pressed='true'] { background: var(--prism-card); color: var(--md-sys-color-on-surface); box-shadow: 0 0 0 1px var(--prism-line), 0 1px 2px rgb(0 0 0 / .06); }
+:root[data-look='prism'] .segmented button[aria-pressed='true'] { background: none; color: var(--md-sys-color-on-surface); }
+:root[data-look='prism'] .segmented button[aria-pressed='true']::before { background: var(--prism-card); box-shadow: 0 0 0 1px var(--prism-line), 0 1px 3px rgb(0 0 0 / .1); }
 :root[data-look='prism'] .mood-select button[data-mood='good'] { --mood: var(--md-ext-color-success); --mood-bg: var(--md-ext-color-success-container); --mood-on: var(--md-ext-color-on-success-container); }
 :root[data-look='prism'] .mood-select button[data-mood='neutral'] { --mood: var(--md-ext-color-warning); --mood-bg: var(--md-ext-color-warning-container); --mood-on: var(--md-ext-color-on-warning-container); }
 :root[data-look='prism'] .mood-select button[data-mood='bad'] { --mood: var(--md-sys-color-error); --mood-bg: var(--md-sys-color-error-container); --mood-on: var(--md-sys-color-on-error-container); }
 :root[data-look='prism'] .mood-select button > svg { color: var(--mood); }
-:root[data-look='prism'] .mood-select button[aria-pressed='true'] { background: var(--mood-bg); color: var(--mood-on); box-shadow: 0 0 0 1.5px var(--mood); }
+:root[data-look='prism'] .mood-select button[aria-pressed='true'] { color: var(--mood-on); }
+:root[data-look='prism'] .mood-select button[aria-pressed='true']::before { background: var(--mood-bg); box-shadow: 0 0 0 1.5px var(--mood); }
 @media (max-width: 600px) { :root[data-look='prism'] .mood-select button { flex: auto; justify-content: center; padding: 0 6px; white-space: nowrap; } }
 :root[data-look='prism'] .switch:checked { background: var(--md-sys-color-primary); border-color: var(--md-sys-color-primary); }
 
@@ -225,7 +227,8 @@
 
 /* Administration */
 :root[data-look='prism'] .admin-nav { border-right-color: var(--prism-line); }
-:root[data-look='prism'] .admin-nav-item[aria-current='page'] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+:root[data-look='prism'] .admin-nav-item[aria-current='page'] { background: none; color: var(--md-sys-color-on-primary-container); }
+:root[data-look='prism'] .admin-nav-item[aria-current='page']::before { background: var(--md-sys-color-primary-container); }
 :root[data-look='prism'] .home-cats { border-radius: 18px; }
 :root[data-look='prism'] .quick-help { background: var(--md-sys-color-surface-container-low); }
 
@@ -290,8 +293,8 @@
   :root[data-look='prism'][data-blur='on'] body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--blur-wash); pointer-events: none; }
   :root[data-look='prism'][data-blur='on'] .nav-rail { background: var(--blur-side); }
   :root[data-look='prism'][data-blur='on'] :is(.card.filled, .quick-help, .segmented, table.data th) { background: color-mix(in srgb, var(--md-sys-color-surface-container-low) 50%, transparent); }
-  :root[data-look='prism'][data-blur='on'] .segmented button[aria-pressed='true'] { background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 88%, transparent); }
-  :root[data-look='prism'][data-blur='on'][data-theme='dark'] .segmented button[aria-pressed='true'] { background: rgb(255 255 255 / .12); }
+  :root[data-look='prism'][data-blur='on'] .segmented:not(.mood-select) button[aria-pressed='true']::before { background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 88%, transparent); }
+  :root[data-look='prism'][data-blur='on'][data-theme='dark'] .segmented:not(.mood-select) button[aria-pressed='true']::before { background: rgb(255 255 255 / .12); }
 
   /* Leisten: der Inhalt läuft weichgezeichnet darunter durch. Der Filter sitzt in ::before, sonst könnten die Menüs in der
      Kopfleiste nicht selbst weichzeichnen (verschachtelter backdrop-filter sieht nur die Leiste). */

@@ -39,7 +39,7 @@ export function FeedbackCard({ ticketId, status }: { ticketId: string; status: s
     setBusy(true); setError(null);
     try {
       await api.post(`/api/tickets/${ticketId}/feedback`, { rating, comment: comment.trim() });
-      snack('Danke für Ihre Bewertung!');
+      snack('Danke für Ihre Bewertung!', { kind: 'stars', stars: rating, title: 'Danke für Ihre Bewertung!' });
       st.reload();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };

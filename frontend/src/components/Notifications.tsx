@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { AppNotification, NotificationList } from '../api/types';
 import { fmtDateTime, fmtRelative } from '../util/format';
+import { Flip, Leaving } from '../motion';
 import { Icon } from './Icon';
 
 /**
@@ -211,10 +212,10 @@ export function NotificationBell() {
       <button className="icon-btn bell" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}
         aria-label={unread > 0 ? `Benachrichtigungen, ${unread} ungelesen` : 'Benachrichtigungen'} title="Benachrichtigungen">
         <Icon name="notifications" />
-        {unread > 0 ? <span className="nav-badge bell-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span> : null}
+        {unread > 0 ? <span key={unread} className="nav-badge bell-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span> : null}
       </button>
       {open ? (
-        <div className="menu-pop notif-pop" role="dialog" aria-label="Benachrichtigungen">
+        <Leaving className="menu-pop notif-pop" role="dialog" aria-label="Benachrichtigungen" to="scale(.92)">
           <div className="row between notif-head">
             <span className="title-m">Benachrichtigungen</span>
             <span className="row notif-actions">
@@ -229,7 +230,7 @@ export function NotificationBell() {
           {items.length === 0 ? (
             <p className="muted body-m notif-empty">Keine Benachrichtigungen. Hier erscheinen Rückfragen, Statuswechsel (gelöst, abgelehnt, abgeschlossen …), Freigaben, neue Nachrichten zu Ihren Tickets sowie Neuigkeiten zu Ihrer Freischaltung als Abteilungsleitung und zu Vertretungen.</p>
           ) : (
-            <ul className="notif-list">
+            <Flip as="ul" className="notif-list" items=".notif-row">
               {items.map((n) => (
                 <li key={n.id} className="notif-row">
                   <button className={`notif-item ${n.read_at ? '' : 'unread'}`} onClick={() => openItem(n)}>
@@ -248,11 +249,11 @@ export function NotificationBell() {
                   </button>
                 </li>
               ))}
-            </ul>
+            </Flip>
           )}
           <hr />
           <DesktopToggle />
-        </div>
+        </Leaving>
       ) : null}
     </div>
   );

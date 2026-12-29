@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { api } from '../api/client';
 import type { LinkCategory, LinkItem, LinkList } from '../api/types';
+import { Flip } from '../motion';
 import { Icon } from '../components/Icon';
 import { IconPicker } from '../components/IconPicker';
 import { TABLER } from '../components/tabler-icons';
@@ -317,7 +318,7 @@ export default function Links() {
           {canEdit ? <button className="btn filled" onClick={() => setEdit({ link: null, preset: null })}><Icon name="add" size={20} /> Ersten Link anlegen</button> : null}
         </EmptyState>
       ) : null}
-      <div className="link-sections">
+      <Flip className="link-sections" items=".link-tile, .link-group">
       {data ? tree(cats).map(({ cat, subs }) => {
         const own = byCat.get(cat.id) ?? [];
         const subItems = subs.map((s) => ({ s, items: byCat.get(s.id) ?? [] }));
@@ -347,7 +348,7 @@ export default function Links() {
           {grid(loose, colorProps('', ''))}
         </section>
       ) : null}
-      </div>
+      </Flip>
       {term && byCat.size === 0 ? <EmptyState icon="search" title="Keine Links gefunden" /> : null}
       {canEdit ? <>
         {/* Fenster liegen übereinander: das Kategorie-Fenster öffnet sich über dem Link-Fenster bzw. der Kategorienliste */}
