@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Anmeldeseite mit Blur, Acryl und Körnung:** Das Formular liegt als mattes Glas über Farbverlauf und zwei Farbkreisen, auch bei Registrierung und zweitem Faktor. Die Seite übernimmt die Wahl aus dem Benutzermenü des Portals (gleicher Browser); unten im Formular schaltet *Effekte ausschalten* alles ab. Die Anleitung zum zweiten Faktor ist auch im dunklen Modus gut lesbar.
 - **Acryl-Effekt und Körnung im Standard-Design**, im Benutzermenü einzeln abschaltbar. Acryl macht die durchscheinenden Flächen zu mattem Glas mit kräftigeren Farben dahinter, heller Kante und feinem Rauschen und braucht den Blur-Effekt. Die Körnung liegt dezent auf dem Hintergrund, nicht auf Karten, Menüs und Fenstern, und geht auch allein. Wer den Blur-Effekt ausgeschaltet hat, bekommt beide nur auf eigenen Wunsch.
 - **Flüssige Animationen im ganzen Portal:** Seiten, Menüs, Fenster, Listen, Markierungen und Grafiken bewegen sich mit Federkurven; beim Filtern gleiten die Zeilen an ihren Platz, das Symbol einer Katalogkachel fliegt in den Antrag, Hell und Dunkel öffnen sich kreisförmig. Ist im Betriebssystem *Bewegung reduzieren* eingestellt, sind sie aus.
 - **Erfolgsanimation** in der Bildmitte, etwa nach dem Absenden einer Anfrage, dem Lösen eines Tickets, einer Buchung, Freigabe oder Geräteausgabe. Sie hält niemanden auf: Klicks gehen hindurch, die erste Berührung blendet sie aus. Mit *Bewegung reduzieren* erscheint die bisherige Meldung.

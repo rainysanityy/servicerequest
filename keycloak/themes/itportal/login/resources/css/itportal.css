@@ -177,7 +177,7 @@ a:hover { text-decoration: underline; }
 
 /* OTP / QR-Code-Einrichtung */
 #kc-totp-secret-qr-code { border-radius: 16px; background: #fff; padding: 8px; }
-ol#kc-totp-settings li { color: var(--md-on-surface); margin-bottom: 10px; }
+ol#kc-totp-settings li, ol#kc-totp-settings li p { color: var(--md-on-surface); margin-bottom: 10px; }
 
 /* ---------------------------------------------------------------- Korrekturen Basistheme */
 .pf-c-input-group { background: transparent !important; border: 0 !important; box-shadow: none !important; }
