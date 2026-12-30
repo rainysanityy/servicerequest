@@ -121,3 +121,67 @@ html[data-look='prism'] #password-new, html[data-look='prism'] #password-confirm
 html[data-look='prism'] #username { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%207a4%204%200%201%200%208%200a4%204%200%200%200%20-8%200%22/%3E%3Cpath%20d%3D%22M6%2021v-2a4%204%200%200%201%204%20-4h4a4%204%200%200%201%204%204v2%22/%3E%3C/svg%3E") !important; }
 html[data-look='prism'] #password, html[data-look='prism'] #password-new, html[data-look='prism'] #password-confirm { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2013a2%202%200%200%201%202%20-2h10a2%202%200%200%201%202%202v6a2%202%200%200%201%20-2%202h-10a2%202%200%200%201%20-2%20-2v-6%22/%3E%3Cpath%20d%3D%22M11%2016a1%201%200%201%200%202%200a1%201%200%200%200%20-2%200%22/%3E%3Cpath%20d%3D%22M8%2011v-4a4%204%200%201%201%208%200v4%22/%3E%3C/svg%3E") !important; }
 html[data-look='prism'] #email { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238b8ba0%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%207a2%202%200%200%201%202%20-2h14a2%202%200%200%201%202%202v10a2%202%200%200%201%20-2%202h-14a2%202%200%200%201%20-2%20-2v-10%22/%3E%3Cpath%20d%3D%22M3%207l9%206l9%20-6%22/%3E%3C/svg%3E") !important; }
+
+/* ---------------- Blur, Acryl und Körnung wie im Portal (js/look.js setzt data-blur, data-acrylic, data-grain) ----------------
+   Farbverlauf und zwei weiche Farbkreise hinter dem Formular, das Formular darüber als mattes Glas. Körnung nur auf dem Hintergrund.
+   Werte und Kacheln aus frontend/src/theme/prism.css. Ohne die Attribute sieht die Seite aus wie zuvor. */
+#srp-effects { margin: 0 0 0 16px; padding: 0; border: 0; background: none; color: var(--md-on-surface-variant); font: inherit; text-decoration: underline; cursor: pointer; }
+html[data-grain='on'] body::after { content: ''; position: fixed; inset: 0; z-index: -1; background: url('../img/grain.png') 0 0 / 192px; pointer-events: none; }
+html:is([data-blur='on'], [data-grain='on']) body, html:is([data-blur='on'], [data-grain='on']) .login-pf-page { background: transparent !important; }
+@supports (backdrop-filter: blur(1px)) {
+  html[data-look='prism'][data-blur='on'] {
+    --fx-card: rgb(255 255 255 / .74); --fx-field: rgb(255 255 255 / .6); --fx-filter: blur(24px) saturate(1.7); --fx-line: rgb(20 20 60 / .1);
+    --fx-noise: none; --fx-sheen: none; --fx-edge: 0 0 transparent; --fx-orb: .45;
+    --fx-orb-1: linear-gradient(140deg, #818cf8, #a855f7); --fx-orb-2: linear-gradient(140deg, #38bdf8, #2dd4bf);
+    --fx-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(99 102 241 / .26), transparent 72%), radial-gradient(55vw 60vh at 100% 6%, rgb(168 85 247 / .17), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(56 149 255 / .18), transparent 72%), radial-gradient(45vw 50vh at 8% 100%, rgb(45 190 200 / .15), transparent 72%);
+  }
+  html[data-look='prism'][data-blur='on'][data-mode='dark'] {
+    --fx-card: rgb(26 26 36 / .72); --fx-field: rgb(12 12 18 / .45); --fx-line: rgb(255 255 255 / .12); --fx-orb: .5;
+    --fx-orb-1: linear-gradient(140deg, #4f46e5, #7e22ce); --fx-orb-2: linear-gradient(140deg, #1d4ed8, #0d9488);
+    --fx-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(79 70 229 / .34), transparent 72%), radial-gradient(55vw 60vh at 100% 6%, rgb(147 51 234 / .22), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(29 78 216 / .24), transparent 72%), radial-gradient(45vw 50vh at 8% 100%, rgb(13 148 136 / .18), transparent 72%);
+  }
+  html[data-look='prism'][data-blur='on'][data-acrylic='on'] {
+    --fx-card: rgb(255 255 255 / .64); --fx-filter: blur(40px) saturate(2); --fx-orb: .8;
+    --fx-noise: url('../img/acryl.png'); --fx-sheen: linear-gradient(150deg, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 45%);
+    --fx-edge: inset 0 1px 0 rgb(255 255 255 / .85), inset 1px 0 0 rgb(255 255 255 / .35);
+    --fx-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(99 102 241 / .42), transparent 72%), radial-gradient(55vw 60vh at 100% 6%, rgb(168 85 247 / .3), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(56 149 255 / .32), transparent 72%), radial-gradient(45vw 50vh at 8% 100%, rgb(45 190 200 / .28), transparent 72%);
+    --md-error: #c81e1e;
+  }
+  html[data-look='prism'][data-blur='on'][data-acrylic='on'][data-mode='dark'] {
+    --fx-card: rgb(26 26 38 / .62); --fx-orb: .7; --md-error: #f87171;
+    --fx-sheen: linear-gradient(150deg, rgb(255 255 255 / .07), rgb(255 255 255 / 0) 45%);
+    --fx-edge: inset 0 1px 0 rgb(255 255 255 / .16), inset 1px 0 0 rgb(255 255 255 / .06);
+    --fx-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(79 70 229 / .5), transparent 72%), radial-gradient(55vw 60vh at 100% 6%, rgb(147 51 234 / .36), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(29 78 216 / .4), transparent 72%), radial-gradient(45vw 50vh at 8% 100%, rgb(13 148 136 / .3), transparent 72%);
+  }
+  html[data-look='prism'][data-blur='on'], html[data-look='prism'][data-blur='on'] body { overflow-x: clip; }
+  html[data-look='prism'][data-blur='on'] body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--fx-wash); pointer-events: none; }
+  html[data-look='prism'][data-blur='on'] .login-pf-page { overflow: visible; }
+  html[data-look='prism'][data-blur='on'] .login-pf-page::before,
+  html[data-look='prism'][data-blur='on'] .login-pf-page::after {
+    display: block; position: absolute; border-radius: 50%; -webkit-mask: none; mask: none; opacity: var(--fx-orb);
+  }
+  html[data-look='prism'][data-blur='on'] .login-pf-page::before { inset: 108px -70px auto auto; width: 180px; height: 180px; background: var(--fx-orb-1); }
+  html[data-look='prism'][data-blur='on'] .login-pf-page::after { inset: auto auto 40px -60px; width: 200px; height: 200px; background: var(--fx-orb-2); }
+  @media (min-width: 960px) {
+    html[data-look='prism'][data-blur='on'] .login-pf-page::before { inset: calc(50% - 330px) -40px auto auto; width: 280px; height: 280px; }
+    html[data-look='prism'][data-blur='on'] .login-pf-page::after { inset: calc(50% + 70px) 370px auto auto; width: 220px; height: 220px; }
+  }
+  html[data-look='prism'][data-blur='on'] .card-pf {
+    background: var(--fx-noise) 0 0 / 128px, var(--fx-sheen), var(--fx-card) !important; border-color: var(--fx-line) !important;
+    backdrop-filter: var(--fx-filter); box-shadow: var(--fx-edge), var(--md-shadow) !important;
+  }
+  html[data-look='prism'][data-blur='on'] :is(.pf-c-form-control, .form-control, input[type=text], input[type=email], input[type=password], .btn-default, .pf-c-button.pf-m-secondary),
+  html[data-look='prism'][data-blur='on'] .pf-c-input-group .pf-c-button.pf-m-control { background-color: var(--fx-field) !important; }
+  html[data-look='prism'][data-blur='on'] #kc-info-wrapper { border-color: var(--fx-line) !important; }
+}
+@media (forced-colors: active), print {
+  html[data-look='prism'] body::before, html[data-look='prism'] .login-pf-page::before, html[data-look='prism'] body::after, html[data-look='prism'] .login-pf-page::after { display: none !important; }
+}

@@ -193,6 +193,7 @@ Zwei weitere Schalter im Kontomenü ergänzen ihn:
 Solange Sie die beiden nicht selbst umstellen, gehen sie mit dem Blur-Effekt an und aus. Für alle drei gilt:
 
 * Ihre Wahl wird in Ihrem Browser gespeichert.
+* Die Anmeldeseite übernimmt sie. Dort schalten Sie unten im Formular mit **Effekte ausschalten** alle drei auf einmal ab, das gilt dann auch im Portal.
 * Ist in Ihrem Betriebssystem *Transparenz reduzieren* eingestellt, sind die Effekte von Anfang an aus.
 
 ## Barrierefreiheit

@@ -9,6 +9,12 @@
     // Hell/Dunkel wie im Portal: fest gewählt oder Systemeinstellung
     var dark = p.mode === 'dark' || (p.mode !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light');
+    // Effekte wie im Portal (frontend/src/theme/ThemeProvider.tsx): ohne eigene Wahl an, Acryl und Körnung folgen dem Blur-Effekt
+    var blur = typeof p.blur === 'boolean' ? p.blur : !window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+    var set = function (name, on) { if (on) document.documentElement.setAttribute('data-' + name, 'on'); };
+    set('blur', blur);
+    set('acrylic', blur && p.acrylic !== false);
+    set('grain', typeof p.grain === 'boolean' ? p.grain : blur);
   } catch (e) {
     // kein Speicher: Systemeinstellung
     document.documentElement.setAttribute('data-mode', window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -30,6 +36,32 @@ document.addEventListener('DOMContentLoaded', function () {
     p.appendChild(a);
     host.appendChild(p);
   } catch (e) { /* ohne Link weiter */ }
+});
+
+/* Schalter für die Effekte: Hier gibt es noch kein Benutzermenü. Er schreibt dieselbe Einstellung wie das Portal; Acryl und Körnung
+   folgen danach wieder dem Blur-Effekt. */
+document.addEventListener('DOMContentLoaded', function () {
+  try {
+    var link = document.getElementById('srp-privacy'), root = document.documentElement;
+    if (!link || document.getElementById('srp-effects')) return;
+    var names = ['blur', 'acrylic', 'grain'];
+    var isOn = function () { return names.some(function (n) { return root.hasAttribute('data-' + n); }); };
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'srp-effects';
+    var label = function () { b.textContent = isOn() ? 'Effekte ausschalten' : 'Effekte einschalten'; };
+    b.addEventListener('click', function () {
+      var on = !isOn();
+      names.forEach(function (n) { if (on) root.setAttribute('data-' + n, 'on'); else root.removeAttribute('data-' + n); });
+      label();
+      try {
+        var p = JSON.parse(window.localStorage.getItem('srp.theme.v1') || '{}') || {};
+        p.blur = on; delete p.acrylic; delete p.grain;
+        window.localStorage.setItem('srp.theme.v1', JSON.stringify(p));
+      } catch (e) { /* kein Speicher: gilt nur für diese Seite */ }
+    });
+    label();
+    link.appendChild(b);
+  } catch (e) { /* ohne Schalter weiter */ }
 });
 
 /* Stil Standard: Markenbereich links neben dem Formular (nur Desktop sichtbar, rein dekorativ/erklärend, statischer Inhalt). */
