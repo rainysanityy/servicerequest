@@ -132,7 +132,7 @@ Die Tabellen sind nach den Bereichen des Portals geordnet. Die Spalte *Zweck* ve
 | Kategorie | Datenfelder | Quelle | Zweck |
 |---|---|---|---|
 | Links für Mitarbeitende | Titel, Adresse, Notiz, Kategorie; keine personenbezogenen Daten. Wer einen Link geändert hat, steht nur im Audit-Log | UHD / Administration | Bedienkomfort |
-| Präferenzen | Farbmodus, Blur-Effekt, gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise an oder aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
+| Präferenzen | Farbmodus, Blur-, Acryl- und Körnungseffekt, gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise an oder aus (nur im Browser, `localStorage`) | Endgerät | Bedienkomfort |
 
 **Besondere Kategorien (Art. 9 DSGVO)** werden nicht planmäßig verarbeitet. Freitextfelder enthalten den Hinweis, keine sensiblen Daten und keine Zugangsdaten einzutragen. Werden dennoch z. B. Gesundheitsangaben eingetragen (etwa zur Begründung ergonomischer Hardware), bewertet der Support, ob die Angabe erforderlich ist, und veranlasst wenn nötig die Entfernung durch die Administration.
 

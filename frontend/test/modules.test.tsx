@@ -215,6 +215,35 @@ describe('Blur-Effekt', () => {
     expect(blur()).toBeUndefined();
   });
 
+  it('Acryl und Körnung sind an, einzeln abschaltbar und bleiben nach dem Neuladen aus', async () => {
+    signIn(none);
+    mockApi({});
+    const data = document.documentElement.dataset;
+    const first = open('/gibt-es-nicht');
+    await toggle();
+    expect([data['acrylic'], data['grain']]).toEqual(['on', 'on']);
+    await userEvent.click(screen.getByRole('switch', { name: 'Acryl-Effekt' }));
+    expect([data['blur'], data['acrylic'], data['grain']]).toEqual(['on', undefined, 'on']);
+    await userEvent.click(screen.getByRole('switch', { name: 'Körnung' }));
+    first.unmount();
+    open('/gibt-es-nicht');
+    await toggle();
+    expect([data['blur'], data['acrylic'], data['grain']]).toEqual(['on', undefined, undefined]);
+  });
+
+  it('wer den Blur-Effekt früher ausgeschaltet hat, bekommt weder Acryl noch Körnung; Körnung geht auch allein', async () => {
+    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'light', blur: false }));
+    signIn(none);
+    mockApi({});
+    const data = document.documentElement.dataset;
+    open('/gibt-es-nicht');
+    await toggle();
+    expect([data['blur'], data['acrylic'], data['grain']]).toEqual([undefined, undefined, undefined]);
+    expect(screen.getByRole('switch', { name: 'Acryl-Effekt' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('switch', { name: 'Körnung' }));
+    expect([data['blur'], data['grain']]).toEqual([undefined, 'on']);
+  });
+
   it('übernimmt den Farbmodus aus dem Eintrag des entfallenen Designs Apple', async () => {
     localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'dark', look: 'apple', wanted: 'apple', v: 5 }));
     signIn(none);

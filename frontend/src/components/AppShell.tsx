@@ -123,13 +123,22 @@ function ThemeToggle() {
   );
 }
 
+function EffectSwitch({ label, on, set, disabled }: { label: string; on: boolean; set: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="row between effect-switch" title={disabled ? 'Braucht den Blur-Effekt' : undefined}>
+      <span className="body-m">{label}</span>
+      <input type="checkbox" role="switch" className="switch" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
+    </label>
+  );
+}
+
 function UserMenu({ hidden }: { hidden: NavEntry[] }) {
   const { me } = useAuth();
   const { level, named, navHidden } = useModules();
   // Freigaben haben unten im Menü ohnehin einen festen Platz
   const pages = hidden.filter((i) => i.to !== '/freigaben');
   const areas = useAreas();
-  const { mode, setMode, blur, setBlur } = useTheme();
+  const { mode, setMode, blur, setBlur, acrylic, setAcrylic, grain, setGrain } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -167,10 +176,11 @@ function UserMenu({ hidden }: { hidden: NavEntry[] }) {
                 </button>
               ))}
             </div>
-            <label className="row between blur-switch">
-              <span className="body-m">Blur-Effekt</span>
-              <input type="checkbox" role="switch" className="switch" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
-            </label>
+            <div>
+              <EffectSwitch label="Blur-Effekt" on={blur} set={setBlur} />
+              <EffectSwitch label="Acryl-Effekt" on={acrylic} set={setAcrylic} disabled={!blur} />
+              <EffectSwitch label="Körnung" on={grain} set={setGrain} />
+            </div>
           </div>
           <hr />
           {pages.map((i) => (
