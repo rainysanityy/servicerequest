@@ -107,7 +107,8 @@ Klicken Sie oben rechts auf den Kreis mit Ihren **Initialen**. Das Kontomenü ze
 | Eintrag | Zweck |
 |---|---|
 | **Darstellung** | Hell, Dunkel oder System (siehe *Heller und dunkler Modus*) |
-| **Blur-Effekt** | Schalter für die durchscheinenden Flächen (siehe *Blur-Effekt*) |
+| **Blur-Effekt** | Schalter für die durchscheinenden Flächen (siehe *Blur-Effekt, Acryl und Körnung*) |
+| **Acryl-Effekt**, **Körnung** | Schalter für mattes Glas und für ein feines Korn auf dem Hintergrund |
 | **Freigaben & Vertretung** | Für Abteilungsleitungen (siehe *Freigaben erteilen*) |
 | **Konto & Sicherheit (Keycloak)** | Passwort ändern, zweiten Faktor verwalten, aktive Sitzungen einsehen |
 | **Abmelden** | Beendet die Sitzung im Portal und bei Keycloak |
@@ -180,12 +181,19 @@ Das Portal hat einen **hellen** und einen **dunklen** Modus und kann der **Syste
 Im Modus **System** folgt das Portal Ihrem Betriebssystem, etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
-## Blur-Effekt
+## Blur-Effekt, Acryl und Körnung
 
 Karten, Seitenleiste, Kopfzeile, Menüs und Fenster sind leicht durchscheinend. Was dahinter liegt, erscheint weichgezeichnet. Stört Sie das oder reagiert das Portal auf Ihrem Rechner träge, schalten Sie den **Blur-Effekt** im Kontomenü aus. Alle Flächen sind dann einfarbig, sonst ändert sich nichts.
 
+Zwei weitere Schalter im Kontomenü ergänzen ihn:
+
+* **Acryl-Effekt:** Flächen wirken wie mattes Glas, die Farben dahinter sind kräftiger. Er braucht den Blur-Effekt und ist ohne ihn gesperrt.
+* **Körnung:** Ein feines Korn liegt über dem Hintergrund, ähnlich wie bei einem Foto auf Film. Sie funktioniert auch ohne Blur-Effekt.
+
+Solange Sie die beiden nicht selbst umstellen, gehen sie mit dem Blur-Effekt an und aus. Für alle drei gilt:
+
 * Ihre Wahl wird in Ihrem Browser gespeichert.
-* Ist in Ihrem Betriebssystem *Transparenz reduzieren* eingestellt, ist der Effekt von Anfang an aus.
+* Ist in Ihrem Betriebssystem *Transparenz reduzieren* eingestellt, sind die Effekte von Anfang an aus.
 
 ## Barrierefreiheit
 

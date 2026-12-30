@@ -269,6 +269,7 @@
     --blur-strip: rgb(248 248 252 / .97);
     --blur-side: rgb(255 255 255 / .38);
     --blur-filter: blur(24px) saturate(1.7);
+    --blur-pane-filter: blur(32px) saturate(1.8);
     --blur-wash:
       radial-gradient(60vw 65vh at 0% 0%, rgb(99 102 241 / .26), transparent 72%),
       radial-gradient(55vw 60vh at 100% 6%, rgb(168 85 247 / .17), transparent 72%),
@@ -303,7 +304,7 @@
   :root[data-look='prism'][data-blur='on'] .nav-bar { background: color-mix(in srgb, var(--md-sys-color-surface) 80%, transparent); backdrop-filter: var(--blur-filter); }
 
   /* Menüs, Fenster, Assistent */
-  :root[data-look='prism'][data-blur='on'] :is(.menu-pop, dialog.dialog, .assist-panel) { background: var(--blur-pane); backdrop-filter: blur(32px) saturate(1.8); }
+  :root[data-look='prism'][data-blur='on'] :is(.menu-pop, dialog.dialog, .assist-panel) { background: var(--blur-pane); backdrop-filter: var(--blur-pane-filter); }
   /* Zahlen über Säulen: fast deckend, sonst schwer lesbar */
   :root[data-look='prism'][data-blur='on'] .viz-tip { background: var(--blur-strip); color: var(--md-sys-color-on-surface); }
   :root[data-look='prism'][data-blur='on'] dialog.dialog::backdrop { background: rgb(15 15 40 / .22); backdrop-filter: blur(8px); }
@@ -317,4 +318,63 @@
   :root[data-look='prism'][data-blur='on'] .g-row > .g-name { background: var(--md-sys-color-surface-container-low); }
   @media (forced-colors: active) { :root[data-look='prism'][data-blur='on'] body::before { display: none; } }
   @media print { :root[data-look='prism'][data-blur='on'] body::before { display: none; } }
+}
+
+/* ---------------- Acryl und Körnung (im Benutzermenü einzeln abschaltbar: <html data-acrylic="on"> und <html data-grain="on">) ----------------
+   Acryl macht aus den durchscheinenden Flächen des Blur-Effekts mattes Glas: weniger Deckung, kräftigere Farben dahinter, helle Kante,
+   Lichtverlauf und feines Rauschen. Es setzt data-blur voraus. Die Körnung ist gröber und liegt auch auf dem Hintergrund, auch ohne Blur.
+   Beide Muster sind kleine, feste Kacheln (kein SVG-Filter, keine Bewegung) und liegen unter dem Text, der dadurch scharf bleibt. */
+:root[data-look='prism'] { --fx-sheen: none; --fx-noise: none; --fx-grain: none; }
+:root[data-look='prism'][data-grain='on'] { --fx-grain: url('./grain.png'); }
+@supports (backdrop-filter: blur(1px)) {
+  :root[data-look='prism'][data-blur='on'][data-acrylic='on'] {
+    --blur-card: rgb(255 255 255 / .6);
+    --blur-pane: rgb(250 250 255 / .6);
+    --blur-bar: rgb(248 248 253 / .52);
+    --blur-side: rgb(255 255 255 / .28);
+    --blur-filter: blur(36px) saturate(2);
+    --blur-pane-filter: blur(44px) saturate(2.1);
+    --blur-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(99 102 241 / .42), transparent 72%),
+      radial-gradient(55vw 60vh at 100% 6%, rgb(168 85 247 / .3), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(56 149 255 / .32), transparent 72%),
+      radial-gradient(45vw 50vh at 8% 100%, rgb(45 190 200 / .28), transparent 72%),
+      radial-gradient(60vw 60vh at 45% 48%, rgb(129 140 248 / .2), transparent 75%);
+    --fx-noise: url('./acryl.png');
+    --fx-sheen: linear-gradient(150deg, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 45%);
+    --fx-edge: inset 0 1px 0 rgb(255 255 255 / .85), inset 1px 0 0 rgb(255 255 255 / .35), 0 10px 30px -18px rgb(30 27 90 / .35);
+  }
+  :root[data-look='prism'][data-blur='on'][data-acrylic='on'][data-theme='dark'] {
+    --blur-card: rgb(34 34 48 / .46);
+    --blur-pane: rgb(26 26 38 / .58);
+    --blur-bar: rgb(12 12 18 / .48);
+    --blur-side: rgb(20 20 30 / .34);
+    --blur-wash:
+      radial-gradient(60vw 65vh at 0% 0%, rgb(79 70 229 / .5), transparent 72%),
+      radial-gradient(55vw 60vh at 100% 6%, rgb(147 51 234 / .36), transparent 72%),
+      radial-gradient(60vw 60vh at 78% 100%, rgb(29 78 216 / .4), transparent 72%),
+      radial-gradient(45vw 50vh at 8% 100%, rgb(13 148 136 / .3), transparent 72%),
+      radial-gradient(60vw 60vh at 45% 48%, rgb(67 56 202 / .18), transparent 75%);
+    --fx-sheen: linear-gradient(150deg, rgb(255 255 255 / .07), rgb(255 255 255 / 0) 45%);
+    --fx-edge: inset 0 1px 0 rgb(255 255 255 / .14), inset 1px 0 0 rgb(255 255 255 / .05), 0 14px 34px -18px rgb(0 0 0 / .7);
+  }
+  /* Rote Schrift etwas dunkler, sonst unter 4,5:1 auf den getönten Flächen */
+  :root[data-look='prism'][data-blur='on'][data-acrylic='on'][data-theme='light'] .main { --md-sys-color-error: #c81e1e; }
+  :root[data-look='prism'][data-blur='on'][data-acrylic='on'] .link-tile { background-color: var(--prism-card); }
+  :root[data-look='prism'][data-blur='on'][data-acrylic='on'] :is(.card, .list, .viz-stat, .table-wrap, .queue-tile):not(.todo-card, .outlined-error, .active, :hover) { box-shadow: var(--fx-edge); }
+}
+:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) :is(.card, .list, .viz-stat, .table-wrap, .queue-tile, .link-tile, .nav-rail, .nav-bar, .top-bar, .menu-pop, dialog.dialog, .dialog-head, .dialog-actions, .assist-panel),
+:root:root[data-look='prism'][data-blur='on']:is([data-grain='on'], [data-acrylic='on']) .top-bar::before {
+  background-image: var(--fx-grain), var(--fx-noise), var(--fx-sheen); background-size: 192px, 128px, auto;
+}
+/* Durch die Flächen ohne Weichzeichner scheint die Körnung des Hintergrunds schon durch; mit eigener wäre kleiner Text dort unruhig */
+:root:root[data-look='prism'][data-blur='on'] :is(.card, .list, .viz-stat, .table-wrap, .queue-tile) { --fx-grain: none; }
+:root:root[data-look='prism'][data-blur='on'][data-acrylic='on'] .link-tile { --fx-grain: none; }
+:root:root:root[data-look='prism'][data-blur='on'] :is(.nav-rail, .top-bar) { background-image: none; }
+/* Liegt eine Fläche auf einer anderen, trägt nur die äußere das Muster, sonst würde es dort doppelt so stark */
+:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) :is(.card, .list, dialog.dialog) :is(.card, .list, .viz-stat, .table-wrap, .queue-tile) { background-image: none; }
+:root[data-look='prism'][data-grain='on'] body::after { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--fx-grain) 0 0 / 192px; pointer-events: none; }
+@media (forced-colors: active), print {
+  :root:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) { --fx-sheen: none; --fx-noise: none; --fx-grain: none; }
+  :root[data-look='prism'][data-grain='on'] body::after { display: none; }
 }
