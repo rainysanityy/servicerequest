@@ -322,7 +322,7 @@
 
 /* ---------------- Acryl und Körnung (im Benutzermenü einzeln abschaltbar: <html data-acrylic="on"> und <html data-grain="on">) ----------------
    Acryl macht aus den durchscheinenden Flächen des Blur-Effekts mattes Glas: weniger Deckung, kräftigere Farben dahinter, helle Kante,
-   Lichtverlauf und feines Rauschen. Es setzt data-blur voraus. Die Körnung ist gröber und liegt auch auf dem Hintergrund, auch ohne Blur.
+   Lichtverlauf und feines Rauschen. Es setzt data-blur voraus. Die Körnung liegt auf dem Hintergrund, auch ohne Blur.
    Beide Muster sind kleine, feste Kacheln (kein SVG-Filter, keine Bewegung) und liegen unter dem Text, der dadurch scharf bleibt. */
 :root[data-look='prism'] { --fx-sheen: none; --fx-noise: none; --fx-grain: none; }
 :root[data-look='prism'][data-grain='on'] { --fx-grain: url('./grain.png'); }
@@ -363,16 +363,11 @@
   :root[data-look='prism'][data-blur='on'][data-acrylic='on'] .link-tile { background-color: var(--prism-card); }
   :root[data-look='prism'][data-blur='on'][data-acrylic='on'] :is(.card, .list, .viz-stat, .table-wrap, .queue-tile):not(.todo-card, .outlined-error, .active, :hover) { box-shadow: var(--fx-edge); }
 }
-:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) :is(.card, .list, .viz-stat, .table-wrap, .queue-tile, .link-tile, .nav-rail, .nav-bar, .top-bar, .menu-pop, dialog.dialog, .dialog-head, .dialog-actions, .assist-panel),
-:root:root[data-look='prism'][data-blur='on']:is([data-grain='on'], [data-acrylic='on']) .top-bar::before {
-  background-image: var(--fx-grain), var(--fx-noise), var(--fx-sheen); background-size: 192px, 128px, auto;
-}
-/* Durch die Flächen ohne Weichzeichner scheint die Körnung des Hintergrunds schon durch; mit eigener wäre kleiner Text dort unruhig */
-:root:root[data-look='prism'][data-blur='on'] :is(.card, .list, .viz-stat, .table-wrap, .queue-tile) { --fx-grain: none; }
-:root:root[data-look='prism'][data-blur='on'][data-acrylic='on'] .link-tile { --fx-grain: none; }
-:root:root:root[data-look='prism'][data-blur='on'] :is(.nav-rail, .top-bar) { background-image: none; }
+:root:root[data-look='prism'][data-blur='on'][data-acrylic='on'] :is(.card, .list, .viz-stat, .table-wrap, .queue-tile, .link-tile, .nav-bar, .menu-pop, dialog.dialog, .dialog-head, .dialog-actions, .assist-panel),
+:root:root[data-look='prism'][data-blur='on'][data-acrylic='on'] .top-bar::before { background-image: var(--fx-noise), var(--fx-sheen); background-size: 128px, auto; }
 /* Liegt eine Fläche auf einer anderen, trägt nur die äußere das Muster, sonst würde es dort doppelt so stark */
-:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) :is(.card, .list, dialog.dialog) :is(.card, .list, .viz-stat, .table-wrap, .queue-tile) { background-image: none; }
+:root:root[data-look='prism'][data-blur='on'][data-acrylic='on'] :is(.card, .list, dialog.dialog) :is(.card, .list, .viz-stat, .table-wrap, .queue-tile) { background-image: none; }
+/* Die Körnung liegt nur auf dem Hintergrund, nie auf Karten, Menüs und Fenstern: dort stört sie beim Lesen */
 :root[data-look='prism'][data-grain='on'] body::after { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--fx-grain) 0 0 / 192px; pointer-events: none; }
 @media (forced-colors: active), print {
   :root:root:root[data-look='prism']:is([data-grain='on'], [data-acrylic='on']) { --fx-sheen: none; --fx-noise: none; --fx-grain: none; }
