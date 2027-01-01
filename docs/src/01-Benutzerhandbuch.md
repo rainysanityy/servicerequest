@@ -1,8 +1,8 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.16"
-date: "Dezember 2026"
+version: "1.17"
+date: "Januar 2027"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
 ---
@@ -106,7 +106,7 @@ Klicken Sie oben rechts auf den Kreis mit Ihren **Initialen**. Das Kontomenü ze
 
 | Eintrag | Zweck |
 |---|---|
-| **Darstellung** | Hell, Dunkel oder System (siehe *Heller und dunkler Modus*) |
+| **Darstellung** | Automatisch, Hell oder Dunkel (siehe *Heller und dunkler Modus*) |
 | **Blur-Effekt** | Schalter für die durchscheinenden Flächen (siehe *Blur-Effekt, Acryl und Körnung*) |
 | **Acryl-Effekt**, **Körnung** | Schalter für mattes Glas und für ein feines Korn auf dem Hintergrund |
 | **Freigaben & Vertretung** | Für Abteilungsleitungen (siehe *Freigaben erteilen*) |
@@ -171,14 +171,14 @@ Gelesene Benachrichtigungen löscht das Portal nach 30 Tagen, alle übrigen nach
 
 ## Heller und dunkler Modus
 
-Das Portal hat einen **hellen** und einen **dunklen** Modus und kann der **Systemeinstellung** Ihres Rechners folgen.
+Das Portal hat einen **hellen** und einen **dunklen** Modus. Ohne Ihr Zutun steht es auf **Automatisch** und folgt Ihrem Betriebssystem, auch wenn dieses wechselt, während das Portal offen ist.
 
-* **Schnellumschalter:** Das Sonnen- bzw. Mond-Symbol in der Kopfzeile wechselt mit jedem Klick zwischen *Hell → Dunkel → System*.
+* **Schnellumschalter:** Ein Klick auf das Symbol in der Kopfzeile wechselt zum jeweils anderen Modus, der nächste Klick zurück zu *Automatisch*.
 * **Im Kontomenü** wählen Sie den Modus unter *Darstellung* direkt.
 * Die Auswahl wird in Ihrem Browser gespeichert. Die Anmeldeseite übernimmt sie.
 
 ::: tip
-Im Modus **System** folgt das Portal Ihrem Betriebssystem, etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
+Mit *Hell* oder *Dunkel* bleibt das Portal bei Ihrer Wahl, egal was das Betriebssystem einstellt. Mit **Automatisch** geht es wieder mit, etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
 :::
 
 ## Blur-Effekt, Acryl und Körnung
@@ -500,6 +500,8 @@ Fahrzeuge, Räume und Termine buchen Sie direkt im Kalender, ohne Ticket. Die dr
 
 Wie viele offene Buchungen Sie gleichzeitig haben dürfen, legt die Administration fest. Die Vorgabe sind drei Fahrzeugbuchungen, drei Raumbuchungen und zwei Termine. Ist die Höchstzahl erreicht, weist das Portal beim Buchen darauf hin; schließen oder stornieren Sie dann zuerst eine Buchung.
 
+**In den Kalender übernehmen:** Öffnen Sie eine kommende Buchung unter *Meine Buchungen* bzw. *Meine Termine* und klicken Sie auf **In den Kalender**. Sie erhalten eine Kalenderdatei, die Outlook mit einem Doppelklick öffnet. Ändern oder stornieren Sie später, ändert sich der Eintrag im Kalender nicht von selbst.
+
 ## Fahrzeugbuchung
 
 1. Unter **Buchen** wählen Sie Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
@@ -585,6 +587,9 @@ Beantragen Sie unter *Freigaben* die Freischaltung als Abteilungsleitung. Sobald
 
 **Das Portal zeigt „Portal vorübergehend gesperrt“.**
 Die IT hat den Zugang für eine Wartung oder für einen Pilotbetrieb mit ausgewählten Personen gesperrt. Der Hinweistext nennt den Grund und meist das voraussichtliche Ende. Dringendes bitte telefonisch an den Service Desk.
+
+**Was passiert, wenn ich einen halb ausgefüllten Antrag verlasse?**
+Das Portal fragt nach, bevor Ihre Eingaben verloren gehen. Mit **Weiter ausfüllen** bleiben Sie im Antrag. Einen Entwurf speichert das Portal nicht.
 
 **Ich habe mich vertippt. Kann ich das Ticket ändern?**
 Formularangaben können nach dem Absenden nicht geändert werden. Schreiben Sie Korrekturen als Nachricht im Ticket.

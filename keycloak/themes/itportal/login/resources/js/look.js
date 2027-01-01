@@ -4,21 +4,22 @@
 (function () {
   // Nur noch Stil Standard (intern „prism“); die früheren Stile „Material 3“, „Nothing“ und „Omarchy“ sind entfallen.
   document.documentElement.setAttribute('data-look', 'prism');
+  var setMode = function (dark) { document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light'); };
+  var system = window.matchMedia('(prefers-color-scheme: dark)'), fixed = false;
+  setMode(system.matches);
   try {
     var p = JSON.parse(window.localStorage.getItem('srp.theme.v1') || '{}') || {};
-    // Hell/Dunkel wie im Portal: fest gewählt oder Systemeinstellung
-    var dark = p.mode === 'dark' || (p.mode !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light');
+    // Hell/Dunkel wie im Portal: fest gewählt oder wie das Betriebssystem
+    if (p.theme === 'light' || p.theme === 'dark') { fixed = true; setMode(p.theme === 'dark'); }
     // Effekte wie im Portal (frontend/src/theme/ThemeProvider.tsx): ohne eigene Wahl an, Acryl und Körnung folgen dem Blur-Effekt
     var blur = typeof p.blur === 'boolean' ? p.blur : !window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
     var set = function (name, on) { if (on) document.documentElement.setAttribute('data-' + name, 'on'); };
     set('blur', blur);
     set('acrylic', blur && p.acrylic !== false);
     set('grain', typeof p.grain === 'boolean' ? p.grain : blur);
-  } catch (e) {
-    // kein Speicher: Systemeinstellung
-    document.documentElement.setAttribute('data-mode', window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  }
+  } catch (e) { /* kein Speicher: es bleibt beim Betriebssystem */ }
+  // Wechselt das Betriebssystem bei offener Seite, geht sie mit
+  if (!fixed && system.addEventListener) system.addEventListener('change', function (e) { setMode(e.matches); });
 })();
 
 /* Link zur Datenschutzerklärung unter dem Anmeldeformular (Text liefert das Portal öffentlich als /api/public/privacy.txt). */
