@@ -85,8 +85,8 @@ case "${1:-}" in
   "") ;;
   *) echo "Unbekannte Option: $1 (--nur-zeitserver, --nur-logserver, --nur-hardened-malloc oder --nur-sicherheit)"; exit 2 ;;
 esac
-# Zentraler Log-Server: leer = gemerkten Wert aus /etc/srp/hardening.env nehmen
-LOG_SERVER="${LOG_SERVER:-$(awk -F= '$1=="LOG_SERVER"{v=$2} END{print v}' /etc/srp/hardening.env 2>/dev/null)}"
+# Zentraler Log-Server: leer = gemerkten Wert aus /etc/srp/hardening.env nehmen (fehlt beim ersten Lauf)
+LOG_SERVER="${LOG_SERVER:-$(awk -F= '$1=="LOG_SERVER"{v=$2} END{print v}' /etc/srp/hardening.env 2>/dev/null || true)}"
 if [[ -n "$LOG_SERVER" && ( ! "$LOG_SERVER" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ || "$LOG_SERVER" =~ (deine|firma\.|example|beispiel) ) ]]; then
   echo "WARNUNG: LOG_SERVER '${LOG_SERVER}' ist kein gültiger Log-Server (host oder host:port) – wird ignoriert"; LOG_SERVER=""
 fi
@@ -336,7 +336,13 @@ fi
 if [[ -f /usr/share/crypto-policies/policies/BSI.pol ]]; then
   update-crypto-policies --set "BSI${SUB}" && ok "Crypto-Policy BSI${SUB} aktiv"
 else
-  update-crypto-policies --set "DEFAULT:NO-SHA1${SUB}" && ok "Crypto-Policy DEFAULT:NO-SHA1${SUB} aktiv (BSI-Policy nicht verfügbar)"
+  # Ab AlmaLinux/RHEL 10 gibt es die Unterrichtlinie NO-SHA1 nicht mehr: DEFAULT lässt dort schon keine SHA-1-Signaturen zu.
+  POL="DEFAULT"
+  for d in /usr/share/crypto-policies /etc/crypto-policies; do
+    if [[ -f "$d/policies/modules/NO-SHA1.pmod" ]]; then POL="DEFAULT:NO-SHA1"; fi
+  done
+  if update-crypto-policies --set "${POL}${SUB}"; then ok "Crypto-Policy ${POL}${SUB} aktiv (BSI-Policy nicht verfügbar)"
+  else warn "Crypto-Policy ${POL}${SUB} ließ sich nicht setzen – aktiv bleibt $(update-crypto-policies --show 2>/dev/null || echo unbekannt)"; fi
 fi
 
 # -----------------------------------------------------------------------------
