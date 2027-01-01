@@ -191,7 +191,7 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
 | `backend` | Node.js 22, Fastify 5, Zod, distroless | REST-API, JWT-Prüfung via JWKS, RBAC je Endpunkt, Audit-Log |
 | `migrate` | wie Backend (einmaliger Job) | Schema-Migrationen mit Prüfsummen als separate DB-Rolle |
 | `db` | PostgreSQL 17 | Portal-Daten, getrennte Rollen `portal_migrator` / `portal_app` |
-| `keycloak` + `keycloak-db` | Keycloak 26, PostgreSQL 17 | Identity Provider, Realm `itportal` |
+| `keycloak` + `keycloak-db` | Keycloak 26, PostgreSQL 17 | Identity Provider, Realm `itportal`. Entfällt mit zentralem Keycloak (`KEYCLOAK_ORIGIN`, Zusatzdatei `docker-compose.keycloak-zentral.yml`): dann meldet das Portal über den Keycloak-Cluster an, den auch Werkbank und vCenter-Bastion nutzen |
 | `grafana` | Grafana OSS 13 | Dashboards unter `/grafana/`, Anmeldung über Keycloak nur für UHD/Admin, liest nur anonymisierte Sichten (Rolle `portal_grafana`) |
 
 Alle Container laufen **non-root**, mit **read-only Root-Dateisystem**, `cap_drop: ALL`, `no-new-privileges`, Ressourcenlimits und Healthchecks. Nur der Proxy hängt an einem Netz mit Außenverbindung; alle anderen Netze sind `internal`.
@@ -232,7 +232,7 @@ sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/sr
 sudo srp-ctl ./scripts/prod-setup.sh
 ```
 
-`prod-setup.sh` fragt Hostname, E-Mail-Domains, Erreichbarkeit der Keycloak-Admin-Konsole (`all` oder ein Admin-Netz), Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab
+`prod-setup.sh` fragt Hostname, E-Mail-Domains, die Adresse des zentralen Keycloak (`-` = eigener Keycloak im Portal), Erreichbarkeit der Keycloak-Admin-Konsole (`all` oder ein Admin-Netz), Backup-Schlüssel, Zertifikat und das erste Admin-Konto ab
 (alles auch per Umgebungsvariablen mit `NONINTERACTIVE=1`), entfernt Demo-Inhalte, prüft die Konfiguration mit
 `prod-preflight.sh`, startet die Dienste, richtet die **Zwei-Faktor-Pflicht für UHD, Portal-Admins und Keycloak-Admins** ein und führt den Smoke-Test aus.
 

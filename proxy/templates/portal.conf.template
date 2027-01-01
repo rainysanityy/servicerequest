@@ -1,5 +1,6 @@
 # Wird beim Containerstart per envsubst nach /etc/nginx/conf.d/portal.conf gerendert.
-# Variablen: ${PORTAL_HOSTNAME}, ${ADMIN_ALLOW_CIDR}, ${ADMIN_ALLOW_CIDR_EXTRA}
+# Variablen: ${PORTAL_HOSTNAME}, ${ADMIN_ALLOW_CIDR}, ${ADMIN_ALLOW_CIDR_EXTRA} sowie ${KEYCLOAK_MODE} und ${KEYCLOAK_CSP}
+# (beide aus KEYCLOAK_ORIGIN berechnet, entrypoint/12-keycloak.envsh)
 
 # Container-DNS laufend neu auflösen ("resolve"): Container bekommen nach einem Neustart
 # (Server-Reboot, Absturz, Update) oft eine neue IP. Ohne resolve hielte nginx die alte
@@ -8,7 +9,8 @@
 # entrypoint/15-resolver.sh aus /etc/resolv.conf nach conf.d/00-resolver.conf.
 upstream srp_frontend { zone srp_frontend 64k; server frontend:8080 resolve; keepalive 16; }
 upstream srp_backend { zone srp_backend 64k; server backend:3000 resolve;  keepalive 32; }
-upstream srp_keycloak { zone srp_keycloak 64k; server keycloak:8080 resolve; keepalive 16; }
+# Eigener Keycloak im Portal (Upstream) oder zentraler Keycloak (leer) – siehe entrypoint/12-keycloak.envsh
+include /etc/nginx/conf.d/keycloak-${KEYCLOAK_MODE}-upstream.inc;
 
 # ---- HTTP: nur Redirect auf HTTPS + Healthcheck ------------------------------
 server {
@@ -102,48 +104,10 @@ server {
     proxy_pass http://srp_backend;
   }
 
-  # ---------------- Keycloak: Admin-Konsole & Master-Realm nur intern ---------
-  location ^~ /auth/admin/ {
-    allow ${ADMIN_ALLOW_CIDR};
-    allow ${ADMIN_ALLOW_CIDR_EXTRA};
-    deny all;
-    include /etc/nginx/snippets/security-headers-idp.conf;
-    proxy_buffer_size 128k;
-    proxy_buffers 4 256k;
-    proxy_pass http://srp_keycloak;
-  }
-  location ^~ /auth/realms/master/ {
-    allow ${ADMIN_ALLOW_CIDR};
-    allow ${ADMIN_ALLOW_CIDR_EXTRA};
-    deny all;
-    include /etc/nginx/snippets/security-headers-idp.conf;
-    proxy_buffer_size 128k;
-    proxy_buffers 4 256k;
-    proxy_pass http://srp_keycloak;
-  }
-  # Anmelde- und Registrierungsformulare: strenges Rate Limit (Brute-Force-Schutz zusätzlich zu Keycloak).
-  # Token-Erneuerung und stille Anmeldung laufen im Hintergrund und bleiben beim allgemeinen Limit.
-  location ~ ^/auth/realms/[^/]+/login-actions/ {
-    include /etc/nginx/snippets/security-headers-idp.conf;
-    limit_req zone=login burst=20 nodelay;
-    proxy_buffer_size 128k;
-    proxy_buffers 4 256k;
-    proxy_pass http://srp_keycloak;
-  }
-  # ohne ^~, sonst prüft nginx die Regel für login-actions darüber nie
-  location /auth/realms/ {
-    include /etc/nginx/snippets/security-headers-idp.conf;
-    limit_req zone=web burst=100 nodelay;
-    proxy_buffer_size 128k;
-    proxy_buffers 4 256k;
-    proxy_pass http://srp_keycloak;
-  }
-  location ^~ /auth/resources/ {
-    include /etc/nginx/snippets/security-headers-idp.conf;
-    proxy_pass http://srp_keycloak;
-  }
-  # Alles andere unter /auth (z. B. /auth/metrics, /auth/health) ist gesperrt
-  location ^~ /auth/ { return 404; }
+  # ---------------- Keycloak ---------------------------------------------------
+  # eigener Keycloak: Weiterleitung an den Container, Admin-Konsole nur aus ADMIN_ALLOW_CIDR
+  # zentraler Keycloak (KEYCLOAK_ORIGIN gesetzt): /auth/… wird dorthin umgeleitet
+  include /etc/nginx/conf.d/keycloak-${KEYCLOAK_MODE}-locations.inc;
 
   # ---------------- Grafana (Kennzahlen, Anmeldung über Keycloak) -------------
   # Upstream per Variable + Container-DNS: der Proxy startet auch, wenn Grafana (noch) nicht läuft,
@@ -166,7 +130,7 @@ server {
   # ---------------- SPA ----------------------------------------------------
   location / {
     include /etc/nginx/snippets/security-headers.conf;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'${KEYCLOAK_CSP}; frame-src 'self'${KEYCLOAK_CSP}; frame-ancestors 'none'; form-action 'self'${KEYCLOAK_CSP}; base-uri 'none'; object-src 'none'; upgrade-insecure-requests" always;
     limit_req zone=web burst=200 nodelay;
     limit_except GET HEAD { deny all; }
     proxy_pass http://srp_frontend;

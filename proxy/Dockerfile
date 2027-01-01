@@ -25,6 +25,8 @@ ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
 # Zertifikatsauswahl + Austausch im Betrieb (läuft nach dem Rendern der Templates)
 # DNS der Container-Netze (Podman/Docker) für den nginx-Resolver
 COPY --chmod=0755 entrypoint/15-resolver.sh /docker-entrypoint.d/15-resolver.sh
+# eigener oder zentraler Keycloak (KEYCLOAK_ORIGIN) – setzt Variablen für die Templates
+COPY --chmod=0755 entrypoint/12-keycloak.envsh /docker-entrypoint.d/12-keycloak.envsh
 COPY --chmod=0755 entrypoint/35-tls.sh /docker-entrypoint.d/35-tls.sh
 # hardened_malloc für alle Prozesse im Container (Prüfung: verify.sh → „hardened_malloc: Container“)
 # (fehlt die Bibliothek, weil die Paketquelle nicht erreichbar war, ignoriert der Lader LD_PRELOAD)

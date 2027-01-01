@@ -1,0 +1,23 @@
+#!/bin/sh
+# Wird vom nginx-Entrypoint eingelesen (.envsh), bevor die Templates gerendert werden.
+# KEYCLOAK_ORIGIN leer  = eigener Keycloak im Portal (Dienst keycloak), /auth wird dorthin durchgereicht.
+# KEYCLOAK_ORIGIN=https://login.firma.de = zentraler Keycloak: /auth wird umgeleitet, die Oberfläche darf
+# ihn ansprechen (CSP). Der Wert landet in der nginx-Konfiguration und wird deshalb streng geprüft.
+KEYCLOAK_ORIGIN="${KEYCLOAK_ORIGIN:-}"
+if [ -z "$KEYCLOAK_ORIGIN" ]; then
+  KEYCLOAK_MODE=intern
+  KEYCLOAK_CSP=""
+else
+  case "$KEYCLOAK_ORIGIN" in
+    https://*) ;;
+    *) echo "keycloak: KEYCLOAK_ORIGIN muss mit https:// beginnen" >&2; exit 1 ;;
+  esac
+  rest="${KEYCLOAK_ORIGIN#https://}"
+  case "$rest" in
+    ""|*[!A-Za-z0-9.:-]*) echo "keycloak: KEYCLOAK_ORIGIN darf nur https://name[:port] sein (ohne Pfad)" >&2; exit 1 ;;
+  esac
+  KEYCLOAK_MODE=zentral
+  KEYCLOAK_CSP=" ${KEYCLOAK_ORIGIN}"
+fi
+export KEYCLOAK_ORIGIN KEYCLOAK_MODE KEYCLOAK_CSP
+echo "keycloak: ${KEYCLOAK_MODE}${KEYCLOAK_ORIGIN:+ (${KEYCLOAK_ORIGIN})}"

@@ -67,15 +67,18 @@ echo "  Images bauen (5–15 Minuten, Ausgabe: /var/log/srp-umzug-build.log) …
 qc build --pull > /var/log/srp-umzug-build.log 2>&1 || { tail -n 30 /var/log/srp-umzug-build.log; die "Build fehlgeschlagen"; }
 ok "Images gebaut"
 
-qc up db keycloak-db
+# Export eines Portals mit zentralem Keycloak: keine eigene Keycloak-Datenbank
+if [[ -f "${tmp}/keycloak.dump" ]]; then qc up db keycloak-db; else qc up db; fi
 qc wait 300 || die "Datenbanken nicht bereit (sudo srp-ctl status)"
 set -a; # shellcheck disable=SC1091
 source "${APP_DIR}/.env"; set +a
 # leere Datenbanken (nur Rollen aus db/init) mit dem Export füllen
 qc exec db pg_restore -U postgres -d "${PORTAL_DB_NAME:-portal}" --clean --if-exists \
   --single-transaction < "${tmp}/portal.dump" || die "Import der Portal-Datenbank fehlgeschlagen"
-qc exec keycloak-db pg_restore -U keycloak -d keycloak --clean --if-exists --single-transaction \
-  < "${tmp}/keycloak.dump" || die "Import der Keycloak-Datenbank fehlgeschlagen"
+if [[ -f "${tmp}/keycloak.dump" ]]; then
+  qc exec keycloak-db pg_restore -U keycloak -d keycloak --clean --if-exists --single-transaction \
+    < "${tmp}/keycloak.dump" || die "Import der Keycloak-Datenbank fehlgeschlagen"
+fi
 ok "Datenbanken eingespielt"
 
 if [[ -f "${tmp}/tls.tar" ]]; then

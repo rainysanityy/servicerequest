@@ -1,0 +1,61 @@
+# =============================================================================
+# Zusatz für die Anmeldung über den zentralen Keycloak-Cluster (Repo keycloak) statt über einen
+# eigenen Keycloak im Portal. Wird über COMPOSE_FILE in .env eingebunden (scripts/prod-setup.sh
+# macht das, sobald KEYCLOAK_ORIGIN gesetzt ist):
+#   KEYCLOAK_ORIGIN=https://login.firma.de
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.keycloak-zentral.yml
+#
+# Was sich ändert:
+#   - Die Dienste keycloak und keycloak-db laufen nicht mehr (Profil eigener-keycloak, nie aktiv).
+#   - Backend und Grafana prüfen Tokens gegen den zentralen Keycloak und sprechen dessen Admin-API an.
+#     Dafür bekommen beide ein eigenes ausgehendes Netz (sonst hängen sie nur an internen Netzen).
+#     Ports veröffentlichen sie weiterhin nicht.
+#   - Vertrauen: nur die CAs aus secrets/keycloak-zentral/ca.pem (legt prod-setup.sh an).
+#   - Der Proxy leitet /auth/… auf den zentralen Keycloak um und erlaubt ihn in der CSP der Oberfläche.
+# =============================================================================
+services:
+  proxy:
+    environment:
+      KEYCLOAK_ORIGIN: ${KEYCLOAK_ORIGIN:?KEYCLOAK_ORIGIN fehlt in .env}
+    depends_on: !override
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  backend:
+    environment:
+      OIDC_ISSUER: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}
+      OIDC_JWKS_URL: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/certs
+      KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_ORIGIN}/auth
+      NODE_EXTRA_CA_CERTS: /run/keycloak-zentral/ca.pem
+    volumes:
+      - ./secrets/keycloak-zentral:/run/keycloak-zentral:ro,Z
+    networks:
+      - app
+      - data
+      - keycloak-egress
+
+  grafana:
+    environment:
+      GF_AUTH_SIGNOUT_REDIRECT_URL: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2F${PORTAL_HOSTNAME}%2F
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/auth
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: ${KEYCLOAK_ORIGIN}/auth/realms/${KEYCLOAK_REALM:-itportal}/protocol/openid-connect/userinfo
+      GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /run/keycloak-zentral/ca.pem
+    volumes:
+      - ./secrets/keycloak-zentral-grafana:/run/keycloak-zentral:ro,Z
+    networks:
+      - app
+      - data
+      - keycloak-egress
+
+  keycloak:
+    profiles: ["eigener-keycloak"]
+
+  keycloak-db:
+    profiles: ["eigener-keycloak"]
+
+networks:
+  keycloak-egress:
+    driver: bridge
