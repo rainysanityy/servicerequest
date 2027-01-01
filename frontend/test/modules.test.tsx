@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { ModulesProvider } from '../src/components/Modules';
 import { ModulesAdmin } from '../src/pages/AdminModules';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import themeScript from '../public/theme.js?raw';
+import palette from '../src/theme/prism-palette.json';
 import type { AreaId, ModuleId, ModuleLevel, ModuleStates, NavId, Role } from '../src/api/types';
 import { mockApi, renderRoute } from './helpers';
 import { auth, testUser } from './mocks';
@@ -232,7 +234,7 @@ describe('Blur-Effekt', () => {
   });
 
   it('wer den Blur-Effekt früher ausgeschaltet hat, bekommt weder Acryl noch Körnung; Körnung geht auch allein', async () => {
-    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'light', blur: false }));
+    localStorage.setItem('srp.theme.v1', JSON.stringify({ theme: 'light', blur: false }));
     signIn(none);
     mockApi({});
     const data = document.documentElement.dataset;
@@ -244,12 +246,52 @@ describe('Blur-Effekt', () => {
     expect([data['blur'], data['grain']]).toEqual([undefined, 'on']);
   });
 
-  it('übernimmt den Farbmodus aus dem Eintrag des entfallenen Designs Apple', async () => {
-    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'dark', look: 'apple', wanted: 'apple', v: 5 }));
+  /** Betriebssystem mit umschaltbarem Farbmodus */
+  function osScheme(dark: boolean) {
+    const mq = Object.assign(new EventTarget(), { matches: dark });
+    vi.stubGlobal('matchMedia', (q: string) => (q.includes('prefers-color-scheme') ? mq : Object.assign(new EventTarget(), { matches: false })));
+    return (d: boolean) => act(() => { mq.matches = d; mq.dispatchEvent(Object.assign(new Event('change'), { matches: d })); });
+  }
+  const theme = () => document.documentElement.dataset['theme'];
+
+  it('Hell/Dunkel folgt dem Betriebssystem, auch bei offener Seite; der Knopf wechselt und führt zurück zu „Automatisch“', async () => {
+    localStorage.clear();
+    const setOs = osScheme(true);
     signIn(none);
     mockApi({});
     open('/gibt-es-nicht');
+    await userEvent.click(await screen.findByRole('button', { name: /^Farbmodus: Automatisch \(aktiv: dunkel\)\. Wechseln zu Hell$/ }));
+    expect(theme()).toBe('light');
+    setOs(false); setOs(true);
+    expect(theme()).toBe('light');
+    await userEvent.click(screen.getByRole('button', { name: /^Farbmodus: Hell .*Wechseln zu Automatisch$/ }));
+    expect(theme()).toBe('dark');
+    setOs(false);
+    expect(theme()).toBe('light');
+  });
+
+  it('alte Einträge mit „mode“ beginnen wieder mit „Automatisch“, eine neue feste Wahl bleibt', async () => {
+    localStorage.setItem('srp.theme.v1', JSON.stringify({ mode: 'light', look: 'apple', blur: false, v: 5 }));
+    osScheme(true);
+    signIn(none);
+    mockApi({});
+    const first = open('/gibt-es-nicht');
     await waitFor(() => expect(document.documentElement.dataset).toMatchObject({ theme: 'dark', look: 'prism' }));
-    expect(document.documentElement.dataset['design']).toBeUndefined();
+    expect(document.documentElement.dataset['blur']).toBeUndefined();
+    first.unmount();
+    localStorage.setItem('srp.theme.v1', JSON.stringify({ theme: 'light' }));
+    open('/gibt-es-nicht');
+    await waitFor(() => expect(theme()).toBe('light'));
+  });
+
+  it('theme.js setzt vor dem ersten Zeichnen denselben Modus und Hintergrund wie das Portal', () => {
+    const root = document.documentElement;
+    for (const [dark, stored, want] of [[true, null, 'dark'], [false, null, 'light'], [true, 'light', 'light'], [false, 'dark', 'dark'], [false, 'system', 'light']] as const) {
+      localStorage.setItem('srp.theme.v1', JSON.stringify({ theme: stored }));
+      osScheme(dark);
+      new Function(themeScript)();
+      expect(root.dataset['theme']).toBe(want);
+      expect(root.style.getPropertyValue('--md-sys-color-surface')).toBe(palette[want].bg);
+    }
   });
 });
