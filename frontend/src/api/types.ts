@@ -101,6 +101,8 @@ export interface TicketListItem {
   updated_at: string;
   resolved_at: string | null;
   closed_at: string | null;
+  /** Suche im Support: Fundstelle, wenn der Begriff nicht in Nummer, Titel oder Name steht */
+  found_in?: 'text' | 'message' | null;
   version: number;
   overdue: boolean;
   beneficiary_mode: BeneficiaryMode;

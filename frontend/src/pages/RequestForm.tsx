@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { CatalogItemDetail } from '../api/types';
@@ -7,6 +7,7 @@ import { DynamicForm, toPayload, validateAll, type FormValues } from '../compone
 import { RequestDurationHint } from '../components/Forecast';
 import { Icon } from '../components/Icon';
 import { emptyGroup, GroupRecipients, groupPayload, validateGroup, type GroupState } from '../components/GroupRecipients';
+import { useLeaveGuard } from '../components/LeaveGuard';
 import { ErrorBanner, PageLoader, useApi, useSnackbar } from '../components/ui';
 import { LandingIcon } from '../motion';
 import { categoryColor, PRIORITY_LABEL } from '../util/format';
@@ -68,6 +69,15 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
   const [person, setPerson] = useState<Person | null>(null);
   const subject = person ?? { sub: me.sub, name: me.name, email: me.email, username: me.username };
 
+  // Nachfrage beim Verlassen, sobald mehr im Formular steht als die Vorbelegung
+  const prefilled = useRef<FormValues>({});
+  const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : typeof v === 'boolean' ? v : v !== undefined && v !== null);
+  const dirty = !preview && (description.trim() !== initialText.trim().slice(0, 4000) || approver.trim() !== '' || person !== null
+    || JSON.stringify(group) !== JSON.stringify(emptyGroup()) || Object.entries(values).some(([k, v]) => filled(v) && v !== prefilled.current[k]));
+  const guard = useLeaveGuard(dirty, {
+    title: 'Anfrage noch nicht gesendet', text: 'Ihre Eingaben gehen verloren, wenn Sie diese Seite verlassen.', leave: 'Eingaben verwerfen', stay: 'Weiter ausfüllen',
+  });
+
   // Felder mit "prefill" aus dem Profil der anfragenden Person vorbelegen (z. B. E-Mail Antragsteller/in)
   useEffect(() => {
     if (!item) return;
@@ -79,6 +89,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
       pre[f.name] = (f.prefill === 'email' ? subject.email : f.prefill === 'name' ? subject.name : f.prefill === 'personnelNo' ? pn : '') ?? '';
     }
     // beim Wechsel der Person die vorbelegten Felder neu setzen, alles andere bleibt
+    prefilled.current = pre;
     if (Object.keys(pre).length > 0) setValues((cur) => (person ? { ...cur, ...pre } : { ...pre, ...cur }));
   }, [item, subject.sub]);
 
@@ -116,6 +127,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
       });
       snack(person ? `Anfrage ${res.number} für ${person.name} erstellt` : `Anfrage ${res.number} wurde erstellt`,
         { kind: 'sent', title: 'Anfrage gestellt', sub: person ? `${res.number} für ${person.name}` : `${res.number} ist beim Service Desk` });
+      guard.release();
       navigate(person ? `/support/tickets/${res.id}` : `/tickets/${res.id}`, { replace: true });
     } catch (err) {
       setSubmitError(err);
@@ -140,6 +152,7 @@ export function RequestFormBody({ item, preview, onClose, initialText = '' }: { 
 
   return (
     <>
+      {guard.dialog}
       {preview ? (
         <div className="banner tone-info"><Icon name="info" />
           <div>So sehen Mitarbeitende diesen Antrag (mit Ihren Profildaten vorbelegt). „Prüfen“ testet die Pflichtfelder – es wird kein Ticket erstellt.</div>

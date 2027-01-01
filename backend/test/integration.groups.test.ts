@@ -371,6 +371,51 @@ describe.skipIf(!enabled)('Gruppenanträge und Benachrichtigungen (API + Postgre
     expect((await call(mia, 'POST', '/api/approvals/delegation/delete')).status).toBe(200);
   });
 
+  it('Warnung vor Fristablauf: einmal je Frist, an die zuständige Person, sonst an den UHD', async () => {
+    const create = async (d: string) => (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: d })).body['id'] as string;
+    const [a, b, c, d, e] = [await create('Frist A'), await create('Frist B'), await create('Frist C'), await create('Frist D'), await create('Frist E')];
+    const run = () => runFrequentJobs(pool, { remindHours: 0, escalateHours: 0, slaWarnPercent: 80 });
+    const warned = async (id: string, who = udo) => (await notes(who)).items.filter((n) => n.ticket_id === id && (n.kind as string) === 'sla_warning');
+    // Alter und Restzeit in Minuten
+    const due = (id: string, age: number, left: number, extra = '') => pool.query(
+      `UPDATE tickets SET created_at = now() - make_interval(mins => $2), response_due_at = now() + make_interval(mins => $3)${extra} WHERE id = $1`, [id, age, left]);
+    await due(a, 90, 10);                                                         // 90 % verbraucht, nicht zugewiesen
+    await due(b, 50, 50);                                                         // erst 50 %
+    await due(c, 90, 10, `, snoozed_until = now() + interval '1 day'`);           // zurückgestellt
+    await due(d, 90, -10);                                                        // gerade abgelaufen
+    await due(e, 600, -300);                                                      // längst überfällig
+    await run();
+    expect((await Promise.all([a, b, c, d, e].map((id) => warned(id)))).map((x) => x.length)).toEqual([1, 0, 0, 1, 0]);
+    expect(((await warned(a))[0] as unknown as { message: string }).message).toMatch(/^Reaktionsfrist endet bald: .* Uhr$/);
+    expect(((await warned(d))[0] as unknown as { message: string }).message).toMatch(/^Reaktionsfrist ist abgelaufen/);
+    expect(await warned(a, dave)).toHaveLength(0);
+    await run();
+    expect(await warned(a)).toHaveLength(1);
+    // Nach der ersten Antwort zählt die Lösungsfrist, sie meldet sich noch einmal
+    await pool.query(`UPDATE tickets SET first_response_at = now(), due_at = now() + interval '5 minutes' WHERE id = $1`, [a]);
+    await run();
+    expect((await warned(a)).map((n) => (n as unknown as { message: string }).message).some((m) => m.startsWith('Lösungsfrist'))).toBe(true);
+    // ausgeschaltet
+    await due(b, 90, 10);
+    expect((await runFrequentJobs(pool, { remindHours: 0, escalateHours: 0, slaWarnPercent: 0 })).slaWarned).toBe(0);
+  });
+
+  it('Support-Suche findet Angaben und Nachrichten und nennt die Fundstelle', async () => {
+    const id = (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Quietscheentchen im 100%-Modus' })).body['id'] as string;
+    await call(udo, 'POST', `/api/tickets/${id}/comments`, { body: 'Seriennummer ZX81-4711', internal: true });
+    const find = async (q: string) => ((await call(udo, 'GET', `/api/support/tickets?view=all&q=${encodeURIComponent(q)}`)).body['items'] as { id: string; found_in: string | null }[]).find((x) => x.id === id);
+    expect((await find('zx81-4711'))?.found_in).toBe('message');
+    expect(await find('100%-Modus')).toBeDefined();
+    expect(await find('100x-Modus')).toBeUndefined();
+    await pool.query(`UPDATE tickets SET title = 'Anderer Titel', form_data = '{"raum":"Gebäude 7"}' WHERE id = $1`, [id]);
+    expect((await find('quietscheentchen'))?.found_in).toBe('text');
+    expect((await find('gebäude 7'))?.found_in).toBe('text');
+    expect((await find('Anderer'))?.found_in).toBeNull();
+    // Mitarbeitende durchsuchen interne Notizen nicht
+    const own = (await call(dave, 'GET', '/api/tickets?q=ZX81')).body['items'] as { id: string }[];
+    expect(own.some((x) => x.id === id)).toBe(false);
+  });
+
   it('Wiedervorlage, Sammelaktionen und Platzhalter', async () => {
     const a = (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage A' })).body['id'] as string;
     const b = (await call(dave, 'POST', '/api/tickets', { catalogItemId: noGroupItem, formData: {}, description: 'Wiedervorlage B' })).body['id'] as string;

@@ -500,6 +500,8 @@ Fahrzeuge, Räume und Termine buchen Sie direkt im Kalender, ohne Ticket. Die dr
 
 Wie viele offene Buchungen Sie gleichzeitig haben dürfen, legt die Administration fest. Die Vorgabe sind drei Fahrzeugbuchungen, drei Raumbuchungen und zwei Termine. Ist die Höchstzahl erreicht, weist das Portal beim Buchen darauf hin; schließen oder stornieren Sie dann zuerst eine Buchung.
 
+**In den Kalender übernehmen:** Öffnen Sie eine kommende Buchung unter *Meine Buchungen* bzw. *Meine Termine* und klicken Sie auf **In den Kalender**. Sie erhalten eine Kalenderdatei, die Outlook mit einem Doppelklick öffnet. Ändern oder stornieren Sie später, ändert sich der Eintrag im Kalender nicht von selbst.
+
 ## Fahrzeugbuchung
 
 1. Unter **Buchen** wählen Sie Abholung, Rückgabe und bei Bedarf Personenzahl oder Fahrzeugart. Verfügbare Fahrzeuge stehen oben; bei den anderen steht, ab wann sie frei sind.
@@ -585,6 +587,9 @@ Beantragen Sie unter *Freigaben* die Freischaltung als Abteilungsleitung. Sobald
 
 **Das Portal zeigt „Portal vorübergehend gesperrt“.**
 Die IT hat den Zugang für eine Wartung oder für einen Pilotbetrieb mit ausgewählten Personen gesperrt. Der Hinweistext nennt den Grund und meist das voraussichtliche Ende. Dringendes bitte telefonisch an den Service Desk.
+
+**Was passiert, wenn ich einen halb ausgefüllten Antrag verlasse?**
+Das Portal fragt nach, bevor Ihre Eingaben verloren gehen. Mit **Weiter ausfüllen** bleiben Sie im Antrag. Einen Entwurf speichert das Portal nicht.
 
 **Ich habe mich vertippt. Kann ich das Ticket ändern?**
 Formularangaben können nach dem Absenden nicht geändert werden. Schreiben Sie Korrekturen als Nachricht im Ticket.

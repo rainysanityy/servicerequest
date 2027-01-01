@@ -1,8 +1,8 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.20"
-date: "Dezember 2026"
+version: "1.21"
+date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
 ---
@@ -201,6 +201,7 @@ vi .env
 | `BACKUP_AGE_RECIPIENT` | age-Public-Key | `age1…` |
 | `BACKUP_RETENTION_DAYS` | Aufbewahrung Backups | `30` |
 | `DB_SSLMODE` | TLS zur DB (internes Netz: `disable`) | `disable` |
+| `SLA_WARN_PERCENT` | Warnung in der Glocke, sobald so viel Prozent der Reaktions- oder Lösungszeit verbraucht sind (0 = aus) | `80` |
 | `AUTO_CLOSE_DAYS` | Gelöste Tickets automatisch schließen nach n Tagen (0 = aus) | `7` |
 | `APPROVAL_REMIND_HOURS` / `APPROVAL_ESCALATE_HOURS` | Erinnerung an Freigabeperson / Hinweis an den Support bei offener Freigabe (0 = aus) | `48` / `120` |
 | `ACCOUNT_LOCK_AFTER_DAYS` / `ACCOUNT_DELETE_AFTER_DAYS` | Inaktive Konten sperren / löschen (0 = aus, Admins ausgenommen) | `90` / `180` |
@@ -293,7 +294,7 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 
 | Intervall | Lauf |
 |---|---|
-| alle 5 Minuten | Hintergrundjob im Backend: fällige Wiedervorlagen, Freigabe-Erinnerungen, Wartungsfenster (Sperre und Freigabe), automatischer Abschluss gelöster Tickets |
+| alle 5 Minuten | Hintergrundjob im Backend: fällige Wiedervorlagen, Warnung vor ablaufenden Fristen, Freigabe-Erinnerungen, Wartungsfenster (Sperre und Freigabe), automatischer Abschluss gelöster Tickets |
 | stündlich | Sicherheitsbericht des Servers (`srp-security-report.timer`, nur lesend); Grundlage für *Admin → Sicherheit* |
 | täglich | Backup 02:15, Löschlauf (samt inaktiver Konten, Feedback, Benachrichtigungen und Buchungen), dnf-automatic, AIDE 04:30 |
 
@@ -581,3 +582,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.18 | Dezember 2026 | Anmeldelimit je Adresse (Pfadtabelle, Fehlerbild 429), Dienstkonto der Werkbank-Kopplung | Service Owner (ausstehend) |
 | 1.19 | Dezember 2026 | Serverausstattung neu hergeleitet: getrennte System- und Datenplatte, 100 GB für Daten wegen der Dateien der Fahrzeugbuchung in den Sicherungen | Service Owner (ausstehend) |
 | 1.20 | Dezember 2026 | Überarbeitung: *Inbetriebnahme* als Nachschlagekapitel zur Installationsanleitung (gleicher Weg der Bereitstellung), Routinen nach automatischen Läufen und Aufgaben getrennt, eigenes Kapitel *Betrieb der einzelnen Bereiche* (Grafana, Zugang, Buchungen, Härtung, Kopplung), Sicherung über die Virtualisierung, Anzeige der Heap-Härtung im Portal, Obergrenze offener Buchungen; Kapazität unter Systemarchitektur | Service Owner (ausstehend) |
+| 1.21 | Januar 2027 | Warnung vor Fristablauf im Hintergrundjob (`SLA_WARN_PERCENT`, Migration 038) | Service Owner (ausstehend) |

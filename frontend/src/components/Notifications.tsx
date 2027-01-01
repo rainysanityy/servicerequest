@@ -158,6 +158,7 @@ function kindIcon(kind: string): { icon: string; tone: string } {
   if (kind.startsWith('approval_') || kind.startsWith('approver_')) return { icon: 'approvals', tone: kind.endsWith('approved') ? 'good' : 'info' };
   if (kind === 'comment' || kind === 'internal_note') return { icon: 'chat', tone: 'info' };
   if (kind === 'assigned' || kind === 'taken') return { icon: 'person', tone: 'info' };
+  if (kind === 'sla_warning') return { icon: 'alarm', tone: 'warn' };
   if (kind === 'new_urgent') return { icon: 'flame', tone: 'warn' };
   if (kind === 'merged') return { icon: 'copy', tone: 'neutral' };
   if (kind.startsWith('delegation_')) return { icon: 'group', tone: 'info' };

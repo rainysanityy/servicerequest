@@ -130,7 +130,7 @@ export default function SupportQueue() {
         <div className="search">
           <Icon name="search" />
           <label htmlFor="sq" className="sr-only">Tickets suchen</label>
-          <input id="sq" className="input" type="search" placeholder="Nummer, Titel oder Person" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
+          <input id="sq" className="input" type="search" placeholder="Nummer, Person oder Text" title="Sucht in Nummer, Titel, Name, Angaben und Nachrichten" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
         </div>
         <button className="chip filter" aria-pressed={snoozedOnly} title="Tickets mit Wiedervorlage (in „Offen“ sonst ausgeblendet)"
           onClick={() => update({ snoozed: snoozedOnly ? null : 'only' })}>

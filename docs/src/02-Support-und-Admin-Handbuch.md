@@ -1,8 +1,8 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung, Verwaltung der Buchungen und Administration des Portals"
-version: "1.19"
-date: "Dezember 2026"
+version: "1.20"
+date: "Januar 2027"
 classification: "Intern"
 audience: "UHD (First-Level-Support), Verwalterinnen und Verwalter der Buchungen, Administration des Portals"
 ---
@@ -81,9 +81,9 @@ Die Zahl der in den letzten 7 Tagen gelösten Tickets steht unter der Überschri
 
 **Erste Reaktion:** Als Reaktion zählt die erste Nachricht, Statusänderung, Übernahme („Mir zuweisen“ bei einem neuen Ticket) oder Lösung durch den Support – nicht Aktionen der anfragenden Person selbst.
 
-**SLA-Ampel:** Jedes offene Ticket zeigt die Restzeit bis zur nächsten Frist – bis zur ersten Reaktion „Reaktion noch 1 h 20 min“, danach „Lösung noch …“. Grün: weniger als die Hälfte der Zeit verbraucht, gelb: ab 50 %, rot: ab 80 % oder „überfällig seit …“. Die Anzeige aktualisiert sich jede Minute; der Tooltip nennt Fälligkeit und verbrauchten Anteil. Dieselbe Ampel steht im Ticket neben dem Status.
+**SLA-Ampel:** Jedes offene Ticket zeigt die Restzeit bis zur nächsten Frist – bis zur ersten Reaktion „Reaktion noch 1 h 20 min“, danach „Lösung noch …“. Grün: weniger als die Hälfte der Zeit verbraucht, gelb: ab 50 %, rot: ab 80 % oder „überfällig seit …“. Die Anzeige aktualisiert sich jede Minute; der Tooltip nennt Fälligkeit und verbrauchten Anteil. Dieselbe Ampel steht im Ticket neben dem Status. Wird sie rot, meldet es zusätzlich die **Glocke**.
 
-**Werkzeugleiste:** Ansicht (*Offen / Abgeschlossen / Alle*), Suche (Ticketnummer, Titel, Name der anfragenden Person), *Zurückgestellt*, *Mehrere auswählen* und – sobald etwas gefiltert ist – *Filter zurücksetzen*. Unter **Weitere Filter und Sortierung** (eingeklappt; die Zahl zeigt aktive Filter) stehen Priorität, Kategorie, Bearbeiter/in und Sortierung (*Priorität*, *SLA-Fälligkeit*, *Neueste*, *Älteste*, *Zuletzt aktualisiert*).
+**Werkzeugleiste:** Ansicht (*Offen / Abgeschlossen / Alle*), Suche (Ticketnummer, Titel, Name der anfragenden Person, dazu Beschreibung, Formularangaben, Nachrichten und interne Notizen; steht der Begriff nicht in der Zeile, nennt sie die Fundstelle), *Zurückgestellt*, *Mehrere auswählen* und – sobald etwas gefiltert ist – *Filter zurücksetzen*. Unter **Weitere Filter und Sortierung** (eingeklappt; die Zahl zeigt aktive Filter) stehen Priorität, Kategorie, Bearbeiter/in und Sortierung (*Priorität*, *SLA-Fälligkeit*, *Neueste*, *Älteste*, *Zuletzt aktualisiert*).
 
 ::: tip
 Empfohlene Arbeitsweise zu Schichtbeginn: unter *Weitere Filter* Sortierung **„Nach SLA-Fälligkeit“**, dann Kachel **„Nicht zugewiesen“** – so werden die dringendsten Tickets zuerst sichtbar. Filter bleiben in der Adresszeile erhalten und können als Lesezeichen gespeichert werden.
@@ -242,7 +242,7 @@ Bei **Berechtigungen** immer prüfen: Ist die Freigabeperson tatsächlich ressou
 
 ## Benachrichtigungen für den Support
 
-Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten) und **Anträge auf Freischaltung als Abteilungsleitung** (UHD und Administration, Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
+Die **Glocke** meldet Ihnen: Ihnen **zugewiesene** Tickets, neue **Nachrichten** und **interne Notizen** in Ihren Tickets, **Antworten** auf Rückfragen, erneutes Öffnen oder Zurückziehen durch die anfragende Person, geänderte Prioritäten, **entschiedene Freigaben** in Ihren Tickets („kann umgesetzt werden“), **bald ablaufende Fristen** (ab 80 % der Zeit, je Frist einmal; bei nicht zugewiesenen Tickets allen UHD-Konten; nicht bei zurückgestellten Tickets und solchen, die auf eine Freigabe warten), **neue Tickets mit hoher oder kritischer Priorität** (allen UHD-Konten) und **Anträge auf Freischaltung als Abteilungsleitung** (UHD und Administration, Klick führt zu *Konten*). Tickets mit Neuigkeiten tragen in der Queue einen **farbigen Punkt**. Erledigte Meldungen entfernen Sie mit **×** oder **Alle löschen**. Übrige neue Tickets (Priorität mittel/niedrig) erscheinen in der Queue (Ansicht *Nicht zugewiesen*), nicht als Benachrichtigung.
 
 ## Gleichzeitige Bearbeitung (Konflikte)
 
@@ -1042,6 +1042,7 @@ Nach einer Änderung `./scripts/prod-setup.sh` ausführen. Alle Variablen beschr
 | `ALLOWED_EMAIL_DOMAINS` | – | Dienstliche E-Mail-Domains, die sich registrieren und anmelden dürfen |
 | `APPROVAL_REMIND_HOURS` | 48 | Erinnerung an offene Freigaben (0 = aus) |
 | `APPROVAL_ESCALATE_HOURS` | 120 | Hinweis an den UHD bei offenen Freigaben (0 = aus) |
+| `SLA_WARN_PERCENT` | 80 | Warnung in der Glocke, sobald so viel Prozent der Reaktions- oder Lösungszeit verbraucht sind (0 = aus) |
 | `AUTO_CLOSE_DAYS` | 7 | Gelöste Tickets automatisch schließen (0 = aus) |
 | `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus) |
 | `ACCOUNT_DELETE_AFTER_DAYS` | 180 | Inaktiv gesperrte Konten löschen (0 = aus) |

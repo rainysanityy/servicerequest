@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { ItemDialog, type Item } from '../components/UhdAppointments';
+import { CalendarButton } from '../components/CalendarButton';
 import { Confirm, Field, FormDialog, must } from '../components/forms';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
@@ -106,7 +107,7 @@ function BookPage() {
         <Legend items={[['requested', 'Frei'], ['done', 'Nicht buchbar'], ['out', 'Ihr Termin']]} />
       </>}
       {pick && data ? <BookDialog start={pick} offer={data} others={manager ? (full ? 'only' : 'also') : 'no'} onClose={() => setPick(null)} onDone={() => { setPick(null); reload(); }} reload={reload} /> : null}
-      {open ? <MineDialog a={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload(); }} /> : null}
+      {open ? <MineDialog a={open} place={data?.place} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload(); }} /> : null}
     </>
   );
 }
@@ -128,7 +129,7 @@ function BookDialog({ start, offer, others, onClose, onDone, reload }: { start: 
 }
 
 /* ---------------------------------------------------------------- Meine Termine */
-function MineDialog({ a, onClose, onDone }: { a: Mine; onClose: () => void; onDone: () => void }) {
+function MineDialog({ a, place, onClose, onDone }: { a: Mine; place?: string | undefined; onClose: () => void; onDone: () => void }) {
   const [ask, setAsk] = useState(false);
   const run = useRun(onDone);
   if (ask) return <Confirm title="Termin stornieren?" label="Stornieren" text={`${fRange(a.starts_at, a.ends_at)} wird wieder frei.`} onClose={onClose} onYes={() => run(() => api.post(`/api/appointments/${a.id}/cancel`), 'Termin storniert')} />;
@@ -136,6 +137,7 @@ function MineDialog({ a, onClose, onDone }: { a: Mine; onClose: () => void; onDo
     <FormDialog title={a.topic} onClose={onClose} extra={isLive(a) ? <button type="button" className="btn outlined" onClick={() => setAsk(true)}>Stornieren</button> : null}>
       <div className="row"><Chip tone={toneOf(a)} /></div>
       <Kv rows={[['Zeit', fRange(a.starts_at, a.ends_at)], ['Bemerkung', a.note], ['Nachricht des UHD', a.message]]} />
+      {isLive(a) ? <CalendarButton entry={{ id: `termin-${a.id}`, title: `Termin beim UHD: ${a.topic}`, place, note: a.note, from: a.starts_at, to: a.ends_at }} /> : null}
     </FormDialog>
   );
 }
@@ -156,7 +158,7 @@ function MinePage() {
       {!data ? (error ? null : <ListSkeleton rows={3} />) : !items.length ? <EmptyState icon="calendar" title="Noch keine Termine" /> : (
         <div className="stack"><Section title="Aktuell" count={live.length} none="Keine kommenden Termine.">{rows(live)}</Section>{past.length ? <Section title="Frühere" count={past.length}>{rows(past)}</Section> : null}</div>
       )}
-      {open ? <MineDialog a={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload(); }} /> : null}
+      {open ? <MineDialog a={open} place={data?.place} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload(); }} /> : null}
     </>
   );
 }

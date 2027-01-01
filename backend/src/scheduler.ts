@@ -6,14 +6,15 @@ import { ACTIVE_DELEGATION, TODAY_SQL } from './delegation.js';
 /**
  * Hintergrundaufgaben alle 5 Minuten (server.ts):
  *  - Freigaben: Erinnerung an Freigabeperson (+ Vertretung), danach Hinweis an den UHD
+ *  - Fristen: Warnung an Bearbeiter/in (sonst UHD), bevor Reaktions- oder Lösungsfrist ablaufen
  *  - Wiedervorlagen: fällige zurückgestellte Tickets wieder einreihen, Bearbeiter/in benachrichtigen
  *  - Wartungsfenster: Beginn → Zugang für Mitarbeitende sperren, Ende → wieder freigeben
  *  - abgelaufene Vertretungen entfernen
  *  - gelöste Tickets nach autoCloseDays automatisch abschließen (Anfragende bestätigen nicht mehr selbst)
  * Jede Aufgabe ist idempotent (Zeitstempel/Status), damit parallele Läufe nichts doppelt tun.
  */
-export interface JobOptions { remindHours: number; escalateHours: number; autoCloseDays?: number }
-export interface JobResult { reminded: number; escalated: number; woken: number; maintenanceStarted: number; maintenanceEnded: number; delegationsExpired: number; autoClosed: number }
+export interface JobOptions { remindHours: number; escalateHours: number; autoCloseDays?: number; /** Anteil der verbrauchten Zeit, ab dem vor einer Frist gewarnt wird (0 = aus) */ slaWarnPercent?: number }
+export interface JobResult { reminded: number; escalated: number; slaWarned: number; woken: number; maintenanceStarted: number; maintenanceEnded: number; delegationsExpired: number; autoClosed: number }
 
 const SYSTEM = 'system';
 const audit = (c: pg.PoolClient | pg.Pool, action: string, entityType: string, entityId: string, details: Record<string, unknown>) => c.query(
@@ -21,7 +22,7 @@ const audit = (c: pg.PoolClient | pg.Pool, action: string, entityType: string, e
   [SYSTEM, action, entityType, entityId, JSON.stringify(details)]);
 
 export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new Date()): Promise<JobResult> {
-  const res: JobResult = { reminded: 0, escalated: 0, woken: 0, maintenanceStarted: 0, maintenanceEnded: 0, delegationsExpired: 0, autoClosed: 0 };
+  const res: JobResult = { reminded: 0, escalated: 0, slaWarned: 0, woken: 0, maintenanceStarted: 0, maintenanceEnded: 0, delegationsExpired: 0, autoClosed: 0 };
 
   // ------------------------------------------------ Freigabe: Erinnerung
   if (opts.remindHours > 0) {
@@ -83,6 +84,40 @@ export async function runFrequentJobs(pool: pg.Pool, opts: JobOptions, now = new
       res.woken++;
     }
   });
+
+  // ------------------------------------------------ Frist läuft bald ab
+  // Wie die Ampel in der Queue: Reaktionsfrist, solange niemand geantwortet hat, sonst Lösungsfrist.
+  // Gerade abgelaufene Fristen zählen noch mit, sonst fielen sehr kurze zwischen zwei Läufen durch.
+  // Nach den Wiedervorlagen, damit ein eben zurückgekehrtes Ticket gleich geprüft wird.
+  if ((opts.slaWarnPercent ?? 0) > 0) {
+    await withTx(pool, async (c) => {
+      const { rows } = await c.query<{ id: string; number: string; assignee_sub: string | null; reaction: boolean; due: Date }>(
+        `SELECT t.id, t.number, t.assignee_sub, d.reaction, d.due
+           FROM tickets t JOIN ticket_statuses s ON s.code = t.status
+          CROSS JOIN LATERAL (SELECT t.first_response_at IS NULL AND t.response_due_at IS NOT NULL AS reaction,
+                                     CASE WHEN t.first_response_at IS NULL AND t.response_due_at IS NOT NULL THEN t.response_due_at ELSE t.due_at END AS due) d
+          WHERE NOT s.is_final AND t.status NOT IN ('resolved', 'waiting_for_approval') AND NOT t.anonymized
+            AND (t.snoozed_until IS NULL OR t.snoozed_until <= $1)
+            AND d.due > $1::timestamptz - interval '1 hour' AND d.due IS DISTINCT FROM t.sla_warned_for
+            AND $1::timestamptz >= t.created_at + (d.due - t.created_at) * ($2::float8 / 100)
+          ORDER BY d.due LIMIT 200 FOR UPDATE OF t SKIP LOCKED`, [now, opts.slaWarnPercent]);
+      for (const r of rows) {
+        const at = r.due.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+        const kind = r.reaction ? 'Reaktionsfrist' : 'Lösungsfrist';
+        // zugewiesene Person, sonst alle UHD-Konten (Admins nur, wenn niemand im UHD ist)
+        await c.query(
+          `SELECT notify_user(x.sub, $1, 'sla_warning', NULL, $2) FROM (
+             SELECT $3::text AS sub WHERE $3::text IS NOT NULL
+             UNION SELECT sub FROM user_profiles WHERE $3::text IS NULL AND 'first-level' = ANY(roles)
+             UNION SELECT sub FROM user_profiles WHERE $3::text IS NULL AND 'admin' = ANY(roles)
+                AND NOT EXISTS (SELECT 1 FROM user_profiles WHERE 'first-level' = ANY(roles))
+           ) x LIMIT 100`, [r.id, r.due > now ? `${kind} endet bald: ${at} Uhr` : `${kind} ist abgelaufen: ${at} Uhr`, r.assignee_sub]);
+        // Wert aus der Datenbank übernehmen: über JavaScript gingen die Mikrosekunden verloren, und die Warnung käme jedes Mal neu
+        await c.query(`UPDATE tickets SET sla_warned_for = CASE WHEN $2::boolean THEN response_due_at ELSE due_at END WHERE id = $1`, [r.id, r.reaction]);
+        res.slaWarned++;
+      }
+    });
+  }
 
   // ------------------------------------------------ Wartungsfenster
   await withTx(pool, async (c) => {

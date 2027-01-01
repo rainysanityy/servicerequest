@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { CalendarButton } from '../../components/CalendarButton';
 import { Confirm, Field, FormDialog, must, Photo } from '../../components/forms';
 import { Icon } from '../../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from '../../components/ui';
@@ -109,6 +110,7 @@ export function MyTripsPage() {
 
 function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; onClose: () => void }) {
   const can = canChange(t);
+  const inCalendar = isOpen(t) && ms(t.ends_at) > Date.now();
   const run = useRun(reload);
   const [view, setView] = useState<FileInfo | null>(null);
   const [stop, setStop] = useState(false);
@@ -123,6 +125,7 @@ function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; o
       {isVoid(t) && t.decision_note ? <div className="banner tone-error"><Icon name="info" /><div><strong>Grund:</strong> {t.decision_note}</div></div> : null}
       {t.status === 'planned' ? <div className="banner tone-success"><Icon name="check" /><div><strong>Freigegeben.</strong> Schlüssel bitte bei der KFZ-Stelle abholen und den Führerschein mitbringen.</div></div> : null}
       <Kv rows={[['Zeitraum', fRange(t.starts_at, t.ends_at)], ['Fahrzeug', `${t.vehicle_name}, ${spec(t)}`], ['Zweck', t.purpose], ['Personen', t.persons], ['Bemerkung', t.note]]} />
+      {inCalendar ? <CalendarButton entry={{ id: `fahrzeug-${t.id}`, title: `${t.vehicle_name} nach ${t.dest}`, place: 'Abholung bei der KFZ-Stelle', note: [`Buchung ${t.number}`, t.purpose, t.note].filter(Boolean).join('\n'), from: t.starts_at, to: t.ends_at, tentative: t.status === 'requested' }} /> : null}
       {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={setView} />)}</div> : null}
       {view ? <ImageDialog file={view} onClose={() => setView(null)} /> : null}
     </FormDialog>

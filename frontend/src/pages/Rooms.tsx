@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { Check, Confirm, Field, FormDialog, must } from '../components/forms';
+import { CalendarButton } from '../components/CalendarButton';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
 import { PeoplePicker, type Person } from '../components/PeoplePicker';
@@ -173,7 +174,7 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
 }
 
 /** Eigene Buchung oder eine in einem Raum, den man verwaltet: ansehen, ändern, entscheiden, stornieren. */
-function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
+function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string; location?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
   const [step, setStep] = useState<'info' | 'edit' | 'cancel' | 'reject'>('info');
   const run = useRun(onDone);
   const list = useApi(() => (rooms ? Promise.resolve(rooms) : loadRooms(ms(b.starts_at), ms(b.ends_at)).then((d) => d.rooms)), []);
@@ -200,6 +201,7 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
     </> : null}>
       <div className="row"><Chip tone={isOver(b) && b.status === 'confirmed' ? ['Vorbei', 'neutral'] : STATUS[b.status]} /></div>
       <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], [b.by_user === false ? 'Gebucht für' : 'Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />
+      {mine && live ? <CalendarButton entry={{ id: `raum-${b.id}`, title: b.title || name, place: [name, b.location ?? all.find((r) => r.id === b.room_id)?.location].filter(Boolean).join(', '), note: b.note, from: b.starts_at, to: b.ends_at, tentative: b.status === 'requested' }} /> : null}
     </FormDialog>
   );
 }
