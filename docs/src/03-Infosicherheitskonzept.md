@@ -216,7 +216,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 |---|---|
 | Browser ↔ Proxy | TLS 1.2/1.3, nur AEAD-Suiten (AES-GCM), ECDHE mit secp384r1/prime256v1, Session-Tickets aus, HSTS 1 Jahr |
 | Administration | SSH gemäß TR-02102-4: ECDH/DH-Gruppen ≥ 3072 bit, AES-GCM/CTR, HMAC-SHA2-ETM, RSA ≥ 3072 bit |
-| Systemweit | Crypto-Policy `BSI` (sofern verfügbar) bzw. `DEFAULT:NO-SHA1` |
+| Systemweit | Crypto-Policy `BSI` (sofern verfügbar) sonst `DEFAULT:NO-SHA1`, ab AlmaLinux 10 `DEFAULT` (dort schon ohne SHA-1-Signaturen) |
 | Datenbank-Authentisierung | SCRAM-SHA-256 |
 | Zweiter Faktor (TOTP) | RFC 6238, HMAC-SHA-1, 6 Stellen, 30 s – gängige Authenticator-Apps unterstützen nur SHA-1; HMAC-SHA-1 ist (anders als SHA-1-Signaturen) nicht gebrochen |
 | Daten at rest | LUKS2-Volume für `/srv` (Container-Volumes, Backups) |

@@ -68,6 +68,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
 
 ### Behoben
+- **Kryptorichtlinie unter AlmaLinux 10:** Die Härtung setzte `DEFAULT:NO-SHA1`, diese Unterrichtlinie gibt es dort nicht mehr. Der Schritt schlug ohne Hinweis fehl, auch eine eigene RSA-Mindestlänge (`CRYPTO_MIN_RSA`) ging dabei verloren. Jetzt `DEFAULT`, das dort schon keine SHA-1-Signaturen zulässt; scheitert der Schritt, meldet das Skript es.
+- **Härtung beim allerersten Lauf:** `harden.sh` brach ohne Meldung ab, solange `/etc/srp/hardening.env` fehlte.
 - **Raumbuchung:** Beim Ändern lässt sich der Beginn nicht mehr in die Vergangenheit legen.
 - **Ungültige Zeichen in Suche und Adresse** beantwortet die API mit „Ungültige Anfrage“ statt mit einem internen Fehler.
 - **Kurze Keycloak-Störung wirft niemanden mehr aus der Seite.** Eingaben bleiben erhalten, ein Hinweis erscheint, die Anmeldung wird mit wachsenden Pausen erneuert. Neu anmelden nur, wenn Keycloak die Sitzung ablehnt. Das Backend meldet unerreichbare Schlüssel als 503 statt als ungültiges Token.
