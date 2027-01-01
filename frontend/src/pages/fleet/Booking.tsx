@@ -119,15 +119,13 @@ function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; o
       onYes={async () => { await run(() => api.post(`/api/fleet/requests/${t.id}/withdraw`), 'Buchung storniert'); onClose(); }} />;
   }
   return (
-    <FormDialog wide title={`${t.vehicle_name} nach ${t.dest}`} onClose={onClose} extra={can || inCalendar ? <>
-      {inCalendar ? <CalendarButton entry={{ id: `fahrzeug-${t.id}`, title: `${t.vehicle_name} nach ${t.dest}`, place: 'Abholung bei der KFZ-Stelle', note: [`Buchung ${t.number}`, t.purpose, t.note].filter(Boolean).join('\n'), from: t.starts_at, to: t.ends_at, tentative: t.status === 'requested' }} /> : null}
-      {can ? <button type="button" className="btn outlined" onClick={() => setStop(true)}>Buchung stornieren</button> : null}
-    </> : null}>
+    <FormDialog wide title={`${t.vehicle_name} nach ${t.dest}`} onClose={onClose} extra={can ? <button type="button" className="btn outlined" onClick={() => setStop(true)}>Buchung stornieren</button> : null}>
       <div className="row"><span className="mono muted">{t.number}</span><Chip tone={myTone(t)} /></div>
       {t.photo ? <Photo id={t.photo} icon="car" className="v-photo" /> : null}
       {isVoid(t) && t.decision_note ? <div className="banner tone-error"><Icon name="info" /><div><strong>Grund:</strong> {t.decision_note}</div></div> : null}
       {t.status === 'planned' ? <div className="banner tone-success"><Icon name="check" /><div><strong>Freigegeben.</strong> Schlüssel bitte bei der KFZ-Stelle abholen und den Führerschein mitbringen.</div></div> : null}
       <Kv rows={[['Zeitraum', fRange(t.starts_at, t.ends_at)], ['Fahrzeug', `${t.vehicle_name}, ${spec(t)}`], ['Zweck', t.purpose], ['Personen', t.persons], ['Bemerkung', t.note]]} />
+      {inCalendar ? <CalendarButton entry={{ id: `fahrzeug-${t.id}`, title: `${t.vehicle_name} nach ${t.dest}`, place: 'Abholung bei der KFZ-Stelle', note: [`Buchung ${t.number}`, t.purpose, t.note].filter(Boolean).join('\n'), from: t.starts_at, to: t.ends_at, tentative: t.status === 'requested' }} /> : null}
       {t.files.length ? <div>{t.files.map((f) => <FileRow key={f.id} f={f} onView={setView} />)}</div> : null}
       {view ? <ImageDialog file={view} onClose={() => setView(null)} /> : null}
     </FormDialog>

@@ -195,13 +195,13 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
   const live = isLive(b), decide = manager && live && b.status === 'requested';
   return (
     <FormDialog title={b.title || 'Buchung'} onClose={onClose} extra={live ? <>
-      {mine ? <CalendarButton entry={{ id: `raum-${b.id}`, title: b.title || name, place: [name, b.location ?? all.find((r) => r.id === b.room_id)?.location].filter(Boolean).join(', '), note: b.note, from: b.starts_at, to: b.ends_at, tentative: b.status === 'requested' }} /> : null}
       <button type="button" className="btn outlined" onClick={() => setStep(decide && !mine ? 'reject' : 'cancel')}>{decide && !mine ? 'Ablehnen' : 'Stornieren'}</button>
       <button type="button" className={`btn ${decide ? 'tonal' : 'filled'}`} disabled={!list.data} onClick={() => setStep('edit')}>Ändern</button>
       {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt', { title: 'Buchung bestätigt', sub: name, quick: true })}>Bestätigen</button> : null}
     </> : null}>
       <div className="row"><Chip tone={isOver(b) && b.status === 'confirmed' ? ['Vorbei', 'neutral'] : STATUS[b.status]} /></div>
       <Kv rows={[['Raum', name], ['Zeit', fRange(b.starts_at, b.ends_at)], [b.by_user === false ? 'Gebucht für' : 'Gebucht von', b.person], ['Personen', b.persons], ['Bemerkung', b.note], ['Hinweis zur Entscheidung', b.decision_note]]} />
+      {mine && live ? <CalendarButton entry={{ id: `raum-${b.id}`, title: b.title || name, place: [name, b.location ?? all.find((r) => r.id === b.room_id)?.location].filter(Boolean).join(', '), note: b.note, from: b.starts_at, to: b.ends_at, tentative: b.status === 'requested' }} /> : null}
     </FormDialog>
   );
 }

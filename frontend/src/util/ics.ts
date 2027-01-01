@@ -29,11 +29,14 @@ export function toIcs(e: CalendarEntry, host: string, now = Date.now()): string 
   ].map(fold).join('\r\n') + '\r\n';
 }
 
+/** Dateiname ohne Umlaute, damit ihn jedes System übernimmt */
+const ascii = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 export function downloadIcs(e: CalendarEntry): void {
   const url = URL.createObjectURL(new Blob([toIcs(e, window.location.hostname || 'portal')], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${e.title.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'Termin'}.ics`;
+  a.download = `${ascii(e.title).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'Termin'}.ics`;
   document.body.appendChild(a); a.click(); a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

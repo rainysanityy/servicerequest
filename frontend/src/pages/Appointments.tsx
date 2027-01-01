@@ -134,12 +134,10 @@ function MineDialog({ a, place, onClose, onDone }: { a: Mine; place?: string | u
   const run = useRun(onDone);
   if (ask) return <Confirm title="Termin stornieren?" label="Stornieren" text={`${fRange(a.starts_at, a.ends_at)} wird wieder frei.`} onClose={onClose} onYes={() => run(() => api.post(`/api/appointments/${a.id}/cancel`), 'Termin storniert')} />;
   return (
-    <FormDialog title={a.topic} onClose={onClose} extra={isLive(a) ? <>
-      <CalendarButton entry={{ id: `termin-${a.id}`, title: `Termin beim UHD: ${a.topic}`, place, note: a.note, from: a.starts_at, to: a.ends_at }} />
-      <button type="button" className="btn outlined" onClick={() => setAsk(true)}>Stornieren</button>
-    </> : null}>
+    <FormDialog title={a.topic} onClose={onClose} extra={isLive(a) ? <button type="button" className="btn outlined" onClick={() => setAsk(true)}>Stornieren</button> : null}>
       <div className="row"><Chip tone={toneOf(a)} /></div>
       <Kv rows={[['Zeit', fRange(a.starts_at, a.ends_at)], ['Bemerkung', a.note], ['Nachricht des UHD', a.message]]} />
+      {isLive(a) ? <CalendarButton entry={{ id: `termin-${a.id}`, title: `Termin beim UHD: ${a.topic}`, place, note: a.note, from: a.starts_at, to: a.ends_at }} /> : null}
     </FormDialog>
   );
 }
