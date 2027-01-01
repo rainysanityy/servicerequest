@@ -1,0 +1,2 @@
+# Eigener Keycloak im Portal (Dienst keycloak im Compose-Projekt)
+upstream srp_keycloak { zone srp_keycloak 64k; server keycloak:8080 resolve; keepalive 16; }

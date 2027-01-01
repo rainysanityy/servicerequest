@@ -14,6 +14,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/dc.sh
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
+# shellcheck source=scripts/kc.sh
+source scripts/kc.sh   # eigener oder zentraler Keycloak
 target="${1:?Version (Git-Tag) oder Quellverzeichnis angeben}"
 getenv() { grep -E "^$1=" .env | head -1 | cut -d= -f2-; }
 say() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
@@ -51,6 +53,7 @@ if command -v jq >/dev/null; then
   rm -f "$tmp"
 fi
 rm -f "$cfg_saved"
+kc_write_frontend_config   # Adresse der Anmeldung aus .env (KEYCLOAK_ORIGIN), die Datei kommt frisch aus der neuen Version
 echo "  $before → $(git rev-parse --short HEAD 2>/dev/null || echo "$target")"
 
 say "4/5 Bauen und neu starten"

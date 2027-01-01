@@ -18,14 +18,21 @@ KEY="${2:?age-Identity-Datei (privater Schlüssel) angeben}"
 read -r -p "Datenbanken wirklich überschreiben? Tippen Sie RESTORE: " c
 [[ "$c" == "RESTORE" ]] || { echo "Abgebrochen"; exit 1; }
 
-dc stop proxy backend keycloak
+# Mit zentralem Keycloak (KEYCLOAK_ORIGIN) gibt es hier keine Keycloak-Datenbank – Konten stellt der Cluster wieder her
+if [[ -n "${KEYCLOAK_ORIGIN:-}" ]]; then dc stop proxy backend; else dc stop proxy backend keycloak; fi
 
 restore() { # $1=service $2=db $3=user
   age -d -i "$KEY" "${SRC}/${2}.dump.age" \
     | dc exec -T "$1" pg_restore -U "$3" -d "$2" --clean --if-exists --single-transaction
 }
 restore db "${PORTAL_DB_NAME:-portal}" postgres
-restore keycloak-db keycloak keycloak
+if [[ -n "${KEYCLOAK_ORIGIN:-}" ]]; then
+  echo "• Keycloak-Datenbank: entfällt (zentraler Keycloak ${KEYCLOAK_ORIGIN} – dort: keycloak-ctl db-import <Sicherung>)"
+elif [[ -f "${SRC}/keycloak.dump.age" ]]; then
+  restore keycloak-db keycloak keycloak
+else
+  echo "! ${SRC}/keycloak.dump.age fehlt – Keycloak-Datenbank bleibt unverändert"
+fi
 
 # Hochgeladenes TLS-Zertifikat zurückspielen (falls gesichert)
 if [[ -f "${SRC}/tls.tar.age" ]]; then

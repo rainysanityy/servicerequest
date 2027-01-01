@@ -14,11 +14,18 @@
 # NONINTERACTIVE=1 setzen – PORTAL_HOSTNAME, ALLOWED_EMAIL_DOMAINS, ADMIN_ALLOW_CIDR,
 # BACKUP_AGE_RECIPIENT, CERT_FILE, KEY_FILE, FIRST_ADMIN_USERNAME, FIRST_ADMIN_EMAIL,
 # FIRST_ADMIN_FIRSTNAME, FIRST_ADMIN_LASTNAME, SUPPORT_PHONE, SUPPORT_HOURS.
+#
+# Anmeldung: über den zentralen Keycloak-Cluster (Repo keycloak, empfohlen – der Cluster wird vor dem Portal
+# installiert, dort "sudo keycloak-ctl realm-anlegen") oder über einen eigenen Keycloak im Portal (Demo, Test).
+# Ohne Rückfragen: KEYCLOAK_ORIGIN=https://login.firma.de (leer = eigener Keycloak), KEYCLOAK_CA_FILE,
+# KC_ADMIN_USER, KC_ADMIN_PASSWORD und ggf. KC_ADMIN_OTP eines Master-Admins des Clusters.
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/dc.sh
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
+# shellcheck source=scripts/kc.sh
+source scripts/kc.sh   # eigener oder zentraler Keycloak
 
 say()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
@@ -51,6 +58,7 @@ cert_matches() { if is_ip "$2"; then openssl x509 -in "$1" -noout -checkip "$2" 
 DOMS_RE='^[a-z0-9.-]+\.[a-z]{2,}(,[a-z0-9.-]+\.[a-z]{2,})*$'
 CIDR_RE='^(all|([0-9]{1,3}\.){3}[0-9]{1,3}/(1[6-9]|2[0-9]|3[0-2]))$'
 AGE_RE='^(age1[0-9a-z]{58})?$'   # leer = Backups vorerst aus
+KC_ORIGIN_RE='^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$'
 
 # ------------------------------------------------------------- 0. Vorprüfung
 [[ $EUID -ne 0 ]] || die "Nicht als root ausführen – als Dienstkonto srp: sudo srp-ctl ./scripts/prod-setup.sh"
@@ -83,7 +91,81 @@ cur() { local v; v=$(getenv "$1"); [[ "$v" == *example* || "$v" == *CHANGE_ME* |
 
 ask PORTAL_HOSTNAME "Adresse des Portals: FQDN (z. B. servicedesk.firma.de) oder vorläufig die IP des Servers" "$(cur PORTAL_HOSTNAME)" "$HOST_RE" "Bitte einen vollqualifizierten Hostnamen in Kleinbuchstaben oder eine IPv4-Adresse angeben."
 ask ALLOWED_EMAIL_DOMAINS "E-Mail-Domains für Selbstregistrierung (kommagetrennt)" "$(cur ALLOWED_EMAIL_DOMAINS)" "$DOMS_RE" "Format: firma.de oder firma.de,firma-gruppe.de"
-ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
+
+# Anmeldung: zentraler Keycloak-Cluster oder eigener Keycloak im Portal
+kc_before="$(cur KEYCLOAK_ORIGIN)"
+if [[ -z "${KEYCLOAK_ORIGIN+x}" ]]; then
+  if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then KEYCLOAK_ORIGIN="$kc_before"
+  else
+    echo "Anmeldung: Adresse des zentralen Keycloak (z. B. https://login.firma.de, ohne /auth)."
+    echo "  Der Keycloak-Cluster muss schon laufen und den Realm haben (dort: sudo keycloak-ctl realm-anlegen)."
+    echo "  Ein Minus (-) richtet stattdessen einen eigenen Keycloak in diesem Portal ein (Demo, Test)."
+    while :; do
+      read -r -p "Zentraler Keycloak${kc_before:+ [$kc_before]}: " KEYCLOAK_ORIGIN
+      KEYCLOAK_ORIGIN="${KEYCLOAK_ORIGIN:-$kc_before}"; KEYCLOAK_ORIGIN="${KEYCLOAK_ORIGIN%/}"; KEYCLOAK_ORIGIN="${KEYCLOAK_ORIGIN%/auth}"
+      [[ "$KEYCLOAK_ORIGIN" == - ]] && KEYCLOAK_ORIGIN="" && break
+      [[ "$KEYCLOAK_ORIGIN" =~ $KC_ORIGIN_RE ]] && break
+      echo "  Bitte in der Form https://login.firma.de oder ein Minus (-) für den eigenen Keycloak."
+    done
+  fi
+fi
+KEYCLOAK_ORIGIN="${KEYCLOAK_ORIGIN%/}"
+[[ -z "$KEYCLOAK_ORIGIN" || "$KEYCLOAK_ORIGIN" =~ $KC_ORIGIN_RE ]] || die "KEYCLOAK_ORIGIN muss https://name[:port] sein (ohne /auth)"
+[[ "$KEYCLOAK_ORIGIN" != "https://${PORTAL_HOSTNAME}" ]] || die "KEYCLOAK_ORIGIN ist die Adresse des Portals selbst – gemeint ist der Keycloak-Cluster (z. B. https://login.firma.de)"
+# Wechsel bei einem Portal, das schon mit eigenem Keycloak läuft: Konten ziehen nicht von selbst um
+if [[ -n "$KEYCLOAK_ORIGIN" && -z "$kc_before" ]] && dc_states 2>/dev/null | grep -qE '^keycloak(-db)? running'; then
+  echo "  ! Dieses Portal läuft bisher mit eigenem Keycloak. Mit dem Wechsel melden sich alle über ${KEYCLOAK_ORIGIN} an;"
+  echo "    die Konten des eigenen Keycloak werden NICHT übernommen (Umzug: MIGRATIONSPLAN.md im Repo keycloak)."
+  [[ "${NONINTERACTIVE:-0}" == 1 ]] || { read -r -p "  Zum Fortfahren JA eingeben: " a; [[ "$a" == JA ]] || die "Abgebrochen."; }
+fi
+
+if [[ -n "$KEYCLOAK_ORIGIN" ]]; then
+  realm="$(kc_realm)"
+  # Vertrauen: Backend und Grafana prüfen das Zertifikat des Keycloak nur gegen die CAs aus dieser Datei
+  default_ca=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+  [[ -r "$default_ca" ]] || default_ca=/etc/ssl/certs/ca-certificates.crt
+  [[ -s "$KC_CA_FILE" ]] && default_ca="$KC_CA_FILE"
+  if [[ -z "${KEYCLOAK_CA_FILE:-}" ]]; then
+    if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then KEYCLOAK_CA_FILE="$default_ca"
+    else
+      echo "  CA-Datei (PEM) für das Zertifikat des Keycloak. Vorschlag: Vertrauensspeicher dieses Servers (enthält die interne PKI)."
+      read -r -p "  CA-Datei [${default_ca}]: " KEYCLOAK_CA_FILE; KEYCLOAK_CA_FILE="${KEYCLOAK_CA_FILE:-$default_ca}"
+    fi
+  fi
+  [[ -r "$KEYCLOAK_CA_FILE" ]] && grep -q 'BEGIN CERTIFICATE' "$KEYCLOAK_CA_FILE" || die "$KEYCLOAK_CA_FILE ist nicht lesbar oder kein PEM"
+  # Erreichbar, Realm vorhanden, Issuer richtig?
+  kc_err="$(mktemp)"; kc_body="$(mktemp)"
+  code="$(curl -sS --noproxy '*' --max-time 15 --cacert "$KEYCLOAK_CA_FILE" -o "$kc_body" -w '%{http_code}' \
+    "${KEYCLOAK_ORIGIN}/auth/realms/${realm}/.well-known/openid-configuration" 2>"$kc_err")" || {
+    e="$(cat "$kc_err")"; rm -f "$kc_err" "$kc_body"
+    if [[ "$e" == *certificate* || "$e" == *SSL* ]]; then die "TLS-Prüfung fehlgeschlagen ($e). Die CA des Keycloak-Zertifikats fehlt in $KEYCLOAK_CA_FILE – CA-Kette als PEM angeben."; fi
+    die "Zentraler Keycloak nicht erreichbar: $e (DNS, Firewall, KC_CLIENT_CIDR des Clusters?)"
+  }
+  case "$code" in
+    200) grep -q "\"issuer\":\"${KEYCLOAK_ORIGIN}/auth/realms/${realm}\"" "$kc_body" \
+           || { rm -f "$kc_err" "$kc_body"; die "Der Keycloak unter ${KEYCLOAK_ORIGIN} nennt eine andere Adresse als Aussteller. KC_HOSTNAME des Clusters muss zu ${KEYCLOAK_ORIGIN} passen."; } ;;
+    404) rm -f "$kc_err" "$kc_body"; die "Keycloak erreichbar, aber der Realm ${realm} fehlt. Auf einem Keycloak-Knoten: sudo keycloak-ctl realm-anlegen" ;;
+    *)   rm -f "$kc_err" "$kc_body"; die "Unerwartete Antwort des Keycloak (HTTP $code) unter ${KEYCLOAK_ORIGIN}/auth/realms/${realm}" ;;
+  esac
+  rm -f "$kc_err" "$kc_body"
+  # Einrichtung und Nutzerverwaltung brauchen die Admin-API – der Cluster lässt sie nur aus KC_ADMIN_CIDR zu
+  code="$(curl -s --noproxy '*' --max-time 15 --cacert "$KEYCLOAK_CA_FILE" -o /dev/null -w '%{http_code}' \
+    "${KEYCLOAK_ORIGIN}/auth/realms/master/.well-known/openid-configuration" || true)"
+  [[ "$code" == 200 ]] || die "Der Keycloak lässt diesen Server nicht an den Admin-Bereich (HTTP $code). Auf den Keycloak-Knoten die IP dieses Servers in KC_ADMIN_CIDR aufnehmen (/root/keycloak-install.conf), dann dort: sudo ./keycloak-install.sh --update"
+  echo "✓ Zentraler Keycloak erreichbar: ${KEYCLOAK_ORIGIN} (Realm ${realm})"
+  # je Container eine eigene Kopie (SELinux-Kennzeichnung je Container); 0444 im 0700-Ordner secrets/
+  for d in secrets/keycloak-zentral secrets/keycloak-zentral-grafana; do
+    install -d -m 0711 "$d"
+    if [[ "$(realpath "$KEYCLOAK_CA_FILE")" != "$(realpath -m "$d/ca.pem")" ]]; then
+      [[ ! -e "$d/ca.pem" ]] || chmod u+w "$d/ca.pem"
+      cat "$KEYCLOAK_CA_FILE" > "$d/.ca.pem.tmp" && mv -f "$d/.ca.pem.tmp" "$d/ca.pem"
+    fi
+    chmod 0444 "$d/ca.pem"
+  done
+  ADMIN_ALLOW_CIDR="${ADMIN_ALLOW_CIDR:-$(cur ADMIN_ALLOW_CIDR)}"; ADMIN_ALLOW_CIDR="${ADMIN_ALLOW_CIDR:-all}"   # ohne Wirkung: keine Admin-Konsole im Portal
+else
+  ask ADMIN_ALLOW_CIDR "Keycloak-Admin-Konsole erreichbar aus (CIDR, z. B. 10.20.30.0/24, oder 'all' = alle Netze)" "$(cur ADMIN_ALLOW_CIDR | sed 's#^10.10.0.0/24$##')" "$CIDR_RE" "Format: 10.20.30.0/24 (Präfix /16 bis /32) oder all"
+fi
 if [[ "${NONINTERACTIVE:-0}" == 1 ]]; then BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
 else
   ask BACKUP_AGE_RECIPIENT "age-Public-Key für eigene Portal-Backups (age1…, leer = Sicherung über die VM)" "$(cur BACKUP_AGE_RECIPIENT)" "$AGE_RE" "Format: age1… (58 Zeichen) oder leer lassen"
@@ -96,6 +178,10 @@ set_env ALLOWED_EMAIL_DOMAINS "$ALLOWED_EMAIL_DOMAINS"
 set_env ADMIN_ALLOW_CIDR "$ADMIN_ALLOW_CIDR"
 set_env BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
 set_env BACKUP_MODE "$BACKUP_MODE"
+set_env KEYCLOAK_ORIGIN "$KEYCLOAK_ORIGIN"
+if [[ -n "$KEYCLOAK_ORIGIN" ]]; then kc_compose_file add docker-compose.keycloak-zentral.yml
+else kc_compose_file remove docker-compose.keycloak-zentral.yml; fi
+kc_write_frontend_config
 chmod 600 .env
 echo "✓ .env aktualisiert"
 
@@ -177,7 +263,8 @@ say "4/7 Konfigurationsprüfung"
 say "5/7 Images bauen und Dienste starten"
 # Erreichbarkeit der Registries prüfen (Proxys sperren gcr.io/quay.io teils) – 200/401 = erreichbar
 reach() { local c; c=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$1" || true); [[ "$c" == 200 || "$c" == 401 ]]; }
-if reach https://quay.io/v2/; then set_env KEYCLOAK_IMAGE quay.io/keycloak/keycloak
+if kc_zentral; then :   # kein Keycloak-Image nötig
+elif reach https://quay.io/v2/; then set_env KEYCLOAK_IMAGE quay.io/keycloak/keycloak
 else set_env KEYCLOAK_IMAGE docker.io/keycloak/keycloak; echo "  • quay.io nicht erreichbar – Keycloak-Image von Docker Hub"; fi
 if reach https://gcr.io/v2/; then set_env BACKEND_RUNTIME distroless
 else set_env BACKEND_RUNTIME alpine; echo "  • gcr.io nicht erreichbar – Backend auf node:22-alpine (Docker Hub, ohne npm) statt distroless"; fi
@@ -209,23 +296,34 @@ dc build --pull
 PORTAL_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
 PORTAL_COMMIT_DATE="$(git log -1 --format=%cI 2>/dev/null || true)"
 export PORTAL_COMMIT PORTAL_COMMIT_DATE
-dc up -d
+if kc_zentral; then dc up -d --remove-orphans; else dc up -d; fi
 # nginx löst die Upstream-Namen nur beim Start auf: neu erstellte Frontend-/Backend-Container haben neue
 # IP-Adressen -> ohne Reload antwortet ein weiterlaufender Proxy mit 502. Reload ist unterbrechungsfrei.
 dc exec -T proxy nginx -s reload >/dev/null 2>&1 || dc restart proxy
-echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
 port=$(getenv PROXY_HTTPS_PORT); port=${port:-8443}
-for _ in $(seq 1 60); do
-  code=$(curl --noproxy "*" -sk --resolve "${PORTAL_HOSTNAME}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' \
-    "https://${PORTAL_HOSTNAME}:${port}/auth/realms/itportal/.well-known/openid-configuration" || true)
-  [[ "$code" == 200 ]] && break; sleep 5
-done
-[[ "$code" == 200 ]] || { dc ps; die "Keycloak nicht erreichbar – Logs: sudo srp-ctl logs keycloak"; }
+if kc_zentral; then
+  echo "• warte auf das Portal (max. 5 Min.) …"
+  for _ in $(seq 1 60); do
+    code=$(curl --noproxy "*" -sk --resolve "${PORTAL_HOSTNAME}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' \
+      "https://${PORTAL_HOSTNAME}:${port}/api/health/ready" || true)
+    [[ "$code" == 200 ]] && break; sleep 5
+  done
+  [[ "$code" == 200 ]] || { dc ps; die "Portal nicht erreichbar – Logs: sudo srp-ctl logs backend"; }
+else
+  echo "• warte auf Keycloak und Portal (max. 5 Min.) …"
+  for _ in $(seq 1 60); do
+    code=$(curl --noproxy "*" -sk --resolve "${PORTAL_HOSTNAME}:${port}:127.0.0.1" -o /dev/null -w '%{http_code}' \
+      "https://${PORTAL_HOSTNAME}:${port}/auth/realms/$(kc_realm)/.well-known/openid-configuration" || true)
+    [[ "$code" == 200 ]] && break; sleep 5
+  done
+  [[ "$code" == 200 ]] || { dc ps; die "Keycloak nicht erreichbar – Logs: sudo srp-ctl logs keycloak"; }
+fi
 dc ps
 ./scripts/grafana-db-role.sh
 
 # ------------------------------------------- 6. Keycloak: MFA + erster Admin
 say "6/7 Keycloak: Zwei-Faktor-Pflicht und erstes Portal-Admin-Konto"
+if kc_zentral; then echo "• Rollen, Gruppen und Clients des Portals entstehen jetzt im zentralen Keycloak ($(kc_origin), Realm $(kc_realm))."; fi
 if [[ -z "${FIRST_ADMIN_USERNAME:-}" && "${NONINTERACTIVE:-0}" != 1 ]]; then
   read -r -p "Personalnummer des ersten Portal-Admins (8 Ziffern, leer = überspringen): " FIRST_ADMIN_USERNAME
   if [[ -n "$FIRST_ADMIN_USERNAME" ]]; then
@@ -258,10 +356,18 @@ cat <<EOF
 
  Noch von Hand (siehe docs/GO-LIVE.md):
   1. Als erster Portal-Admin anmelden: Passwort ändern, TOTP-App einrichten.
+$(if kc_zentral; then cat <<KC
+  2. Anmeldung läuft über den zentralen Keycloak: $(kc_origin)/auth (Realm $(kc_realm)).
+     Persönliche Keycloak-Admins legen Sie dort an (auf einem Knoten: sudo keycloak-ctl admin-anlegen),
+     danach das Startkonto kc-bootstrap entfernen (sudo keycloak-ctl erststart-entfernen).
+KC
+else cat <<KC
   2. Keycloak-Admin-Konsole ($([[ $ADMIN_ALLOW_CIDR == all ]] && echo "aus allen Netzen, TOTP-Pflicht" || echo "nur aus ${ADMIN_ALLOW_CIDR}")):
      https://${PORTAL_HOSTNAME}/auth/admin/  → im Realm "master" personalisierte
      Admin-Konten (mit OTP) anlegen, danach Bootstrap-Konto "$(getenv KEYCLOAK_ADMIN_USER)" löschen
      und das Bootstrap-Passwort leeren: ./scripts/init-secrets.sh --bootstrap-aus
+KC
+fi)
   3. Backup: $([[ $BACKUP_MODE == vm ]] && echo "über die VM – Wiederherstellung einer VM-Sicherung einmal testen" || echo "sudo systemctl start srp-backup.service && ls -l $(getenv BACKUP_DIR)")
      Restore einmal in einer Testumgebung durchspielen (scripts/restore.sh).
   4. sudo fedora-hardening/scripts/verify.sh  → keine Abweichungen

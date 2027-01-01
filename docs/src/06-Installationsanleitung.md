@@ -151,7 +151,10 @@ Das Skript fragt nacheinander:
 |---|---|
 | Hostname des Portals | `portal.example.local` |
 | E-Mail-Domains | `dienststelle.example` (mehrere kommagetrennt) |
-| Keycloak-Admin-Konsole erreichbar aus | **Enter** (= `all`, alle Netze) |
+| Zentraler Keycloak | `https://login.example.local` (ohne `/auth`); `-` = eigener Keycloak im Portal |
+| CA-Datei (nur mit zentralem Keycloak) | **Enter**, wenn der Server dem Zertifikat des Keycloak schon vertraut; sonst Pfad zur PEM-Datei der CA |
+| Admin-Konto des Keycloak (nur mit zentralem Keycloak) | Konto im Realm `master`, am Anfang `kc-bootstrap`; wird nicht gespeichert |
+| Keycloak-Admin-Konsole erreichbar aus (nur mit eigenem Keycloak) | **Enter** (= `all`, alle Netze) |
 | age-Public-Key | `age1…` aus Schritt 4; leer = Sicherung über die Virtualisierung |
 | Telefonnummer / Servicezeiten | Werte des Service Desks oder Enter |
 | Zertifikat (PEM) jetzt einspielen? | **Enter** (= Nein, vorläufiges Zertifikat) |
@@ -161,6 +164,30 @@ Anschließend prüft das Skript die Konfiguration, baut und startet alle Dienste
 
 ::: warning
 Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angezeigt. Notieren Sie es.
+:::
+
+## Mit zentralem Keycloak
+
+Empfohlen, wenn auch Werkbank oder vCenter-Bastion dazukommen: Die Anmeldung läuft über den zentralen Keycloak-Cluster (eigenes Repository `keycloak`), der **vor** dem Portal aufgebaut wird. Das Portal startet dann keinen eigenen Keycloak.
+
+Vorher am Keycloak-Cluster:
+
+1. Der Realm besteht: `sudo keycloak-ctl realm-anlegen` auf einem Keycloak-Knoten.
+2. Die IP des Portal-Servers steht dort in `KC_ADMIN_CIDR`. Das Portal braucht sie dauerhaft, weil *Admin → Benutzer & Rollen* und *Konten* die Admin-Schnittstelle des Keycloak nutzen.
+3. Der Portal-Server erreicht `https://login.example.local` auf Port 443.
+
+`prod-setup.sh` prüft Erreichbarkeit und Zertifikat, trägt `KEYCLOAK_ORIGIN` und die Zusatzdatei `docker-compose.keycloak-zentral.yml` in `.env` ein und legt im Realm an, was das Portal braucht: Clients, Rechte des Dienst-Clients, Zwei-Faktor-Pflicht, Registrierungsformular, Grafana-Zugang und den ersten Portal-Admin. Das Skript lässt sich beliebig oft ausführen.
+
+| Mit eigenem Keycloak | Mit zentralem Keycloak |
+|---|---|
+| Anmeldeseite unter `https://portal.example.local/auth/` | Anmeldeseite unter `https://login.example.local/auth/`; `/auth/` am Portal leitet dorthin |
+| Admin-Konsole am Portal, Einstellung `ADMIN_ALLOW_CIDR` | Admin-Konsole am Keycloak, Einstellung `KC_ADMIN_CIDR` dort |
+| Sicherung enthält die Keycloak-Datenbank | Konten sichert der Keycloak-Cluster (`keycloak-ctl sicherung`); die Sicherung des Portals enthält sie nicht |
+| `reset-password.sh` für den Notfall | Kennwörter in der Admin-Konsole des Keycloak |
+| `factory-reset.sh` löscht die Konten des Portals | `factory-reset.sh` löscht **alle** Konten des gemeinsamen Realms, auch die von Werkbank und Bastion |
+
+::: warning
+Ein Wechsel von eigenem auf zentralen Keycloak bei laufendem Betrieb nimmt die Konten nicht mit. Dafür gibt es den Migrationsplan im Repository `keycloak`.
 :::
 
 # Schritt 7 – Erste Anmeldungen
@@ -175,7 +202,9 @@ Am Ende wird das **temporäre Passwort des ersten Portal-Admins einmalig** angez
 
 ## Keycloak-Admin-Konsole
 
-Passwort des Bootstrap-Kontos anzeigen:
+Mit zentralem Keycloak entfällt dieser Abschnitt hier: Persönliche Admin-Konten legt `sudo keycloak-ctl admin-anlegen <name>` auf einem Keycloak-Knoten an, danach wird dort `kc-bootstrap` gelöscht.
+
+Mit eigenem Keycloak: Passwort des Bootstrap-Kontos anzeigen:
 
 ```bash
 sudo cat /srv/srp/app/secrets/keycloak_admin_password

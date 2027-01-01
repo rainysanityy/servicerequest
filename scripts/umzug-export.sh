@@ -46,12 +46,21 @@ out="/root/srp-umzug-$(date +%Y%m%d-%H%M).tar"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT; chmod 700 "$tmp"
 umask 077
 
-as_srp dc stop proxy frontend backend keycloak grafana >/dev/null 2>&1 || true
-ok "Portal angehalten (Datenbanken laufen weiter)"
-as_srp dc exec -T db pg_dump -U postgres -d "${PORTAL_DB_NAME:-portal}" -Fc > "${tmp}/portal.dump"
-as_srp dc exec -T keycloak-db pg_dump -U keycloak -d keycloak -Fc > "${tmp}/keycloak.dump"
-[[ -s "${tmp}/portal.dump" && -s "${tmp}/keycloak.dump" ]] || die "Datenbank-Export leer"
-ok "Datenbanken exportiert ($(du -h "${tmp}/portal.dump" | cut -f1), $(du -h "${tmp}/keycloak.dump" | cut -f1))"
+# Mit zentralem Keycloak (KEYCLOAK_ORIGIN) hat das Portal keine eigene Keycloak-Datenbank
+if [[ -n "${KEYCLOAK_ORIGIN:-}" ]]; then
+  as_srp dc stop proxy frontend backend grafana >/dev/null 2>&1 || true
+  ok "Portal angehalten (Datenbank läuft weiter)"
+  as_srp dc exec -T db pg_dump -U postgres -d "${PORTAL_DB_NAME:-portal}" -Fc > "${tmp}/portal.dump"
+  [[ -s "${tmp}/portal.dump" ]] || die "Datenbank-Export leer"
+  ok "Portal-Datenbank exportiert ($(du -h "${tmp}/portal.dump" | cut -f1)); Konten bleiben im zentralen Keycloak ${KEYCLOAK_ORIGIN}"
+else
+  as_srp dc stop proxy frontend backend keycloak grafana >/dev/null 2>&1 || true
+  ok "Portal angehalten (Datenbanken laufen weiter)"
+  as_srp dc exec -T db pg_dump -U postgres -d "${PORTAL_DB_NAME:-portal}" -Fc > "${tmp}/portal.dump"
+  as_srp dc exec -T keycloak-db pg_dump -U keycloak -d keycloak -Fc > "${tmp}/keycloak.dump"
+  [[ -s "${tmp}/portal.dump" && -s "${tmp}/keycloak.dump" ]] || die "Datenbank-Export leer"
+  ok "Datenbanken exportiert ($(du -h "${tmp}/portal.dump" | cut -f1), $(du -h "${tmp}/keycloak.dump" | cut -f1))"
+fi
 
 files=(.env secrets proxy/certs frontend/public/config.json)
 [[ -f "${APP_DIR}/keycloak/import/itportal-users-0.json" ]] && files+=(keycloak/import/itportal-users-0.json)

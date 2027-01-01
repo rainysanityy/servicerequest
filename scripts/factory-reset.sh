@@ -16,8 +16,9 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/dc.sh
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
 [[ $EUID -ne 0 ]] || { echo "Als Dienstkonto srp ausführen, nicht als root."; exit 1; }
+# shellcheck source=scripts/kc.sh
+source scripts/kc.sh   # eigener oder zentraler Keycloak
 getenv() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2-; }
-kc_bootstrap_pw() { if [[ -s secrets/keycloak_admin_password ]]; then tr -d '\n' < secrets/keycloak_admin_password; else getenv KEYCLOAK_ADMIN_PASSWORD; fi; }
 
 pw="$(cat secrets/postgres_superuser_password)"
 db="$(getenv PORTAL_DB_NAME)"; db="${db:-portal}"
@@ -28,6 +29,10 @@ echo "  • $(val 'SELECT count(*) FROM portal.tickets') Tickets mit Kommentaren
 echo "  • $(val 'SELECT count(*) FROM portal.user_profiles') Benutzerprofile, $(val 'SELECT count(*) FROM portal.audit_log') Audit-Einträge, alle Benachrichtigungen"
 echo "  • Fahraufträge, Schäden und Sperren der Fahrzeuge sowie alle Raumbuchungen"
 echo "  • ALLE Konten im Portal (Keycloak), auch Admin- und UHD-Konten, sowie deren Anmeldeprotokoll"
+if kc_zentral; then
+  echo "  ! Zentraler Keycloak ($(kc_origin)): Der Realm $(kc_realm) gehört auch der Admin-Werkbank, dem vCenter-Bastion"
+  echo "    und Wazuh. Gelöscht werden ALLE Konten dieses Realms, also auch deren Admin-Konten und Freischaltungen."
+fi
 echo "Erhalten bleiben: Katalog, Workflow, SLA, Servicezeiten, Standardlösungen, Links, Fahrzeuge, Räume, Zertifikat, Konfiguration."
 echo
 read -r -p "Zum Bestätigen WERKSZUSTAND eingeben: " ans || ans=""
@@ -56,16 +61,8 @@ SQL
 echo "✓ Datenbank zurückgesetzt (nächstes Ticket: SR-$(printf '%06d' "$(val "SELECT start_value FROM pg_sequences WHERE schemaname='portal' AND sequencename='ticket_number_seq'")"))"
 
 echo "==> Keycloak"
-KC_ADMIN_USER="${KC_ADMIN_USER:-$(getenv KEYCLOAK_ADMIN_USER)}"; KC_ADMIN_USER="${KC_ADMIN_USER:-kc-bootstrap}"
-KC_ADMIN_PASSWORD="${KC_ADMIN_PASSWORD:-$(kc_bootstrap_pw)}"
-if [[ -z "$KC_ADMIN_PASSWORD" ]]; then
-  read -r -p "Keycloak-Master-Admin: " KC_ADMIN_USER
-  read -r -s -p "Passwort: " KC_ADMIN_PASSWORD; echo
-fi
-KC_REALM="$(getenv KEYCLOAK_REALM)"; KC_REALM="${KC_REALM:-itportal}"
-export KC_ADMIN_USER KC_ADMIN_PASSWORD KC_REALM
-dc run --rm --no-deps -T -e KC_URL=http://keycloak:8080/auth -e KC_REALM -e KC_ADMIN_USER -e KC_ADMIN_PASSWORD \
-  backend --input-type=module - < scripts/factory-reset.mjs
+kc_admin_login
+kc_node < scripts/factory-reset.mjs
 
 # Zwischengespeicherte Profile/Sitzungen im Backend verwerfen
 dc restart backend >/dev/null </dev/null
@@ -78,6 +75,8 @@ if [[ -n "$pn" ]]; then
   read -r -p "Dienstliche E-Mail-Adresse: " mail || mail=""
   read -r -p "Vorname: " fn || fn=""
   read -r -p "Nachname: " ln || ln=""
+  # Einmalcodes gelten nur einmal: für den zweiten Aufruf einen neuen abfragen lassen
+  if [[ -n "${KC_ADMIN_OTP:-}" ]]; then unset KC_ADMIN_PASSWORD KC_ADMIN_OTP; fi
   ./scripts/keycloak-setup.sh "$pn" "$mail" "$fn" "$ln"
 else
   echo "Später mit: ./scripts/keycloak-setup.sh <Personalnummer> <E-Mail> <Vorname> <Nachname>"

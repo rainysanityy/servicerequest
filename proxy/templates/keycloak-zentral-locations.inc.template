@@ -1,0 +1,7 @@
+  # ---------------- Keycloak: zentraler Cluster ---------------------------------
+  # Die Anmeldung läuft unter ${KEYCLOAK_ORIGIN}. Alte Lesezeichen und Verweise auf /auth/… des Portals
+  # werden dorthin umgeleitet; das Portal selbst nimmt unter /auth nichts mehr an.
+  location ^~ /auth/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    return 302 ${KEYCLOAK_ORIGIN}$request_uri;
+  }

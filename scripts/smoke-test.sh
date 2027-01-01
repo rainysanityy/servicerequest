@@ -4,6 +4,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=scripts/dc.sh
 source scripts/dc.sh   # dc = docker compose bzw. Podman/Quadlet (scripts/quadlet-ctl)
+# shellcheck source=scripts/kc.sh
+source scripts/kc.sh   # eigener oder zentraler Keycloak
 HOST="$(grep -E '^PORTAL_HOSTNAME=' .env | cut -d= -f2)"
 PORT="${PROXY_HTTPS_PORT:-8443}"
 BASE="https://${HOST}:${PORT}"
@@ -15,8 +17,15 @@ check "Container-Status" "0" "$(dc_states | awk '$3 == "unhealthy"' | grep -c . 
 check "SPA erreichbar"            200 "$("${CURL[@]}" "$BASE/")"
 check "API ohne Token -> 401"     401 "$("${CURL[@]}" "$BASE/api/me")"
 check "API Health"                200 "$("${CURL[@]}" "$BASE/api/health/ready")"
-check "OIDC Discovery"            200 "$("${CURL[@]}" "$BASE/auth/realms/itportal/.well-known/openid-configuration")"
-check "Keycloak-Metriken gesperrt" 404 "$("${CURL[@]}" "$BASE/auth/metrics")"
+if kc_zentral; then
+  # Anmeldung über den zentralen Keycloak: vom Server aus erreichbar, /auth des Portals leitet nur noch um
+  kc_curl=(curl --noproxy "*" -s -m 15 -o /dev/null -w '%{http_code}'); [[ -s "$KC_CA_FILE" ]] && kc_curl+=(--cacert "$KC_CA_FILE")
+  check "OIDC Discovery (zentraler Keycloak)" 200 "$("${kc_curl[@]}" "$(kc_origin)/auth/realms/$(kc_realm)/.well-known/openid-configuration")"
+  check "/auth leitet zum zentralen Keycloak" 302 "$("${CURL[@]}" "$BASE/auth/realms/$(kc_realm)/account/")"
+else
+  check "OIDC Discovery"            200 "$("${CURL[@]}" "$BASE/auth/realms/$(kc_realm)/.well-known/openid-configuration")"
+  check "Keycloak-Metriken gesperrt" 404 "$("${CURL[@]}" "$BASE/auth/metrics")"
+fi
 check "Unbekannter Host -> 421"   421 "$(curl --noproxy "*" -sk -o /dev/null -w '%{http_code}' "https://127.0.0.1:${PORT}/")"
 hdr="$(curl --noproxy "*" -skI --resolve "${HOST}:${PORT}:127.0.0.1" "$BASE/")"
 for h in strict-transport-security content-security-policy x-content-type-options x-frame-options referrer-policy; do

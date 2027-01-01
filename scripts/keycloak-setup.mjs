@@ -7,6 +7,10 @@
 //       - verpflichtendem OTP für Konten mit Realm-Rolle "first-level" (UHD + Admins);
 //         ohne eingerichtetes OTP erzwingt Keycloak die Einrichtung beim Login.
 //     Dasselbe im Realm master für Rolle "admin" (Keycloak-Admin-Konsole; abschaltbar mit MASTER_MFA=no).
+//  00. Portal im Realm einrichten, falls es dort noch fehlt (zentraler Keycloak, Repo keycloak: der Realm
+//     kommt von "keycloak-ctl realm-anlegen" ohne Clients): Rollen, Gruppen und die Clients portal-frontend,
+//     portal-api und portal-admin-api aus keycloak/import/itportal-realm.json. Vorhandenes bleibt unverändert,
+//     nur das Secret von portal-admin-api wird an secrets/keycloak_admin_api_secret angeglichen.
 //  0. Adressen des SPA-Clients (portal-frontend) an PORTAL_HOSTNAME angleichen – der Realm-Import
 //     setzt sie nur beim ersten Start; so klappt der spätere Wechsel IP -> DNS-Name ohne Neuaufbau.
 //  0d. OIDC-Client "grafana" (Kennzahlen unter /grafana/) anlegen bzw. abgleichen – Secret aus
@@ -19,6 +23,10 @@
 //
 // Umgebungsvariablen:
 //   KC_URL, KC_ADMIN_USER, KC_ADMIN_PASSWORD   Bootstrap-/Master-Admin (Pflicht)
+//   KC_ADMIN_OTP                               Einmalcode, falls der Master-Admin TOTP eingerichtet hat
+//   PORTAL_REALM_JSON                          Inhalt von keycloak/import/itportal-realm.json (setzt keycloak-setup.sh);
+//                                              ohne die Variable wird die Datei gelesen, falls sie im Arbeitsverzeichnis liegt
+//   KEYCLOAK_ADMIN_API_SECRET                  Secret des Clients portal-admin-api (secrets/keycloak_admin_api_secret)
 //   KC_REALM                                   Standard: itportal
 //   MFA_ROLE                                   Standard: first-level
 //   FIRST_ADMIN_USERNAME, FIRST_ADMIN_EMAIL, FIRST_ADMIN_FIRSTNAME, FIRST_ADMIN_LASTNAME   optional
@@ -26,6 +34,7 @@
 //                                              Standard ^[169][0-9]{7}$ (8 Ziffern, beginnt mit 1, 6 oder 9), "off" = altes Format
 // =============================================================================
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const env = (k, d) => process.env[k] ?? d;
 const KC = env('KC_URL', 'http://keycloak:8080/auth').replace(/\/$/, '');
@@ -46,9 +55,14 @@ async function token() {
   const r = await fetch(`${KC}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'password', client_id: 'admin-cli', username: env('KC_ADMIN_USER'), password: env('KC_ADMIN_PASSWORD') }),
-  });
-  if (!r.ok) die(`Anmeldung am Master-Realm fehlgeschlagen (HTTP ${r.status}) – Bootstrap-Admin gelöscht? Dann KC_ADMIN_USER/KC_ADMIN_PASSWORD eines Master-Admins setzen.`);
+    body: new URLSearchParams({
+      grant_type: 'password', client_id: 'admin-cli', username: env('KC_ADMIN_USER'), password: env('KC_ADMIN_PASSWORD'),
+      // Master-Admins mit TOTP: aktueller Einmalcode (Keycloak liest je nach Version "otp" oder "totp")
+      ...(env('KC_ADMIN_OTP') ? { otp: env('KC_ADMIN_OTP'), totp: env('KC_ADMIN_OTP') } : {}),
+    }),
+  }).catch((e) => die(`Keycloak unter ${KC} nicht erreichbar: ${e.cause?.code ?? e.cause?.message ?? e.message} – Adresse, Firewall und CA-Datei prüfen.`));
+  if (r.status === 403) die('Anmeldung am Master-Realm abgelehnt (HTTP 403) – der Keycloak lässt /auth/realms/master nur aus seinem Admin-Netz zu. Zentraler Keycloak: die IP dieses Servers in KC_ADMIN_CIDR aufnehmen (/root/keycloak-install.conf, dann sudo ./keycloak-install.sh --update).');
+  if (!r.ok) die(`Anmeldung am Master-Realm fehlgeschlagen (HTTP ${r.status}) – Bootstrap-Admin gelöscht? Dann KC_ADMIN_USER/KC_ADMIN_PASSWORD eines Master-Admins setzen${env('KC_ADMIN_OTP') ? '' : '; hat das Konto TOTP, zusätzlich KC_ADMIN_OTP'}.`);
   return (await r.json()).access_token;
 }
 
@@ -149,6 +163,91 @@ async function setupMfa(realmName, role, what) {
   log(`✓ Zwei-Faktor-Pflicht aktiv (${what}): Konten mit Rolle "${MFA_ROLE}" müssen TOTP nutzen`);
 }
 
+// ------------------------------------------------------- 00. Portal im Realm einrichten
+// Eigener Keycloak im Portal: der Realm-Import beim ersten Start hat alles angelegt, hier passiert nichts.
+// Zentraler Keycloak: Der Realm kommt ohne die Clients des Portals; sie entstehen hier aus derselben Vorlage.
+{
+  const probe = await fetch(A, { headers: { authorization: `Bearer ${TOKEN}` } });
+  if (probe.status === 404) die(`Den Realm "${REALM}" gibt es in diesem Keycloak nicht. Zentraler Keycloak: auf einem Knoten "sudo keycloak-ctl realm-anlegen" ausführen und dieses Skript wiederholen.`);
+  let raw = env('PORTAL_REALM_JSON', '');
+  if (!raw) { try { raw = readFileSync('keycloak/import/itportal-realm.json', 'utf8'); } catch { raw = ''; } }
+  if (!raw) log('• Realm-Vorlage nicht gefunden (PORTAL_REALM_JSON) – Rollen, Gruppen und Clients des Portals werden nicht geprüft');
+  else {
+    const host = env('PORTAL_HOSTNAME', '').trim();
+    const secret = env('KEYCLOAK_ADMIN_API_SECRET', '').trim();
+    const missing = new Set();
+    // Platzhalter wie beim Realm-Import von Keycloak (${PORTAL_HOSTNAME}, ${KEYCLOAK_ADMIN_API_SECRET})
+    const fill = (v) => {
+      if (typeof v === 'string') return v.replace(/\$\{(PORTAL_HOSTNAME|KEYCLOAK_ADMIN_API_SECRET)\}/g, (_, k) => {
+        const val = k === 'PORTAL_HOSTNAME' ? host : secret;
+        if (!val) missing.add(k);
+        return val;
+      });
+      if (Array.isArray(v)) return v.map(fill);
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]));
+      return v;
+    };
+    let tpl;
+    try { tpl = JSON.parse(raw); } catch { die('Realm-Vorlage (PORTAL_REALM_JSON) ist kein gültiges JSON.'); }
+    const created = [];
+
+    // Realm-Rollen
+    const roles = await api('GET', '/roles');
+    for (const r of tpl.roles?.realm ?? []) {
+      if (roles.some((x) => x.name === r.name)) continue;
+      await api('POST', '/roles', { name: r.name, description: r.description });
+      created.push(`Rolle ${r.name}`);
+    }
+    // Gruppen mit ihren Realm-Rollen
+    const groupByPath = async (path) => {
+      const r = await fetch(`${A}/group-by-path/${path.split('/').filter(Boolean).map(enc).join('/')}`, { headers: { authorization: `Bearer ${TOKEN}` } });
+      if (r.status === 404) return null;
+      if (!r.ok) die(`GET group-by-path${path} → HTTP ${r.status}`);
+      return r.json();
+    };
+    for (const g of tpl.groups ?? []) {
+      let grp = await groupByPath(g.path ?? `/${g.name}`);
+      if (!grp) {
+        await api('POST', '/groups', { name: g.name });
+        grp = await groupByPath(g.path ?? `/${g.name}`);
+        created.push(`Gruppe /${g.name}`);
+      }
+      const have = new Set((await api('GET', `/groups/${grp.id}/role-mappings/realm`)).map((r) => r.name));
+      const add = [];
+      for (const name of g.realmRoles ?? []) if (!have.has(name)) add.push(await api('GET', `/roles/${enc(name)}`));
+      if (add.length) await api('POST', `/groups/${grp.id}/role-mappings/realm`, add.map(({ id, name }) => ({ id, name })));
+    }
+    // Standardgruppe neuer Konten (Selbstregistrierung → /Mitarbeitende)
+    const defaults = new Set((await api('GET', '/default-groups')).map((g) => g.path));
+    for (const path of tpl.defaultGroups ?? []) {
+      if (defaults.has(path)) continue;
+      const grp = await groupByPath(path);
+      if (grp) { await api('PUT', `/default-groups/${grp.id}`); created.push(`Standardgruppe ${path}`); }
+    }
+    // Clients
+    for (const c of tpl.clients ?? []) {
+      const [cur] = await api('GET', `/clients?clientId=${enc(c.clientId)}`);
+      if (!cur) {
+        missing.clear();
+        const body = fill(c);
+        if (missing.size) die(`Client ${c.clientId} fehlt im Realm und kann nicht angelegt werden: ${[...missing].join(', ')} nicht gesetzt.`);
+        // Wie beim Realm-Import: keine Verwaltungsadresse. Beim Anlegen über die API setzt Keycloak sie sonst
+        // auf rootUrl und schickt dem Portal bei jeder Abmeldung Aufrufe, die es nicht kennt.
+        await api('POST', '/clients', { adminUrl: '', ...body });
+        created.push(`Client ${c.clientId}`);
+      } else if (c.clientId === 'portal-admin-api' && secret) {
+        // Das Backend meldet sich mit secrets/keycloak_admin_api_secret an – der Client muss dasselbe Secret haben
+        const now = await api('GET', `/clients/${cur.id}/client-secret`);
+        if (now?.value !== secret) {
+          await api('PUT', `/clients/${cur.id}`, { ...cur, secret });
+          created.push('Secret von portal-admin-api angeglichen');
+        }
+      }
+    }
+    log(created.length ? `✓ Portal im Realm eingerichtet: ${created.join(', ')}` : '✓ Rollen, Gruppen und Clients des Portals vorhanden');
+  }
+}
+
 // ------------------------------------------------------- 0. Sprache
 // Nur Deutsch: Keycloak blendet die Sprachauswahl aus, sobald nur eine Sprache unterstützt wird.
 // Anmeldung nur mit der Personalnummer (nicht mit der E-Mail-Adresse), solange PERSONNEL_NO_PATTERN aktiv ist.
@@ -185,6 +284,17 @@ async function setupMfa(realmName, role, what) {
     log(missing.length || missingScope.length
       ? `✓ Dienst-Client portal-admin-api: Rechte ergänzt (${[...new Set([...missing, ...missingScope].map((r) => r.name))].join(', ')})`
       : '✓ Dienst-Client portal-admin-api: Rechte vorhanden');
+    // Neuere Keycloak-Versionen (am zentralen Keycloak-Cluster beobachtet: 26.8) lassen die Admin-Schnittstelle nur
+    // noch mit dem Client-Scope "kc-admin-api" zu – ohne ihn antwortet sie dem Dienst-Client mit 401 und die
+    // Benutzerverwaltung des Portals meldet einen Fehler. Ältere Versionen kennen den Scope nicht: dann nichts tun.
+    const adminScope = (await api('GET', '/client-scopes')).find((c) => c.name === 'kc-admin-api');
+    if (adminScope) {
+      const defaults = await api('GET', `/clients/${svc.id}/default-client-scopes`);
+      if (!defaults.some((c) => c.id === adminScope.id)) {
+        await api('PUT', `/clients/${svc.id}/default-client-scopes/${adminScope.id}`);
+        log('✓ Dienst-Client portal-admin-api: Scope "kc-admin-api" ergänzt (Zugriff auf die Admin-Schnittstelle)');
+      }
+    }
   }
 }
 

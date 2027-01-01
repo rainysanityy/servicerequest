@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Verschlüsseltes Backup (BSI CON.3 / NIST CP-9, SC-28)
-#  - pg_dump beider Datenbanken (Portal + Keycloak) im Custom-Format
+#  - pg_dump beider Datenbanken (Portal + Keycloak) im Custom-Format; mit zentralem Keycloak (KEYCLOAK_ORIGIN)
+#    nur die Portal-Datenbank – die Konten sichert dann der Keycloak-Cluster (keycloak-ctl sicherung)
 #  - Verschlüsselung mit age (Public Key; privater Schlüssel liegt offline)
 #  - SHA-256-Prüfsummen, Rotation nach BACKUP_RETENTION_DAYS
 # Aufruf: ./scripts/backup.sh   (z. B. per systemd-Timer, siehe fedora-hardening)
@@ -39,8 +40,12 @@ dump() { # $1=service $2=db $3=user
 
 echo "→ Sichere Portal-Datenbank"
 dump db "${PORTAL_DB_NAME:-portal}" postgres
-echo "→ Sichere Keycloak-Datenbank"
-dump keycloak-db keycloak keycloak
+if [[ -n "${KEYCLOAK_ORIGIN:-}" ]]; then
+  echo "→ Keycloak-Datenbank: entfällt (zentraler Keycloak ${KEYCLOAK_ORIGIN}, Sicherung dort mit keycloak-ctl sicherung)"
+else
+  echo "→ Sichere Keycloak-Datenbank"
+  dump keycloak-db keycloak keycloak
+fi
 echo "→ Sichere hochgeladenes TLS-Zertifikat (Volume tls, falls vorhanden)"
 cid="$(dc ps -q backend)"
 if [[ -n "$cid" ]] && "$(dc_runtime)" cp "${cid}:/tls/." - 2>/dev/null | age -r "$BACKUP_AGE_RECIPIENT" -o "${DEST}/tls.tar.age"; then
@@ -49,7 +54,7 @@ else
   rm -f "${DEST}/tls.tar.age"; echo "  (übersprungen)"
 fi
 echo "→ Sichere Konfiguration (ohne Klartext-Secrets)"
-tar -C . -czf - docker-compose.yml keycloak/import proxy/templates proxy/nginx.conf \
+tar -C . -czf - docker-compose*.yml keycloak/import proxy/templates proxy/nginx.conf \
   | age -r "$BACKUP_AGE_RECIPIENT" -o "${DEST}/config.tar.gz.age"
 
 ( cd "$DEST" && sha256sum ./* > SHA256SUMS )

@@ -187,7 +187,8 @@ vi .env
 | Variable | Bedeutung | Beispiel |
 |---|---|---|
 | `PORTAL_HOSTNAME` | Öffentlicher FQDN | `portal.example.local` |
-| `ADMIN_ALLOW_CIDR` | Netz für Keycloak-Admin-Konsole; `all` = alle Netze | `all` oder `10.10.0.0/24` |
+| `KEYCLOAK_ORIGIN` | Adresse des zentralen Keycloak ohne `/auth`; leer = eigener Keycloak im Portal. Setzt `prod-setup.sh`, zusammen mit `docker-compose.keycloak-zentral.yml` in `COMPOSE_FILE` | `https://login.example.local` |
+| `ADMIN_ALLOW_CIDR` | Netz für Keycloak-Admin-Konsole (nur mit eigenem Keycloak); `all` = alle Netze | `all` oder `10.10.0.0/24` |
 | `ADMIN_ALLOW_CIDR_EXTRA` | zweites Netz für die Admin-Konsole | `127.0.0.1/32` (nur lokal) |
 | `KEYCLOAK_ADMIN_USER` | Name des temporären Bootstrap-Admins (Passwort: `secrets/keycloak_admin_password`) | `kc-bootstrap` |
 | `ALLOWED_EMAIL_DOMAINS` | Domains für selbst registrierte Konten (kommagetrennt) | `dienststelle.example,geschaeftsbereich.example` |

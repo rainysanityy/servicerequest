@@ -177,11 +177,12 @@ case "$cmd" in
   compose)
     # Teilmenge von "docker compose", wie sie die Betriebsskripte nutzen
     sub="${1:-ps}"; shift || true
-    envs=(); args=(); q=0 force=() pull=(); opts=1
+    envs=(); vols=(); args=(); q=0 force=() pull=(); opts=1
     while (( $# )); do
       if (( opts )) && [[ "$1" == -* ]]; then
         case "$1" in
           -e|--env) envs+=(-e "$2"); shift 2; continue ;;
+          -v|--volume) vols+=(-v "$2"); shift 2; continue ;;
           -q|-aq|-qa) q=1 ;;
           --force-recreate) force=(--force) ;;
           --pull) pull=(--pull) ;;
@@ -214,7 +215,7 @@ case "$cmd" in
                    nets+=(--network "$(sed -n 's/^NetworkName=//p' "${UNITDIR}/${n}")")
                  done < <(sed -n 's/^Network=//p' "$cf")
                  ef=(); [[ -f "${UNITDIR}/env/${s}.env" ]] && ef=(--env-file "${UNITDIR}/env/${s}.env")
-                 exec podman run --rm -i --security-opt no-new-privileges --cap-drop all "${ef[@]}" "${envs[@]}" \
+                 exec podman run --rm -i --security-opt no-new-privileges --cap-drop all "${ef[@]}" "${envs[@]}" "${vols[@]}" \
                    "${nets[@]}" "$("${GEN[@]}" image "$s")" "${args[@]:1}"
                fi ;;
       config)  exec "${GEN[@]}" config ;;
