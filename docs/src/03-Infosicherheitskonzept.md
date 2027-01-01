@@ -1,7 +1,7 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.21"
+version: "1.22"
 date: "Januar 2027"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
@@ -360,7 +360,7 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 * Der UHD darf Passwort und zweiten Faktor auch bei Personen mit den Rollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter* zurücksetzen (bewusst akzeptiert, Entscheidung vom 26.12.2026). Jede Zurücksetzung steht im Audit-Log (`user.password_reset`, `user.otp_reset`). Konten der Administration, des UHD und Konten mit Rechten in der Admin-Werkbank setzt nur die Administration zurück.
 * Die Obergrenze offener Fahrzeug- und Raumbuchungen je Person lässt sich unter *Admin → Bereiche je Rolle* aufheben (Wert 0). Dann begrenzt nur noch das Rate Limit die Zahl der Buchungen; übermäßige Buchungen sehen und stornieren die zuständigen Verwalter.
 * **Zentraler Keycloak:** Portal, Admin-Werkbank und vCenter-Bastion teilen sich den Realm `itportal`. Fällt er aus, ist nirgends eine Anmeldung möglich; wird er kompromittiert, betrifft das alle angebundenen Systeme. Gegenmaßnahmen sind der Cluster aus zwei Knoten, die Beschränkung der Administration auf `KC_ADMIN_CIDR` und die Zwei-Faktor-Pflicht. Der Cluster ist auf echten Servern noch nicht erprobt.
-* **Gemeinsame Konten:** Die Sperre und Löschung inaktiver Konten wertet nur die Nutzung des Portals aus. Konten, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen, würden nach 90 Tagen gesperrt und nach 180 Tagen gelöscht (Betriebskonzept, *Zentraler Keycloak*).
+* **Gemeinsame Konten:** Für die Sperre und Löschung inaktiver Konten zählt jede Anmeldung, auch an Admin-Werkbank und vCenter-Bastion. Admin-Konten von Portal und Werkbank sind ausgenommen. Grundlage sind die Anmeldeereignisse in Keycloak; fehlen sie, sperrt und löscht der Lauf nichts (Betriebskonzept, *Zentraler Keycloak*).
 * Admin-Events in Keycloak werden derzeit nicht automatisch gelöscht; die Frist ist mit der/dem DSB festzulegen (siehe Datenschutzkonzept).
 
 **Durchgeführte Prüfung:** Am 26.12.2026 wurde das Portal in zwei Durchgängen intern am Quellcode und in einer lokalen Testumgebung auf Sicherheit geprüft; die Korrekturen sind eingearbeitet. Eine externe Prüfung und eine Prüfung am Produktivserver stehen aus.
@@ -392,3 +392,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.19 | Dezember 2026 | Interner Sicherheitstest eingearbeitet: Anmeldelimit, Schreibweise der API-Pfade, Restrisiken zu Kennwörtern von Verwaltern und Buchungsmenge; Schnittstelle Grafana–Backend entfallen | ISB (ausstehend) |
 | 1.20 | Dezember 2026 | Überarbeitung: Zurücksetzen von Zugangsdaten nach Rechten des Kontos, Obergrenze offener Buchungen, Verwalter-Meldungen, Anzeige der Heap-Härtung im Portal; Aufbewahrung der Admin-Events in Keycloak berichtigt; Risikotabelle sortiert (R30 als entfallen geführt), Verweise auf Kapitel mit Namen, Änderungshistorie als eigenes Kapitel | ISB (ausstehend) |
 | 1.21 | Januar 2027 | Zentraler Keycloak als empfohlene Betriebsart: Geltungsbereich, Architektur, Netze, Kommunikationsbeziehungen, R10, R21, Protokollierung, Playbook und Restrisiken | ISB (ausstehend) |
+| 1.22 | Januar 2027 | Sperre und Löschung inaktiver Konten: Jede Anmeldung am gemeinsamen Keycloak zählt, Admin-Konten der Werkbank sind ausgenommen | ISB (ausstehend) |

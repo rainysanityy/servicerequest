@@ -1,28 +1,34 @@
 import type pg from 'pg';
 import { getAccessLock } from './accessLock.js';
-import { PORTAL_GROUPS, type KcUser, type KeycloakAdmin } from './keycloakAdmin.js';
+import type { KcUser, KeycloakAdmin } from './keycloakAdmin.js';
 import { cleanupDeletedAccount } from './accountCleanup.js';
 
 /**
  * Inaktive Konten: täglich
- *  1. sperren, wenn seit ACCOUNT_LOCK_AFTER_DAYS keine Anmeldung im Portal erfolgt ist,
+ *  1. sperren, wenn seit ACCOUNT_LOCK_AFTER_DAYS keine Anmeldung erfolgt ist,
  *  2. löschen, wenn seit ACCOUNT_DELETE_AFTER_DAYS keine Anmeldung erfolgt ist – nur Konten, die
  *     dieser Job selbst gesperrt hat (manuell gesperrte Konten bleiben).
- * Aktivität = jüngster Wert aus letzter Portal-Anmeldung (user_profiles.last_seen), Kontoerstellung,
- * Beginn der Beobachtung (Schonfrist ab Einführung) und Entsperren durch die Administration.
- * Ausgenommen: Administratorinnen/Administratoren (Schutz vor Aussperren) und technische Konten.
+ * Aktivität = jüngster Wert aus letzter Nutzung des Portals (user_profiles.last_seen), letzter Anmeldung
+ * laut Keycloak an irgendeiner Anwendung des Realms (Werkbank, Bastion …), Kontoerstellung, Beginn der Beobachtung (Schonfrist ab Einführung) und Entsperren durch die Administration.
+ * Ausgenommen: Admins von Portal und Werkbank (Schutz vor Aussperren) und technische Konten.
+ * Im Zweifel passiert nichts: Zeichnet Keycloak keine Anmeldungen auf oder lässt er sich nicht abfragen,
+ * wird weder gesperrt noch gelöscht.
  * Tickets und Audit-Log bleiben beim Löschen erhalten.
  */
 export interface LifecycleOptions { lockDays: number; deleteDays: number; maxPerRun?: number }
-export interface LifecycleResult { checked: number; locked: string[]; deleted: string[]; skipped: number; capped: boolean; paused?: boolean }
+export interface LifecycleResult { checked: number; locked: string[]; deleted: string[]; skipped: number; capped: boolean; paused?: boolean; noEvents?: boolean }
 
 const DAY = 86_400_000;
+/** Erst ab so vielen Tagen ohne bekannte Nutzung fragt der Job Keycloak nach der letzten Anmeldung. */
+const CHECK_AFTER_DAYS = 7;
 
 export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts: LifecycleOptions, now = new Date()): Promise<LifecycleResult> {
   const res: LifecycleResult = { checked: 0, locked: [], deleted: [], skipped: 0, capped: false };
   if (opts.lockDays <= 0) return res;
   // Zugangssperre für Mitarbeitende: niemand kann sich anmelden – keine Inaktivitätssperren
   if ((await getAccessLock(pool, true)).enabled) return { ...res, paused: true };
+  // Ohne Anmeldeereignisse ist nicht erkennbar, wer nur andere Anwendungen nutzt
+  if (!(await kc.recordsLogins())) return { ...res, noEvents: true };
   const maxPerRun = opts.maxPerRun ?? 200;
 
   // Alle Konten seitenweise laden
@@ -32,7 +38,7 @@ export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts
     users.push(...page);
     if (page.length < 200) break;
   }
-  const admins = await kc.groupMemberIds(PORTAL_GROUPS.admin);
+  const admins = await kc.lifecycleExemptIds();
   const subs = users.map((u) => u.id);
 
   const seen = new Map<string, number>();
@@ -45,10 +51,10 @@ export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts
      SELECT * FROM unnest($1::text[], $2::text[]) ON CONFLICT (sub) DO NOTHING`,
     [subs, users.map((u) => u.username)],
   );
-  const state = new Map<string, { tracked: number; locked: number | null; unlocked: number | null }>();
-  for (const r of (await pool.query<{ sub: string; tracked_since: Date; locked_at: Date | null; unlocked_at: Date | null }>(
-    'SELECT sub, tracked_since, locked_at, unlocked_at FROM account_lifecycle WHERE sub = ANY($1)', [subs])).rows) {
-    state.set(r.sub, { tracked: r.tracked_since.getTime(), locked: r.locked_at?.getTime() ?? null, unlocked: r.unlocked_at?.getTime() ?? null });
+  const state = new Map<string, { tracked: number; locked: number | null; unlocked: number | null; login: number | null }>();
+  for (const r of (await pool.query<{ sub: string; tracked_since: Date; locked_at: Date | null; unlocked_at: Date | null; last_login: Date | null }>(
+    'SELECT sub, tracked_since, locked_at, unlocked_at, last_login FROM account_lifecycle WHERE sub = ANY($1)', [subs])).rows) {
+    state.set(r.sub, { tracked: r.tracked_since.getTime(), locked: r.locked_at?.getTime() ?? null, unlocked: r.unlocked_at?.getTime() ?? null, login: r.last_login?.getTime() ?? null });
   }
 
   const audit = (action: string, u: KcUser, details: Record<string, unknown>) => pool.query(
@@ -68,8 +74,17 @@ export async function runAccountLifecycle(pool: pg.Pool, kc: KeycloakAdmin, opts
       continue;
     }
 
-    const lastActivity = Math.max(seen.get(u.id) ?? 0, u.createdTimestamp ?? 0, st.tracked, st.unlocked ?? 0);
-    const idleDays = Math.floor((now.getTime() - lastActivity) / DAY);
+    let lastActivity = Math.max(seen.get(u.id) ?? 0, u.createdTimestamp ?? 0, st.tracked, st.unlocked ?? 0, st.login ?? 0);
+    const idle = () => Math.floor((now.getTime() - lastActivity) / DAY);
+    // Anmeldung an einer anderen Anwendung? Täglich nachsehen und merken, bevor Keycloak das Ereignis löscht
+    if (u.enabled && idle() >= Math.min(CHECK_AFTER_DAYS, opts.lockDays)) {
+      const login = await kc.lastLogin(u.id);
+      if (login !== null && login > lastActivity) {
+        await pool.query('UPDATE account_lifecycle SET last_login = $2 WHERE sub = $1', [u.id, new Date(login)]);
+        lastActivity = login;
+      }
+    }
+    const idleDays = idle();
 
     if (u.enabled && idleDays >= opts.lockDays) {
       if (res.locked.length + res.deleted.length >= maxPerRun) { res.capped = true; continue; }
@@ -114,8 +129,8 @@ export async function lifecycleInfo(
   const m = new Map<string, LifecycleView>();
   if (!users.length) return m;
   const subs = users.map((u) => u.id);
-  const life = new Map((await pool.query<{ sub: string; tracked_since: Date; locked_at: Date | null; unlocked_at: Date | null }>(
-    'SELECT sub, tracked_since, locked_at, unlocked_at FROM account_lifecycle WHERE sub = ANY($1)', [subs])).rows.map((r) => [r.sub, r]));
+  const life = new Map((await pool.query<{ sub: string; tracked_since: Date; locked_at: Date | null; unlocked_at: Date | null; last_login: Date | null }>(
+    'SELECT sub, tracked_since, locked_at, unlocked_at, last_login FROM account_lifecycle WHERE sub = ANY($1)', [subs])).rows.map((r) => [r.sub, r]));
   const seen = new Map((await pool.query<{ sub: string; last_seen: Date }>(
     'SELECT sub, last_seen FROM user_profiles WHERE sub = ANY($1)', [subs])).rows.map((r) => [r.sub, r.last_seen.getTime()]));
   // Letzte manuelle Sperre je Konto aus dem Audit-Log (wer, wann, Begründung)
@@ -133,7 +148,7 @@ export async function lifecycleInfo(
   for (const u of users) {
     const l = life.get(u.id);
     const exempt = opts.lockDays <= 0 || opts.adminIds.has(u.id) || u.username.startsWith('service-account-');
-    const last = Math.max(seen.get(u.id) ?? 0, u.createdTimestamp ?? 0, l?.tracked_since.getTime() ?? Date.now(), l?.unlocked_at?.getTime() ?? 0);
+    const last = Math.max(seen.get(u.id) ?? 0, u.createdTimestamp ?? 0, l?.tracked_since.getTime() ?? Date.now(), l?.unlocked_at?.getTime() ?? 0, l?.last_login?.getTime() ?? 0);
     const v: LifecycleView = { lockedAt: null, lockedBy: null, lockedByName: null, lockReason: null, lockDueAt: null, deleteDueAt: null, exempt };
     if (!u.enabled) {
       if (l?.locked_at) {

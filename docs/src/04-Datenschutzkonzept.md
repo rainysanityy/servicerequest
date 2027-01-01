@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.20"
+version: "1.21"
 date: "Januar 2027"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Personalvertretung"
@@ -249,7 +249,7 @@ Ein anonymisiertes Ticket behält für die Statistik Ticketnummer, Kategorie, Ka
 
 | Datenkategorie | Frist | Umsetzung |
 |---|---|---|
-| Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung im Portal (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend. Gelöscht werden nur Konten, die der Lauf selbst gesperrt hat; Tickets bleiben bis zum Ablauf ihrer Frist. Beim zentralen Keycloak trifft das auch Konten, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen, weil nur die Nutzung des Portals zählt (Betriebskonzept, *Zentraler Keycloak*) |
+| Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend. Gelöscht werden nur Konten, die der Lauf selbst gesperrt hat; Tickets bleiben bis zum Ablauf ihrer Frist. Beim zentralen Keycloak zählt auch eine Anmeldung an Admin-Werkbank oder vCenter-Bastion. Dafür liest der Lauf den Zeitpunkt der letzten Anmeldung aus Keycloak und speichert ihn beim Konto, ohne die genutzte Anwendung (Betriebskonzept, *Zentraler Keycloak*) |
 | Freischaltung als Abteilungsleitung, Vertretungsregelungen, Verwalterrollen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte und entzogene Freischaltungen können UHD und Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert und offene Buchungen storniert |
 | Pilotgruppe (Personalnummern) | bis zum Ende des Pilotbetriebs | Entfernen unter *Admin → Pilot & Feedback* |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
@@ -283,7 +283,7 @@ Ein anonymisiertes Ticket behält für die Statistik Ticketnummer, Kategorie, Ka
 
 | Recht | Umsetzung |
 |---|---|
-| Information (Art. 13, 14) | Datenschutzerklärung im Portal (Vorlage im Anhang): beim ersten Login, in der Fußzeile der Startseite und ohne Anmeldung unter `/api/public/privacy.txt`. Mit eigenem Keycloak verlinkt die Anmeldeseite diesen Text; beim zentralen Keycloak führt der Link derzeit ins Leere und ist vor dem Start zu berichtigen |
+| Information (Art. 13, 14) | Datenschutzerklärung im Portal (Vorlage im Anhang): beim ersten Login, in der Fußzeile der Startseite und ohne Anmeldung unter `/api/public/privacy.txt`. Die Anmeldeseite verlinkt diesen Text; beim zentralen Keycloak ist dafür `PORTAL_ORIGIN` auf den Knoten zu setzen und der Link vor dem Start zu prüfen |
 | Auskunft (Art. 15) | Die Person sieht ihre Tickets und Buchungen jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets samt Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback, Fahraufträgen, Raumbuchungen, Terminen beim UHD, Verwalterrollen und Protokolleinträgen, lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`) |
 | Berichtigung (Art. 16) | Name und E-Mail-Adresse ändert die Person selbst im Kontomenü unter *Konto & Sicherheit (Keycloak)*; Ticketinhalte über eine Nachricht oder durch Korrektur der Administration |
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung oder Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe entgegenstehen (Art. 17 Abs. 3 lit. b, e) |
@@ -424,7 +424,7 @@ Das Portal läuft auf eigenen Servern und lädt keine Inhalte von fremden Server
 
 * **Tickets:** Drei Jahre nach dem Abschluss löschen wir Titel, Beschreibung, Formularangaben, Nachrichten, interne Notizen, E-Mail-Adresse und Kommentar der Freigabe, die Angaben zu begünstigten Personen und den Bewertungskommentar. Für die Statistik bleiben Ticketnummer, Kategorie, Status, Zeitpunkte, Bearbeitungsschritte und Sternebewertung, verknüpft mit den Kennungen der beteiligten Konten. Einer Person lassen sie sich danach nur noch zuordnen, bis auch deren Profil pseudonymisiert ist.
 * **Profil im Portal (Name, E-Mail-Adresse, Anmeldename):** Drei Jahre nach Ihrer letzten Anmeldung ersetzen wir es durch ein Pseudonym, wenn kein Ticket von Ihnen mehr offen ist.
-* **Konto:** Ohne Anmeldung im Portal wird es nach 90 Tagen gesperrt und nach 180 Tagen gelöscht. Administratorkonten sind ausgenommen. Mit dem Konto löschen wir Freischaltung, Vertretungen, Verwalterrollen, Benachrichtigungen und den Eintrag in der Pilotliste. Offene Buchungen werden storniert. Tickets bleiben bis zum Ablauf ihrer Frist.
+* **Konto:** Ohne Anmeldung am Portal oder einer anderen Anwendung mit demselben Anmeldedienst wird es nach 90 Tagen gesperrt und nach 180 Tagen gelöscht. Administratorkonten sind ausgenommen. Mit dem Konto löschen wir Freischaltung, Vertretungen, Verwalterrollen, Benachrichtigungen und den Eintrag in der Pilotliste. Offene Buchungen werden storniert. Tickets bleiben bis zum Ablauf ihrer Frist.
 * **Fahraufträge und Schäden:** Drei Jahre nach Rückgabe, Ablehnung oder Stornierung, bei Schäden nach der Reparatur, entfernen wir Namen, Ziele, Texte und Dateien. Fahrzeug, Zeitraum und Kilometerstand bleiben.
 * **Raumbuchungen und Termine beim IT-Support:** Löschung drei Jahre nach dem Termin.
 * **Benachrichtigungen:** gelesene nach 30 Tagen, ungelesene nach 180 Tagen. Sie können sie jederzeit selbst löschen.
@@ -492,3 +492,4 @@ Die Pflichtangaben bei der Registrierung und in den Formularen benötigen wir, u
 | 1.18 | Dezember 2026 | Muster-Datenschutzhinweis um Buchungen ergänzt, Hinweis zur Datenschutzerklärung im Portal; betroffene Personen, Einteilung für UHD-Termine, Grenzen der Auskunftsdatei, Empfehlungen zur Betriebsvereinbarung | DSB (ausstehend) |
 | 1.19 | Dezember 2026 | Überarbeitung für eine öffentliche Stelle des Bundes: Rechtsgrundlagen (Art. 6 Abs. 1 lit. e DSGVO mit § 3 BDSG), Personalvertretung statt Betriebsrat, BfDI als Aufsicht, kein Recht auf Datenübertragbarkeit. Datenkategorien und Fristen nach Bereichen gegliedert. Berichtigt: Bewertungskommentare sieht auch der UHD; Stand anonymisierter Tickets; Verwaltungsereignisse in Keycloak ohne Frist; Datensicherungen bei VM-Sicherung; Verwalter-Meldungen enden mit der Rolle; Zurücksetzen von Zugangsdaten nach Rolle. Anhang: vollständige Vorlage der Datenschutzerklärung. Blur-Effekt als Einstellung im Browser ergänzt | DSB (ausstehend) |
 | 1.20 | Januar 2027 | Zentraler Keycloak: gemeinsame Konten mit Admin-Werkbank und vCenter-Bastion, Empfänger, Sicherungen, Trennung; Acryl- und Körnungseffekt bei den im Browser gespeicherten Einstellungen | DSB (ausstehend) |
+| 1.21 | Januar 2027 | Sperre und Löschung inaktiver Konten: Jede Anmeldung am gemeinsamen Keycloak zählt, der Zeitpunkt wird beim Konto gespeichert; Link zur Datenschutzerklärung am zentralen Keycloak | DSB (ausstehend) |

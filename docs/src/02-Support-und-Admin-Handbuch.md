@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung, Verwaltung der Buchungen und Administration des Portals"
-version: "1.21"
+version: "1.22"
 date: "Januar 2027"
 classification: "Intern"
 audience: "UHD (First-Level-Support), Verwalterinnen und Verwalter der Buchungen, Administration des Portals"
@@ -512,7 +512,7 @@ Den Text, den alle Konten bei der ersten Anmeldung bestätigen, pflegen Sie unte
 * **Kleine Korrekturen** (Tippfehler, Kontakt) speichern Sie in der aktuellen Version.
 * Bei **inhaltlichen Änderungen** setzen Sie **Als neue Version veröffentlichen**; dann sehen alle beim nächsten Seitenaufruf den Dialog erneut.
 * Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben.
-* Ohne Anmeldung liefert das Portal den Text unter `/api/public/privacy.txt`. Der Link auf der Anmeldeseite führt nur bei einem eigenen Keycloak des Portals dorthin; beim zentralen Keycloak geht er derzeit ins Leere.
+* Ohne Anmeldung liefert das Portal den Text unter `/api/public/privacy.txt`. Der Link auf der Anmeldeseite führt dorthin; beim zentralen Keycloak muss dafür in `/root/keycloak-install.conf` der Knoten `PORTAL_ORIGIN` mit der Adresse des Portals stehen.
 
 Audit `admin.privacy.update` und `admin.privacy.version`, je Bestätigung `user.privacy_accept`.
 
@@ -789,11 +789,12 @@ Mit **2FA anfordern** bzw. dem **Schild-Symbol** in der Zeile wird die Person so
 
 Unter dem Status steht bei gesperrten Konten, **wann** und **von wem** gesperrt wurde (automatisch wegen Inaktivität oder durch die Administration) und mit welcher **Begründung**; bei inaktiv gesperrten Konten zusätzlich das **Löschdatum**. Bei aktiven Konten steht, ab wann sie bei weiterer Inaktivität gesperrt werden (gelb, wenn es weniger als 14 Tage sind). Bei Admin-Konten steht „keine automatische Sperre“.
 
-**Inaktive Konten** behandelt das Portal von selbst: ohne Anmeldung nach **90 Tagen gesperrt** (Status „inaktiv gesperrt“) und nach **180 Tagen gelöscht** (Audit `system.account.lock_inactive`, `system.account.delete_inactive`).
+**Inaktive Konten** behandelt das Portal von selbst: ohne Anmeldung nach **90 Tagen gesperrt** (Status „inaktiv gesperrt“) und nach **180 Tagen gelöscht** (Audit `system.account.lock_inactive`, `system.account.delete_inactive`). Es zählt jede Anmeldung über Keycloak, am zentralen Keycloak also auch die an der Admin-Werkbank und am vCenter-Bastion.
 
 * Meldet sich jemand nach der Sperre beim Service Desk, genügt **Entsperren**; die Frist beginnt neu.
-* Ausgenommen sind Admin-Konten. Von Hand gesperrte Konten werden nie automatisch gelöscht.
+* Ausgenommen sind Admin-Konten des Portals und der Admin-Werkbank. Von Hand gesperrte Konten werden nie automatisch gelöscht.
 * Während einer Zugangssperre für Mitarbeitende sperrt der Lauf keine Konten.
+* Speichert Keycloak keine Anmeldeereignisse oder ist er nicht erreichbar, sperrt und löscht der Lauf nichts. Im Protokoll des Backends steht dann eine Warnung.
 * Die Fristen stellt der Betrieb ein (siehe *Anhang: Werkzeuge auf dem Server*).
 
 ### Konto löschen
@@ -1046,7 +1047,7 @@ Nach einer Änderung `./scripts/prod-setup.sh` ausführen. Alle Variablen beschr
 | `APPROVAL_ESCALATE_HOURS` | 120 | Hinweis an den UHD bei offenen Freigaben (0 = aus) |
 | `SLA_WARN_PERCENT` | 80 | Warnung in der Glocke, sobald so viel Prozent der Reaktions- oder Lösungszeit verbraucht sind (0 = aus) |
 | `AUTO_CLOSE_DAYS` | 7 | Gelöste Tickets automatisch schließen (0 = aus) |
-| `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus). Es zählt nur die Nutzung des Portals: Am zentralen Keycloak trifft das auch Personen, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen |
+| `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus). Es zählt jede Anmeldung über Keycloak, auch an Admin-Werkbank und vCenter-Bastion |
 | `ACCOUNT_DELETE_AFTER_DAYS` | 180 | Inaktiv gesperrte Konten löschen (0 = aus) |
 | `KEYCLOAK_ORIGIN` | leer | Adresse des zentralen Keycloak; leer = eigener Keycloak im Portal |
 | `ADMIN_ALLOW_CIDR` | – | Netze, aus denen die Keycloak-Admin-Konsole erreichbar ist (`all` = alle); nur mit eigenem Keycloak |

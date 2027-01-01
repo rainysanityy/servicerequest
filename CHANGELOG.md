@@ -73,6 +73,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Neuigkeiten im Portal** zum Start des Pilotbetriebs geleert (`frontend/src/changelog.ts`); die Historie bleibt in dieser Datei.
 
 ### Behoben
+- **Sperre inaktiver Konten:** Es zählt jede Anmeldung über Keycloak, nicht mehr nur die Nutzung des Portals. Wer nur die Admin-Werkbank oder den vCenter-Bastion nutzt, wird nicht mehr nach 90 Tagen gesperrt. Ausgenommen sind Admins des Portals und der Werkbank. Ohne Anmeldeereignisse in Keycloak sperrt und löscht der Lauf nichts. Migration `039_last_login.sql`.
 - **Kryptorichtlinie unter AlmaLinux 10:** Die Härtung setzte `DEFAULT:NO-SHA1`, diese Unterrichtlinie gibt es dort nicht mehr. Der Schritt schlug ohne Hinweis fehl, auch eine eigene RSA-Mindestlänge (`CRYPTO_MIN_RSA`) ging dabei verloren. Jetzt `DEFAULT`, das dort schon keine SHA-1-Signaturen zulässt; scheitert der Schritt, meldet das Skript es.
 - **Härtung beim allerersten Lauf:** `harden.sh` brach ohne Meldung ab, solange `/etc/srp/hardening.env` fehlte.
 - **Raumbuchung:** Beim Ändern lässt sich der Beginn nicht mehr in die Vergangenheit legen.
@@ -105,10 +106,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 - **Anwendungskontrolle, Köderdatei, Geheimnisse mit TPM:** `harden.sh --nur-sicherheit` richtet fapolicyd (zuerst im Beobachtungsmodus), eine Köderdatei mit Alarm und den Befehl `geheimnisse` ein; `verify.sh` prüft alle drei.
 
 ### Dokumentation
-- **Dokumente auf den Stand Januar 2027 gebracht:** Benutzerhandbuch 1.18, Support- und Admin-Handbuch 1.21, Sicherheitskonzept 1.21, Datenschutzkonzept 1.20, Betriebskonzept 1.22, Installationsanleitung 1.10, README und Go-Live-Checkliste.
+- **Dokumente auf den Stand Januar 2027 gebracht:** Benutzerhandbuch 1.19, Support- und Admin-Handbuch 1.22, Sicherheitskonzept 1.22, Datenschutzkonzept 1.21, Betriebskonzept 1.23, Installationsanleitung 1.10, README und Go-Live-Checkliste.
   - **Zentraler Keycloak** durchgehend beschrieben: neuer Abschnitt im Betriebskonzept, Kurzreferenz im Support- und Admin-Handbuch, Übersichtsbild der Architektur mit beiden Varianten.
-  - **Kontosperre bei Inaktivität:** Im gemeinsamen Realm betrifft sie auch Konten, die nur die Werkbank oder den vCenter-Bastion nutzen. Die Dokumente nennen das und was dagegen zu tun ist.
-  - **Anmeldeseite:** Hell/Dunkel und Effekte übernimmt sie nur, wenn sie unter der Adresse des Portals läuft; der Link zur Datenschutzerklärung geht beim zentralen Keycloak derzeit ins Leere.
+  - **Kontosperre bei Inaktivität:** beschrieben, was für Konten im gemeinsamen Realm gilt.
+  - **Anmeldeseite:** Hell/Dunkel und Effekte übernimmt sie nur, wenn sie unter der Adresse des Portals läuft; der Link zur Datenschutzerklärung führt beim zentralen Keycloak über `PORTAL_ORIGIN` zum Portal (Repository `keycloak`).
   - **Bilder:** 40 Aufnahmen mit dem aktuellen Aussehen (Acryl, Körnung, abgerundete Ecken, neue Themengruppen), bei weniger Speicherplatz.
 - **Alle Dokumente überarbeitet:** Benutzerhandbuch 1.14, Support- und Admin-Handbuch 1.18, Sicherheitskonzept 1.20, Datenschutzkonzept 1.19, Betriebskonzept 1.20, Installationsanleitung 1.9, README und Go-Live-Checkliste, inhaltlich gegen den Code geprüft.
   - **Handbücher** folgen der Seitenleiste des Portals. Das Benutzerhandbuch hat eine Übersicht aller Anträge mit Freigabe und Gruppenantrag; das Support- und Admin-Handbuch folgt den Gruppen des Admin-Bereichs und hat eigene Abschnitte für *Konten*, *Sicherheit* und *Go-live* sowie einen Anhang mit den Skripten und Einstellungen auf dem Server.
