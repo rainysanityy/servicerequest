@@ -139,3 +139,40 @@ describe('Antragsformular', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Katalogeintrag nicht gefunden');
   });
 });
+
+describe('Nachfrage beim Verlassen', () => {
+  const open = async () => {
+    const api = mockApi({ 'GET /api/catalog/items/headset': headset, 'POST /api/tickets': { id: 't1', number: 'SR-1' } });
+    const user = userEvent.setup();
+    renderForm('headset');
+    await waitFor(() => expect(screen.getByLabelText(/E-Mail Antragsteller\/in/)).toHaveValue('anna.mueller@firma.de'));
+    return { user, ...api };
+  };
+  const unload = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+
+  it('geht ohne eigene Eingaben sofort, auch mit Vorbelegung', async () => {
+    const { user } = await open();
+    expect(unload()).toBe(false);
+    await user.click(screen.getByRole('link', { name: 'Abbrechen' }));
+    expect(await screen.findByTestId('location')).toHaveTextContent('/katalog');
+  });
+
+  it('hält mit Eingaben an, bleibt oder verwirft', async () => {
+    const { user } = await open();
+    await user.selectOptions(screen.getByLabelText(/Modell/), 'usb');
+    expect(unload()).toBe(true);
+    await user.click(screen.getByRole('link', { name: 'Abbrechen' }));
+    await user.click(await screen.findByRole('button', { name: 'Weiter ausfüllen' }));
+    expect(screen.getByLabelText(/Modell/)).toHaveValue('usb');
+    await user.click(screen.getByRole('link', { name: 'Abbrechen' }));
+    await user.click(await screen.findByRole('button', { name: 'Eingaben verwerfen' }));
+    expect(await screen.findByTestId('location')).toHaveTextContent('/katalog');
+  });
+
+  it('fragt nach dem Absenden nicht', async () => {
+    const { user } = await open();
+    await user.selectOptions(screen.getByLabelText(/Modell/), 'usb');
+    await user.click(screen.getByRole('button', { name: /Anfrage absenden/ }));
+    expect(await screen.findByTestId('location')).toHaveTextContent('/tickets/t1');
+  });
+});

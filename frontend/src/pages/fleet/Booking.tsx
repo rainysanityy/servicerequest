@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { CalendarButton } from '../../components/CalendarButton';
 import { Confirm, Field, FormDialog, must, Photo } from '../../components/forms';
 import { Icon } from '../../components/Icon';
 import { EmptyState, ErrorBanner, ListSkeleton, useApi, useSnackbar } from '../../components/ui';
@@ -109,6 +110,7 @@ export function MyTripsPage() {
 
 function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; onClose: () => void }) {
   const can = canChange(t);
+  const inCalendar = isOpen(t) && ms(t.ends_at) > Date.now();
   const run = useRun(reload);
   const [view, setView] = useState<FileInfo | null>(null);
   const [stop, setStop] = useState(false);
@@ -117,7 +119,10 @@ function MyTripDialog({ t, reload, onClose }: { t: MyTrip; reload: () => void; o
       onYes={async () => { await run(() => api.post(`/api/fleet/requests/${t.id}/withdraw`), 'Buchung storniert'); onClose(); }} />;
   }
   return (
-    <FormDialog wide title={`${t.vehicle_name} nach ${t.dest}`} onClose={onClose} extra={can ? <button type="button" className="btn outlined" onClick={() => setStop(true)}>Buchung stornieren</button> : null}>
+    <FormDialog wide title={`${t.vehicle_name} nach ${t.dest}`} onClose={onClose} extra={can || inCalendar ? <>
+      {inCalendar ? <CalendarButton entry={{ id: `fahrzeug-${t.id}`, title: `${t.vehicle_name} nach ${t.dest}`, place: 'Abholung bei der KFZ-Stelle', note: [`Buchung ${t.number}`, t.purpose, t.note].filter(Boolean).join('\n'), from: t.starts_at, to: t.ends_at, tentative: t.status === 'requested' }} /> : null}
+      {can ? <button type="button" className="btn outlined" onClick={() => setStop(true)}>Buchung stornieren</button> : null}
+    </> : null}>
       <div className="row"><span className="mono muted">{t.number}</span><Chip tone={myTone(t)} /></div>
       {t.photo ? <Photo id={t.photo} icon="car" className="v-photo" /> : null}
       {isVoid(t) && t.decision_note ? <div className="banner tone-error"><Icon name="info" /><div><strong>Grund:</strong> {t.decision_note}</div></div> : null}

@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { SnackbarProvider } from '../src/components/ui';
 
@@ -39,12 +39,7 @@ function json(status: number, body: unknown): Response {
 export function renderRoute(path: string, pattern: string, element: ReactElement) {
   return render(
     <SnackbarProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path={pattern} element={element} />
-          <Route path="*" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: pattern, element }, { path: '*', element: <LocationProbe /> }], { initialEntries: [path] })} />
     </SnackbarProvider>,
   );
 }

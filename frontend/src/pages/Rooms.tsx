@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { Check, Confirm, Field, FormDialog, must } from '../components/forms';
+import { CalendarButton } from '../components/CalendarButton';
 import { Icon } from '../components/Icon';
 import { useModules } from '../components/Modules';
 import { PeoplePicker, type Person } from '../components/PeoplePicker';
@@ -173,7 +174,7 @@ function BookingDialog({ rooms, draft, edit, onClose, onDone }: { rooms: Room[];
 }
 
 /** Eigene Buchung oder eine in einem Raum, den man verwaltet: ansehen, ändern, entscheiden, stornieren. */
-function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
+function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { status: Status; person?: string; decision_note?: string; room_name?: string; location?: string }; mine: boolean; rooms?: Room[]; onClose: () => void; onDone: () => void }) {
   const [step, setStep] = useState<'info' | 'edit' | 'cancel' | 'reject'>('info');
   const run = useRun(onDone);
   const list = useApi(() => (rooms ? Promise.resolve(rooms) : loadRooms(ms(b.starts_at), ms(b.ends_at)).then((d) => d.rooms)), []);
@@ -194,6 +195,7 @@ function SlotDialog({ b, mine, rooms, onClose, onDone }: { b: Editable & { statu
   const live = isLive(b), decide = manager && live && b.status === 'requested';
   return (
     <FormDialog title={b.title || 'Buchung'} onClose={onClose} extra={live ? <>
+      {mine ? <CalendarButton entry={{ id: `raum-${b.id}`, title: b.title || name, place: [name, b.location ?? all.find((r) => r.id === b.room_id)?.location].filter(Boolean).join(', '), note: b.note, from: b.starts_at, to: b.ends_at, tentative: b.status === 'requested' }} /> : null}
       <button type="button" className="btn outlined" onClick={() => setStep(decide && !mine ? 'reject' : 'cancel')}>{decide && !mine ? 'Ablehnen' : 'Stornieren'}</button>
       <button type="button" className={`btn ${decide ? 'tonal' : 'filled'}`} disabled={!list.data} onClick={() => setStep('edit')}>Ändern</button>
       {decide ? <button type="button" className="btn filled" onClick={() => void run(() => api.post(`/api/rooms/bookings/${b.id}/approve`), 'Buchung bestätigt', { title: 'Buchung bestätigt', sub: name, quick: true })}>Bestätigen</button> : null}

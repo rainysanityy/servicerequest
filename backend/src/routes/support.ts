@@ -84,17 +84,23 @@ export async function supportRoutes(app: FastifyInstance, { pool }: { pool: pg.P
     if (q.snoozed === 'only') where.push('t.snoozed_until > now()');
     else if (q.snoozed === 'hide' && q.view === 'open') where.push('(t.snoozed_until IS NULL OR t.snoozed_until <= now())');
     if (q.overdue === 'true') where.push(`NOT s.is_final AND t.status <> 'resolved' AND t.due_at < now()`);
+    let foundIn = '';
     if (q.q && q.q.trim()) {
       const term = `%${likeEscape(q.q.trim())}%`;
       params.push(term);
       const i = params.length;
-      where.push(`(t.title ILIKE $${i} OR t.number ILIKE $${i} OR rp.display_name ILIKE $${i})`);
+      const direct = `(t.title ILIKE $${i} OR t.number ILIKE $${i} OR rp.display_name ILIKE $${i})`;
+      const inText = `(t.description ILIKE $${i} OR EXISTS (SELECT 1 FROM jsonb_each_text(t.form_data) f WHERE f.value ILIKE $${i}))`;
+      const inMessage = `EXISTS (SELECT 1 FROM ticket_comments tc WHERE tc.ticket_id = t.id AND tc.body ILIKE $${i})`;
+      where.push(`(${direct} OR ${inText} OR ${inMessage})`);
+      // Steht der Begriff nicht in der Zeile selbst, nennt die Liste die Fundstelle
+      foundIn = `, CASE WHEN ${direct} THEN NULL WHEN ${inText} THEN 'text' ELSE 'message' END AS found_in`;
     }
     const whereSql = where.join(' AND ');
     const count = await pool.query<{ n: string }>(`SELECT count(*) AS n ${TICKET_LIST_JOINS} WHERE ${whereSql}`, params);
     params.push(q.pageSize, (q.page - 1) * q.pageSize);
     const { rows } = await pool.query(
-      `SELECT ${TICKET_LIST_COLUMNS} ${TICKET_LIST_JOINS} WHERE ${whereSql}
+      `SELECT ${TICKET_LIST_COLUMNS}${foundIn} ${TICKET_LIST_JOINS} WHERE ${whereSql}
         ORDER BY ${SORTS[q.sort]} LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
     );

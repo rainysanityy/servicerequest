@@ -213,6 +213,7 @@ export function TicketRow({ t, to, showRequester, risk }: { t: TicketListItem; t
             : t.beneficiary_mode === 'persons' ? <span className="row gap-sm"><Icon name="group" size={16} />{t.beneficiary_count} {t.beneficiary_count === 1 ? 'Person' : 'Personen'}</span> : null}
           {showRequester && t.snoozed_until && new Date(t.snoozed_until).getTime() > Date.now()
             ? <span className="sla-chip snooze-chip" title={t.snooze_note ?? undefined}><Icon name="history" size={14} />zurückgestellt bis {new Date(t.snoozed_until).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> : null}
+          {t.found_in ? <span className="row gap-sm"><Icon name="search" size={16} />{t.found_in === 'message' ? 'Treffer in einer Nachricht' : 'Treffer in den Angaben'}</span> : null}
           {showRequester ? <SlaChip t={t} risk={risk} /> : t.overdue ? <span className="overdue">SLA überschritten</span> : null}
         </span>
         <TicketProgress status={t.status} />
