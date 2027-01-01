@@ -1,7 +1,7 @@
 ---
 title: "Benutzerhandbuch"
 subtitle: "IT-Service-Request-Portal – für Mitarbeitende"
-version: "1.17"
+version: "1.18"
 date: "Januar 2027"
 classification: "Intern"
 audience: "Alle Mitarbeitenden"
@@ -56,7 +56,7 @@ Welche Bereiche Sie sehen, legt die Administration fest. Fehlt bei Ihnen ein hie
 Das Portal nutzt eine zentrale Anmeldung (**Single Sign-On über Keycloak**).
 
 1. Öffnen Sie die Portal-Adresse im Browser (z. B. `https://portal.example.local`). Unterstützt werden aktuelle Versionen von Edge, Chrome, Firefox und Safari.
-2. Sie werden zur Anmeldeseite weitergeleitet. Prüfen Sie, dass die Adresszeile **dieselbe Portal-Adresse** und ein **Schloss-Symbol** zeigt.
+2. Sie werden zur Anmeldeseite weitergeleitet. Prüfen Sie, dass die Adresszeile ein **Schloss-Symbol** und die **Ihnen bekannte Adresse** zeigt: entweder dieselbe wie beim Portal oder die zentrale Anmeldung Ihrer Dienststelle (z. B. `https://login.example.local`). Kennen Sie die Adresse nicht, geben Sie nichts ein und fragen Sie den Service Desk.
 3. Geben Sie Ihre **Personalnummer** (bei älteren Konten Ihren Benutzernamen) und Ihr **Passwort** ein. Mit der E-Mail-Adresse ist keine Anmeldung möglich.
 4. Hat die IT Ihnen ein **vorläufiges Passwort** gegeben, ändern Sie es jetzt. Das neue Passwort muss mindestens 12 Zeichen lang sein und Groß- und Kleinbuchstaben, Ziffern und Sonderzeichen enthalten.
 5. Bei der **ersten Anmeldung** und nach jeder Änderung zeigt das Portal die **Datenschutzerklärung**. Lesen Sie sie und klicken Sie auf **Gelesen und akzeptiert**; erst dann geht es weiter. Ohne Bestätigung können Sie sich nur abmelden.
@@ -64,7 +64,7 @@ Das Portal nutzt eine zentrale Anmeldung (**Single Sign-On über Keycloak**).
 
 ![Anmeldeseite: Anmeldung mit Personalnummer und Passwort](../screenshots/20-login-hell.png)
 
-Die Datenschutzerklärung finden Sie jederzeit wieder: über den Link **Datenschutz nach DSGVO** ganz unten auf der Startseite und über **Datenschutzerklärung** auf der Anmeldeseite unter dem Formular. Auf der Seite steht auch, wann Sie sie bestätigt haben.
+Die Datenschutzerklärung finden Sie jederzeit wieder: über den Link **Datenschutz nach DSGVO** ganz unten auf der Startseite. Ohne Anmeldung steht der Text unter der Portal-Adresse mit dem Zusatz `/api/public/privacy.txt`; je nach Einrichtung führt auch der Link **Datenschutzerklärung** auf der Anmeldeseite dorthin. Auf der Seite steht auch, wann Sie sie bestätigt haben.
 
 ::: warning
 **Sicherheitshinweise**
@@ -175,7 +175,7 @@ Das Portal hat einen **hellen** und einen **dunklen** Modus. Ohne Ihr Zutun steh
 
 * **Schnellumschalter:** Ein Klick auf das Symbol in der Kopfzeile wechselt zum jeweils anderen Modus, der nächste Klick zurück zu *Automatisch*.
 * **Im Kontomenü** wählen Sie den Modus unter *Darstellung* direkt.
-* Die Auswahl wird in Ihrem Browser gespeichert. Die Anmeldeseite übernimmt sie.
+* Die Auswahl wird in Ihrem Browser gespeichert. Die Anmeldeseite übernimmt sie, wenn sie unter derselben Adresse wie das Portal liegt. Eine zentrale Anmeldung unter eigener Adresse folgt Ihrem Betriebssystem.
 
 ::: tip
 Mit *Hell* oder *Dunkel* bleibt das Portal bei Ihrer Wahl, egal was das Betriebssystem einstellt. Mit **Automatisch** geht es wieder mit, etwa wenn Ihr Rechner abends in den Dunkelmodus wechselt.
@@ -193,7 +193,7 @@ Zwei weitere Schalter im Kontomenü ergänzen ihn:
 Solange Sie die beiden nicht selbst umstellen, gehen sie mit dem Blur-Effekt an und aus. Für alle drei gilt:
 
 * Ihre Wahl wird in Ihrem Browser gespeichert.
-* Die Anmeldeseite übernimmt sie. Dort schalten Sie unten im Formular mit **Effekte ausschalten** alle drei auf einmal ab, das gilt dann auch im Portal.
+* Die Anmeldeseite übernimmt sie, wenn sie unter derselben Adresse wie das Portal liegt. Dort schalten Sie unten im Formular mit **Effekte ausschalten** alle drei auf einmal ab, das gilt dann auch im Portal. Bei einer zentralen Anmeldung unter eigener Adresse stellen Sie beides getrennt ein.
 * Ist in Ihrem Betriebssystem *Transparenz reduzieren* eingestellt, sind die Effekte von Anfang an aus.
 
 ## Barrierefreiheit

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" font-family="Inter, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" font-family="Inter, sans-serif" font-size="13">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#49454F"/></marker>
   </defs>
-  <rect x="0" y="0" width="900" height="620" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="900" height="640" fill="#FFFFFF"/>
   <!-- Clients -->
   <rect x="330" y="14" width="240" height="46" rx="23" fill="#EADDFF"/>
   <text x="450" y="42" text-anchor="middle" font-weight="600" fill="#21005D">Browser (Mitarbeitende, Support, Admin)</text>
@@ -33,8 +33,8 @@
   <text x="546" y="350" text-anchor="middle" font-weight="700" fill="#1D192B">grafana</text>
   <text x="546" y="370" text-anchor="middle" font-size="11" fill="#1D192B">Dashboards :3000 (UID 472)</text>
   <text x="546" y="386" text-anchor="middle" font-size="11" fill="#1D192B">nur UHD/Admin · anonymisiert</text>
-  <rect x="652" y="322" width="180" height="74" rx="16" fill="#E8DEF8"/>
-  <text x="742" y="350" text-anchor="middle" font-weight="700" fill="#1D192B">keycloak</text>
+  <rect x="652" y="322" width="180" height="74" rx="16" fill="#E8DEF8" stroke="#625B71" stroke-dasharray="5 4"/>
+  <text x="742" y="350" text-anchor="middle" font-weight="700" fill="#1D192B">keycloak ¹</text>
   <text x="742" y="370" text-anchor="middle" font-size="11" fill="#1D192B">OIDC IdP · Realm itportal</text>
   <text x="742" y="386" text-anchor="middle" font-size="11" fill="#1D192B">PKCE · MFA · Brute-Force</text>
   <!-- data networks -->
@@ -45,9 +45,9 @@
   <text x="450" y="518" text-anchor="middle" font-size="11" fill="#00210C">portal_app · portal_migrator</text>
   <text x="450" y="533" text-anchor="middle" font-size="11" fill="#00210C">portal_grafana (nur Sichten)</text>
   <rect x="616" y="438" width="240" height="118" rx="20" fill="#FFFFFF" stroke="#CAC4D0"/>
-  <text x="634" y="460" fill="#625B71" font-weight="600">Netz „iam-data“ (internal)</text>
-  <rect x="626" y="472" width="220" height="70" rx="16" fill="#A6F4B5"/>
-  <text x="736" y="500" text-anchor="middle" font-weight="700" fill="#00210C">keycloak-db</text>
+  <text x="634" y="460" fill="#625B71" font-weight="600">Netz „iam-data“ (internal) ¹</text>
+  <rect x="626" y="472" width="220" height="70" rx="16" fill="#A6F4B5" stroke="#625B71" stroke-dasharray="5 4"/>
+  <text x="736" y="500" text-anchor="middle" font-weight="700" fill="#00210C">keycloak-db ¹</text>
   <text x="736" y="520" text-anchor="middle" font-size="11.5" fill="#00210C">PostgreSQL 17</text>
   <rect x="44" y="438" width="236" height="118" rx="20" fill="#FFDF9E"/>
   <text x="162" y="468" text-anchor="middle" font-weight="700" fill="#261A00">migrate (einmalig)</text>
@@ -74,4 +74,5 @@
   <text x="644" y="318" text-anchor="middle" font-size="10" fill="#7D5260">OIDC</text>
   <line x1="280" y1="506" x2="338" y2="506" stroke="#49454F" stroke-width="2" marker-end="url(#a)"/>
   <text x="450" y="590" text-anchor="middle" font-size="11.5" fill="#49454F">Alle Container: non-root · read-only rootfs · cap_drop ALL · no-new-privileges · Ressourcenlimits · Healthchecks</text>
+  <text x="450" y="626" text-anchor="middle" font-size="11.5" fill="#49454F">¹ Nur mit eigenem Keycloak. Mit zentralem Keycloak entfallen beide; Browser, backend und grafana erreichen ihn per HTTPS 443.</text>
 </svg>

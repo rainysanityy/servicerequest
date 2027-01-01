@@ -40,9 +40,10 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 | ☐ | Zwei-Faktor-Pflicht aktiv: Realm `itportal` → Authentication → Browser-Flow `browser-mfa` | Screenshot |
 | ☐ | Test: UHD-Konto muss beim Login TOTP einrichten, normales Konto nicht | Testprotokoll |
 | ☐ | Erstes Portal-Admin-Konto angemeldet, Passwort geändert, TOTP eingerichtet | – |
-| ☐ | Personalisierte Admin-Konten im Realm `master` mit OTP angelegt | – |
-| ☐ | Bootstrap-Konto (`KEYCLOAK_ADMIN_USER`) gelöscht, Bootstrap-Passwort geleert (`./scripts/init-secrets.sh --bootstrap-aus`) | `prod-preflight.sh` ohne Warnung |
-| ☐ | Admin-Konsole: entweder auf ein Admin-Netz beschränkt (Test von außerhalb → 403) **oder** `ADMIN_ALLOW_CIDR=all` mit TOTP-Pflicht für alle Keycloak-Admins (Realm `master`, Flow `browser-mfa`) – Entscheidung dokumentiert | Testprotokoll |
+| ☐ | Personalisierte Admin-Konten im Realm `master` mit OTP angelegt (zentraler Keycloak: `keycloak-ctl admin-anlegen`) | – |
+| ☐ | Bootstrap-Konto (`KEYCLOAK_ADMIN_USER`) gelöscht, Bootstrap-Passwort geleert (`./scripts/init-secrets.sh --bootstrap-aus`; zentraler Keycloak: `keycloak-ctl erststart-entfernen` auf beiden Knoten) | `prod-preflight.sh` ohne Warnung |
+| ☐ | Mit zentralem Keycloak: IP des Portals dauerhaft in `KC_ADMIN_CIDR`, *Admin → Benutzer & Rollen* funktioniert; Umgang mit Konten festgelegt, die das Portal nicht nutzen (Sperre nach 90 Tagen, siehe Betriebskonzept, *Zentraler Keycloak*) | Testprotokoll |
+| ☐ | Admin-Konsole (eigener Keycloak): entweder auf ein Admin-Netz beschränkt (Test von außerhalb → 403) **oder** `ADMIN_ALLOW_CIDR=all` mit TOTP-Pflicht für alle Keycloak-Admins (Realm `master`, Flow `browser-mfa`) – Entscheidung dokumentiert | Testprotokoll |
 | ☐ | `ALLOWED_EMAIL_DOMAINS` = eigene Domains; Verfahren zur Sichtung neuer Konten festgelegt | Betriebshandbuch |
 | ☐ | Optional: LDAP/AD-Anbindung statt Selbstregistrierung getestet | – |
 | ☐ | Mindestens zwei Portal-Admins mit Personalnummer und 2FA | *Admin → Go-live* |
@@ -55,6 +56,7 @@ gehört zur Freigabedokumentation (Betriebskonzept, Anhang B).
 |---|---|---|
 | ☐ | Backup manuell ausgelöst (`sudo systemctl start srp-backup.service`), Dateien `*.age` vorhanden; bei Sicherung über die Virtualisierung (`BACKUP_MODE=vm`) stattdessen: Sicherung der VM eingerichtet | `ls -l /srv/backup/srp` bzw. Sicherungsauftrag |
 | ☐ | Restore in Testumgebung erfolgreich (`scripts/restore.sh`, bei `BACKUP_MODE=vm` Wiederherstellung der VM), Daten vollständig | Testprotokoll |
+| ☐ | Mit zentralem Keycloak: Sicherung des Clusters eingerichtet und Wiederherstellung getestet (`keycloak-ctl sicherung`, `db-import`) | Testprotokoll |
 | ☐ | Kopie der Backups auf zentrales Backup-System eingerichtet | – |
 | ☐ | Monitoring: Healthchecks, Zertifikatsablauf, Plattenplatz; Alarme getestet | – |
 | ☐ | Logs (journald, auditd) an den zentralen Log-Server bzw. das SIEM angebunden (`LOG_SERVER`) | – |

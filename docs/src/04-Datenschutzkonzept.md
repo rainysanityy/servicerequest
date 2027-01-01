@@ -1,8 +1,8 @@
 ---
 title: "Datenschutzkonzept"
 subtitle: "IT-Service-Request-Portal – Verarbeitung personenbezogener Daten nach DSGVO/BDSG"
-version: "1.19"
-date: "Dezember 2026"
+version: "1.20"
+date: "Januar 2027"
 classification: "Intern"
 audience: "Datenschutzbeauftragte/r, Service Owner, IT-Leitung, Personalvertretung"
 ---
@@ -150,6 +150,7 @@ Die Tabellen sind nach den Bereichen des Portals geordnet. Die Spalte *Zweck* ve
 | Terminverwalter | alle Termine beim UHD mit Person und Anliegen; aus den Fehlzeiten nur die Zahl der Anwesenden je Tag |
 | IT-Betrieb (Server-Administration) | technischer Zugriff auf Datenbank und Datensicherungen bei Wartung und Störungsbeseitigung, protokolliert (auditd, sudo-I/O-Log) |
 | Grafana (Kennzahlen; UHD lesend, Administration bearbeitend) | nur anonymisierte Sichten: je Ticket Kategorie, Katalogeintrag, Priorität, Status, Zeitpunkte auf volle Stunden gerundet, Reaktions- und Lösungsdauer, SLA eingehalten, Freigabeergebnis, Gruppengröße, Wiedereröffnungen, Anzahl öffentlicher Nachrichten, Sternebewertung. Keine Ticketnummern, Kennungen, Personen, E-Mail-Adressen, Titel, Texte oder Bewertungskommentare; technisch durch die Datenbankrolle `portal_grafana` erzwungen. In Grafana selbst gespeichert: Benutzername, Name und E-Mail-Adresse der angemeldeten Personen aus UHD und Administration (Volume `grafana_data`) |
+| Zentraler Keycloak (internes System, sofern eingerichtet; sonst eigener Keycloak im Portal) | Registrierungs- und Authentisierungsdaten, Anmelde- und Verwaltungsereignisse (siehe *Datenkategorien*). Das Portal, die Admin-Werkbank und der vCenter-Bastion nutzen dort dieselben Konten; die Administration des Keycloak sieht alle |
 | Admin-Werkbank (internes System, nur bei eingeschalteter Kopplung) | Daten der Lagerausgabe (siehe *Datenkategorien*). Beim Öffnen des Tickets fragt das Portal mit Ticketnummer und Keycloak-Kennung ab, was ausgegeben wurde und welche Geräte die anfragende Person hat. Keine Ticketinhalte, keine Verbindung der Datenbanken |
 | Zentraler Log-Server (internes System, sofern eingerichtet) | Journal, auditd und Container-Protokolle einschließlich IP-Adressen, verschlüsselt per TLS |
 
@@ -159,7 +160,7 @@ Eine Übermittlung an Dritte außerhalb der Dienststelle oder in Drittländer fi
 
 ## Cookies und Endgerätezugriff
 
-Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung, Grafana für die Kennzahlenansicht von UHD und Administration. Das Portal speichert die Darstellungspräferenz (Farbmodus und Blur-Effekt) und Anzeigezustände (gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise) im `localStorage` des Browsers. Beides ist für den ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstoken werden nur im Arbeitsspeicher gehalten.
+Das Portal setzt **keine Tracking- oder Analyse-Cookies**. Keycloak verwendet technisch notwendige Sitzungscookies für die Anmeldung, Grafana für die Kennzahlenansicht von UHD und Administration. Portal und Anmeldeseite speichern die Darstellungspräferenz (Farbmodus, Blur-, Acryl- und Körnungseffekt), das Portal außerdem Anzeigezustände (gelesene Neuigkeiten, ausgeblendete Hinweise, Desktop-Hinweise) im `localStorage` des Browsers. Beides ist für den ausdrücklich gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist nicht erforderlich. Zugriffstoken werden nur im Arbeitsspeicher gehalten.
 
 # Rechtsgrundlagen
 
@@ -248,7 +249,7 @@ Ein anonymisiertes Ticket behält für die Statistik Ticketnummer, Kategorie, Ka
 
 | Datenkategorie | Frist | Umsetzung |
 |---|---|---|
-| Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung im Portal (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend. Gelöscht werden nur Konten, die der Lauf selbst gesperrt hat; Tickets bleiben bis zum Ablauf ihrer Frist |
+| Benutzerkonten ohne Anmeldung (Keycloak) | Sperre nach **90 Tagen**, Löschung nach **180 Tagen** ohne Anmeldung im Portal (`ACCOUNT_LOCK_AFTER_DAYS`, `ACCOUNT_DELETE_AFTER_DAYS`); Admin-Konten ausgenommen | Täglicher Lauf im Backend. Gelöscht werden nur Konten, die der Lauf selbst gesperrt hat; Tickets bleiben bis zum Ablauf ihrer Frist. Beim zentralen Keycloak trifft das auch Konten, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen, weil nur die Nutzung des Portals zählt (Betriebskonzept, *Zentraler Keycloak*) |
 | Freischaltung als Abteilungsleitung, Vertretungsregelungen, Verwalterrollen, Eintrag in der Pilotgruppe, Benachrichtigungen der Person | solange das Konto besteht; abgelehnte und entzogene Freischaltungen können UHD und Administration jederzeit löschen | Beim Löschen des Kontos (von Hand oder automatisch wegen Inaktivität) sofort entfernt; zugleich werden die Rollen im Portal-Profil geleert und offene Buchungen storniert |
 | Pilotgruppe (Personalnummern) | bis zum Ende des Pilotbetriebs | Entfernen unter *Admin → Pilot & Feedback* |
 | Feedback zum Portal | **365 Tage** nach dem Erledigt-Vermerk | Täglicher Löschlauf |
@@ -272,6 +273,7 @@ Ein anonymisiertes Ticket behält für die Statistik Ticketnummer, Kategorie, Ka
 |---|---|---|
 | Datensicherungen des Portals (`BACKUP_MODE=age`) | 30 Tage rollierend (`BACKUP_RETENTION_DAYS`) | Rotation im Backup-Skript; Löschungen wirken spätestens nach 30 Tagen auch in den Sicherungen |
 | Sicherung über die Virtualisierung (`BACKUP_MODE=vm`) | nach dem Sicherungskonzept der Virtualisierung *[Frist mit DSB festlegen]* | Aufbewahrung im Sicherungssystem; die 30 Tage des Portals gelten dort nicht |
+| Datensicherungen des zentralen Keycloak (Konten, Passwort-Hashes, Zwei-Faktor-Geheimnisse) | technisch voreingestellt 14 Tage (`SICHERUNG_TAGE`) *[Frist mit DSB festlegen]* | Löschung auf dem Keycloak-Cluster; Verschlüsselung mit age, wenn dort ein Schlüssel hinterlegt ist |
 | Protokolle auf dem zentralen Log-Server | nach dem Konzept des Log-Servers *[Frist mit DSB festlegen]* | Löschung auf dem Log-Server |
 | Lagerausgaben in der Admin-Werkbank | nach dem Konzept der Admin-Werkbank *[Frist mit DSB festlegen]* | Löschung in der Admin-Werkbank; der Löschlauf des Portals wirkt dort nicht |
 
@@ -281,7 +283,7 @@ Ein anonymisiertes Ticket behält für die Statistik Ticketnummer, Kategorie, Ka
 
 | Recht | Umsetzung |
 |---|---|
-| Information (Art. 13, 14) | Datenschutzerklärung im Portal (Vorlage im Anhang): beim ersten Login, in der Fußzeile der Startseite und ohne Anmeldung auf der Anmeldeseite |
+| Information (Art. 13, 14) | Datenschutzerklärung im Portal (Vorlage im Anhang): beim ersten Login, in der Fußzeile der Startseite und ohne Anmeldung unter `/api/public/privacy.txt`. Mit eigenem Keycloak verlinkt die Anmeldeseite diesen Text; beim zentralen Keycloak führt der Link derzeit ins Leere und ist vor dem Start zu berichtigen |
 | Auskunft (Art. 15) | Die Person sieht ihre Tickets und Buchungen jederzeit selbst. Die vollständige Auskunft erstellt die Administration auf Anforderung der/des DSB unter *Admin → Benutzer & Rollen* (Download-Symbol): eine Datei mit Konto, Profil, eigenen Tickets samt Formularangaben, Nachrichten und Verlauf, Freigaben, Benachrichtigungen, Feedback, Fahraufträgen, Raumbuchungen, Terminen beim UHD, Verwalterrollen und Protokolleinträgen, lesbar (HTML) oder maschinenlesbar (JSON). Handelnde Dritte erscheinen nur als Rolle; interne Notizen nur nach Auswahl und Prüfung (Art. 15 Abs. 4). Jeder Export steht mit Vorgangsnummer im Audit-Log (`admin.user.data_export`) |
 | Berichtigung (Art. 16) | Name und E-Mail-Adresse ändert die Person selbst im Kontomenü unter *Konto & Sicherheit (Keycloak)*; Ticketinhalte über eine Nachricht oder durch Korrektur der Administration |
 | Löschung (Art. 17) | Automatische Fristen; vorzeitige Löschung oder Anonymisierung einzelner Inhalte auf Antrag, sofern keine Aufbewahrungsgründe entgegenstehen (Art. 17 Abs. 3 lit. b, e) |
@@ -316,7 +318,7 @@ Die Maßnahmen beschreibt das *Informationssicherheitskonzept* im Einzelnen. Zus
 | **Vertraulichkeit – Zutritt** | Server im gesicherten Rechenzentrum, Zutrittskontrolle, Besucherregelung |
 | **Vertraulichkeit – Zugang** | Single Sign-on (Keycloak), Passwortrichtlinie, Zwei-Faktor-Anmeldung für privilegierte Rollen, Schutz vor Passwortraten, SSH nur mit Schlüssel (Rate-Limit, optional nur aus dem Admin-Netz), gesperrter Root-Login |
 | **Vertraulichkeit – Zugriff** | Rollen (Mitarbeitende, UHD, Administration), Objektberechtigungen, getrennte Datenbankrollen, geringste Rechte für Container und Dienste |
-| **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm |
+| **Vertraulichkeit – Trennung** | Getrennte Datenbanken für Portal und Keycloak, segmentierte Container-Netze, eigener Keycloak-Realm (beim zentralen Keycloak gemeinsam mit Admin-Werkbank und vCenter-Bastion; Rechte getrennt über eigene Gruppen und Rollen) |
 | **Pseudonymisierung / Verschlüsselung** | Pseudonyme Benutzerkennungen, TLS 1.2/1.3, LUKS2-verschlüsselte Datenpartition, age-verschlüsselte Datensicherungen |
 | **Integrität – Weitergabe** | TLS, HSTS, keine Übermittlung an Dritte |
 | **Integrität – Eingabe** | Audit-Log (wer hat wann was geändert), Hash-Kette, unveränderliche Einträge, Verlauf je Ticket |
@@ -438,7 +440,7 @@ Das Portal läuft auf eigenen Servern und lädt keine Inhalte von fremden Server
 
 **7. Cookies und Speicher im Browser**
 
-Das Portal setzt keine Cookies zur Analyse oder Nachverfolgung. Der Anmeldedienst verwendet technisch notwendige Sitzungs-Cookies, ebenso die Kennzahlenansicht für IT-Support und Administration. Im lokalen Speicher Ihres Browsers merkt sich das Portal nur den Farbmodus (hell oder dunkel), ob der Blur-Effekt eingeschaltet ist, gelesene Neuigkeiten, ausgeblendete Hinweise und ob Sie Hinweise Ihres Browsers eingeschaltet haben. Das ist für den von Ihnen gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG), eine Einwilligung ist dafür nicht nötig. Sie können diese Angaben jederzeit in den Einstellungen Ihres Browsers löschen.
+Das Portal setzt keine Cookies zur Analyse oder Nachverfolgung. Der Anmeldedienst verwendet technisch notwendige Sitzungs-Cookies, ebenso die Kennzahlenansicht für IT-Support und Administration. Im lokalen Speicher Ihres Browsers merken sich Portal und Anmeldeseite nur den Farbmodus (hell, dunkel oder automatisch), ob die Effekte Blur, Acryl und Körnung eingeschaltet sind, gelesene Neuigkeiten, ausgeblendete Hinweise und ob Sie Hinweise Ihres Browsers eingeschaltet haben. Das ist für den von Ihnen gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG), eine Einwilligung ist dafür nicht nötig. Sie können diese Angaben jederzeit in den Einstellungen Ihres Browsers löschen.
 
 **8. Ihre Rechte**
 
@@ -489,3 +491,4 @@ Die Pflichtangaben bei der Registrierung und in den Formularen benötigen wir, u
 | 1.17 | Dezember 2026 | Raumbuchungen und Termine, die Verwalter für andere eintragen: nur Name, ohne Keycloak-ID | DSB (ausstehend) |
 | 1.18 | Dezember 2026 | Muster-Datenschutzhinweis um Buchungen ergänzt, Hinweis zur Datenschutzerklärung im Portal; betroffene Personen, Einteilung für UHD-Termine, Grenzen der Auskunftsdatei, Empfehlungen zur Betriebsvereinbarung | DSB (ausstehend) |
 | 1.19 | Dezember 2026 | Überarbeitung für eine öffentliche Stelle des Bundes: Rechtsgrundlagen (Art. 6 Abs. 1 lit. e DSGVO mit § 3 BDSG), Personalvertretung statt Betriebsrat, BfDI als Aufsicht, kein Recht auf Datenübertragbarkeit. Datenkategorien und Fristen nach Bereichen gegliedert. Berichtigt: Bewertungskommentare sieht auch der UHD; Stand anonymisierter Tickets; Verwaltungsereignisse in Keycloak ohne Frist; Datensicherungen bei VM-Sicherung; Verwalter-Meldungen enden mit der Rolle; Zurücksetzen von Zugangsdaten nach Rolle. Anhang: vollständige Vorlage der Datenschutzerklärung. Blur-Effekt als Einstellung im Browser ergänzt | DSB (ausstehend) |
+| 1.20 | Januar 2027 | Zentraler Keycloak: gemeinsame Konten mit Admin-Werkbank und vCenter-Bastion, Empfänger, Sicherungen, Trennung; Acryl- und Körnungseffekt bei den im Browser gespeicherten Einstellungen | DSB (ausstehend) |

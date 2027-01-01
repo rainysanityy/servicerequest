@@ -128,17 +128,13 @@ Self-Service-Portal für IT-Anfragen in Behörden und Dienststellen – **Onboar
 - **Benachrichtigungen** (Glocke, mit Symbol und Farbe je Ereignis): Rückfragen, Status (gelöst, abgelehnt, abgeschlossen …), Freigaben, Freischaltung als Abteilungsleitung, Vertretung, automatischer Abschluss u. v. m.; einzeln oder alle **löschen**, optional Desktop-Hinweise des Browsers
 - Service-Katalog mit Suche und geführten Formularen (Pflichtfelder, Formatprüfung, bedingte Felder; Personalnummer und E-Mail sind vorbelegt, wo ein Antrag sie braucht):
 
-  | Kategorie | Katalogeinträge |
+  | Themengruppe | Katalogeinträge |
   |---|---|
-  | Onboarding | Neue Mitarbeitende: benötigte Hardware, Berechtigungen Mail und Fileservice, Anmerkungen |
-  | Hardware | Hardware beantragen (Zubehör für das aktuelle Notebook oder neues Notebook mit Dienstposten, Standort), Neuinstallation Notebook |
-  | Arbeitsplatz & Netzwerk | Umzug (Bürowechsel) mit Seriennummern, neuem Raum und LAN-Dose; LAN-Port beantragen |
-  | Software | Software anfordern (Freitext) |
-  | Telefonie | Softphone oder Hardphone, neue Rufnummer oder Wunschnummer |
-  | Berechtigungen & VPN | Mail-Postfach und/oder Laufwerk mit *Lesen*/*Schreiben*, VPN-Zugang |
-  | Server & VMs | Virtuelle Maschine mit OS, vCPU, RAM, Platten, Netzsegment, Backup, Monitoring |
-  | Zertifikate | SSL/TLS oder Mail-Verschlüsselung: neu, sperren, Verlust melden – mit Begründung |
-  | Allgemein | Fragen und Störungen |
+  | Arbeitsplatz | Neue Mitarbeitende (Onboarding): benötigte Hardware, Berechtigungen für Mail und Fileservice; Umzug mit Seriennummern, neuem Raum und LAN-Dose; LAN-Port beantragen |
+  | Geräte & Telefonie | Hardware beantragen (Zubehör für das aktuelle Notebook oder neues Notebook mit Dienstposten, Standort), Neuinstallation Notebook; Softphone oder Hardphone, neue Rufnummer oder Wunschnummer |
+  | Software & Zugänge | Software anfordern (Freitext); Mail-Postfach und/oder Laufwerk mit *Lesen*/*Schreiben*, VPN-Zugang |
+  | Server & Zertifikate | Virtuelle Maschine mit OS, vCPU, RAM, Platten, Netzsegment, Backup, Monitoring; SSL/TLS- oder Mail-Zertifikat: neu, sperren, Verlust melden (mit Begründung) |
+  | Sonstiges | Fragen und Störungen |
 
 - **Ähnliche Anfragen** werden beim Antrag erkannt; **Erfahrungswert** zur Dauer und „voraussichtlich erledigt“ im Ticket
 - **Gruppenanträge** für mehrere Personen (bis 200) oder eine ganze Abteilung
