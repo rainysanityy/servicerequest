@@ -115,7 +115,9 @@ export async function userRoutes(app: FastifyInstance, { pool, kc, lifecycle = {
       k.groupMemberIds(PORTAL_GROUPS.admin), k.groupMemberIds(PORTAL_GROUPS['first-level']), managersByModule(pool), loadAreas(pool)]);
     const { users, total } = await listUsers(k, pool, q, admins, uhd, managers);
     const { otpById, missingOtp } = await otpStatus(k, admins, uhd);
-    const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: admins });
+    // Ausgenommene Konten wie im täglichen Lauf; lassen sie sich nicht lesen, wenigstens die Portal-Admins zeigen
+    const exempt = lifecycle.lockDays > 0 ? await k.lifecycleExemptIds().catch(() => admins) : admins;
+    const life = await lifecycleInfo(pool, users, { ...lifecycle, adminIds: exempt });
     // Zwei-Faktor je angezeigtem Konto (Seite mit max. 50 Einträgen): eingerichtet / angefordert
     const otpPage = new Map<string, { otp: boolean; pending: boolean }>();
     await Promise.all(users.map(async (u) => {

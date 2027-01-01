@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.22"
+version: "1.23"
 date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -209,7 +209,7 @@ vi .env
 | `SLA_WARN_PERCENT` | Warnung in der Glocke, sobald so viel Prozent der Reaktions- oder Lösungszeit verbraucht sind (0 = aus) | `80` |
 | `AUTO_CLOSE_DAYS` | Gelöste Tickets automatisch schließen nach n Tagen (0 = aus) | `7` |
 | `APPROVAL_REMIND_HOURS` / `APPROVAL_ESCALATE_HOURS` | Erinnerung an Freigabeperson / Hinweis an den Support bei offener Freigabe (0 = aus) | `48` / `120` |
-| `ACCOUNT_LOCK_AFTER_DAYS` / `ACCOUNT_DELETE_AFTER_DAYS` | Inaktive Konten sperren / löschen (0 = aus, Admins ausgenommen) | `90` / `180` |
+| `ACCOUNT_LOCK_AFTER_DAYS` / `ACCOUNT_DELETE_AFTER_DAYS` | Konten ohne jede Anmeldung sperren / löschen (0 = aus, Admins ausgenommen) | `90` / `180` |
 | `PERSONNEL_NO_PATTERN` | Format der Personalnummer (Anmeldename); `off` = altes Format | 8 Ziffern, beginnt mit 1, 6 oder 9 |
 | `GRAFANA_IMAGE` / `GRAFANA_VERSION` | Bezugsquelle und Version von Grafana | `docker.io/grafana/grafana` / `13.4.0` |
 | `USE_PREBUILT` | Fertige Bündel aus dem Branch `prebuilt` statt npm-Build (Netze ohne npm) | `0` (setzt `prod-setup.sh` bei Bedarf automatisch) |
@@ -254,7 +254,8 @@ Voraussetzungen am Cluster: Der Realm besteht (`sudo keycloak-ctl realm-anlegen`
 **Gemeinsame Konten beachten:** Alle angebundenen Systeme nutzen denselben Realm.
 
 * `factory-reset.sh` löscht alle Konten des Realms, auch die von Werkbank und Bastion.
-* Die Sperre inaktiver Konten zählt nur die Nutzung des Portals. Wer nur mit der Werkbank oder dem Bastion arbeitet und kein Portal-Admin ist, wird nach 90 Tagen gesperrt und nach 180 Tagen gelöscht. Solche Personen melden sich mindestens alle 90 Tage einmal am Portal an, oder der Betrieb setzt `ACCOUNT_LOCK_AFTER_DAYS` und `ACCOUNT_DELETE_AFTER_DAYS` in Abstimmung mit der/dem DSB neu (`0` = aus).
+* Für die Sperre inaktiver Konten zählt jede Anmeldung am Keycloak, auch an Werkbank und Bastion. Ausgenommen sind Admins von Portal (`/Portal-Admins`) und Werkbank (`/Werkbank-Admins`). Der tägliche Lauf fragt dafür die Anmeldeereignisse ab; der Dienst-Client `portal-admin-api` braucht das Recht `view-events`. Speichert der Realm keine Ereignisse oder schlägt die Abfrage fehl, sperrt und löscht der Lauf nichts und schreibt eine Warnung ins Protokoll.
+* Der Link **Datenschutzerklärung** auf der Anmeldeseite führt zum Portal, wenn in `/root/keycloak-install.conf` beider Knoten `PORTAL_ORIGIN=https://<Portal>` steht.
 :::
 
 ## Keycloak einrichten
@@ -552,7 +553,8 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Startseite lädt, Login-Schleife | Uhrzeit abweichend, falsche `PORTAL_HOSTNAME`/Redirect-URI | `chronyc tracking`; `.env` und Client-Redirect-URIs prüfen |
 | „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `sudo srp-ctl logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal`, beim zentralen Keycloak `KEYCLOAK_ORIGIN` statt `https://<host>`; dort außerdem Erreichbarkeit und CA prüfen (`prod-preflight.sh`) |
 | *Benutzer & Rollen* oder *Konten* melden 502, die Anmeldung geht (zentraler Keycloak) | IP des Portals fehlt in `KC_ADMIN_CIDR`, oder dem Dienst-Client fehlt der Client-Scope `kc-admin-api` | `KC_ADMIN_CIDR` am Keycloak ergänzen und dort `sudo ./keycloak-install.sh --update`; `sudo srp-ctl ./scripts/keycloak-setup.sh` ergänzt den Scope |
-| Konto einer Person, die nur die Werkbank nutzt, ist gesperrt | Inaktivität im Portal (*Zentraler Keycloak*) | unter *Admin → Benutzer & Rollen* entsperren |
+| Konto ist wegen Inaktivität gesperrt | seit 90 Tagen keine Anmeldung an Portal, Werkbank oder Bastion (*Zentraler Keycloak*) | unter *Admin → Benutzer & Rollen* entsperren |
+| Link *Datenschutzerklärung* der Anmeldeseite zeigt nur einen Hinweis | `PORTAL_ORIGIN` fehlt auf dem Keycloak-Knoten | in `/root/keycloak-install.conf` eintragen, `sudo ./keycloak-install.sh --update` |
 | 502/504 vom Proxy | Upstream nicht healthy | `sudo srp-ctl status`, Logs des Dienstes, ggf. `restart`; neue Container-Adressen nach einem Neustart löst der Proxy selbst neu auf |
 | Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `sudo srp-ctl logs migrate`; Secrets prüfen |
 | Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health; zentral: `sudo keycloak-ctl status` |
@@ -619,3 +621,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.20 | Dezember 2026 | Überarbeitung: *Inbetriebnahme* als Nachschlagekapitel zur Installationsanleitung (gleicher Weg der Bereitstellung), Routinen nach automatischen Läufen und Aufgaben getrennt, eigenes Kapitel *Betrieb der einzelnen Bereiche* (Grafana, Zugang, Buchungen, Härtung, Kopplung), Sicherung über die Virtualisierung, Anzeige der Heap-Härtung im Portal, Obergrenze offener Buchungen; Kapazität unter Systemarchitektur | Service Owner (ausstehend) |
 | 1.21 | Januar 2027 | Warnung vor Fristablauf im Hintergrundjob (`SLA_WARN_PERCENT`, Migration 038) | Service Owner (ausstehend) |
 | 1.22 | Januar 2027 | Zentraler Keycloak: eigener Abschnitt, Komponenten, Netze, Pfade, Speicherlimits, Sicherung und Wiederanlauf, Fehlerbilder; Hinweis zur Sperre inaktiver Konten im gemeinsamen Realm | Service Owner (ausstehend) |
+| 1.23 | Januar 2027 | Sperre inaktiver Konten wertet jede Anmeldung am Keycloak aus (Migration 039); Link zur Datenschutzerklärung über `PORTAL_ORIGIN` | Service Owner (ausstehend) |

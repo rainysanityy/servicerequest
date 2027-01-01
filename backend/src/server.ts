@@ -96,6 +96,7 @@ async function runRetention(): Promise<void> {
   if (kc && env.ACCOUNT_LOCK_AFTER_DAYS > 0) {
     try {
       const r = await runAccountLifecycle(pool, kc, { lockDays: env.ACCOUNT_LOCK_AFTER_DAYS, deleteDays: env.ACCOUNT_DELETE_AFTER_DAYS });
+      if (r.noEvents) app.log.warn('Inaktive Konten: Keycloak zeichnet keine Anmeldungen auf (Realm-Einstellung „Events“), es wird nichts gesperrt oder gelöscht');
       app.log.info({ accounts: { checked: r.checked, locked: r.locked.length, deleted: r.deleted.length, capped: r.capped, paused: r.paused ?? false } }, 'account lifecycle finished');
     } catch (err) {
       app.log.error({ err }, 'account lifecycle failed');

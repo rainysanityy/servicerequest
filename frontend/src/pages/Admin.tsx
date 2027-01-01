@@ -1320,7 +1320,7 @@ function UsersAdmin() {
             <p className="body-s muted"><Icon name="schedule" size={16} />{' '}
               Konten ohne Anmeldung werden nach {list.data.inactivity.lockAfterDays} Tagen gesperrt
               {list.data.inactivity.deleteAfterDays > 0 ? ` und nach ${list.data.inactivity.deleteAfterDays} Tagen gelöscht` : ''}
-              {' '}(Admins ausgenommen; Entsperren startet die Frist neu, Tickets bleiben erhalten).
+              {' '}(es zählt jede Anmeldung, auch an Werkbank und Bastion; Admins ausgenommen; Entsperren startet die Frist neu, Tickets bleiben erhalten).
             </p>
           ) : null}
           {list.data?.missingOtp && list.data.missingOtp.length > 0 ? (

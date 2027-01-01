@@ -27,6 +27,7 @@ export type PortalRole = keyof typeof PORTAL_GROUPS;
  * zurücksetzen (sonst Rechteausweitung ins andere System).
  */
 export const WERKBANK_GROUP_PREFIX = '/Werkbank-';
+export const WERKBANK_ADMIN_GROUP = '/Werkbank-Admins';
 /** Realm-Rollen, die direkt zugewiesen (nicht über eine Portal-Gruppe) ein Konto privilegiert machen. */
 export const PRIVILEGED_REALM_ROLES = ['admin', 'first-level'] as const;
 
@@ -154,6 +155,34 @@ export class KeycloakAdmin {
     return ids;
   }
 
+  /**
+   * Konten, die nie automatisch wegen Inaktivität gesperrt oder gelöscht werden: Admins des Portals und der
+   * Admin-Werkbank, über die Gruppe oder die direkt zugewiesene Realm-Rolle. Gibt es Gruppe oder Rolle nicht
+   * (Portal ohne Werkbank), zählt sie nicht; jeder andere Fehler bricht ab, damit kein Admin übersehen wird.
+   */
+  async lifecycleExemptIds(): Promise<Set<string>> {
+    const missingOk = async (p: Promise<Set<string>>) => p.catch((e: unknown) => {
+      if (e instanceof HttpError && e.statusCode === 404) return new Set<string>();
+      throw e;
+    });
+    const sets = await Promise.all([
+      this.groupMemberIds(PORTAL_GROUPS.admin),
+      missingOk(this.groupMemberIds(WERKBANK_ADMIN_GROUP)),
+      ...['admin', 'werkbank-admin'].map((r) => missingOk(this.roleMemberIds(r))),
+    ]);
+    return new Set(sets.flatMap((s) => [...s]));
+  }
+
+  private async roleMemberIds(role: string): Promise<Set<string>> {
+    const ids = new Set<string>();
+    for (let first = 0; first < 10_000; first += 500) {
+      const page = await this.call<KcUser[]>('GET', `/roles/${encodeURIComponent(role)}/users?first=${first}&max=500&briefRepresentation=true`);
+      page.forEach((u) => ids.add(u.id));
+      if (page.length < 500) break;
+    }
+    return ids;
+  }
+
   /** Gruppenpfade, in denen das Konto Mitglied ist (nur direkte Mitgliedschaften). */
   async userGroupPaths(id: string): Promise<string[]> {
     const groups = await this.call<KcGroup[]>('GET', `/users/${encodeURIComponent(id)}/groups?briefRepresentation=false&max=200`);
@@ -239,6 +268,19 @@ export class KeycloakAdmin {
   async events(type: string, dateFrom: string, max = 1000): Promise<{ time: number; ipAddress?: string; details?: Record<string, string> }[]> {
     const q = new URLSearchParams({ type, dateFrom, max: String(max) });
     return this.call('GET', `/events?${q}`);
+  }
+
+  /** Zeichnet der Realm erfolgreiche Anmeldungen auf? (Rolle view-events) */
+  async recordsLogins(): Promise<boolean> {
+    const c = await this.call<{ eventsEnabled?: boolean; enabledEventTypes?: string[] }>('GET', '/events/config');
+    return c.eventsEnabled === true && (!c.enabledEventTypes?.length || c.enabledEventTypes.includes('LOGIN'));
+  }
+
+  /** Letzte Anmeldung des Kontos an irgendeiner Anwendung des Realms, soweit Keycloak sie noch aufbewahrt (ms) */
+  async lastLogin(userId: string): Promise<number | null> {
+    const q = new URLSearchParams({ type: 'LOGIN', user: userId, max: '1' });   // neueste zuerst
+    const [e] = await this.call<{ time: number }[]>('GET', `/events?${q}`);
+    return e?.time ?? null;
   }
 
   /** Löscht das Konto endgültig (Keycloak). Portal-Daten (Tickets, Audit) bleiben erhalten. */
