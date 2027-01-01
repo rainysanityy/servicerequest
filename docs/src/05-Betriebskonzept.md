@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.21"
+version: "1.22"
 date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -41,6 +41,8 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 
 ![Komponenten und Netze](img/architektur.svg)
 
+Die Anmeldung läuft über den **zentralen Keycloak** (empfohlen, `KEYCLOAK_ORIGIN` gesetzt) oder über einen **eigenen Keycloak** im Portal. Mit zentralem Keycloak entfallen auf dem Portal-Server `keycloak`, `keycloak-db` und das Netz `iam-data`. Was sich im Betrieb unterscheidet, fasst der Abschnitt *Zentraler Keycloak* zusammen.
+
 ## Komponenten
 
 | Dienst | Image / Technologie | Port (intern) | Benutzer | Persistenz |
@@ -50,8 +52,8 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 | `backend` | Node.js 22, Fastify 5, distroless | 3000 | 65532 | – |
 | `migrate` | wie Backend, einmaliger Job | – | 65532 | – |
 | `db` | PostgreSQL 17 (alpine) | 5432 | 70 | Volume `portal_db_data` |
-| `keycloak` | Keycloak 26 (optimiertes Image) | 8080, Mgmt 9000 | 1000 | – (Daten in keycloak-db) |
-| `keycloak-db` | PostgreSQL 17 (alpine) | 5432 | 70 | Volume `keycloak_db_data` |
+| `keycloak` (nur eigener Keycloak) | Keycloak 26 (optimiertes Image) | 8080, Mgmt 9000 | 1000 | – (Daten in keycloak-db) |
+| `keycloak-db` (nur eigener Keycloak) | PostgreSQL 17 (alpine) | 5432 | 70 | Volume `keycloak_db_data` |
 | `grafana` | Grafana OSS 13 (`GRAFANA_VERSION` in `.env`) | 3000 | 472 | Volume `grafana_data` (nur Benutzer/Einstellungen; Datenquelle und Dashboards kommen aus `grafana/`) |
 
 ## Netze und Ports
@@ -59,9 +61,10 @@ R = verantwortlich (Durchführung), A = rechenschaftspflichtig, C = konsultiert,
 | Netz | Typ | Teilnehmer |
 |---|---|---|
 | `edge` | bridge (mit Außenverbindung) | proxy |
-| `app` | internal | proxy, frontend, backend, keycloak, grafana |
+| `app` | internal | proxy, frontend, backend, grafana, eigener keycloak |
 | `data` | internal | backend, migrate, db, grafana (nur Rolle `portal_grafana`) |
-| `iam-data` | internal | keycloak, keycloak-db |
+| `iam-data` | internal, nur mit eigenem Keycloak | keycloak, keycloak-db |
+| `keycloak-egress` | bridge, nur mit zentralem Keycloak | backend, grafana (ausgehend, keine veröffentlichten Ports) |
 | `werkbank-egress` | bridge, nur bei Werkbank-Kopplung | backend (ausgehend, keine veröffentlichten Ports) |
 
 Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld leitet auf 8443/8080 des Proxys weiter) sowie **22/tcp** (SSH nur mit Schlüssel, max. 10 neue Verbindungen pro Minute; mit `ADMIN_CIDR` nur aus dem Admin-Netz).
@@ -76,6 +79,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | `/auth/realms/itportal/…` | Keycloak | Anmeldung, zweiter Faktor und Registrierung (`login-actions`) 10 r/min je IP, 20 am Stück; Token-Erneuerung und übrige Seiten 50 r/s |
 | `/auth/admin/`, `/auth/realms/master/` | Keycloak-Administration | aus `ADMIN_ALLOW_CIDR` (`all` = alle Netze), TOTP-Pflicht |
 | `/auth/*` (sonstige, z. B. metrics) | gesperrt | 404 |
+| `/auth/*` mit zentralem Keycloak | Umleitung (302) zu `KEYCLOAK_ORIGIN` | ersetzt die drei Zeilen darüber; Anmeldelimit und Zugriff auf die Admin-Konsole regelt dann der Keycloak-Cluster |
 | `/grafana/` | Grafana | Anmeldung über Keycloak (Client `grafana`, Zwei-Faktor wie im Portal); Admins = Editor, UHD = Viewer, alle anderen abgewiesen; eigene CSP von Grafana |
 
 ## Verzeichnisse auf dem Server
@@ -106,14 +110,15 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 | Proxy | 1 CPU / 256 MB | |
 | Frontend | 0,5 CPU / 128 MB | statische Dateien |
 | Grafana | 1 CPU / 512 MB | Abfragen max. 30 s |
-| **Summe** | 7,5 CPU / rund 4,4 GB | Obergrenzen, die nie alle gleichzeitig erreicht werden |
+| **Summe mit eigenem Keycloak** | 7,5 CPU / rund 4,4 GB | Obergrenzen, die nie alle gleichzeitig erreicht werden |
+| **Summe mit zentralem Keycloak** | 4,5 CPU / rund 2,4 GB | ohne Keycloak und Keycloak-DB |
 
 ### Serverausstattung
 
 | Ressource | Empfehlung | Herleitung |
 |---|---|---|
 | CPU | 4 vCPU | *Schätzung:* Lastspitzen entstehen bei Keycloak (Anmeldungen, Start) und beim Bauen der Images. Keycloak nennt als Richtwert 1 vCPU je 15 Passwort-Anmeldungen pro Sekunde |
-| RAM | 8 GB | Speicherlimits 4,4 GB (aus `docker-compose.yml`), dazu Betriebssystem, Härtungsdienste, Dateicache und das Bauen der Images bei Updates (*Schätzung* 2–3 GB) |
+| RAM | 8 GB | Speicherlimits 4,4 GB (aus `docker-compose.yml`; mit zentralem Keycloak 2,4 GB), dazu Betriebssystem, Härtungsdienste, Dateicache und das Bauen der Images bei Updates (*Schätzung* 2–3 GB) |
 | Systemplatte | 40 GB | Journal bis 4 GB (`SystemMaxUse`), auditd-Protokolle, bis 1 GB Puffer für den Log-Server, AlmaLinux und Pakete (*Schätzung*) |
 | Datenplatte (`/srv`, `/home`) | 100 GB | Container-Images und Bau-Zwischenstände 15–20 GB (*Schätzung*), Datenbanken, lokale Sicherungen von 30 Tagen |
 
@@ -126,7 +131,7 @@ Die Größen aller Server des Verbunds stehen im Betriebskonzept der Admin-Werkb
 
 ### Skalierung
 
-Backend und Frontend sind zustandslos und lassen sich horizontal skalieren (unter Podman/Quadlet als zusätzliche Units; der Proxy verteilt per Container-DNS). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und ein Keycloak-Cluster empfohlen; beides gehört nicht zum Lieferumfang des Portals.
+Backend und Frontend sind zustandslos und lassen sich horizontal skalieren (unter Podman/Quadlet als zusätzliche Units; der Proxy verteilt per Container-DNS). Für Hochverfügbarkeit über mehrere Hosts werden PostgreSQL-Replikation und der zentrale Keycloak-Cluster empfohlen. Den Cluster liefert das eigene Repository `keycloak` (zwei Knoten und ein Zeuge); eine Replikation der Portal-Datenbank gehört nicht zum Lieferumfang.
 
 # Inbetriebnahme
 
@@ -226,9 +231,35 @@ scripts/quadlet-ctl status         # alle Dienste "healthy", migrate "exited (0)
 ./scripts/smoke-test.sh            # Funktions- und Sicherheitsprüfung
 ```
 
-Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` an, der Dienst `migrate` spielt das Schema und die Stammdaten ein, und Keycloak importiert den Realm `itportal`.
+Beim ersten Start legt PostgreSQL die Rollen `portal_migrator` und `portal_app` an, der Dienst `migrate` spielt das Schema und die Stammdaten ein, und der eigene Keycloak importiert den Realm `itportal`. Mit zentralem Keycloak gibt es keinen Import; der Realm besteht dort schon.
+
+## Zentraler Keycloak
+
+Voraussetzungen am Cluster: Der Realm besteht (`sudo keycloak-ctl realm-anlegen`), und die IP des Portal-Servers steht **dauerhaft** in `KC_ADMIN_CIDR`. Rollen, Gruppen, Clients, Zwei-Faktor-Pflicht, Registrierungsformular und Grafana-Zugang legt `prod-setup.sh` im Realm an; es fragt dafür nach einem Admin-Konto im Realm `master`. Die folgende Tabelle ersetzt dann die Angaben zum eigenen Keycloak in den übrigen Kapiteln.
+
+| Thema | Mit zentralem Keycloak |
+|---|---|
+| Einstellungen | `KEYCLOAK_ORIGIN`, Zusatzdatei `docker-compose.keycloak-zentral.yml` in `COMPOSE_FILE`, CA in `secrets/keycloak-zentral/ca.pem`; alles setzt `prod-setup.sh` |
+| Persönliche Admin-Konten | `sudo keycloak-ctl admin-anlegen NAME` auf einem Keycloak-Knoten, danach `kc-bootstrap` löschen und auf beiden Knoten `sudo keycloak-ctl erststart-entfernen` |
+| Admin-Konsole | `https://<Keycloak>/auth/admin/`, nur aus `KC_ADMIN_CIDR` |
+| Zustand prüfen | `sudo keycloak-ctl status` |
+| Realm-Export | `sudo keycloak-ctl realm-export itportal` |
+| Sicherung | `keycloak-ctl sicherung`, täglich um 02:30 Uhr auf dem Cluster. Die Sicherung des Portals enthält keine Konten |
+| Wiederherstellung | `sudo keycloak-ctl db-import <Sicherung>` auf dem Cluster (ersetzt alle Konten, auch die von Werkbank und Bastion) |
+| Updates | auf dem Cluster, Knoten für Knoten (README im Repository `keycloak`); `KEYCLOAK_VERSION` im Portal wirkt nicht |
+| Erscheinungsbild der Anmeldeseite | Theme im Repository `keycloak` unter `themes/itportal`; Änderungen im Portal wirken dort nicht von selbst |
+| Passwort im Notfall zurücksetzen | Admin-Konsole des Keycloak; `reset-password.sh` arbeitet nur mit eigenem Keycloak |
+
+::: warning
+**Gemeinsame Konten beachten:** Alle angebundenen Systeme nutzen denselben Realm.
+
+* `factory-reset.sh` löscht alle Konten des Realms, auch die von Werkbank und Bastion.
+* Die Sperre inaktiver Konten zählt nur die Nutzung des Portals. Wer nur mit der Werkbank oder dem Bastion arbeitet und kein Portal-Admin ist, wird nach 90 Tagen gesperrt und nach 180 Tagen gelöscht. Solche Personen melden sich mindestens alle 90 Tage einmal am Portal an, oder der Betrieb setzt `ACCOUNT_LOCK_AFTER_DAYS` und `ACCOUNT_DELETE_AFTER_DAYS` in Abstimmung mit der/dem DSB neu (`0` = aus).
+:::
 
 ## Keycloak einrichten
+
+Dieser Abschnitt gilt für den **eigenen Keycloak** im Portal. Die Schritte 2, 5 bis 7 und 8 gelten sinngemäß auch am zentralen Keycloak, `prod-setup.sh` erledigt dort 2 und 5.
 
 1. Admin-Konsole öffnen (`https://<PORTAL_HOSTNAME>/auth/admin/`, ggf. aus dem Admin-Netz) und mit dem Bootstrap-Konto anmelden; beim ersten Login TOTP einrichten.
 2. **Zwei-Faktor-Pflicht:** `./scripts/keycloak-setup.sh [benutzer e-mail vorname nachname]` legt den Browser-Flow `browser-mfa` an und aktiviert ihn: Konten mit der Realm-Rolle `first-level` (Gruppen `/IT-UHD` und `/IT-Portal-Admins`) müssen TOTP verwenden und werden beim ersten Login zur Einrichtung gezwungen; für alle anderen bleibt TOTP freiwillig. Außerdem setzt das Skript die Registrierung auf **Personalnummer als Anmeldename** (Beschriftung, Hinweis und Formatprüfung: 8 Ziffern, beginnt mit 1, 6 oder 9; anderes Format über `PERSONNEL_NO_PATTERN`, `off` = altes Format). Bestehende Konten mit altem Benutzernamen bleiben nutzbar und verwaltbar; neue Konten – auch über die Admin-Konsole oder als erster Portal-Admin – brauchen eine Personalnummer – bei bestehenden Installationen nach einem Update erneut ausführen. Optional wird das erste Portal-Admin-Konto mit temporärem Passwort angelegt. Das Skript ist idempotent und wird in der CI gegen Keycloak getestet.
@@ -282,7 +313,7 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 | Gesamtstopp / -start | `sudo srp-ctl quadlet-ctl down` / `sudo srp-ctl quadlet-ctl up` |
 | Ressourcen | `sudo srp-ctl podman stats --no-stream` |
 | DB-Konsole (lesend) | `sudo srp-ctl quadlet-ctl exec db psql -U postgres -d portal` |
-| Keycloak-Realm-Export | `sudo srp-ctl quadlet-ctl exec keycloak /opt/keycloak/bin/kc.sh export --dir /tmp/export --realm itportal` |
+| Keycloak-Realm-Export (eigener Keycloak) | `sudo srp-ctl quadlet-ctl exec keycloak /opt/keycloak/bin/kc.sh export --dir /tmp/export --realm itportal` |
 
 ::: warning
 `podman volume rm` bzw. `docker compose down -v` löscht die Datenbank-Volumes. Dieser Befehl darf in Produktion **nicht** verwendet werden.
@@ -318,7 +349,8 @@ Alle Befehle über `sudo srp-ctl …` (Dienstkonto `srp`, Verzeichnis `/srv/srp/
 | `https://<host>/healthz` | Proxy lebt | extern |
 | `https://<host>/api/health/live` | Backend-Prozess | extern (ohne Details) |
 | `https://<host>/api/health/ready` | Backend + DB | extern (ohne Details) |
-| Keycloak `:9000/auth/health/ready`, `/auth/metrics` | IdP-Zustand, Prometheus-Metriken | nur intern (Netz `app`) |
+| Eigener Keycloak `:9000/auth/health/ready`, `/auth/metrics` | IdP-Zustand, Prometheus-Metriken | nur intern (Netz `app`) |
+| Zentraler Keycloak `https://<Keycloak>/auth/realms/itportal/.well-known/openid-configuration` | Anmeldedienst antwortet | Netz des Keycloak |
 | `sudo srp-ctl status` Health-Status | Containerzustand | Server |
 
 **Empfohlene Alarme** (z. B. via Prometheus/Alertmanager, Zabbix oder Checkmk):
@@ -375,7 +407,7 @@ Die Abschnitte folgen dem Aufbau des Portals: erst die Bereiche der Oberfläche,
 
 **Heap-Härtung (GrapheneOS hardened_malloc):** `harden.sh` richtet sie mit ein; auf einem bereits gehärteten Server nur diesen Schritt: `sudo /srv/srp/app/fedora-hardening/scripts/harden.sh --nur-hardened-malloc` (baut die Bibliothek aus `fedora-hardening/files/hardened_malloc`, Compiler nur für den Bau; startet `sshd`, `chronyd`, `rsyslog` einmal neu, offene SSH-Sitzungen bleiben). Die Container bringen sie im Image mit – nach dem Update (`scripts/update.sh`, baut neu) aktiv. Ist der Alpine-Spiegel beim Bau nicht erreichbar, entsteht das Image ohne die Bibliothek; `verify.sh` meldet das unter *hardened_malloc: Container*, und das Portal zeigt es unter *Admin → Sicherheit* in der Karte *Heap-Härtung (GrapheneOS hardened_malloc)*. Dort prüft das Backend den eigenen Prozess live; fehlt die Bibliothek, steht die Abweichung auch in der Go-live-Checkliste. Bricht ein Dienst mit einer `hardened_malloc`-Meldung ab, ist das ein erkannter Speicherfehler: als Sicherheitsvorfall behandeln, nicht einfach abschalten.
 
-Secrets liegen als Dateien in `secrets/` (0444 in einem 0700-Ordner des Kontos `srp`), auch die Keycloak-Passwörter: `keycloak_db_password`, `keycloak_admin_password` (leer = kein Bootstrap-Konto), `keycloak_admin_api_secret`. `.env` enthält keine Passwörter. Mit vTPM optional verschlüsselt auf der Platte (`sudo geheimnisse status`; bei Ausfall des TPM: `sudo geheimnisse notfall srp /var/lib/geheimnisse/srp/notfall.tar.age <age-Schlüssel>`).
+Secrets liegen als Dateien in `secrets/` (0444 in einem 0700-Ordner des Kontos `srp`), auch die Keycloak-Passwörter: `keycloak_db_password` und `keycloak_admin_password` (leer = kein Bootstrap-Konto; beide nur mit eigenem Keycloak) sowie `keycloak_admin_api_secret`. `.env` enthält keine Passwörter. Mit vTPM optional verschlüsselt auf der Platte (`sudo geheimnisse status`; bei Ausfall des TPM: `sudo geheimnisse notfall srp /var/lib/geheimnisse/srp/notfall.tar.age <age-Schlüssel>`).
 
 **Anwendungskontrolle (fapolicyd):** im Beobachtungsmodus wöchentlich `sudo anwendungskontrolle bericht`, bei leerem Bericht über 7 Tage `sudo anwendungskontrolle erzwingen`. Startet danach ein eigenes Werkzeug nicht: Bericht ansehen, bewusst vertrauen (`sudo anwendungskontrolle vertrauen /pfad`), nicht abschalten. Notfall: `sudo anwendungskontrolle beobachten`.
 
@@ -413,7 +445,7 @@ Das Portal kann an die Admin-Werkbank gekoppelt werden. **Ohne Einrichtung ist d
 
 | Merkmal | Ausprägung |
 |---|---|
-| Umfang | Portal-DB, Keycloak-DB (pg_dump, Custom-Format), hochgeladenes TLS-Zertifikat (falls vorhanden), Konfiguration (ohne Klartext-Secrets) |
+| Umfang | Portal-DB, beim eigenen Keycloak auch dessen Datenbank (pg_dump, Custom-Format), hochgeladenes TLS-Zertifikat (falls vorhanden), Konfiguration (ohne Klartext-Secrets) |
 | Zeitpunkt | täglich 02:15 (`srp-backup.timer`, `Persistent=true`) |
 | Verschlüsselung | `age` mit Public Key; privater Schlüssel offline (Tresor, Vier-Augen) |
 | Integrität | `SHA256SUMS` je Sicherung |
@@ -440,13 +472,13 @@ Wird die VM ohnehin als Ganzes gesichert, lässt sich das eigene Backup abschalt
 ./scripts/smoke-test.sh
 ```
 
-Das Skript prüft die Prüfsummen, fordert eine explizite Bestätigung an, stoppt Proxy/Backend/Keycloak, spielt beide Datenbanken ein, führt Migrationen aus und startet den Stack. Anschließend: Login-Test je Rolle, Audit-Integritätsprüfung, Stichprobe aktueller Tickets.
+Das Skript prüft die Prüfsummen, fordert eine explizite Bestätigung an, stoppt Proxy, Backend und eigenen Keycloak, spielt die Portal-Datenbank und gegebenenfalls die Keycloak-Datenbank ein, führt Migrationen aus und startet den Stack. Anschließend: Login-Test je Rolle, Audit-Integritätsprüfung, Stichprobe aktueller Tickets.
 
 ## Wiederanlauf nach Totalausfall
 
 1. Neuen Server mit AlmaLinux 10 bereitstellen, `harden.sh` ausführen (ca. 30 min).
 2. Projekt aus Git bereitstellen, `.env`, `secrets/`, Zertifikate aus dem Tresor einspielen.
-3. `sudo srp-ctl quadlet-ctl build && sudo srp-ctl quadlet-ctl up db keycloak-db` – leere Datenbanken initialisieren.
+3. `sudo srp-ctl quadlet-ctl build && sudo srp-ctl quadlet-ctl up db` – leere Datenbank initialisieren (beim eigenen Keycloak `up db keycloak-db`). Mit zentralem Keycloak muss dieser vorher laufen.
 4. `restore.sh` mit letzter Sicherung.
 5. Smoke-Test, Abnahme durch Service Owner, Information der Nutzenden.
 
@@ -462,7 +494,7 @@ Wiederherstellungstests finden **vierteljährlich** in einer Testumgebung statt 
 | OS-Nebenversionen (AlmaLinux 10.x) | AlmaLinux | Staging → Produktion, `dnf upgrade` (Nebenversionen kommen über die normalen Updates); AlmaLinux 10 wird bis 2035 gepflegt | geplant, 2× jährlich |
 | Basis-Images (nginx, PostgreSQL-Minor, distroless, Node) | Registries | `sudo srp-ctl ./scripts/update.sh` (baut neu, startet Geändertes neu) | monatlich / bei CVE |
 | Anwendungs-Release | Git | Tag auschecken, Build, Migration automatisch, Smoke-Test | Wartungsfenster |
-| Keycloak-Minor | quay.io | `KEYCLOAK_VERSION` anheben, Build, Neustart | Wartungsfenster |
+| Keycloak-Minor (eigener Keycloak) | quay.io | `KEYCLOAK_VERSION` anheben, Build, Neustart | Wartungsfenster |
 | Keycloak-Major / PostgreSQL-Major | Hersteller | Upgrade-Guide beachten, vorher Backup + Test in Staging (PostgreSQL-Major: Dump/Restore) | geplant |
 
 ## Standard-Deployment
@@ -518,10 +550,12 @@ Kann die Wiederherstellungszeit nicht eingehalten werden, eskaliert die/der Bear
 | Symptom | Mögliche Ursache | Maßnahmen |
 |---|---|---|
 | Startseite lädt, Login-Schleife | Uhrzeit abweichend, falsche `PORTAL_HOSTNAME`/Redirect-URI | `chronyc tracking`; `.env` und Client-Redirect-URIs prüfen |
-| „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `sudo srp-ctl logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal` |
+| „Anmeldung nicht möglich“ / 401 bei allen API-Calls | JWKS nicht erreichbar, Issuer stimmt nicht | `sudo srp-ctl logs backend` (token verification failed), `OIDC_ISSUER` = `https://<host>/auth/realms/itportal`, beim zentralen Keycloak `KEYCLOAK_ORIGIN` statt `https://<host>`; dort außerdem Erreichbarkeit und CA prüfen (`prod-preflight.sh`) |
+| *Benutzer & Rollen* oder *Konten* melden 502, die Anmeldung geht (zentraler Keycloak) | IP des Portals fehlt in `KC_ADMIN_CIDR`, oder dem Dienst-Client fehlt der Client-Scope `kc-admin-api` | `KC_ADMIN_CIDR` am Keycloak ergänzen und dort `sudo ./keycloak-install.sh --update`; `sudo srp-ctl ./scripts/keycloak-setup.sh` ergänzt den Scope |
+| Konto einer Person, die nur die Werkbank nutzt, ist gesperrt | Inaktivität im Portal (*Zentraler Keycloak*) | unter *Admin → Benutzer & Rollen* entsperren |
 | 502/504 vom Proxy | Upstream nicht healthy | `sudo srp-ctl status`, Logs des Dienstes, ggf. `restart`; neue Container-Adressen nach einem Neustart löst der Proxy selbst neu auf |
 | Backend startet nicht | Migration fehlgeschlagen, DB-Passwort falsch | `sudo srp-ctl logs migrate`; Secrets prüfen |
-| Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health |
+| Keycloak startet langsam/nicht | Speicher, DB nicht erreichbar | Logs, Limits, `keycloak-db` Health; zentral: `sudo keycloak-ctl status` |
 | Rate-Limit-Fehler (429) bei vielen Nutzern hinter NAT | Schwellen zu niedrig | `limit_req`-Werte bzw. `RATE_LIMIT_MAX` anpassen |
 | 429 nur beim Anmelden oder Registrieren, z. B. morgens am Terminalserver | viele Personen mit derselben Adresse, Anmeldelimit 10/min erreicht | kurz warten; dauerhaft Zone `login` in `proxy/nginx.conf` anheben und den Proxy neu bauen (`sudo srp-ctl quadlet-ctl build proxy && sudo srp-ctl quadlet-ctl up proxy`) |
 | Client-IP im Log ist intern | Proxy nicht per systemd-Socket gestartet | `sudo srp-ctl systemctl --user status srp-proxy.socket` (muss aktiv sein), dann `sudo srp-ctl restart proxy` |
@@ -550,6 +584,7 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 - [ ] PKI-Zertifikat eingespielt, testssl-Prüfung bestanden
 - [ ] *Admin → Sicherheit* ohne offene Abweichungen, *Admin → Go-live* abgearbeitet
 - [ ] Bootstrap-Admin gelöscht, personalisierte Keycloak-Admins mit MFA
+- [ ] Mit zentralem Keycloak: IP des Portals in `KC_ADMIN_CIDR`, Sicherung des Clusters getestet, Umgang mit Konten ohne Portal-Nutzung festgelegt
 - [ ] Demo-Benutzer entfernt, LDAP/AD-Anbindung getestet
 - [ ] `package-lock.json` versioniert, Image-Scan ohne kritische Befunde
 - [ ] Backup und Wiederherstellung getestet, Kopie auf zentrales Backup-System eingerichtet (bei `BACKUP_MODE=vm`: Wiederherstellung der VM getestet)
@@ -583,3 +618,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.19 | Dezember 2026 | Serverausstattung neu hergeleitet: getrennte System- und Datenplatte, 100 GB für Daten wegen der Dateien der Fahrzeugbuchung in den Sicherungen | Service Owner (ausstehend) |
 | 1.20 | Dezember 2026 | Überarbeitung: *Inbetriebnahme* als Nachschlagekapitel zur Installationsanleitung (gleicher Weg der Bereitstellung), Routinen nach automatischen Läufen und Aufgaben getrennt, eigenes Kapitel *Betrieb der einzelnen Bereiche* (Grafana, Zugang, Buchungen, Härtung, Kopplung), Sicherung über die Virtualisierung, Anzeige der Heap-Härtung im Portal, Obergrenze offener Buchungen; Kapazität unter Systemarchitektur | Service Owner (ausstehend) |
 | 1.21 | Januar 2027 | Warnung vor Fristablauf im Hintergrundjob (`SLA_WARN_PERCENT`, Migration 038) | Service Owner (ausstehend) |
+| 1.22 | Januar 2027 | Zentraler Keycloak: eigener Abschnitt, Komponenten, Netze, Pfade, Speicherlimits, Sicherung und Wiederanlauf, Fehlerbilder; Hinweis zur Sperre inaktiver Konten im gemeinsamen Realm | Service Owner (ausstehend) |

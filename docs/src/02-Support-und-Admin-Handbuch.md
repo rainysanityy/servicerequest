@@ -1,7 +1,7 @@
 ---
 title: "Support- & Admin-Handbuch"
 subtitle: "Ticketbearbeitung, Verwaltung der Buchungen und Administration des Portals"
-version: "1.20"
+version: "1.21"
 date: "Januar 2027"
 classification: "Intern"
 audience: "UHD (First-Level-Support), Verwalterinnen und Verwalter der Buchungen, Administration des Portals"
@@ -512,7 +512,7 @@ Den Text, den alle Konten bei der ersten Anmeldung bestätigen, pflegen Sie unte
 * **Kleine Korrekturen** (Tippfehler, Kontakt) speichern Sie in der aktuellen Version.
 * Bei **inhaltlichen Änderungen** setzen Sie **Als neue Version veröffentlichen**; dann sehen alle beim nächsten Seitenaufruf den Dialog erneut.
 * Die Karte zeigt, wie viele bekannte Konten die aktuelle Version bestätigt haben.
-* Ohne Anmeldung (z. B. über den Link auf der Anmeldeseite) liefert das Portal den Text unter `/api/public/privacy.txt`.
+* Ohne Anmeldung liefert das Portal den Text unter `/api/public/privacy.txt`. Der Link auf der Anmeldeseite führt nur bei einem eigenen Keycloak des Portals dorthin; beim zentralen Keycloak geht er derzeit ins Leere.
 
 Audit `admin.privacy.update` und `admin.privacy.version`, je Bestätigung `user.privacy_accept`.
 
@@ -966,6 +966,8 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 
 # Keycloak-Administration (Kurzreferenz)
 
+Die Admin-Konsole liegt beim **zentralen Keycloak** unter dessen eigener Adresse (`https://<Keycloak>/auth/admin/`), beim eigenen Keycloak des Portals unter `https://<Portal>/auth/admin/`. Am zentralen Keycloak gelten Sperren, Löschungen und zurückgesetzte Passwörter auch für die Admin-Werkbank und den vCenter-Bastion, weil alle dieselben Konten nutzen.
+
 | Aufgabe | Ort in Keycloak (Realm `itportal`) |
 |---|---|
 | Rolle vergeben/entziehen | im Portal: *Admin → Benutzer & Rollen* (alternativ Keycloak: Users → Benutzer → Groups) |
@@ -979,7 +981,7 @@ Audit-Einträge sind in der Datenbank **unveränderlich** (keine Änderungs- ode
 | Grafana-Zugang | Clients → `grafana` (der Anmelde-Flow `grafana-zugang` lässt nur Konten mit der Rolle `first-level` zu, die auch die Administration hat); `keycloak-setup.sh` legt ihn an und gleicht ihn ab |
 
 ::: warning
-Die Keycloak-Admin-Konsole ist – je nach Einstellung `ADMIN_ALLOW_CIDR` – aus allen Netzen (`all`) oder nur aus einem Admin-Netz erreichbar. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
+Aus welchen Netzen die Keycloak-Admin-Konsole erreichbar ist, legt beim eigenen Keycloak `ADMIN_ALLOW_CIDR` in der `.env` des Portals fest (`all` = alle Netze), beim zentralen Keycloak `KC_ADMIN_CIDR` auf dessen Servern. Für Konten mit der Rolle `admin` im Realm `master` ist **TOTP Pflicht** (Einrichtung beim ersten Login der Konsole). Verwenden Sie für Keycloak personalisierte Admin-Konten im Master-Realm mit MFA; das Bootstrap-Konto wird nach Inbetriebnahme gelöscht.
 :::
 
 # Checklisten
@@ -1023,7 +1025,7 @@ Diese Aufgaben erledigt der Betrieb auf dem Server, als Dienstkonto `srp` im Ord
 
 | Skript | Zweck |
 |---|---|
-| `./scripts/reset-password.sh` | Listet die Konten auf |
+| `./scripts/reset-password.sh` | Listet die Konten auf (nur mit eigenem Keycloak; beim zentralen Keycloak dessen Admin-Konsole nutzen) |
 | `./scripts/reset-password.sh <benutzername>` | Setzt direkt in Keycloak ein vorläufiges Passwort; bei der nächsten Anmeldung wählt die Person ein eigenes. Gedacht für den Fall, dass sich niemand aus der Administration mehr anmelden kann. |
 | `./scripts/load-test-tickets.sh --list` | Zeigt die Konten, die sich schon angemeldet haben |
 | `./scripts/load-test-tickets.sh --user <Personalnummer>` | Legt 16 Test-Tickets in allen Status an (neu, in Bearbeitung samt überschrittener Frist, Rückfrage, wartet auf Freigabe, gelöst, abgeschlossen, abgelehnt, zurückgezogen), mit Nachrichten, internen Notizen und offener Freigabe. Optional `--support <Personalnummer>` (bearbeitendes UHD-Konto) und `--approver <E-Mail>` (Freigabeperson). Es entstehen keine Benachrichtigungen. |
@@ -1044,6 +1046,7 @@ Nach einer Änderung `./scripts/prod-setup.sh` ausführen. Alle Variablen beschr
 | `APPROVAL_ESCALATE_HOURS` | 120 | Hinweis an den UHD bei offenen Freigaben (0 = aus) |
 | `SLA_WARN_PERCENT` | 80 | Warnung in der Glocke, sobald so viel Prozent der Reaktions- oder Lösungszeit verbraucht sind (0 = aus) |
 | `AUTO_CLOSE_DAYS` | 7 | Gelöste Tickets automatisch schließen (0 = aus) |
-| `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus) |
+| `ACCOUNT_LOCK_AFTER_DAYS` | 90 | Inaktive Konten sperren (0 = aus). Es zählt nur die Nutzung des Portals: Am zentralen Keycloak trifft das auch Personen, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen |
 | `ACCOUNT_DELETE_AFTER_DAYS` | 180 | Inaktiv gesperrte Konten löschen (0 = aus) |
-| `ADMIN_ALLOW_CIDR` | – | Netze, aus denen die Keycloak-Admin-Konsole erreichbar ist (`all` = alle) |
+| `KEYCLOAK_ORIGIN` | leer | Adresse des zentralen Keycloak; leer = eigener Keycloak im Portal |
+| `ADMIN_ALLOW_CIDR` | – | Netze, aus denen die Keycloak-Admin-Konsole erreichbar ist (`all` = alle); nur mit eigenem Keycloak |

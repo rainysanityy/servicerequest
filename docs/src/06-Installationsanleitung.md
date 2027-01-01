@@ -1,8 +1,8 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
-version: "1.9"
-date: "Dezember 2026"
+version: "1.10"
+date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
 ---
@@ -40,6 +40,7 @@ Es werden **keine Demo-Benutzer und keine Demo-Daten** installiert. Die Zwei-Fak
 | Dienstliche E-Mail-Domain(s) für die Selbstregistrierung | `dienststelle.example` |
 | Internetzugang des Servers (Pakete, Container-Images, GitHub) – direkt oder über einen HTTP-Proxy | `http://proxy.example.local:8080` |
 | Interne Zeitserver (NTP) | `ntp1.example.local` |
+| *empfohlen:* zentraler Keycloak, **vor** dem Portal aufgebaut, mit angelegtem Realm; die IP des Portals steht dort in `KC_ADMIN_CIDR` (*Mit zentralem Keycloak* in Schritt 6) | `https://login.example.local` |
 
 ::: info
 **Ohne Zertifikat installieren:** Die Einrichtung erzeugt dann ein **vorläufiges, selbstsigniertes** Zertifikat. Das Portal ist voll nutzbar, Browser zeigen bis zum Austausch aber eine Zertifikatswarnung. Das richtige SSL-Zertifikat laden Sie später als `.p12` unter *Admin → Zertifikat* hoch – ohne Neustart (siehe *SSL-Zertifikat einspielen*).
@@ -51,6 +52,12 @@ Falls noch nicht geschehen, hinterlegen Sie Ihren SSH-Schlüssel auf dem Server 
 
 ```bash
 ssh-copy-id <konto>@<server>
+```
+
+Unter Windows gibt es `ssh-copy-id` nicht. In der PowerShell leistet dieser Befehl dasselbe (Schlüssel vorher mit `ssh-keygen -t ed25519` erzeugen):
+
+```powershell
+Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh <konto>@<server> "umask 077; mkdir -p .ssh; cat >> .ssh/authorized_keys"
 ```
 
 Prüfen Sie, dass `ssh <konto>@<server>` **ohne Passwortabfrage** funktioniert.
@@ -231,7 +238,7 @@ sudo systemctl start srp-backup.service
 sudo ls -l /srv/backup/srp/*/
 ```
 
-Erwartet: `portal.dump.age`, `keycloak.dump.age`, `config.tar.gz.age` und `SHA256SUMS`; nach dem Hochladen eines Zertifikats zusätzlich `tls.tar.age`. Das Backup läuft ab jetzt täglich um 02:15 Uhr.
+Erwartet: `portal.dump.age`, `config.tar.gz.age` und `SHA256SUMS`, mit eigenem Keycloak auch `keycloak.dump.age`; nach dem Hochladen eines Zertifikats zusätzlich `tls.tar.age`. Das Backup läuft ab jetzt täglich um 02:15 Uhr.
 
 ::: info
 Kopieren Sie `/srv/backup/srp` regelmäßig auf Ihr zentrales Backup-System. Testen Sie einmal eine Wiederherstellung in einer Testumgebung (`scripts/restore.sh`, siehe Betriebskonzept).
@@ -308,7 +315,9 @@ Stehen auf einem solchen Server noch Keycloak-Passwörter in `.env`, stellt `upd
 | `verify.sh`: *Rootless Podman (srp) einsatzbereit* FAIL | Pakete nicht installiert (kein Zugang zu den AlmaLinux-Spiegeln) – `harden.sh` mit `PROXY_URL=…` erneut ausführen; Details in `/var/log/srp-hardening.log` |
 | `verify.sh`: SSH-Prüfungen FAIL | kein SSH-Schlüssel hinterlegt, Härtung wurde übersprungen – Schritt 1, dann `harden.sh` erneut |
 | `verify.sh`: *Audit-Regeln immutable* FAIL | Neustart nach der Härtung fehlt |
-| `Keycloak nicht erreichbar` nach 5 Minuten | `sudo srp-ctl logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
+| `Keycloak nicht erreichbar` nach 5 Minuten (eigener Keycloak) | `sudo srp-ctl logs keycloak` prüfen; häufig fehlender Internetzugang beim Bauen |
+| `prod-setup.sh` erreicht den zentralen Keycloak nicht oder meldet einen Zertifikatsfehler | DNS und Port 443 prüfen; CA-Datei des Keycloak angeben; am Cluster `sudo keycloak-ctl status` |
+| *Admin → Benutzer & Rollen* meldet einen Fehler, die Anmeldung geht (zentraler Keycloak) | IP des Portals fehlt in `KC_ADMIN_CIDR` am Keycloak |
 | `/grafana/` meldet 502 oder „Login failed“ | `sudo srp-ctl logs grafana`; Konto braucht die Rolle UHD oder Admin; bei „permission denied“ in Panels `./scripts/grafana-db-role.sh` |
 | Portal im Browser nicht erreichbar | DNS-Eintrag prüfen; `sudo firewall-cmd --zone=srp --list-all` muss `https` enthalten |
 
@@ -319,7 +328,7 @@ Bricht ein Schritt mit einem Fehler ab, sichern Sie die letzten Ausgabezeilen f�
 Das Portal zieht auf eine **neue VM** um; eine Umstellung im laufenden Betrieb gibt es nicht. Der Hostname bleibt, am Ende wird nur DNS bzw. die IP umgestellt. Dauer der Unterbrechung: Export bis Start auf dem neuen Server, etwa 20–30 Minuten.
 
 1. **Neue VM** mit AlmaLinux 10 (Minimalinstallation) und die Schritte 1 bis 3 dieser Anleitung (Admin-Konto, `harden.sh`, Neustart, `verify.sh`). Schritt 5 (Klonen nach `/srv/srp/app`) ebenfalls, **Schritt 6 (prod-setup.sh) nicht**.
-2. **Alter Server:** als `srp` im Portal-Ordner den aktuellen Stand holen (`git pull`), dann `sudo /srv/srp/app/scripts/umzug-export.sh`. Das Skript hält das Portal an und schreibt `/root/srp-umzug-<datum>.tar` (beide Datenbanken, `.env`, Secrets, Zertifikate, Support-Kontakt, hochgeladenes Zertifikat).
+2. **Alter Server:** als `srp` im Portal-Ordner den aktuellen Stand holen (`git pull`), dann `sudo /srv/srp/app/scripts/umzug-export.sh`. Das Skript hält das Portal an und schreibt `/root/srp-umzug-<datum>.tar` (Portal-Datenbank, mit eigenem Keycloak auch dessen Datenbank, `.env`, Secrets, Zertifikate, Support-Kontakt, hochgeladenes Zertifikat).
 3. Datei per `scp` auf den neuen Server kopieren und dort `sudo /srv/srp/app/scripts/umzug-import.sh /tmp/srp-umzug-<datum>.tar` ausführen. Es baut die Images, spielt alles ein und startet das Portal.
 4. Prüfen: `sudo srp-ctl ./scripts/smoke-test.sh` und `sudo srp-ctl ./scripts/prod-preflight.sh`.
 5. DNS bzw. IP umstellen, Anmeldung testen (bestehende Konten, Passwörter und Zwei-Faktor bleiben erhalten), Exportdatei auf beiden Servern mit `shred -u` löschen. Die alte VM abschalten, aber erst nach der Abnahme löschen.

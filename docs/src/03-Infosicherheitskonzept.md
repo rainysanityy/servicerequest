@@ -1,8 +1,8 @@
 ---
 title: "Informationssicherheitskonzept"
 subtitle: "IT-Service-Request-Portal – Schutzbedarf, Risiken, Maßnahmen (BSI IT-Grundschutz / NIST)"
-version: "1.20"
-date: "Dezember 2026"
+version: "1.21"
+date: "Januar 2027"
 classification: "Vertraulich – nur für den internen Gebrauch"
 audience: "ISB, IT-Leitung, Betrieb, Entwicklung, Revision"
 ---
@@ -20,7 +20,7 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 | Im Geltungsbereich | Nicht im Geltungsbereich |
 |---|---|
 | Portal-Anwendung (Frontend, Backend-API), Datenbank, Reverse Proxy | Endgeräte der Nutzenden (eigenes Client-Konzept) |
-| Keycloak-Instanz für den Realm `itportal` inkl. Datenbank | Zentrales Verzeichnis der Organisation (AD/LDAP), falls angebunden |
+| Keycloak-Instanz für den Realm `itportal` inkl. Datenbank, sofern das Portal einen eigenen Keycloak betreibt | Zentraler Keycloak-Cluster (eigener Server-Verbund, eigenes Repository `keycloak`), sofern das Portal darüber anmeldet; zentrales Verzeichnis der Organisation (AD/LDAP), falls angebunden |
 | AlmaLinux-10-Server (Host), Container-Laufzeit (rootless Podman, Quadlet) | Netzinfrastruktur außerhalb des Servers (Router, Core-Firewall) |
 | Backups, Protokollierung, Betriebsprozesse des Portals | Nachgelagerte Fachsysteme (Inventar, Lizenz, IAM-Provisionierung) |
 
@@ -41,7 +41,12 @@ Methodisch orientiert sich das Konzept an der **BSI-Standard-200-2-Vorgehensweis
 
 ![Architektur und Netzsegmentierung](img/architektur.svg)
 
-Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `migrate` und Grafana für Kennzahlen), die rootless unter dem Dienstkonto `srp` auf einem gehärteten AlmaLinux-10-Server laufen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Podman-Netzen ohne Außenverbindung (`internal: true`). Einzige Ausnahme: Ist die Kopplung mit der Admin-Werkbank eingeschaltet (Standard: aus), erhält das Backend zusätzlich ein ausgehendes Netz (`werkbank-egress`), ohne selbst Ports zu veröffentlichen.
+Für die Anmeldung gibt es zwei Betriebsarten. Empfohlen und für neue Umgebungen vorgesehen ist der **zentrale Keycloak**: ein eigener Server-Verbund, den Portal, Admin-Werkbank und vCenter-Bastion gemeinsam nutzen (Einstellung `KEYCLOAK_ORIGIN`). Ohne diese Einstellung bringt das Portal einen **eigenen Keycloak** samt Datenbank mit.
+
+Mit eigenem Keycloak besteht das Portal aus acht Containern (darunter der einmalige Migrationsjob `migrate` und Grafana für Kennzahlen), die rootless unter dem Dienstkonto `srp` auf einem gehärteten AlmaLinux-10-Server laufen; mit zentralem Keycloak sind es sechs, weil `keycloak` und `keycloak-db` entfallen. Nur der Reverse Proxy ist von außen erreichbar; alle übrigen Dienste befinden sich in internen Podman-Netzen ohne Außenverbindung (`internal: true`). Davon gibt es zwei Ausnahmen, beide nur ausgehend und ohne veröffentlichte Ports:
+
+* **Zentraler Keycloak:** Backend und Grafana erhalten das Netz `keycloak-egress`, um Schlüssel, Tokens und (nur das Backend) die Admin-Schnittstelle abzurufen.
+* **Kopplung mit der Admin-Werkbank** (Standard: aus): Das Backend erhält das Netz `werkbank-egress`.
 
 ## Zielobjekte
 
@@ -52,11 +57,11 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | S1 | Frontend (SPA) | React-Anwendung, ausgeliefert durch nginx (UID 101) |
 | S2 | Backend-API | Node.js/Fastify, distroless, UID 65532 |
 | S3 | Portal-Datenbank | PostgreSQL 17, getrennte Rollen `portal_migrator` / `portal_app` |
-| S4 | Identity Provider | Keycloak 26 (OIDC), eigene PostgreSQL-Instanz |
+| S4 | Identity Provider | Keycloak 26 (OIDC): zentraler Keycloak-Cluster auf eigenen Servern oder eigener Keycloak im Portal mit eigener PostgreSQL-Instanz |
 | S5 | Reverse Proxy | nginx-unprivileged, TLS-Terminierung, Security-Header |
 | S6 | Grafana | Grafana OSS 13 (UID 472) unter `/grafana/`, Anmeldung über Keycloak (Client `grafana`), liest nur anonymisierte Sichten mit eigener DB-Rolle `portal_grafana` |
 | H1 | Server | AlmaLinux 10, SELinux enforcing, firewalld, auditd |
-| N1 | Netzsegmente | `edge`, `app`, `data`, `iam-data` (Podman), bei eingeschalteter Kopplung zusätzlich `werkbank-egress`, und Server-LAN |
+| N1 | Netzsegmente | `edge`, `app`, `data` (Podman); `iam-data` nur mit eigenem, `keycloak-egress` nur mit zentralem Keycloak; `werkbank-egress` bei eingeschalteter Kopplung; dazu das Server-LAN |
 | B1 | Datensicherung | age-verschlüsselte Dumps, Offline-Schlüssel |
 
 ## Kommunikationsbeziehungen
@@ -64,12 +69,14 @@ Das Portal besteht aus acht Containern (darunter der einmalige Migrationsjob `mi
 | Von | Nach | Protokoll | Schutz |
 |---|---|---|---|
 | Browser | Proxy | HTTPS 443 | TLS 1.2/1.3 (BSI TR-02102-2), HSTS |
-| Proxy | Frontend / Backend / Keycloak | HTTP (internes Netz `app`) | Netzsegmentierung, kein Außenzugriff |
-| Backend | Keycloak (JWKS) | HTTP intern | nur Abruf öffentlicher Schlüssel, feste URL |
+| Browser | Zentraler Keycloak | HTTPS 443 | OIDC Authorization Code mit PKCE. Der Proxy leitet `/auth/` des Portals dorthin um; die CSP der Oberfläche erlaubt nur diese eine fremde Adresse |
+| Proxy | Frontend / Backend / eigener Keycloak | HTTP (internes Netz `app`) | Netzsegmentierung, kein Außenzugriff |
+| Backend | Eigener Keycloak (JWKS, Admin-Schnittstelle) | HTTP intern | feste URL, Dienst-Client `portal-admin-api` nur für den Realm `itportal` |
+| Backend | Zentraler Keycloak (JWKS, Admin-Schnittstelle) | HTTPS 443 (Netz `keycloak-egress`) | feste URL aus `.env`, Prüfung gegen die hinterlegte CA (`secrets/keycloak-zentral/ca.pem`), Dienst-Client `portal-admin-api`; der Keycloak lässt die Admin-Schnittstelle nur aus `KC_ADMIN_CIDR` zu |
 | Backend / Migrator | Portal-DB | PostgreSQL (Netz `data`) | SCRAM-SHA-256, Least-Privilege-Rollen |
-| Keycloak | Keycloak-DB | PostgreSQL (Netz `iam-data`) | SCRAM-SHA-256, separates Netz |
+| Eigener Keycloak | Keycloak-DB | PostgreSQL (Netz `iam-data`) | SCRAM-SHA-256, separates Netz |
 | Proxy | Grafana | HTTP (Netz `app`), Pfad `/grafana/` | Netzsegmentierung; Grafana ohne eigene Anmeldemaske |
-| Grafana | Keycloak | OIDC (Token intern) | Authorization Code + PKCE, Client-Secret, eigener Anmelde-Flow `grafana-zugang` |
+| Grafana | Keycloak | OIDC (Token intern, beim zentralen Keycloak HTTPS mit CA-Prüfung) | Authorization Code + PKCE, Client-Secret, eigener Anmelde-Flow `grafana-zugang` |
 | Grafana | Portal-DB | PostgreSQL (Netz `data`) | Rolle `portal_grafana`, nur `SELECT` auf drei anonymisierte Sichten |
 | Backend | Admin-Werkbank (nur bei eingeschalteter Kopplung) | HTTPS, `/api/integration/*` | feste Basis-URL aus `.env`, Prüfung gegen die interne CA, Client-Credentials (`servicerequest-werkbank`), Client-Secret als Datei; die Werkbank lässt nur das Dienstkonto des Portals und nur die IP des Portal-Servers zu |
 | Admin-Werkbank | Backend über den Proxy (nur bei eingeschaltetem Empfang) | HTTPS, `POST /api/integration/werkbank/tls` | Keycloak-Token des Clients `werkbank-admin-api` (Signatur, Issuer, `azp`), optional nur von `WERKBANK_PUSH_ALLOW_CIDR`, höchstens 160 KB, 10 Anfragen/min; ohne Einstellung 404 |
@@ -131,7 +138,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R7 | G 0.22 / G 0.46 Manipulation / Integritätsverlust | Nachträgliche Änderung von Audit-Einträgen | Append-only (Trigger + fehlende Rechte), Hash-Kette, Integritätsprüfung, Log-Export an SIEM | gering |
 | R8 | G 0.15 Abhören | Mitschnitt im Netz | TLS 1.2/1.3, HSTS, interne Netze ohne Außenzugang | gering |
 | R9 | G 0.19 Offenlegung schützenswerter Informationen | Tokens/Passwörter in Logs | Log-Redaction (Authorization/Cookie), keine Query-Strings im Proxy-Log, Hinweis „keine Passwörter“ im UI | gering |
-| R10 | G 0.30 Unberechtigte Administration | Zugriff auf Keycloak-Admin-Konsole bzw. SSH aus dem gesamten Netz (wenn kein Admin-Netz festgelegt ist) | TOTP-Pflicht für Keycloak-Admins (Realm `master`), personalisierte Admins, Brute-Force-Schutz, SSH nur mit Schlüssel + Rate-Limit + faillock; optional Beschränkung auf `ADMIN_ALLOW_CIDR` / `ADMIN_CIDR` | gering |
+| R10 | G 0.30 Unberechtigte Administration | Zugriff auf Keycloak-Admin-Konsole bzw. SSH aus dem gesamten Netz (wenn kein Admin-Netz festgelegt ist) | TOTP-Pflicht für Keycloak-Admins (Realm `master`), personalisierte Admins, Brute-Force-Schutz, SSH nur mit Schlüssel + Rate-Limit + faillock; optional Beschränkung auf `ADMIN_ALLOW_CIDR` / `ADMIN_CIDR`. Zentraler Keycloak: Konsole, Admin-Schnittstelle und Realm `master` nur aus `KC_ADMIN_CIDR` | gering |
 | R11 | G 0.45 Datenverlust | Defekt/Fehlbedienung/Ransomware | Tägliche, verschlüsselte Backups, Offline-Schlüssel, Restore-Tests, Rotation | gering |
 | R12 | G 0.21 Manipulation von Software | Container-Escape, Rechteausweitung auf dem Host | rootless Podman, non-root, `no-new-privileges`, `cap_drop: ALL`, read-only; Host per SELinux enforcing, SELinux-Trennung je Container | gering |
 | R13 | G 0.18 Fehlplanung / fehlende Anpassung | Unsichere Konfigurationsänderung (z. B. Workflow, Formular-Regex) | Meta-Schema-Validierung, ReDoS-Schutz, Audit, Vier-Augen-Prinzip für Admin-Änderungen | gering |
@@ -142,7 +149,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | R18 | G 0.23 Unbefugtes Eindringen | VPN-Zugang für Externe oder administrative Zugänge zu weitreichend | Eigener Katalogeintrag mit Zugangsart, Pflicht-Befristung, Freigabe, nur verwaltete Geräte, MFA | gering |
 | R19 | G 0.18 Fehlplanung | VMs in falschem Netzsegment (z. B. DMZ) oder ohne Backup/Monitoring | Pflichtangaben Netzsegment, Verantwortliche/r, Laufzeit; Prüfung durch Betrieb vor Bereitstellung | gering |
 | R20 | G 0.36 Identitätsdiebstahl / G 0.30 Unberechtigte Nutzung | Missbrauch der Selbstregistrierung: ohne Mailserver keine E-Mail-Bestätigung – Registrierung mit fremder dienstlicher Adresse oder Massenkonten möglich | Domain-Prüfung im Backend, nur Rolle `user` (kein Zugriff auf fremde Tickets), Rate Limits auf Registrierungsendpunkt, wöchentliche Sichtung neuer Konten, Sperren im Admin-Bereich, Audit; empfohlen mittelfristig: Anbindung an AD/LDAP statt Selbstregistrierung oder Mailserver für Bestätigung | mittel (akzeptiert durch ISB) |
-| R21 | G 0.32 Missbrauch von Berechtigungen | Kompromittierung des Service-Accounts `portal-admin-api` (manage-users) | Secret nur im Backend (internes Netz), Client-Credentials ohne Browser-Flows, Token 120 s, nur Realm `itportal` (kein Master), Backend nutzt nur Gruppen der drei Portal-Rollen/Sperren, Audit jeder Änderung, Secret-Rotation | gering |
+| R21 | G 0.32 Missbrauch von Berechtigungen | Kompromittierung des Service-Accounts `portal-admin-api` (manage-users) | Secret nur im Backend (beim zentralen Keycloak TLS mit CA-Prüfung, Zugriff nur aus `KC_ADMIN_CIDR`), Client-Credentials ohne Browser-Flows, Token 120 s, nur Realm `itportal` (kein Master), Backend nutzt nur Gruppen der drei Portal-Rollen/Sperren, Audit jeder Änderung, Secret-Rotation | gering |
 | R22 | G 0.31 Fehlerhafte Administration | Aussperren durch Entzug der letzten Admin-Rechte | Serverseitige Schutzregeln (keine Selbst-Herabstufung, letzter Admin geschützt), Notfall-Admin in Keycloak | gering |
 | R23 | G 0.19 Offenlegung schützenswerter Informationen | Privater TLS-Schlüssel über die Upload-Funktion abgegriffen oder fehlerhaftes Zertifikat legt das Portal lahm | Nur Rolle `admin` (MFA-Pflicht), Upload-Endpunkt mit eigenem Rate Limit und Größenlimit, Parser ohne Fremdbibliothek mit Grenzen für Größe/Tiefe/Iterationen, Ablage im Volume `tls` (nur Backend schreibt, nur Proxy liest; Verzeichnis 0750), Passwort wird nicht gespeichert, Prüfung vor Aktivierung, Proxy übernimmt nur nach erfolgreichem `nginx -t`, Rückfall auf Server-Zertifikat, Audit, verschlüsselte Sicherung im Backup | gering |
 | R24 | G 0.19 Offenlegung schützenswerter Informationen | Unbefugte sehen Kennzahlen in Grafana oder Grafana liest mehr Daten als nötig | Anmelde-Flow `grafana-zugang` weist Konten ohne Rolle `first-level` schon in Keycloak ab, zusätzlich strikte Rollenzuordnung in Grafana (sonst kein Zugang); eigene Anmeldemaske, anonymer Zugang, Snapshots und öffentliche Dashboards aus; DB-Rolle `portal_grafana` nur lesend auf `stats_tickets`, `stats_backlog_daily`, `stats_feedback` (keine Namen, Titel, Texte); CI prüft Rechte und Anmeldung | gering |
@@ -226,10 +233,10 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 
 ## Plattform- und Containerhärtung
 
-* **Heap-Härtung mit GrapheneOS hardened_malloc (NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, Keycloak, beide PostgreSQL) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*). Das Portal zeigt den Stand unter *Admin → Sicherheit* in der Karte *Heap-Härtung (GrapheneOS hardened_malloc)*: Das Backend prüft live, ob die Bibliothek im eigenen Prozess geladen ist, die Host-Dienste und die übrigen Container stammen aus dem stündlichen Server-Bericht. Fehlt die Bibliothek, erscheint eine Abweichung, auch in der Go-live-Checkliste. Die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
+* **Heap-Härtung mit GrapheneOS hardened_malloc (NIST SI-16):** `sshd`, `chronyd` und `rsyslog` auf dem Host sowie alle Container (Backend, Oberfläche, Proxy, PostgreSQL, beim eigenen Keycloak auch dieser mit seiner Datenbank) laufen mit dem gehärteten Speicher-Allokator von GrapheneOS: Use-after-free, Double-free und Heap-Überläufe brechen den Prozess ab statt ausnutzbar zu sein. Host: je Dienst per systemd-Drop-in (`harden.sh --nur-hardened-malloc`), bewusst nicht global über `/etc/ld.so.preload` (dnf, Anmeldung, auditd, journald und Netz bleiben unberührt). Container: Bibliothek im Image, `LD_PRELOAD`. Quelle fest im Repository (`fedora-hardening/files/hardened_malloc`, Tag und Commit in `HERKUNFT.md`). `verify.sh` weist jeden Dienst und die Container aus (Abschnitt *Speicherhärtung*). Das Portal zeigt den Stand unter *Admin → Sicherheit* in der Karte *Heap-Härtung (GrapheneOS hardened_malloc)*: Das Backend prüft live, ob die Bibliothek im eigenen Prozess geladen ist, die Host-Dienste und die übrigen Container stammen aus dem stündlichen Server-Bericht. Fehlt die Bibliothek, erscheint eine Abweichung, auch in der Go-live-Checkliste. Die Admin-Werkbank zeigt den Stand je Server (*Sicherheit → Server-Härtung*, Spalte *Heap-Härtung*). Abschalten nur begründet: `HARDENED_MALLOC=no`.
 * **AlmaLinux 10:** Minimalinstallation, SELinux *enforcing*, firewalld Default DROP, sysctl-Härtung, Modul-Blacklist, `/tmp` und `/dev/shm` mit `noexec,nosuid,nodev`, Coredumps aus, AIDE, chrony, automatische Sicherheitsupdates, Root-Login gesperrt – automatisiert durch `fedora-hardening/` (Ansible/Bash) inkl. Prüfskript `verify.sh`.
 * **Container:** Podman **rootless** (kein Daemon, jeder Container ein systemd-Dienst des Kontos `srp`, SELinux-Trennung je Container), alle Prozesse non-root, `read_only` Root-FS mit tmpfs, `cap_drop: ALL`, `no-new-privileges`, PID-/CPU-/Speicherlimits, Healthchecks, Multi-Stage-Builds, distroless Runtime für das Backend (keine Shell).
-* **Netze:** Nur `edge` hat Außenverbindung; `app`, `data`, `iam-data` sind `internal`. Datenbanken sind nicht vom Proxy erreichbar.
+* **Netze:** Nur `edge` nimmt Verbindungen von außen an; `app`, `data`, `iam-data` sind `internal`. `keycloak-egress` und `werkbank-egress` erlauben nur ausgehende Verbindungen und veröffentlichen keine Ports. Datenbanken sind nicht vom Proxy erreichbar.
 * **Datenbank:** App-Rolle ohne DDL, Audit-Log ohne UPDATE/DELETE; `statement_timeout` 15 s; Löschfunktion als `SECURITY DEFINER` mit Mindestfristen.
 * **Anwendungskontrolle, Honeypot, Geheimnisse:** fapolicyd lässt auf dem Host nur Programme aus signierten Paketen und einer Vertrauensliste zu (SYS.1.3.A10, NIST CM-7(5); Einführung im Beobachtungsmodus, Container auf overlay nicht erfasst). Eine Honeypot-Datei mit erfundenem Zugang unter `/root` meldet jeden Lesezugriff über auditd und den Werkbank-Agenten als Alarm (DER.1, NIST SI-4(24)). Alle Passwörter und Secrets liegen als Dateien in `secrets/`, nicht in `.env` (auch Keycloak-DB, Bootstrap-Konto, `portal-admin-api`); mit vTPM zusätzlich mit systemd-creds verschlüsselt auf der Platte und im Betrieb nur im Arbeitsspeicher (CON.1, NIST SC-28), Notfallkopie mit age.
 
@@ -240,7 +247,7 @@ Bewertung nach BSI 200-3: Eintrittshäufigkeit (selten / mittel / häufig / sehr
 | Portal-Audit-Log (DB) | Wer/Wann/Was/Ergebnis/Request-ID/IP für alle fachlichen und administrativen Änderungen sowie Zugriffsverweigerungen | DB, 365 Tage; IP 90 Tage; Hash-Kette |
 | Backend-Log (JSON) | Requests (ohne Query/Token), Fehler, Audit-Kurzform | journald → SIEM |
 | Proxy-Log (JSON) | Zugriffe mit Request-ID, Status, Laufzeit | journald → SIEM |
-| Keycloak-Events | Login/Logout/Fehler, Admin-Events mit Details | Keycloak-DB: Anmeldeereignisse 90 Tage; Admin-Events derzeit ohne automatische Löschung (Frist offen, siehe Datenschutzkonzept); Export SIEM |
+| Keycloak-Events | Login/Logout/Fehler, Admin-Events mit Details | Datenbank des Keycloak (beim zentralen Keycloak auf dessen Servern): Anmeldeereignisse 90 Tage; Admin-Events derzeit ohne automatische Löschung (Frist offen, siehe Datenschutzkonzept); Export SIEM |
 | auditd | Identitäten, sudo, SSH-Konfig, SELinux, Module, Zeit, Container, Portal-Secrets | `/var/log/audit`, SIEM |
 | journald | Systemprotokolle und Container-Protokolle, persistent, versiegelt | 180 Tage |
 | Weiterleitung | Journal, auditd und Container-Protokolle per TLS an den zentralen Log-Server (`harden.sh --nur-logserver`, Prüfung in `verify.sh`) | Aufbewahrung nach dem Konzept des Log-Servers |
@@ -289,14 +296,14 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | Schwachstelle in Abhängigkeit (kritisch) | Bewertung Ausnutzbarkeit, Patch/Workaround (z. B. Proxy-Regel), Rebuild + Deploy, Nachweis im Change |
 | DoS / Lastspitze | Rate Limits verschärfen, Upstream-Filter, Quell-IPs sperren (firewalld rich rule) |
 | Ransomware / Server-Kompromittierung | Netztrennung, forensisches Image, Neuaufbau via Härtungsskript, Restore aus Offline-Backup, Rotation aller Secrets |
-| Keycloak nicht verfügbar | Service Desk telefonisch, Wiederanlauf nach Betriebskonzept |
+| Keycloak nicht verfügbar | Service Desk telefonisch, Wiederanlauf nach Betriebskonzept. Zentraler Keycloak: betrifft auch Admin-Werkbank und vCenter-Bastion; auf einem Keycloak-Knoten `sudo keycloak-ctl status` |
 
 ## Secret-Rotation
 
 | Secret | Vorgehen |
 |---|---|
 | DB-Passwörter | neues Secret in `secrets/`, `ALTER ROLE … PASSWORD` als Superuser, `sudo srp-ctl quadlet-ctl up` |
-| Keycloak-DB-Passwort | `secrets/keycloak_db_password` (vorher `chmod u+w`) + `ALTER ROLE keycloak PASSWORD …` in keycloak-db, Neustart Keycloak |
+| Keycloak-DB-Passwort (nur eigener Keycloak) | `secrets/keycloak_db_password` (vorher `chmod u+w`) + `ALTER ROLE keycloak PASSWORD …` in keycloak-db, Neustart Keycloak |
 | Grafana-Secrets (`grafana_*`) | Datei in `secrets/` löschen, `./scripts/init-secrets.sh` erzeugt neu; DB-Passwort per `./scripts/grafana-db-role.sh` setzen, OIDC-Secret per `./scripts/keycloak-setup.sh` abgleichen, `sudo srp-ctl quadlet-ctl up grafana` |
 | TLS-Schlüssel | neues Zertifikat aus der PKI, Austausch unter *Admin → Zertifikat* (ohne Unterbrechung) oder in `proxy/certs` mit Neustart des Proxys, altes Zertifikat sperren |
 | Backup-Schlüssel (age) | neues Schlüsselpaar, `BACKUP_AGE_RECIPIENT` anpassen; alter privater Schlüssel bleibt für Bestandsbackups im Tresor |
@@ -352,6 +359,8 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 * Das Rate Limiting erfolgt je Quell-IP; bei NAT oder gemeinsamer Adresse (z. B. Terminalserver) kann das Anmeldelimit auch berechtigte Personen kurz bremsen. Der Wert steht in `proxy/nginx.conf` (Zone `login`).
 * Der UHD darf Passwort und zweiten Faktor auch bei Personen mit den Rollen *Fahrzeugverwalter*, *Raumverwalter* und *Terminverwalter* zurücksetzen (bewusst akzeptiert, Entscheidung vom 26.12.2026). Jede Zurücksetzung steht im Audit-Log (`user.password_reset`, `user.otp_reset`). Konten der Administration, des UHD und Konten mit Rechten in der Admin-Werkbank setzt nur die Administration zurück.
 * Die Obergrenze offener Fahrzeug- und Raumbuchungen je Person lässt sich unter *Admin → Bereiche je Rolle* aufheben (Wert 0). Dann begrenzt nur noch das Rate Limit die Zahl der Buchungen; übermäßige Buchungen sehen und stornieren die zuständigen Verwalter.
+* **Zentraler Keycloak:** Portal, Admin-Werkbank und vCenter-Bastion teilen sich den Realm `itportal`. Fällt er aus, ist nirgends eine Anmeldung möglich; wird er kompromittiert, betrifft das alle angebundenen Systeme. Gegenmaßnahmen sind der Cluster aus zwei Knoten, die Beschränkung der Administration auf `KC_ADMIN_CIDR` und die Zwei-Faktor-Pflicht. Der Cluster ist auf echten Servern noch nicht erprobt.
+* **Gemeinsame Konten:** Die Sperre und Löschung inaktiver Konten wertet nur die Nutzung des Portals aus. Konten, die nur die Admin-Werkbank oder den vCenter-Bastion nutzen, würden nach 90 Tagen gesperrt und nach 180 Tagen gelöscht (Betriebskonzept, *Zentraler Keycloak*).
 * Admin-Events in Keycloak werden derzeit nicht automatisch gelöscht; die Frist ist mit der/dem DSB festzulegen (siehe Datenschutzkonzept).
 
 **Durchgeführte Prüfung:** Am 26.12.2026 wurde das Portal in zwei Durchgängen intern am Quellcode und in einer lokalen Testumgebung auf Sicherheit geprüft; die Korrekturen sind eingearbeitet. Eine externe Prüfung und eine Prüfung am Produktivserver stehen aus.
@@ -382,3 +391,4 @@ Bei Verletzung des Schutzes personenbezogener Daten: Information der/des DSB **u
 | 1.18 | Dezember 2026 | Bereiche je Rolle ein- und ausschaltbar, Verwalterrollen für Fahrzeuge, Räume und Termine | ISB (ausstehend) |
 | 1.19 | Dezember 2026 | Interner Sicherheitstest eingearbeitet: Anmeldelimit, Schreibweise der API-Pfade, Restrisiken zu Kennwörtern von Verwaltern und Buchungsmenge; Schnittstelle Grafana–Backend entfallen | ISB (ausstehend) |
 | 1.20 | Dezember 2026 | Überarbeitung: Zurücksetzen von Zugangsdaten nach Rechten des Kontos, Obergrenze offener Buchungen, Verwalter-Meldungen, Anzeige der Heap-Härtung im Portal; Aufbewahrung der Admin-Events in Keycloak berichtigt; Risikotabelle sortiert (R30 als entfallen geführt), Verweise auf Kapitel mit Namen, Änderungshistorie als eigenes Kapitel | ISB (ausstehend) |
+| 1.21 | Januar 2027 | Zentraler Keycloak als empfohlene Betriebsart: Geltungsbereich, Architektur, Netze, Kommunikationsbeziehungen, R10, R21, Protokollierung, Playbook und Restrisiken | ISB (ausstehend) |
