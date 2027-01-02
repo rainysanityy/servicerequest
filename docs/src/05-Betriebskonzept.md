@@ -171,13 +171,12 @@ Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardenin
 ## Projekt und Dienstkonto
 
 ```bash
-sudo install -m 0755 ~/github-zugang.sh /usr/local/bin/github-zugang.sh
-cd / && sudo -u srp /usr/local/bin/github-zugang.sh klonen rainysanityy/servicerequest /srv/srp/app
+cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
 sudo -u srp install -d -m 0700 /srv/srp/app/secrets
 sudo srp-ctl          # Shell als Dienstkonto srp in /srv/srp/app (exit zum Beenden)
 ```
 
-Das Repository ist privat, `srp` bekommt einen eigenen nur lesenden Deploy-Key (`fedora-hardening/GITHUB-ZUGANG.md`). Vor dem Neustart nach der Härtung klonen: auditd überwacht nur Ordner, die es beim Start schon gibt.
+Vor dem Neustart nach der Härtung klonen: auditd überwacht nur Ordner, die es beim Start schon gibt.
 
 Ohne Zugang zu GitHub: ein entpacktes Release-Paket nach `/srv/srp/app` kopieren (`sudo rsync -a <paket>/ /srv/srp/app/`, danach `sudo chown -R srp:srp /srv/srp/app`).
 
@@ -627,4 +626,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.21 | Januar 2027 | Warnung vor Fristablauf im Hintergrundjob (`SLA_WARN_PERCENT`, Migration 038) | Service Owner (ausstehend) |
 | 1.22 | Januar 2027 | Zentraler Keycloak: eigener Abschnitt, Komponenten, Netze, Pfade, Speicherlimits, Sicherung und Wiederanlauf, Fehlerbilder; Hinweis zur Sperre inaktiver Konten im gemeinsamen Realm | Service Owner (ausstehend) |
 | 1.23 | Januar 2027 | Sperre inaktiver Konten wertet jede Anmeldung am Keycloak aus (Migration 039); Link zur Datenschutzerklärung über `PORTAL_ORIGIN` | Service Owner (ausstehend) |
-| 1.24 | Januar 2027 | Repository per Deploy-Key, Bereitstellung für `srp` vor dem ersten Neustart; auditd mit Obergrenze von 3 GB | Service Owner (ausstehend) |
+| 1.24 | Januar 2027 | Bereitstellung für `srp` vor dem ersten Neustart; auditd mit Obergrenze von 3 GB | Service Owner (ausstehend) |

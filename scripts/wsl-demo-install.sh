@@ -2,7 +2,7 @@
 # =============================================================================
 # NUR DEMO/TEST: Installiert das IT-Service-Portal in einer Fedora-WSL (WSL2).
 #
-#   gh repo clone rainysanityy/servicerequest      # privat: vorher gh auth login, oder Deploy-Key (fedora-hardening/GITHUB-ZUGANG.md)
+#   git clone https://github.com/rainysanityy/servicerequest.git
 #   cd servicerequest && ./scripts/wsl-demo-install.sh
 #
 # Danach im Windows-Browser: https://localhost

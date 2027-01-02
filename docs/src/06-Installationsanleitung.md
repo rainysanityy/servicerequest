@@ -68,23 +68,14 @@ Nach der Härtung ist die Anmeldung per SSH **nur noch mit Schlüssel** möglich
 
 # Schritt 2 – Projekt holen und Server härten
 
-Das Repository ist privat. Der Server holt es mit einem nur lesenden **Deploy-Key**, das erledigt `github-zugang.sh` (auch über den Proxy aus `/etc/dnf/dnf.conf`). Das Skript zuerst am eigenen PC laden: bei GitHub anmelden, `fedora-hardening/scripts/github-zugang.sh` öffnen und **Download raw file** wählen. Dann auf den Server kopieren:
-
 ```bash
-# am eigenen PC, im Ordner mit der Datei:
-scp github-zugang.sh <konto>@<server>:
-```
-
-```bash
-# auf dem Server:
-sudo dnf -y install git nmap-ncat
-chmod +x ~/github-zugang.sh
-~/github-zugang.sh klonen rainysanityy/servicerequest ~/servicerequest
+sudo dnf -y install git
+cd ~ && git clone https://github.com/rainysanityy/servicerequest.git
 cd ~/servicerequest
 sudo ADMIN_USERS="<konto>" fedora-hardening/scripts/harden.sh
 ```
 
-Das Skript zeigt einen öffentlichen Schlüssel und wartet. Im Repository unter *Settings → Deploy keys → Add deploy key* eintragen, **Allow write access** nicht ankreuzen, dann Enter drücken. Mehr dazu in `fedora-hardening/GITHUB-ZUGANG.md`.
+Wird das Repository einmal privat gestellt, holt der Server es mit einem nur lesenden **Deploy-Key**: `fedora-hardening/scripts/github-zugang.sh`, Anleitung in `fedora-hardening/GITHUB-ZUGANG.md`.
 
 **Mit Proxy und/oder internen Zeitservern** ergänzen Sie die Variablen:
 
@@ -94,7 +85,7 @@ sudo ADMIN_USERS="<konto>" PROXY_URL="http://<proxy>:<port>" fedora-hardening/sc
 
 Zeitserver: Ohne Angabe gelten die im Skript hinterlegten internen Zeitserver; andere setzen Sie mit `NTP_SERVERS="<ntp1> <ntp2>"` davor.
 
-Ohne Proxy funktioniert schon `dnf` nicht. Dann vorher `proxy=http://<proxy>:<port>` in `/etc/dnf/dnf.conf` eintragen, `github-zugang.sh` übernimmt ihn von dort. Die Verbindung zu `ssh.github.com:443` muss der Proxy ohne TLS-Inspektion durchlassen. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Podman (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
+Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Podman (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 
 **Cockpit (optional):** Mit `COCKPIT=yes` gibt `harden.sh` die Cockpit-Weboberfläche auf `https://<server>:9090` frei (nur TLS, Anmeldung mit dem lokalen Konto und Passwort, `root` gesperrt, faillock). Ohne Angabe bleibt Cockpit aus und Port 9090 zu. Optional nur aus einem Netz: `COCKPIT_CIDR=10.10.0.0/24`. Die Einstellung steht in `/etc/srp/hardening.env`; `verify.sh` prüft dann TLS und die Root-Sperre statt „Cockpit nicht erreichbar“.
 
@@ -102,11 +93,10 @@ Ohne Proxy funktioniert schon `dnf` nicht. Dann vorher `proxy=http://<proxy>:<po
 
 Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH, richtet das Dienstkonto `srp` mit rootless Podman ein (Container als systemd-Dienste, Quadlet) und installiert `srp-ctl`. Dazu kommen die Heap-Härtung der Systemdienste, die Anwendungskontrolle im Beobachtungsmodus und die Honeypot-Datei (siehe *Anwendungskontrolle, Honeypot und Geheimnisse*). Am Ende erscheint eine Prüfübersicht.
 
-Jetzt das Portal für das Dienstkonto bereitstellen, es bekommt einen eigenen Deploy-Key:
+Jetzt das Portal für das Dienstkonto bereitstellen:
 
 ```bash
-sudo install -m 0755 ~/github-zugang.sh /usr/local/bin/github-zugang.sh
-cd / && sudo -u srp /usr/local/bin/github-zugang.sh klonen rainysanityy/servicerequest /srv/srp/app
+cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
 sudo -u srp install -d -m 0700 /srv/srp/app/secrets
 ```
 

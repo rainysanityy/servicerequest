@@ -197,8 +197,7 @@ Alle Container laufen **non-root**, mit **read-only Root-Dateisystem**, `cap_dro
 ### Ausprobieren (Windows + Fedora-WSL)
 
 ```bash
-# an GitHub angemeldet (gh auth login) oder mit Deploy-Key, das Repository ist privat
-gh repo clone rainysanityy/servicerequest && cd servicerequest
+git clone https://github.com/rainysanityy/servicerequest.git && cd servicerequest
 ./scripts/wsl-demo-install.sh          # danach im Windows-Browser: https://localhost
 ```
 
@@ -210,20 +209,19 @@ danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Ke
 
 > Voraussetzungen: Server mit 4 vCPU, 8 GB RAM, 40 GB System- und 100 GB Datenplatte, AlmaLinux 10 (Fedora Server ≥ 41 übergangsweise), Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der eigenen PKI,
 > `age`-Schlüsselpaar für Backups (entfällt, wenn die Virtualisierung die VM sichert). Vollständige Abnahme: [docs/GO-LIVE.md](docs/GO-LIVE.md).
-> Der Server holt das Repository mit einem nur lesenden **Deploy-Key**: `github-zugang.sh` vorher vom eigenen PC auf den
-> Server kopieren, Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
+> Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key**,
+> Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
 
 ```bash
-sudo dnf -y install git nmap-ncat
-chmod +x ~/github-zugang.sh && ~/github-zugang.sh klonen rainysanityy/servicerequest ~/servicerequest && cd ~/servicerequest
+sudo dnf -y install git
+git clone https://github.com/rainysanityy/servicerequest.git ~/servicerequest && cd ~/servicerequest
 
 # 1. Server härten (einmalig, als root), Neustart, Nachweis
 sudo ADMIN_USERS="max.admin" fedora-hardening/scripts/harden.sh   # optional ADMIN_CIDR=10.10.0.0/24: SSH nur aus diesem Netz
 
 # 2. Projekt für das Dienstkonto bereitstellen (als Git-Klon, damit update.sh neue Stände holen kann), dann Neustart und
 #    Nachweis. Vor dem Neustart, damit auditd die Ordner mit Zertifikaten und Geheimnissen gleich überwacht
-sudo install -m 0755 ~/github-zugang.sh /usr/local/bin/github-zugang.sh
-(cd / && sudo -u srp /usr/local/bin/github-zugang.sh klonen rainysanityy/servicerequest /srv/srp/app)
+(cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app)
 sudo -u srp install -d -m 0700 /srv/srp/app/secrets
 sudo systemctl reboot
 sudo ~/servicerequest/fedora-hardening/scripts/verify.sh

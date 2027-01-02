@@ -7,7 +7,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 ### Geändert (vor dem Aufsetzen der Server)
 - **Audit-Protokoll begrenzt:** auditd behält höchstens 3 GB (auf kleinen Partitionen 60 %) und ersetzt danach die älteste Datei. Bisher blieb alles liegen: Die Zustandsprüfungen der Container schrieben weit über 100 MB am Tag, nach einigen Wochen wäre die Partition voll gewesen und der Server stehen geblieben. Podman wird jetzt nur noch bei Aufrufen angemeldeter Personen protokolliert. Der stündliche Bericht prüft auch `/home`, `/var/log` und `/var/log/audit`.
 - **Überwachungsregeln laden vollständig:** Fehlt ein Pfad, überspringt auditd nur diese eine Regel statt aller folgenden samt Änderungsschutz. `verify.sh` meldet, was fehlt (*Audit-Regeln vollständig geladen*).
-- **Für private Repositories:** README, Handbücher und `GITHUB-ZUGANG.md` holen den Code per Deploy-Key. `github-zugang.sh klonen` nimmt auch einen leeren, schon vorhandenen Ordner.
+- **GitHub-Zugang:** `GITHUB-ZUGANG.md` beschreibt auch den Weg für ein neues privates Repository. `github-zugang.sh klonen` nimmt auch einen leeren, schon vorhandenen Ordner.
 - **CA-Kette der Bw-PKI mitgeliefert** (`scripts/ca/bw-pki-pca3.pem`, gleiche Datei wie in der Werkbank), damit das Portal dem zentralen Keycloak vertrauen kann.
 - Das Portal für `srp` wird vor dem Neustart nach der Härtung geklont, damit auditd dessen Ordner gleich überwacht.
 
