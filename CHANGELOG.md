@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format angelehnt an [Keep a Ch
 
 ## [Unveröffentlicht]
 
+### Geändert (vor dem Aufsetzen der Server)
+- **Audit-Protokoll begrenzt:** auditd behält höchstens 3 GB (auf kleinen Partitionen 60 %) und ersetzt danach die älteste Datei. Bisher blieb alles liegen: Die Zustandsprüfungen der Container schrieben weit über 100 MB am Tag, nach einigen Wochen wäre die Partition voll gewesen und der Server stehen geblieben. Podman wird jetzt nur noch bei Aufrufen angemeldeter Personen protokolliert. Der stündliche Bericht prüft auch `/home`, `/var/log` und `/var/log/audit`.
+- **Überwachungsregeln laden vollständig:** Fehlt ein Pfad, überspringt auditd nur diese eine Regel statt aller folgenden samt Änderungsschutz. `verify.sh` meldet, was fehlt (*Audit-Regeln vollständig geladen*).
+- **Für private Repositories:** README, Handbücher und `GITHUB-ZUGANG.md` holen den Code per Deploy-Key. `github-zugang.sh klonen` nimmt auch einen leeren, schon vorhandenen Ordner.
+- **CA-Kette der Bw-PKI mitgeliefert** (`scripts/ca/bw-pki-pca3.pem`, gleiche Datei wie in der Werkbank), damit das Portal dem zentralen Keycloak vertrauen kann.
+- Das Portal für `srp` wird vor dem Neustart nach der Härtung geklont, damit auditd dessen Ordner gleich überwacht.
+
 ### Hinzugefügt
 - **Warnung vor Fristablauf:** Sind 80 % der Reaktions- oder Lösungszeit verbraucht (ab da ist auch die Ampel rot), meldet die Glocke es der zuständigen Person, bei nicht zugewiesenen Tickets dem ganzen UHD. Je Frist einmal; nach einer neuen Priorität zählt die neue Frist. Zurückgestellte Tickets und solche, die auf eine Freigabe warten, sind ausgenommen. Einstellbar mit `SLA_WARN_PERCENT` (0 = aus). Migration `038_sla_warning.sql`.
 - **Ticketsuche im Support findet mehr:** Sie durchsucht auch Beschreibung, Formularangaben, Nachrichten und interne Notizen. Steht der Begriff nicht in der Zeile selbst, nennt sie die Fundstelle.
