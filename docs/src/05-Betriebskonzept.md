@@ -1,7 +1,7 @@
 ---
 title: "Betriebskonzept"
 subtitle: "IT-Service-Request-Portal – Architektur, Inbetriebnahme, Betrieb, Wartung und Eskalation"
-version: "1.23"
+version: "1.24"
 date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, IAM-Team, Service Owner, Entwicklung"
@@ -119,7 +119,7 @@ Extern erreichbar sind ausschließlich **443/tcp** und **80/tcp** (firewalld lei
 |---|---|---|
 | CPU | 4 vCPU | *Schätzung:* Lastspitzen entstehen bei Keycloak (Anmeldungen, Start) und beim Bauen der Images. Keycloak nennt als Richtwert 1 vCPU je 15 Passwort-Anmeldungen pro Sekunde |
 | RAM | 8 GB | Speicherlimits 4,4 GB (aus `docker-compose.yml`; mit zentralem Keycloak 2,4 GB), dazu Betriebssystem, Härtungsdienste, Dateicache und das Bauen der Images bei Updates (*Schätzung* 2–3 GB) |
-| Systemplatte | 40 GB | Journal bis 4 GB (`SystemMaxUse`), auditd-Protokolle, bis 1 GB Puffer für den Log-Server, AlmaLinux und Pakete (*Schätzung*) |
+| Systemplatte | 40 GB | Journal bis 4 GB (`SystemMaxUse`), auditd-Protokolle bis 3 GB, bis 1 GB Puffer für den Log-Server, AlmaLinux und Pakete (*Schätzung*) |
 | Datenplatte (`/srv`, `/home`) | 100 GB | Container-Images und Bau-Zwischenstände 15–20 GB (*Schätzung*), Datenbanken, lokale Sicherungen von 30 Tagen |
 
 * **Tickets brauchen kaum Platz:** *Gemessen* mit den Demo-Daten (2.441 Tickets, 8.184 Audit-Einträge): 7 MB Datenbank und gut 1 MB Sicherung, also rund 3 KB je Ticket.
@@ -157,6 +157,7 @@ Die *Installationsanleitung* führt in neun Schritten durch die Installation. Di
 ```bash
 cd ~/servicerequest
 sudo ADMIN_USERS="max.admin erika.ops" fedora-hardening/scripts/harden.sh
+# erst das Projekt für srp bereitstellen (nächster Abschnitt), dann:
 sudo systemctl reboot
 sudo ~/servicerequest/fedora-hardening/scripts/verify.sh     # alle anwendbaren Prüfungen bestanden
 ```
@@ -170,9 +171,12 @@ Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardenin
 ## Projekt und Dienstkonto
 
 ```bash
-sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+sudo -u srp install -d -m 0700 /srv/srp/app/secrets
 sudo srp-ctl          # Shell als Dienstkonto srp in /srv/srp/app (exit zum Beenden)
 ```
+
+Vor dem Neustart nach der Härtung klonen: auditd überwacht nur Ordner, die es beim Start schon gibt.
 
 Ohne Zugang zu GitHub: ein entpacktes Release-Paket nach `/srv/srp/app` kopieren (`sudo rsync -a <paket>/ /srv/srp/app/`, danach `sudo chown -R srp:srp /srv/srp/app`).
 
@@ -622,3 +626,4 @@ Die ausführliche, abzuzeichnende Fassung liegt im Repository unter `docs/GO-LIV
 | 1.21 | Januar 2027 | Warnung vor Fristablauf im Hintergrundjob (`SLA_WARN_PERCENT`, Migration 038) | Service Owner (ausstehend) |
 | 1.22 | Januar 2027 | Zentraler Keycloak: eigener Abschnitt, Komponenten, Netze, Pfade, Speicherlimits, Sicherung und Wiederanlauf, Fehlerbilder; Hinweis zur Sperre inaktiver Konten im gemeinsamen Realm | Service Owner (ausstehend) |
 | 1.23 | Januar 2027 | Sperre inaktiver Konten wertet jede Anmeldung am Keycloak aus (Migration 039); Link zur Datenschutzerklärung über `PORTAL_ORIGIN` | Service Owner (ausstehend) |
+| 1.24 | Januar 2027 | Bereitstellung für `srp` vor dem ersten Neustart; auditd mit Obergrenze von 3 GB | Service Owner (ausstehend) |

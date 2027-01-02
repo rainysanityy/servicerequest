@@ -209,19 +209,22 @@ danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Ke
 
 > Voraussetzungen: Server mit 4 vCPU, 8 GB RAM, 40 GB System- und 100 GB Datenplatte, AlmaLinux 10 (Fedora Server ≥ 41 übergangsweise), Admin-Konto mit SSH-Schlüssel, DNS-Name, TLS-Zertifikat der eigenen PKI,
 > `age`-Schlüsselpaar für Backups (entfällt, wenn die Virtualisierung die VM sichert). Vollständige Abnahme: [docs/GO-LIVE.md](docs/GO-LIVE.md).
-> Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key** –
-> `fedora-hardening/scripts/github-zugang.sh`, Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
+> Falls das Repository privat gestellt wird: Zugang der Server per nur lesendem **Deploy-Key**,
+> Anleitung in [fedora-hardening/GITHUB-ZUGANG.md](fedora-hardening/GITHUB-ZUGANG.md).
 
 ```bash
-git clone https://github.com/rainysanityy/servicerequest.git && cd servicerequest
+sudo dnf -y install git
+git clone https://github.com/rainysanityy/servicerequest.git ~/servicerequest && cd ~/servicerequest
 
 # 1. Server härten (einmalig, als root), Neustart, Nachweis
 sudo ADMIN_USERS="max.admin" fedora-hardening/scripts/harden.sh   # optional ADMIN_CIDR=10.10.0.0/24: SSH nur aus diesem Netz
-sudo systemctl reboot
-sudo fedora-hardening/scripts/verify.sh
 
-# 2. Projekt für das Dienstkonto bereitstellen (als Git-Klon, damit update.sh neue Stände holen kann)
-sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+# 2. Projekt für das Dienstkonto bereitstellen (als Git-Klon, damit update.sh neue Stände holen kann), dann Neustart und
+#    Nachweis. Vor dem Neustart, damit auditd die Ordner mit Zertifikaten und Geheimnissen gleich überwacht
+(cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app)
+sudo -u srp install -d -m 0700 /srv/srp/app/secrets
+sudo systemctl reboot
+sudo ~/servicerequest/fedora-hardening/scripts/verify.sh
 
 # 3. Geführte Einrichtung: .env, Zertifikat, Start, 2FA-Pflicht, erster Admin, Prüfungen
 #    (srp-ctl = Befehle als Dienstkonto srp in /srv/srp/app; Container laufen als systemd-Dienste srp-<dienst>)

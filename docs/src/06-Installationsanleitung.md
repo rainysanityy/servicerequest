@@ -1,7 +1,7 @@
 ---
 title: "Installationsanleitung"
 subtitle: "IT-Service-Request-Portal auf AlmaLinux 10 – Schritt für Schritt"
-version: "1.10"
+version: "1.11"
 date: "Januar 2027"
 classification: "Intern"
 audience: "IT-Betrieb, Server-Administration"
@@ -93,6 +93,15 @@ Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die
 
 Das Skript aktualisiert das System, aktiviert SELinux, Firewall, Protokollierung, automatische Sicherheitsupdates und Dateiintegritätsprüfung, härtet SSH, richtet das Dienstkonto `srp` mit rootless Podman ein (Container als systemd-Dienste, Quadlet) und installiert `srp-ctl`. Dazu kommen die Heap-Härtung der Systemdienste, die Anwendungskontrolle im Beobachtungsmodus und die Honeypot-Datei (siehe *Anwendungskontrolle, Honeypot und Geheimnisse*). Am Ende erscheint eine Prüfübersicht.
 
+Jetzt das Portal für das Dienstkonto bereitstellen:
+
+```bash
+cd / && sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+sudo -u srp install -d -m 0700 /srv/srp/app/secrets
+```
+
+Das gehört vor den Neustart: auditd überwacht nur Ordner, die es beim Start schon gibt.
+
 ::: warning
 **Vor dem Neustart:** Öffnen Sie ein **zweites** Terminal und prüfen Sie, ob `ssh <konto>@<server>` weiterhin funktioniert. Erst dann neu starten.
 :::
@@ -140,10 +149,13 @@ Danach vom Server löschen:
 rm ~/backup.key
 ```
 
-# Schritt 5 – Portal für das Dienstkonto bereitstellen
+# Schritt 5 – Dem Zertifikat des Keycloak vertrauen
+
+Nur mit zentralem Keycloak: Hat er sein Zertifikat von der Bw-PKI, genügt deren mitgelieferte Kette.
 
 ```bash
-sudo -u srp git clone https://github.com/rainysanityy/servicerequest.git /srv/srp/app
+sudo install -m 0644 ~/servicerequest/scripts/ca/bw-pki-pca3.pem /etc/pki/ca-trust/source/anchors/
+sudo update-ca-trust
 ```
 
 # Schritt 6 – Geführte Einrichtung
