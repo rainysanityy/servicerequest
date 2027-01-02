@@ -7,9 +7,7 @@ srp_admin_users: []
 srp_user: srp
 srp_app_dir: /srv/srp/app
 srp_install_podman: true
-srp_ntp_servers:
-  - 11.192.113.138
-  - 158.32.128.47
+srp_ntp_servers: []   # Pflicht: interne Zeitserver, z. B. [ntp1.firma.local, ntp2.firma.local]
 
 srp_packages:
   - policycoreutils-python-utils

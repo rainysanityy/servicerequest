@@ -59,7 +59,7 @@ sudo systemctl reboot               # Audit-Regeln (immutable), tmp.mount, Kerne
 
 ## Proxy und Zeitserver
 
-Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.example.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und Podman des Dienstkontos (`~/.config/environment.d/90-proxy.conf`, Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: Standard sind die im Skript hinterlegten internen Zeitserver (`DEFAULT_NTP_SERVERS` in `harden.sh`); andere mit `NTP_SERVERS="ntp1 ntp2"`, `NTP_SERVERS=oeffentlich` behält den Pool der Distribution. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
+Ohne direkten Internetzugang: `PROXY_URL=http://<proxy>:<port>` (optional `NO_PROXY_EXTRA=.example.local,10.0.0.0/8`). Die Härtung setzt den Proxy für dnf (`/etc/dnf/dnf.conf`), Shells (`/etc/profile.d/90-proxy.sh`), git (`/etc/gitconfig`) und Podman des Dienstkontos (`~/.config/environment.d/90-proxy.conf`, Image-Download); Builds erhalten ihn als Build-Argument. Laufende Container bekommen keinen Proxy. Interne Zeitquellen: `NTP_SERVERS="<ntp1> <ntp2>"` ist beim ersten Lauf Pflicht, `NTP_SERVERS=oeffentlich` behält den Pool der Distribution. Nur die Zeitserver setzen: `sudo ./scripts/harden.sh --nur-zeitserver`.
 
 **SSL-Inspection:** Bricht der Proxy HTTPS auf und stellt dabei Zertifikate mit RSA 2048 aus, lehnt die BSI-Kryptorichtlinie (RSA ≥ 3072) sie ab („EE certificate key too weak“). Bevorzugt: Container- und Paket-Quellen (registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, quay.io, gcr.io, registry.npmjs.org, dl-cdn.alpinelinux.org) von der Inspection ausnehmen. Alternativ `CRYPTO_MIN_RSA=2048` – senkt nur die RSA-/DH-Mindestlänge (Unterrichtlinie `BSI:SRPRSA`) und ist als Abweichung zu dokumentieren.
 
@@ -78,7 +78,7 @@ AIDE, chrony, Konten/sudo, rootless Podman unter `srp`).
 | Ports 80/443 | `net.ipv4.ip_unprivileged_port_start=80`, weil die localhost-Weiterleitung von Windows die firewalld-Portumleitung umgeht |
 | `ADMIN_CIDR` | Standard `172.16.0.0/12` (WSL-NAT) |
 
-Ablauf: `sudo ADMIN_USERS="$USER" fedora-hardening/scripts/harden.sh` → in PowerShell `wsl --shutdown` → WSL neu öffnen →
+Ablauf: `sudo ADMIN_USERS="$USER" NTP_SERVERS=oeffentlich fedora-hardening/scripts/harden.sh` → in PowerShell `wsl --shutdown` → WSL neu öffnen →
 `sudo fedora-hardening/scripts/verify.sh` → `./scripts/wsl-demo-install.sh` (installiert dann rootless als `srp`).
 
 Hinweise: Alle WSL-Distributionen teilen sich einen Kernel – sysctl-Werte wie `net.ipv4.ip_forward=0` wirken auch in

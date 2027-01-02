@@ -72,7 +72,7 @@ Nach der Härtung ist die Anmeldung per SSH **nur noch mit Schlüssel** möglich
 sudo dnf -y install git
 cd ~ && git clone https://github.com/rainysanityy/servicerequest.git
 cd ~/servicerequest
-sudo ADMIN_USERS="<konto>" fedora-hardening/scripts/harden.sh
+sudo ADMIN_USERS="<konto>" NTP_SERVERS="<ntp1> <ntp2>" fedora-hardening/scripts/harden.sh
 ```
 
 Wird das Repository einmal privat gestellt, holt der Server es mit einem nur lesenden **Deploy-Key**: `fedora-hardening/scripts/github-zugang.sh`, Anleitung in `fedora-hardening/GITHUB-ZUGANG.md`.
@@ -80,10 +80,10 @@ Wird das Repository einmal privat gestellt, holt der Server es mit einem nur les
 **Mit Proxy und/oder internen Zeitservern** ergänzen Sie die Variablen:
 
 ```bash
-sudo ADMIN_USERS="<konto>" PROXY_URL="http://<proxy>:<port>" fedora-hardening/scripts/harden.sh
+sudo ADMIN_USERS="<konto>" NTP_SERVERS="<ntp1> <ntp2>" PROXY_URL="http://<proxy>:<port>" fedora-hardening/scripts/harden.sh
 ```
 
-Zeitserver: Ohne Angabe gelten die im Skript hinterlegten internen Zeitserver; andere setzen Sie mit `NTP_SERVERS="<ntp1> <ntp2>"` davor.
+Zeitserver: `NTP_SERVERS` ist beim ersten Lauf Pflicht. `NTP_SERVERS=oeffentlich` nimmt den Pool der Distribution.
 
 Ohne Proxy funktioniert schon `dnf` bzw. `git clone` nicht. Dann vorher für die aktuelle Shell setzen: `export https_proxy=http://<proxy>:<port>` und für dnf `sudo dnf --setopt=proxy=http://<proxy>:<port> -y install git`. `harden.sh` trägt den Proxy anschließend dauerhaft für dnf, git, Shells und Podman (Image-Download und Build) ein; die laufenden Container erhalten keinen Proxy.
 

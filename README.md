@@ -202,7 +202,7 @@ git clone https://github.com/rainysanityy/servicerequest.git && cd servicereques
 ```
 
 Mit Demo-Benutzern (ohne 2FA) und ca. 12 Monaten fiktiver Tickets. Optional vorher härten wie einen echten Server –
-`sudo ADMIN_USERS="$USER" fedora-hardening/scripts/harden.sh`, dann `wsl --shutdown` und Skript erneut starten; das Portal läuft
+`sudo ADMIN_USERS="$USER" NTP_SERVERS=oeffentlich fedora-hardening/scripts/harden.sh`, dann `wsl --shutdown` und Skript erneut starten; das Portal läuft
 danach rootless unter dem Dienstkonto `srp`. SELinux und auditd fehlen im WSL-Kernel und erscheinen in `verify.sh` als *N/A*.
 
 ### Produktivbetrieb (AlmaLinux 10, rootless Podman)
@@ -217,7 +217,7 @@ sudo dnf -y install git
 git clone https://github.com/rainysanityy/servicerequest.git ~/servicerequest && cd ~/servicerequest
 
 # 1. Server härten (einmalig, als root), Neustart, Nachweis
-sudo ADMIN_USERS="max.admin" fedora-hardening/scripts/harden.sh   # optional ADMIN_CIDR=10.10.0.0/24: SSH nur aus diesem Netz
+sudo ADMIN_USERS="max.admin" NTP_SERVERS="<ntp1> <ntp2>" fedora-hardening/scripts/harden.sh   # optional ADMIN_CIDR=10.10.0.0/24: SSH nur aus diesem Netz
 
 # 2. Projekt für das Dienstkonto bereitstellen (als Git-Klon, damit update.sh neue Stände holen kann), dann Neustart und
 #    Nachweis. Vor dem Neustart, damit auditd die Ordner mit Zertifikaten und Geheimnissen gleich überwacht

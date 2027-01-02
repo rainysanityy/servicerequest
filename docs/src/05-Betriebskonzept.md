@@ -156,13 +156,13 @@ Die *Installationsanleitung* führt in neun Schritten durch die Installation. Di
 
 ```bash
 cd ~/servicerequest
-sudo ADMIN_USERS="max.admin erika.ops" fedora-hardening/scripts/harden.sh
+sudo ADMIN_USERS="max.admin erika.ops" NTP_SERVERS="<ntp1> <ntp2>" fedora-hardening/scripts/harden.sh
 # erst das Projekt für srp bereitstellen (nächster Abschnitt), dann:
 sudo systemctl reboot
 sudo ~/servicerequest/fedora-hardening/scripts/verify.sh     # alle anwendbaren Prüfungen bestanden
 ```
 
-Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz. Ohne `NTP_SERVERS` gelten die im Skript hinterlegten Zeitserver; andere mit `NTP_SERVERS="<ntp1> <ntp2>"`, ein Proxy mit `PROXY_URL`.
+Ohne `ADMIN_CIDR` ist SSH aus allen Netzen erreichbar (nur Schlüssel-Login, Rate-Limit, faillock). Mit `ADMIN_CIDR=10.10.0.0/24` nur aus diesem Netz. `NTP_SERVERS="<ntp1> <ntp2>"` nennt die internen Zeitserver und ist beim ersten Lauf Pflicht, ein Proxy mit `PROXY_URL`.
 
 Alternativ: `ansible-playbook -i inventory.ini site.yml` (siehe `fedora-hardening/README.md`). Das Skript richtet u. a. das Dienstkonto `srp`, rootless Podman (Netz pasta, Proxy-Ports per systemd-Socket zur Erhaltung der Client-IP), firewalld-Zone `srp`, auditd, journald, dnf-automatic, AIDE und den Backup-Timer ein. Zusätzlich delegiert es die cgroup-v2-Controller (cpu, cpuset, io, memory, pids) an Benutzerdienste, damit die Ressourcenlimits der Container auch rootless greifen.
 
